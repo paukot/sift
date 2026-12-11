@@ -341,6 +341,24 @@ class PolicyEnforcingHttpClientTest extends TestCase
         $this->assertSame(200, $this->client()->get(self::JOB_URL)->status);
     }
 
+    public function test_the_cloudflare_detection_script_on_a_normal_page_is_not_treated_as_a_challenge(): void
+    {
+        $html = '<html><body>Jobs<script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script></body></html>';
+        Http::fake(['fake-source.test/*' => Http::response($html, 200, ['Content-Type' => 'text/html'])]);
+
+        $this->assertSame(200, $this->client()->get(self::JOB_URL)->status);
+    }
+
+    public function test_the_cloudflare_challenge_script_on_an_error_page_is_a_challenge(): void
+    {
+        $html = '<html><script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script></html>';
+        Http::fake(['fake-source.test/*' => Http::response($html, 503, ['Content-Type' => 'text/html'])]);
+
+        $failure = $this->failureOf(fn () => $this->client()->get(self::JOB_URL));
+
+        $this->assertInstanceOf(AccessBlocked::class, $failure);
+    }
+
     public function test_a_connection_failure_is_a_retryable_transport_failure(): void
     {
         Http::fake(fn () => throw new ConnectionException('cURL error 28: timed out'));
@@ -390,6 +408,23 @@ class PolicyEnforcingHttpClientTest extends TestCase
                 $this->assertSame($reason, $exception->reason);
             }
         }
+    }
+
+    public function test_the_header_check_is_attached_to_the_real_transfer_options(): void
+    {
+        $hook = null;
+        Http::fake(function ($request, array $options) use (&$hook) {
+            $hook = $options['on_headers'] ?? null;
+
+            return Http::response('ok', 200, ['Content-Type' => 'text/plain']);
+        });
+
+        $this->client()->get(self::JOB_URL);
+
+        $this->assertIsCallable($hook);
+        $this->expectException(ResponseRejectedException::class);
+
+        $hook(new PsrResponse(200, ['Content-Type' => 'application/zip']));
     }
 
     public function test_the_per_source_rate_limit_stops_requests_without_sending_them(): void

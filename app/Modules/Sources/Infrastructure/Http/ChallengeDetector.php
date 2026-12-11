@@ -6,23 +6,26 @@ namespace App\Modules\Sources\Infrastructure\Http;
  * Recognises CAPTCHA and bot-challenge responses (docs/02, section 8).
  *
  * Interstitial markers (a challenge page replacing the content) count on any
- * status. Widget and wording markers count only on error statuses, because a
- * normal listing page may legitimately embed a captcha in an application form.
+ * status. Script, widget and wording markers count only on error statuses,
+ * because a normal page may legitimately embed a captcha in an application
+ * form or carry Cloudflare's bot-detection script (`/cdn-cgi/challenge-platform`
+ * is injected into ordinary 200 pages); a real Cloudflare challenge answers
+ * 403 or 503 and sets the `cf-mitigated` header.
  */
 final class ChallengeDetector
 {
     private const SCAN_BYTES = 65536;
 
     private const INTERSTITIAL_MARKERS = [
-        'cf-challenge',
-        'challenge-platform',
-        '/cdn-cgi/challenge',
         'captcha-delivery.com',
         '<title>just a moment',
         'attention required! | cloudflare',
     ];
 
     private const ERROR_PAGE_MARKERS = [
+        'cf-challenge',
+        'challenge-platform',
+        '/cdn-cgi/challenge',
         'captcha',
         'verify you are human',
         'are you a robot',
