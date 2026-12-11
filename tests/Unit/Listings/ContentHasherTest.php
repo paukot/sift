@@ -123,7 +123,7 @@ class ContentHasherTest extends TestCase
     {
         $this->assertSame(
             $this->hashOf(['employerName' => 'Zażółć S.A.']),
-            $this->hashOf(['employerName' => "  ZAZOLC   s.a. "]),
+            $this->hashOf(['employerName' => '  ZAZOLC   s.a. ']),
         );
     }
 
