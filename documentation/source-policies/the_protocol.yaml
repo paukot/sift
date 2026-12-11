@@ -1,0 +1,76 @@
+source: the_protocol
+name: the:protocol
+base_url: https://theprotocol.it
+status: REVIEWING
+acquisition_method: sitemap_discovery
+effective_from: 2026-12-11
+effective_to: null
+
+permissions:
+  automated_access: false
+  store_raw_body: false
+  store_description: false
+  display_description_locally: false
+  third_party_ai: false
+  store_metadata:
+    url: pending_review
+    title: pending_review
+    employer: pending_review
+    location: pending_review
+    salary: pending_review
+    technologies: pending_review
+    published_at: pending_review
+
+allowed_hosts:
+  - theprotocol.it
+
+allowed_paths:
+  - host: theprotocol.it
+    path: /sitemap_index.xml
+  - host: theprotocol.it
+    path: /sitemaps/CurrentOffers/*
+
+forbidden_paths:
+  - /_next/
+
+robots_signals:
+  content_signal:
+    search: 'yes'
+    ai_train: 'no'
+    use: reference
+  ai_input: not_published
+  named_ai_crawlers_disallowed: true
+  rights_reservation: EU Directive 2019/790 Article 4
+
+rate:
+  requests_per_minute: 2
+  max_concurrency: 1
+
+retention:
+  raw_body_days: 0
+  normalized_history_days: 730
+
+attribution:
+  link_back_required: true
+  show_source_name: true
+
+robots_reviewed_at: 2026-12-11
+terms_reviewed_at: null
+next_review_at: 2027-03-11
+reviewer: null
+
+notes: |
+  Evidence: robots.txt only, read 2026-12-11. Terms of service not reviewed (the regulamin
+  page returned no readable matching text). The owner must read the terms in a browser.
+  robots.txt is a Cloudflare managed block: Content-Signal search=yes, ai-train=no,
+  use=reference, Allow /, many named AI and training crawlers disallowed, /_next/ disallowed.
+  The file states the signals are express reservations of rights under Article 4 of EU
+  Directive 2019/790. No ai-input signal is published, so third-party AI use is neither
+  granted nor restricted by robots.txt, and stays false pending a separate owner decision.
+  use=reference limits storage to links and short factual metadata until the terms say more.
+  The individual named crawler user agents were not recorded in the research notes. Their
+  Disallow rules apply to those crawlers, not to a generic client, so they are not copied
+  into forbidden_paths.
+  Two sitemap entry points are declared: /sitemap_index.xml and
+  /sitemaps/CurrentOffers/sitemap_index.xml. allowed_paths are candidates and have no
+  effect while status is REVIEWING (zero requests).

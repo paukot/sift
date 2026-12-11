@@ -1,0 +1,84 @@
+source: just_join_it
+name: Just Join IT
+base_url: https://justjoin.it
+status: REVIEWING
+acquisition_method: sitemap_discovery
+effective_from: 2026-12-11
+effective_to: null
+
+permissions:
+  automated_access: false
+  store_raw_body: false
+  store_description: false
+  display_description_locally: false
+  third_party_ai: false
+  store_metadata:
+    url: pending_review
+    title: pending_review
+    employer: pending_review
+    location: pending_review
+    salary: pending_review
+    technologies: pending_review
+    published_at: pending_review
+
+allowed_hosts:
+  - justjoin.it
+  - public.justjoin.com
+
+allowed_paths:
+  - host: justjoin.it
+    path: /sitemaps/active-jobs.xml
+  - host: public.justjoin.com
+    path: /justjoinit/sitemaps/*
+
+forbidden_paths:
+  - /oferty-pracy/*,*
+  - /api/
+  - /profile
+  - /shared-gfx/
+  - /_styles
+  - /_scripts
+  - /_images
+  - /_images-app
+  - /templates
+  - /_includes
+  - /_files
+  - /terms-and-privacy-policies
+  - /pdf/
+  - /devs
+  - /admin/
+
+robots_signals: {}
+
+rate:
+  requests_per_minute: 2
+  max_concurrency: 1
+
+retention:
+  raw_body_days: 0
+  normalized_history_days: 730
+
+attribution:
+  link_back_required: true
+  show_source_name: true
+
+robots_reviewed_at: 2026-12-11
+terms_reviewed_at: null
+next_review_at: 2027-03-11
+reviewer: null
+
+notes: |
+  Evidence: robots.txt only, read 2026-12-11. Terms of service not reviewed. The terms
+  page path /terms-and-privacy-policies is itself disallowed in robots.txt, so the owner
+  must read the terms in a browser.
+  Observed: robots.txt declares https://justjoin.it/sitemaps/active-jobs.xml, which answers
+  HTTP 307 to https://public.justjoin.com/justjoinit/sitemaps/active-jobs.xml. Both hosts are
+  listed in allowed_hosts. Redirects must be validated against allowed_hosts and these path
+  rules on every hop.
+  robots.txt publishes no content signals. A sitemap is a discovery signal, not a grant to
+  extract, store or send descriptions to a third party.
+  The sitemap likely carries only URLs and lastmod. Titles, employer and salary need
+  detail-page fetches, which the owner must approve separately.
+  Candidate first adapter (restricted metadata mode) once the owner approves: URL, lastmod
+  and slug-derived hints only, with store.description and third_party_ai kept false.
+  allowed_paths are candidates and have no effect while status is REVIEWING (zero requests).

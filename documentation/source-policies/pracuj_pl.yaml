@@ -1,0 +1,86 @@
+source: pracuj_pl
+name: Pracuj.pl
+base_url: https://www.pracuj.pl
+status: REVIEWING
+acquisition_method: sitemap_discovery
+effective_from: 2026-12-11
+effective_to: null
+
+permissions:
+  automated_access: false
+  store_raw_body: false
+  store_description: false
+  display_description_locally: false
+  third_party_ai: false
+  store_metadata:
+    url: pending_review
+    title: pending_review
+    employer: pending_review
+    location: pending_review
+    salary: pending_review
+    technologies: pending_review
+    published_at: pending_review
+
+allowed_hosts:
+  - www.pracuj.pl
+
+allowed_paths:
+  - host: www.pracuj.pl
+    path: /SiteMaps/CurrentOffers/*
+
+forbidden_paths:
+  - /_styles/
+  - /_scripts/
+  - /_images/
+  - /_images-app/
+  - /templates/
+  - /_includes/
+  - /_files/
+  - /L/
+  - /l/
+  - /konto/
+  - /mpimages/
+  - /oferty-loga-firm/
+  - /kompendium-hr/
+  - /e-pracodawcy/
+  - /e-praktyki/
+
+robots_signals:
+  content_signal:
+    search: 'yes'
+    ai_train: 'no'
+    use: reference
+  ai_input: not_published
+  named_ai_crawlers_disallowed: true
+
+rate:
+  requests_per_minute: 2
+  max_concurrency: 1
+
+retention:
+  raw_body_days: 0
+  normalized_history_days: 730
+
+attribution:
+  link_back_required: true
+  show_source_name: true
+
+robots_reviewed_at: 2026-12-11
+terms_reviewed_at: null
+next_review_at: 2027-03-11
+reviewer: null
+
+notes: |
+  Evidence: robots.txt only, read 2026-12-11. Terms of service were not retrieved or
+  reviewed. The owner must read the current terms in a browser.
+  robots.txt mirrors the:protocol: a Cloudflare managed block with Content-Signal
+  search=yes, ai-train=no, use=reference and Allow /. No ai-input signal is published, so
+  third-party AI use stays false pending a separate owner decision. Descriptions stay off.
+  The research notes recorded "several" /kompendium-hr/, /e-pracodawcy/ and /e-praktyki/
+  asset paths without their exact values. The three prefixes are listed whole, which is
+  stricter than robots.txt, until the exact rules are re-read.
+  Sitemaps seen: https://www.pracuj.pl/SiteMaps/CurrentOffers/SiteMapIndexJobOffers.xml and
+  several SearchedOffers indexes (not listed as candidates: the SearchedOffers paths were
+  not recorded exactly).
+  allowed_paths is a candidate and has no effect while status is REVIEWING (zero requests).
+  Large general market with content, database-right and personal-data risk.

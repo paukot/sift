@@ -1,0 +1,74 @@
+source: no_fluff_jobs
+name: No Fluff Jobs
+base_url: https://nofluffjobs.com
+status: REVIEWING
+acquisition_method: manual_url_capture
+effective_from: 2026-12-11
+effective_to: null
+
+permissions:
+  automated_access: false
+  store_raw_body: false
+  store_description: false
+  display_description_locally: false
+  third_party_ai: false
+  store_metadata:
+    url: pending_review
+    title: pending_review
+    employer: pending_review
+    location: pending_review
+    salary: pending_review
+    technologies: pending_review
+    published_at: pending_review
+
+allowed_hosts:
+  - nofluffjobs.com
+
+allowed_paths: []
+
+forbidden_paths:
+  - /pdf/
+  - /not-found*
+  - '*/job/job/*'
+  - /api/
+  - /posting/
+  - /pl/posting/
+  - /hu/posting/
+  - /ua/posting/
+  - /cz/posting/
+  - /sk/posting/
+  - /nl/posting/
+  - /ua-ru/posting/
+  - /signal
+
+robots_signals: {}
+
+rate:
+  requests_per_minute: 2
+  max_concurrency: 1
+
+retention:
+  raw_body_days: 0
+  normalized_history_days: 730
+
+attribution:
+  link_back_required: true
+  show_source_name: true
+
+robots_reviewed_at: 2026-12-11
+terms_reviewed_at: null
+next_review_at: 2027-03-11
+reviewer: null
+
+notes: |
+  Evidence: robots.txt only, read 2026-12-11. Terms of service not reviewed (the regulations
+  page returned no readable matching text). The owner must read the terms in a browser.
+  robots.txt declares no sitemap and no content signals. The /api/ prefix is disallowed and
+  must never be used.
+  The locale variants (/hu/, /ua/, /cz/, /sk/, /nl/, /ua-ru/) of the /posting/ rule were
+  recorded as "also variants" in the research notes, so their exact form (assumed
+  /<locale>/posting/) must be re-checked against robots.txt before any adapter is built.
+  Unknown: which public path serves job detail pages and whether the /posting/ or
+  */job/job/* rules cover it. A human must confirm this by browsing the site.
+  Acquisition stays manual_url_capture (or user-controlled email alerts) until the owner
+  decides otherwise. allowed_paths is empty on purpose.

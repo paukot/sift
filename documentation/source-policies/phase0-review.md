@@ -1,0 +1,53 @@
+# Phase 0 source review
+
+Evidence date: 2026-12-11. Only `robots.txt` files were read. Terms of service have not been reviewed for any board.
+
+## Evidence per source
+
+| Source | Sitemap in robots.txt | Content signals | Notable Disallow rules | Terms |
+|---|---|---|---|---|
+| No Fluff Jobs | None | None | `/api/`, `/posting/` and locale variants, `/pdf/`, `*/job/job/*`, `/not-found*`, `/signal` | Page returned no readable matching text |
+| Just Join IT | `/sitemaps/active-jobs.xml` plus six other sitemaps | None | `/api/`, `/oferty-pracy/*,*`, `/profile`, `/admin/`, `/devs`, `/terms-and-privacy-policies` | Own terms path is disallowed in robots.txt |
+| the:protocol | `/sitemap_index.xml`, `/sitemaps/CurrentOffers/sitemap_index.xml` | `search=yes`, `ai-train=no`, `use=reference` | `/_next/`, many named AI crawlers | Page returned no readable matching text |
+| Bulldogjob | `/sitemap.xml.gz` | None | `/feeds`, `/withSalary,true`, `/salaryBrackets`, `/account`, `/auth` and others | Regulamin page returned 404 |
+| Pracuj.pl | `/SiteMaps/CurrentOffers/SiteMapIndexJobOffers.xml` plus `SearchedOffers` indexes | `search=yes`, `ai-train=no`, `use=reference` | `/konto/`, `/L/`, `/l/`, `/mpimages/`, `/oferty-loga-firm/`, asset paths | Not retrieved |
+
+## Interpretation limits
+
+- `Allow` in robots.txt does not waive terms, copyright or database rights.
+- `Disallow` is treated as an operational prohibition for this project.
+- `ai-train=no` is not `ai-input=no`, but `use=reference` is too ambiguous to assume that sending listings to Gemini is permitted. No `ai-input` signal is published by any board.
+- A sitemap is a discovery signal, not a grant to extract, store or send descriptions to a third party.
+- The absence of a public API in these files does not prove that no partner API exists.
+- Exact sub-rules were not recorded for the No Fluff Jobs locale variants and the Pracuj.pl `/kompendium-hr/`, `/e-pracodawcy/`, `/e-praktyki/` paths. The policy files use stricter, prefix-level entries for them. Re-read robots.txt before building an adapter.
+
+## Recommended first adapter
+
+**Just Join IT, sitemap discovery, restricted metadata mode.**
+
+Reasons:
+
+- It is the only board here that publishes an offers sitemap in robots.txt with no usage content signals, and it has a single clear prohibited API prefix (`/api/`) that the policy gate can enforce.
+- Sitemap discovery needs no browser, so the Playwright worker stays out of scope.
+- The gate can enforce it with data only: allow `/sitemaps/active-jobs.xml` on `justjoin.it` and `/justjoinit/sitemaps/*` on `public.justjoin.com`, forbid `/api/`, `/profile`, `/admin/`, `/devs`, `/oferty-pracy/*,*`.
+
+Caveats:
+
+- Terms have not been read, and the terms path is disallowed in robots.txt, so the owner must read them manually.
+- The sitemap likely gives only URLs and `lastmod`. Titles, employer and salary would need detail-page fetches, which need a separate owner approval. A reduced first slice (URL, lastmod, slug-derived hints) is possible.
+- Keep `store_description` and `third_party_ai` false at first.
+- Host change: `justjoin.it/sitemaps/active-jobs.xml` now answers HTTP 307 to `public.justjoin.com/justjoinit/sitemaps/active-jobs.xml`. Doc 02 section 3 already names the `public.justjoin.com` URL, and doc 02 section 5 shows a generic example path (`/sitemaps/active-jobs/*.xml`). There is no factual conflict, but both hosts must be in `allowed_hosts` and redirects must be validated on every hop.
+
+Fallback order: the:protocol (clean robots, but `use=reference` limits storage to links and short metadata and needs a separate AI decision), then Pracuj.pl (same signals, larger and more sensitive), then Bulldogjob (sitemap only, `/feeds` and salary routes disallowed), then No Fluff Jobs (no sitemap, API disallowed, unclear detail routes, so manual URL capture or email alerts are the likelier path).
+
+## Open questions for the owner
+
+1. Terms review: read the current terms of each board you want to use, and record the date and your conclusion (`terms_reviewed_at`, `reviewer`). Just Join IT is first.
+2. Is detail-page fetching of public offer pages acceptable for Just Join IT, or should the first slice stay at URL, lastmod and slug-derived hints?
+3. Should we email the boards to ask about API, partner feed or alert access? This matters most for No Fluff Jobs and Bulldogjob.
+4. Is any metadata storage (salary in particular) acceptable for the boards with `use=reference`?
+5. Is sending any source text to Gemini acceptable, as a separate decision per board?
+
+## Phase 0 exit gate
+
+**Not satisfied.** It requires a human terms review and the owner's approval of the first source. Until then every board stays `REVIEWING` and the system makes zero network requests to these hosts.
