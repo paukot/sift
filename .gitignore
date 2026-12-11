@@ -6,6 +6,7 @@
 .phpactor.json
 .phpunit.result.cache
 .lerd.yaml
+/.agents
 /.codex
 /.cursor/
 /.idea
