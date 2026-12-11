@@ -46,6 +46,12 @@ The application processes untrusted internet content, stores job-search history,
 - Before multi-user release, add policy tests that prove cross-user isolation.
 - Do not expose a public API until it has a separate authorization and rate-limit design.
 
+Deployment defaults to set before the application is reachable beyond the local machine:
+
+- Set `APP_ENV=production` (it turns on the secure session cookie, and the owner seeder then requires `OWNER_PASSWORD` instead of the development fallback `password`).
+- Behind a reverse proxy, configure trusted proxies so `Request::ip()` is the client address. Otherwise every visitor shares the proxy address and the login throttle (`email|ip`, five attempts a minute) lets anyone lock the owner out.
+- Keep `.env.example` values (`APP_ENV=local`, the development password) out of any deployed environment.
+
 ### Secrets
 
 - Secrets come from a deployment secret store or protected environment injection.

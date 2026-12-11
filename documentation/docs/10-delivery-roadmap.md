@@ -61,7 +61,7 @@ A fake source can run through scheduler and queue, and the operations UI shows a
 ### Work
 
 - Implement the first permitted adapter.
-- Implement discovery cursor and bounded detail jobs.
+- Implement discovery cursor and bounded detail jobs. Phase 1 runs discovery and every detail fetch inside one `PollSource` job and a retry restarts from the first page, which a source with a small request budget (for example 2 requests per minute) cannot finish. Persist the discovery cursor and dispatch detail fetches as bounded jobs on the `fetch` queue (docs/04, section 4.3) before the first real adapter is enabled.
 - Add canonical listing, observation, snapshot, salary, taxonomy, and lifecycle storage.
 - Add normalization dictionaries for Polish/English role, seniority, work-mode, contract, and initial technologies.
 - Add raw artifact policy/retention behavior.
