@@ -2,6 +2,8 @@
 
 namespace App\Modules\Sources\Application\Contracts;
 
+use App\Modules\Sources\Application\Data\SourceIdentity;
+use App\Modules\Sources\Domain\SourceHealth;
 use App\Modules\Sources\Domain\UnknownSource;
 
 interface SourceRepository
@@ -10,4 +12,18 @@ interface SourceRepository
      * @throws UnknownSource
      */
     public function setEnabled(string $sourceCode, bool $enabled): void;
+
+    public function identityOf(string $sourceCode): ?SourceIdentity;
+
+    /**
+     * Codes of the sources whose kill switch is on, in a stable order.
+     *
+     * @return list<string>
+     */
+    public function enabledSourceCodes(): array;
+
+    /**
+     * @throws UnknownSource
+     */
+    public function setHealth(string $sourceCode, SourceHealth $health): void;
 }

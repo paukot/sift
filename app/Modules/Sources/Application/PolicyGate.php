@@ -28,7 +28,12 @@ final readonly class PolicyGate
         private RateLimiter $rateLimiter,
     ) {}
 
-    public function evaluate(SourcePolicy $policy, string $method, string $url): PolicyDecision
+    /**
+     * Whether the source as a whole may be acquired from at all: the checks
+     * that do not depend on a URL. Used before any run starts, so a disabled,
+     * unapproved or expired source never reaches an adapter.
+     */
+    public function evaluateSource(SourcePolicy $policy): PolicyDecision
     {
         $terms = $policy->terms;
 
@@ -46,6 +51,19 @@ final readonly class PolicyGate
 
         if ($terms->isReviewExpired($this->clock->now())) {
             return PolicyDecision::deny(DenialReason::ReviewExpired, 'The policy review has expired or has no next review date.');
+        }
+
+        return PolicyDecision::allow();
+    }
+
+    public function evaluate(SourcePolicy $policy, string $method, string $url): PolicyDecision
+    {
+        $terms = $policy->terms;
+
+        $sourceDecision = $this->evaluateSource($policy);
+
+        if ($sourceDecision->isDenied()) {
+            return $sourceDecision;
         }
 
         if (! in_array(strtoupper($method), self::ALLOWED_METHODS, true)) {

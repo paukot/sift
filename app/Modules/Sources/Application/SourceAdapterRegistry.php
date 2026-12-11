@@ -29,13 +29,16 @@ final readonly class SourceAdapterRegistry
 
     /**
      * @param  array<string, scalar|null>  $logContext  Run and correlation identifiers for log lines.
+     * @param  RequestCounter|null  $counter  Counts the requests the adapter attempts through its client.
      *
      * @throws NoAdapterRegistered
      */
-    public function adapterFor(string $sourceCode, array $logContext = []): SourceAdapter
+    public function adapterFor(string $sourceCode, array $logContext = [], ?RequestCounter $counter = null): SourceAdapter
     {
         $factory = $this->factories[$sourceCode] ?? throw NoAdapterRegistered::forSource($sourceCode);
 
-        return $factory->make($this->clients->forSource($sourceCode, $logContext));
+        $client = $this->clients->forSource($sourceCode, $logContext);
+
+        return $factory->make($counter === null ? $client : new CountingSourceHttpClient($client, $counter));
     }
 }

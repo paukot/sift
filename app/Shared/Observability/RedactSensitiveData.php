@@ -41,6 +41,27 @@ final class RedactSensitiveData implements ProcessorInterface
     }
 
     /**
+     * Redact an arbitrary context array outside a log record, for example
+     * before it is stored as sanitized error context.
+     *
+     * @param  array<array-key, mixed>  $values
+     * @return array<array-key, mixed>
+     */
+    public function redactContext(array $values): array
+    {
+        return $this->redactArray($values, 0);
+    }
+
+    /**
+     * Remove secrets from one string (webhook URLs, bearer tokens, secret
+     * query parameters).
+     */
+    public function scrub(string $value): string
+    {
+        return $this->scrubString($value);
+    }
+
+    /**
      * @param  array<array-key, mixed>  $values
      * @return array<array-key, mixed>
      */

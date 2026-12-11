@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Modules\Ingestion\Domain;
+
+use DateTimeImmutable;
+
+/**
+ * Read model of one ingestion run row.
+ */
+final readonly class IngestionRun
+{
+    public function __construct(
+        public string $id,
+        public string $sourceId,
+        public string $sourcePolicyId,
+        public string $idempotencyKey,
+        public RunTrigger $trigger,
+        public IngestionRunStatus $status,
+        public string $correlationId,
+        public ?string $adapterVersion,
+        public RunCounts $counts,
+        public int $errorCount,
+        public ?DateTimeImmutable $startedAt,
+        public ?DateTimeImmutable $finishedAt,
+        public DateTimeImmutable $createdAt,
+    ) {}
+}
