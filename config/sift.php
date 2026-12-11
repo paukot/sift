@@ -79,6 +79,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Fake external services
+    |--------------------------------------------------------------------------
+    |
+    | Local development and tests use fake Gemini and Discord adapters (docs/09,
+    | section 10): no credentials, no network. They default to on in the local
+    | and testing environments and off everywhere else. Real implementations
+    | are not part of Phase 1, so turning a fake off makes the container throw
+    | a clear exception when the service is requested.
+    |
+    */
+
+    'fakes' => [
+        'gemini' => (bool) env('SIFT_FAKE_GEMINI', in_array(env('APP_ENV'), ['local', 'testing'], true)),
+        'discord' => (bool) env('SIFT_FAKE_DISCORD', in_array(env('APP_ENV'), ['local', 'testing'], true)),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Outbound source HTTP
     |--------------------------------------------------------------------------
     |
