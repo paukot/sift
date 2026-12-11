@@ -131,6 +131,83 @@ class SourceScheduleTest extends TestCase
         $this->assertSame(['fake_source'], $this->dispatchedSourceCodes());
     }
 
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function fakeSourceRun(IngestionRunStatus $status, string $finishedAt, array $attributes = []): IngestionRunRecord
+    {
+        $fake = Source::query()->where('code', 'fake_source')->sole();
+        $final = $status->isTerminal();
+
+        return IngestionRunRecord::factory()->create([
+            'source_id' => $fake->id,
+            'source_policy_id' => $fake->policies()->whereNull('effective_to')->sole()->id,
+            'status' => $status,
+            'started_at' => $final ? $finishedAt : null,
+            'finished_at' => $final ? $finishedAt : null,
+            'created_at' => $finishedAt,
+            'updated_at' => $finishedAt,
+            ...$attributes,
+        ]);
+    }
+
+    public function test_a_source_whose_latest_run_was_blocked_is_not_polled_again_until_the_owner_acts(): void
+    {
+        Queue::fake();
+        $this->fakeSourceRun(IngestionRunStatus::Blocked, '2026-12-11 10:00:00+00');
+        $this->clock->travelTo('2026-12-11 12:00:00');
+
+        $this->command('sources:schedule')->assertSuccessful();
+
+        Queue::assertNothingPushed();
+    }
+
+    public function test_a_source_with_an_open_incident_is_not_polled_again(): void
+    {
+        Queue::fake();
+        $this->fakeSourceRun(IngestionRunStatus::Succeeded, '2026-12-11 10:00:00+00');
+        Source::query()->where('code', 'fake_source')->update(['health_status' => 'incident']);
+
+        $this->command('sources:schedule')->assertSuccessful();
+
+        Queue::assertNothingPushed();
+    }
+
+    public function test_a_later_successful_run_ends_the_hold_of_an_earlier_block(): void
+    {
+        Queue::fake();
+        $this->fakeSourceRun(IngestionRunStatus::Blocked, '2026-12-11 09:00:00+00');
+        $this->fakeSourceRun(IngestionRunStatus::Succeeded, '2026-12-11 10:00:00+00');
+
+        $this->command('sources:schedule')->assertSuccessful();
+
+        $this->assertSame(['fake_source'], $this->dispatchedSourceCodes());
+    }
+
+    public function test_a_retry_after_hint_holds_the_source_until_it_has_passed_even_when_it_is_due(): void
+    {
+        Queue::fake();
+        $this->fakeSourceRun(IngestionRunStatus::Failed, '2026-12-11 10:00:00+00', ['retry_not_before' => '2026-12-11 14:00:00+00']);
+
+        $this->clock->travelTo('2026-12-11 13:59:59');
+        $this->command('sources:schedule')->assertSuccessful();
+        Queue::assertNothingPushed();
+
+        $this->clock->travelTo('2026-12-11 14:00:00');
+        $this->command('sources:schedule')->assertSuccessful();
+        $this->assertSame(['fake_source'], $this->dispatchedSourceCodes());
+    }
+
+    public function test_a_failed_run_without_a_hint_does_not_hold_the_source(): void
+    {
+        Queue::fake();
+        $this->fakeSourceRun(IngestionRunStatus::Failed, '2026-12-11 10:00:00+00');
+
+        $this->command('sources:schedule')->assertSuccessful();
+
+        $this->assertSame(['fake_source'], $this->dispatchedSourceCodes());
+    }
+
     public function test_repeated_ticks_while_a_poll_is_queued_do_not_stack_up_jobs(): void
     {
         Queue::fake();

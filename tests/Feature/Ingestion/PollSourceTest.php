@@ -29,6 +29,7 @@ use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeListingFixtures;
 use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeSourceAdapter;
 use App\Modules\Sources\Infrastructure\Models\Source;
 use App\Shared\Clock\Clock;
+use App\Shared\Http\HostResolver;
 use App\Shared\Observability\CorrelationId;
 use App\Shared\Observability\LogContext;
 use Database\Seeders\SourceSeeder;
@@ -43,6 +44,7 @@ use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Support\CapturesLogs;
+use Tests\Support\FakeHostResolver;
 use Tests\Support\FrozenClock;
 use Tests\Support\ScriptedSourceAdapter;
 use Tests\Support\ScriptedSourceAdapterFactory;
@@ -97,6 +99,31 @@ class PollSourceTest extends TestCase
         $this->useAdapter($adapter);
 
         return $adapter;
+    }
+
+    private function pollRequest(): PollRequest
+    {
+        return new PollRequest('fake_source', RunSlot::manual('slot-0001-aaaa'), CorrelationId::fromString(self::CORRELATION));
+    }
+
+    /**
+     * Like scriptedAdapter(), but returns the factory so the test can reach the
+     * counted HTTP client that the run hands to the adapter.
+     */
+    private function scriptedAdapterWithFactory(\Closure $onDiscover): ScriptedSourceAdapterFactory
+    {
+        $adapter = new ScriptedSourceAdapter(new FakeSourceAdapter($this->app->make(Clock::class)), $onDiscover);
+        $factory = new ScriptedSourceAdapterFactory($adapter);
+
+        $this->app->singleton(
+            SourceAdapterRegistry::class,
+            fn ($app): SourceAdapterRegistry => new SourceAdapterRegistry(
+                [FakeSourceAdapter::SOURCE_CODE => $factory],
+                $app->make(SourceHttpClientFactory::class),
+            ),
+        );
+
+        return $factory;
     }
 
     private function onlyRun(): IngestionRunRecord
@@ -185,7 +212,7 @@ class PollSourceTest extends TestCase
         $reflection = new \ReflectionClass(PollSource::class);
         $this->assertSame(3, $reflection->getAttributes(Tries::class)[0]->newInstance()->tries);
         $this->assertSame(60, $reflection->getAttributes(Timeout::class)[0]->newInstance()->timeout);
-        $this->assertSame(900, $reflection->getAttributes(UniqueFor::class)[0]->newInstance()->uniqueFor);
+        $this->assertSame(1800, $reflection->getAttributes(UniqueFor::class)[0]->newInstance()->uniqueFor);
         $this->assertInstanceOf(ShouldQueueAfterCommit::class, $job);
     }
 
@@ -346,6 +373,75 @@ class PollSourceTest extends TestCase
 
         $this->assertTrue($outcome->retry);
         $this->assertSame(120, $outcome->retryAfterSeconds);
+    }
+
+    public function test_a_retry_after_of_zero_is_raised_to_the_minimum_delay(): void
+    {
+        $this->scriptedAdapter(onDiscover: fn () => throw new RateLimited('Slow down.', 'fake_source', 0));
+
+        $outcome = $this->app->make(RunSourcePoll::class)($this->pollRequest(), 1, 3);
+
+        $this->assertTrue($outcome->retry);
+        $this->assertSame(5, $outcome->retryAfterSeconds);
+    }
+
+    public function test_a_retry_in_the_queue_holds_the_scheduler_until_the_hint_has_passed(): void
+    {
+        $this->scriptedAdapter(onDiscover: fn () => throw new RateLimited('Slow down.', 'fake_source', 120));
+
+        $this->app->make(RunSourcePoll::class)($this->pollRequest(), 1, 3);
+
+        $run = $this->onlyRun();
+        $this->assertSame(IngestionRunStatus::Queued, $run->status);
+        $this->assertSame(strtotime('2026-12-11 12:02:00 UTC'), $run->retry_not_before?->getTimestamp());
+    }
+
+    public function test_a_retry_after_longer_than_a_job_may_wait_fails_the_run_and_holds_the_scheduler(): void
+    {
+        $this->scriptedAdapter(onDiscover: fn () => throw new RateLimited('Come back later.', 'fake_source', 3600));
+
+        $outcome = $this->app->make(RunSourcePoll::class)($this->pollRequest(), 1, 3);
+
+        $this->assertFalse($outcome->retry, 'A job must not wait longer than its unique lock.');
+        $run = $this->onlyRun();
+        $this->assertSame(IngestionRunStatus::Failed, $run->status);
+        $this->assertSame(strtotime('2026-12-11 13:00:00 UTC'), $run->retry_not_before?->getTimestamp());
+        $this->assertSame('degraded', Source::query()->where('code', 'fake_source')->sole()->health_status);
+    }
+
+    public function test_a_rate_limit_on_the_last_attempt_still_holds_the_scheduler(): void
+    {
+        $this->scriptedAdapter(onDiscover: fn () => throw new RateLimited('Slow down.', 'fake_source', 90));
+
+        $outcome = $this->app->make(RunSourcePoll::class)($this->pollRequest(), 3, 3);
+
+        $this->assertFalse($outcome->retry);
+        $run = $this->onlyRun();
+        $this->assertSame(IngestionRunStatus::Failed, $run->status);
+        $this->assertSame(strtotime('2026-12-11 12:01:30 UTC'), $run->retry_not_before?->getTimestamp());
+    }
+
+    public function test_the_request_count_survives_an_unexpected_exception(): void
+    {
+        Http::fake(['fake-source.test/*' => Http::response('ok', 200, ['Content-Type' => 'text/plain'])]);
+        $this->app->instance(HostResolver::class, new FakeHostResolver);
+        $factory = $this->scriptedAdapterWithFactory(function () use (&$factory): never {
+            $factory->client?->get('https://fake-source.test/jobs/1');
+
+            throw new RuntimeException('The adapter crashed.');
+        });
+
+        try {
+            $this->runJob($this->pollJob());
+            $this->fail('The exception must reach the queue.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('The adapter crashed.', $exception->getMessage());
+        }
+
+        $run = $this->onlyRun();
+        $this->assertSame(1, $run->requests_count, 'A request that was sent must stay on the run record.');
+        $this->assertSame(IngestionRunStatus::Failed, $run->status, 'The queue failure handler ends the run.');
+        Http::assertSentCount(1);
     }
 
     public function test_a_duplicate_delivery_after_completion_is_a_no_op(): void

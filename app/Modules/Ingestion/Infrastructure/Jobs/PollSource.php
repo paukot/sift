@@ -38,7 +38,7 @@ use Throwable;
  */
 #[Tries(self::TRIES)]
 #[Timeout(60)]
-#[UniqueFor(900)]
+#[UniqueFor(1800)]
 final class PollSource implements CorrelatedJob, ShouldBeUnique, ShouldQueueAfterCommit
 {
     use Dispatchable, InteractsWithQueue, Queueable;

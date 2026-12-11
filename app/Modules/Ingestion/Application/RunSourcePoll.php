@@ -53,6 +53,12 @@ use Psr\Log\LoggerInterface;
  */
 final readonly class RunSourcePoll
 {
+    /** A Retry-After of zero must not release a job at once and burn its attempts. */
+    private const MIN_RETRY_SECONDS = 5;
+
+    /** The longest a job waits in the queue; it stays below the job's unique lock. */
+    private const MAX_IN_JOB_RETRY_SECONDS = 600;
+
     public function __construct(
         private SourceRepository $sources,
         private GetEffectivePolicy $effectivePolicy,
@@ -104,15 +110,15 @@ final readonly class RunSourcePoll
             return $this->refuse($run, null, 'No adapter is registered for this source.');
         }
 
+        $progress = new PollProgress;
         $counter = new RequestCounter;
+        $counter->afterEachRequest(fn () => $this->runs->saveCounts($run->id, $this->countsOf($progress, $counter)));
         $adapter = $this->adapters->adapterFor($code, [], $counter);
         $capabilities = $adapter->capabilities();
 
         $this->logContext->add([LogContext::ADAPTER_VERSION => $capabilities->adapterVersion]);
         $this->runs->markRunning($run->id, $capabilities->adapterVersion, $startedAt->toDateTimeImmutable());
         $this->logger->info('ingestion.run.started', ['attempt' => $attempt, 'trigger' => $run->trigger->value]);
-
-        $progress = new PollProgress;
 
         try {
             $this->acquire($adapter, $capabilities, $policy, $run, $progress);
@@ -236,16 +242,55 @@ final readonly class RunSourcePoll
             return PollOutcome::finished($run->id, IngestionRunStatus::Blocked);
         }
 
-        if ($failure->isRetryable() && $attempt < $maxAttempts) {
-            $this->runs->markQueued($run->id, $this->countsOf($progress, $counter));
-            $this->logger->warning('ingestion.run.retry_scheduled', $logFields);
+        if ($failure->isRetryable()) {
+            $hint = $this->retryAfterSecondsOf($failure);
 
-            return PollOutcome::retry($run->id, $this->retryAfterSecondsOf($failure));
+            if ($hint !== null && ($hint > self::MAX_IN_JOB_RETRY_SECONDS || $attempt >= $maxAttempts)) {
+                return $this->failAndHold($run, $sourceCode, $progress, $counter, $durationMilliseconds, $hint, $logFields);
+            }
+
+            if ($attempt < $maxAttempts) {
+                $delay = $hint === null ? null : max(self::MIN_RETRY_SECONDS, $hint);
+
+                $this->runs->markQueued($run->id, $this->countsOf($progress, $counter));
+
+                if ($delay !== null) {
+                    $this->runs->holdUntil($run->id, $this->clock->now()->addSeconds($delay)->toDateTimeImmutable());
+                }
+
+                $this->logger->warning('ingestion.run.retry_scheduled', $logFields + ['retry_after_seconds' => $delay]);
+
+                return PollOutcome::retry($run->id, $delay);
+            }
         }
 
         $this->complete($run, IngestionRunStatus::Failed, $progress, $counter, $durationMilliseconds);
         ($this->recordHealth)($sourceCode, SourceHealth::Degraded);
         $this->logger->error('ingestion.run.failed', $logFields + ['status' => 'failed']);
+
+        return PollOutcome::finished($run->id, IngestionRunStatus::Failed);
+    }
+
+    /**
+     * A Retry-After hint longer than a job may wait: the run ends as failed and
+     * the scheduler is told not to poll before the hint has passed. Waiting in
+     * the queue would outlive the job's unique lock.
+     *
+     * @param  array<string, scalar|null>  $logFields
+     */
+    private function failAndHold(
+        IngestionRun $run,
+        string $sourceCode,
+        PollProgress $progress,
+        RequestCounter $counter,
+        int $durationMilliseconds,
+        int $holdSeconds,
+        array $logFields,
+    ): PollOutcome {
+        $this->complete($run, IngestionRunStatus::Failed, $progress, $counter, $durationMilliseconds);
+        $this->runs->holdUntil($run->id, $this->clock->now()->addSeconds($holdSeconds)->toDateTimeImmutable());
+        ($this->recordHealth)($sourceCode, SourceHealth::Degraded);
+        $this->logger->error('ingestion.run.failed', $logFields + ['status' => 'failed', 'hold_seconds' => $holdSeconds]);
 
         return PollOutcome::finished($run->id, IngestionRunStatus::Failed);
     }

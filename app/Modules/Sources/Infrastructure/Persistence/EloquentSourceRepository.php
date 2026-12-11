@@ -38,6 +38,11 @@ final class EloquentSourceRepository implements SourceRepository
         $source->save();
     }
 
+    public function healthOf(string $sourceCode): SourceHealth
+    {
+        return SourceHealth::tryFrom($this->find($sourceCode)->health_status) ?? SourceHealth::Unknown;
+    }
+
     private function find(string $sourceCode): Source
     {
         return Source::query()->where('code', $sourceCode)->first()

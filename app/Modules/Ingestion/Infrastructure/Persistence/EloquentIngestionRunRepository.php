@@ -11,17 +11,21 @@ use App\Modules\Ingestion\Domain\IngestionRunStatus;
 use App\Modules\Ingestion\Domain\RunCounts;
 use App\Modules\Ingestion\Infrastructure\Models\IngestionErrorRecord;
 use App\Modules\Ingestion\Infrastructure\Models\IngestionRunRecord;
+use App\Shared\Clock\Clock;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 final readonly class EloquentIngestionRunRepository implements IngestionRunRepository
 {
-    public function __construct(private IngestionRunMapper $mapper) {}
+    public function __construct(
+        private IngestionRunMapper $mapper,
+        private Clock $clock,
+    ) {}
 
     public function createOrGet(NewIngestionRun $run): StartedRun
     {
-        $now = now();
+        $now = $this->clock->now();
 
         $inserted = IngestionRunRecord::query()->insertOrIgnore([
             'id' => (string) Str::uuid7(),
@@ -50,9 +54,39 @@ final readonly class EloquentIngestionRunRepository implements IngestionRunRepos
 
     public function latestCreatedAt(string $sourceId): ?DateTimeImmutable
     {
-        $record = IngestionRunRecord::query()->where('source_id', $sourceId)->latest('created_at')->first();
+        $record = $this->latestRecordOf($sourceId);
 
         return $record?->created_at->toDateTimeImmutable();
+    }
+
+    public function retryNotBefore(string $sourceId): ?DateTimeImmutable
+    {
+        return $this->latestRecordOf($sourceId)?->retry_not_before?->toDateTimeImmutable();
+    }
+
+    public function latestFinishedStatus(string $sourceId): ?IngestionRunStatus
+    {
+        return IngestionRunRecord::query()
+            ->where('source_id', $sourceId)
+            ->whereNotIn('status', $this->unfinishedStatuses())
+            ->orderByDesc('finished_at')
+            ->first()?->status;
+    }
+
+    public function holdUntil(string $runId, DateTimeImmutable $notBefore): void
+    {
+        IngestionRunRecord::query()->whereKey($runId)->update([
+            'retry_not_before' => $notBefore,
+            'updated_at' => $this->clock->now(),
+        ]);
+    }
+
+    public function saveCounts(string $runId, RunCounts $counts): void
+    {
+        IngestionRunRecord::query()
+            ->whereKey($runId)
+            ->whereIn('status', $this->unfinishedStatuses())
+            ->update([...$this->countColumns($counts), 'updated_at' => $this->clock->now()]);
     }
 
     public function markRunning(string $runId, string $adapterVersion, DateTimeImmutable $startedAt): void
@@ -62,7 +96,7 @@ final readonly class EloquentIngestionRunRepository implements IngestionRunRepos
         $unfinished()->update([
             'status' => IngestionRunStatus::Running->value,
             'adapter_version' => $adapterVersion,
-            'updated_at' => now(),
+            'updated_at' => $this->clock->now(),
         ]);
 
         $unfinished()->whereNull('started_at')->update(['started_at' => $startedAt]);
@@ -73,7 +107,7 @@ final readonly class EloquentIngestionRunRepository implements IngestionRunRepos
         IngestionRunRecord::query()
             ->whereKey($runId)
             ->whereIn('status', $this->unfinishedStatuses())
-            ->update([...$this->countColumns($counts), 'status' => IngestionRunStatus::Queued->value, 'updated_at' => now()]);
+            ->update([...$this->countColumns($counts), 'status' => IngestionRunStatus::Queued->value, 'updated_at' => $this->clock->now()]);
     }
 
     public function finish(string $runId, IngestionRunStatus $status, RunCounts $counts, array $metrics, DateTimeImmutable $finishedAt): bool
@@ -86,7 +120,7 @@ final readonly class EloquentIngestionRunRepository implements IngestionRunRepos
                 'status' => $status->value,
                 'metrics' => json_encode($metrics, JSON_THROW_ON_ERROR),
                 'finished_at' => $finishedAt,
-                'updated_at' => now(),
+                'updated_at' => $this->clock->now(),
             ]) === 1;
     }
 
@@ -106,6 +140,11 @@ final readonly class EloquentIngestionRunRepository implements IngestionRunRepos
 
             IngestionRunRecord::query()->whereKey($error->runId)->increment('error_count');
         });
+    }
+
+    private function latestRecordOf(string $sourceId): ?IngestionRunRecord
+    {
+        return IngestionRunRecord::query()->where('source_id', $sourceId)->latest('created_at')->first();
     }
 
     /**

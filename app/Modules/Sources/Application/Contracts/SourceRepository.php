@@ -26,4 +26,9 @@ interface SourceRepository
      * @throws UnknownSource
      */
     public function setHealth(string $sourceCode, SourceHealth $health): void;
+
+    /**
+     * @throws UnknownSource
+     */
+    public function healthOf(string $sourceCode): SourceHealth;
 }

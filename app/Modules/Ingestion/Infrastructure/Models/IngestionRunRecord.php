@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $idempotency_key
  * @property CarbonImmutable|null $started_at
  * @property CarbonImmutable|null $finished_at
+ * @property CarbonImmutable|null $retry_not_before
  * @property int $requests_count
  * @property int $discovered_count
  * @property int $created_count
@@ -40,7 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 #[Fillable([
     'source_id', 'source_policy_id', 'adapter_version', 'correlation_id', 'trigger', 'status', 'idempotency_key',
-    'started_at', 'finished_at', 'requests_count', 'discovered_count', 'created_count', 'changed_count',
+    'started_at', 'finished_at', 'retry_not_before', 'requests_count', 'discovered_count', 'created_count', 'changed_count',
     'unchanged_count', 'missing_count', 'error_count', 'metrics',
 ])]
 #[UseFactory(IngestionRunRecordFactory::class)]
@@ -63,6 +64,7 @@ class IngestionRunRecord extends Model
             'status' => IngestionRunStatus::class,
             'started_at' => 'immutable_datetime',
             'finished_at' => 'immutable_datetime',
+            'retry_not_before' => 'immutable_datetime',
             'metrics' => 'array',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',

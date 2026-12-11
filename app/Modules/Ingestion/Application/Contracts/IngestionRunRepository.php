@@ -23,6 +23,30 @@ interface IngestionRunRepository
     public function latestCreatedAt(string $sourceId): ?DateTimeImmutable;
 
     /**
+     * The not-before time the source's latest run left behind, if any. The
+     * scheduler must not poll the source before it (a Retry-After hint).
+     */
+    public function retryNotBefore(string $sourceId): ?DateTimeImmutable;
+
+    /**
+     * Status of the source's most recently finished run, or null when no run
+     * has finished. Runs still queued or running are ignored.
+     */
+    public function latestFinishedStatus(string $sourceId): ?IngestionRunStatus;
+
+    /**
+     * Forbid scheduled polls of the run's source before the given time. It
+     * applies to a run in any status, since a finished run can carry a hint.
+     */
+    public function holdUntil(string $runId, DateTimeImmutable $notBefore): void;
+
+    /**
+     * Store the request and discovery counters of an unfinished run without
+     * changing its status, so evidence of what was requested survives a crash.
+     */
+    public function saveCounts(string $runId, RunCounts $counts): void;
+
+    /**
      * Mark the run running and store the adapter version. The first start time
      * is kept when a retried run starts again.
      */

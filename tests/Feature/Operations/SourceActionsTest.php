@@ -141,6 +141,30 @@ class SourceActionsTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_run_now_is_refused_with_an_explanation_while_a_poll_is_queued_or_running(): void
+    {
+        Queue::fake();
+        $this->runOf('fake_source', IngestionRunStatus::Queued, '2026-12-11 11:50:00+00');
+
+        $this->post(route('operations.sources.runs.store', 'fake_source'))
+            ->assertRedirect()
+            ->assertSessionHas('error')
+            ->assertSessionMissing('success');
+
+        $this->assertStringContainsString('already queued or running', session('error'));
+        Queue::assertNothingPushed();
+    }
+
+    public function test_an_unfinished_run_older_than_the_unique_lock_does_not_block_run_now(): void
+    {
+        Queue::fake();
+        $this->runOf('fake_source', IngestionRunStatus::Running, '2026-12-11 11:00:00+00');
+
+        $this->post(route('operations.sources.runs.store', 'fake_source'))->assertSessionHas('success');
+
+        Queue::assertPushed(PollSource::class, 1);
+    }
+
     public function test_a_queued_manual_run_ends_as_a_visible_succeeded_run_without_any_http_request(): void
     {
         Http::fake();
