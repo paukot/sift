@@ -22,7 +22,9 @@
 /storage/*.key
 /storage/pail
 /vendor
+.deptrac.cache
 _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+/storage/framework/phpstan
