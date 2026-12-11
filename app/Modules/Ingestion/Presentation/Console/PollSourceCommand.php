@@ -57,7 +57,11 @@ final class PollSourceCommand extends Command
         );
 
         if (! $summary->successful) {
-            $this->components->warn("The run ended {$summary->status}; see its recorded errors.");
+            $note = $summary->status === 'queued'
+                ? 'A retryable failure left the run queued. A run in this process cannot be retried; run the poll again later or queue it for a worker.'
+                : "The run ended {$summary->status}; see its recorded errors.";
+
+            $this->components->warn($note);
         }
 
         return $summary->successful ? self::SUCCESS : self::FAILURE;

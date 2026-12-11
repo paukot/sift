@@ -59,6 +59,8 @@ class PollSourceTest extends TestCase
 
     private const REAL_BOARDS = ['no_fluff_jobs', 'just_join_it', 'the_protocol', 'bulldogjob', 'pracuj_pl'];
 
+    private ?ScriptedSourceAdapterFactory $adapterFactory = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -107,13 +109,14 @@ class PollSourceTest extends TestCase
     }
 
     /**
-     * Like scriptedAdapter(), but returns the factory so the test can reach the
-     * counted HTTP client that the run hands to the adapter.
+     * Like scriptedAdapter(), but keeps the factory in $adapterFactory so the
+     * test can reach the counted HTTP client that the run hands to the adapter.
      */
-    private function scriptedAdapterWithFactory(\Closure $onDiscover): ScriptedSourceAdapterFactory
+    private function scriptedAdapterWithFactory(\Closure $onDiscover): void
     {
         $adapter = new ScriptedSourceAdapter(new FakeSourceAdapter($this->app->make(Clock::class)), $onDiscover);
-        $factory = new ScriptedSourceAdapterFactory($adapter);
+        $this->adapterFactory = new ScriptedSourceAdapterFactory($adapter);
+        $factory = $this->adapterFactory;
 
         $this->app->singleton(
             SourceAdapterRegistry::class,
@@ -122,8 +125,6 @@ class PollSourceTest extends TestCase
                 $app->make(SourceHttpClientFactory::class),
             ),
         );
-
-        return $factory;
     }
 
     private function onlyRun(): IngestionRunRecord
@@ -425,8 +426,8 @@ class PollSourceTest extends TestCase
     {
         Http::fake(['fake-source.test/*' => Http::response('ok', 200, ['Content-Type' => 'text/plain'])]);
         $this->app->instance(HostResolver::class, new FakeHostResolver);
-        $factory = $this->scriptedAdapterWithFactory(function () use (&$factory): never {
-            $factory->client?->get('https://fake-source.test/jobs/1');
+        $this->scriptedAdapterWithFactory(function (): never {
+            $this->adapterFactory?->client?->get('https://fake-source.test/jobs/1');
 
             throw new RuntimeException('The adapter crashed.');
         });

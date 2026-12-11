@@ -7,7 +7,11 @@ use App\Modules\Ingestion\Domain\IngestionRunStatus;
 use App\Modules\Ingestion\Domain\PollSchedule;
 use App\Modules\Ingestion\Infrastructure\Jobs\PollSource;
 use App\Modules\Ingestion\Infrastructure\Models\IngestionRunRecord;
+use App\Modules\Sources\Application\Contracts\SourceHttpClientFactory;
 use App\Modules\Sources\Application\SetSourceEnabled;
+use App\Modules\Sources\Application\SourceAdapterRegistry;
+use App\Modules\Sources\Domain\Failure\RetryableTransport;
+use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeSourceAdapter;
 use App\Modules\Sources\Infrastructure\Models\Source;
 use App\Modules\Sources\Infrastructure\Models\SourcePolicyRecord;
 use App\Shared\Clock\Clock;
@@ -22,6 +26,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\CapturesLogs;
 use Tests\Support\FrozenClock;
 use Tests\Support\RunsArtisanCommands;
+use Tests\Support\ScriptedSourceAdapter;
+use Tests\Support\ScriptedSourceAdapterFactory;
 use Tests\TestCase;
 
 class SourceScheduleTest extends TestCase
@@ -299,6 +305,27 @@ class SourceScheduleTest extends TestCase
         $run = IngestionRunRecord::query()->sole();
         $this->assertSame('manual', $run->trigger->value);
         $this->assertSame(3, $run->discovered_count);
+    }
+
+    public function test_the_manual_command_explains_a_run_that_a_synchronous_poll_could_not_retry(): void
+    {
+        $adapter = new ScriptedSourceAdapter(
+            new FakeSourceAdapter($this->clock),
+            fn () => throw new RetryableTransport('The source timed out.', 'fake_source', 'timeout'),
+        );
+        $this->app->singleton(
+            SourceAdapterRegistry::class,
+            fn ($app): SourceAdapterRegistry => new SourceAdapterRegistry(
+                ['fake_source' => new ScriptedSourceAdapterFactory($adapter)],
+                $app->make(SourceHttpClientFactory::class),
+            ),
+        );
+
+        $this->command('sources:poll', ['code' => 'fake_source', '--now' => true])
+            ->expectsOutputToContain('left the run queued')
+            ->assertFailed();
+
+        $this->assertSame(IngestionRunStatus::Queued, IngestionRunRecord::query()->sole()->status);
     }
 
     public function test_the_manual_command_queues_a_poll_without_now(): void
