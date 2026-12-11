@@ -1,0 +1,40 @@
+<?php
+
+namespace App\Modules\Ingestion\Infrastructure;
+
+use App\Modules\Ingestion\Application\Contracts\IngestionRunRepository;
+use App\Modules\Ingestion\Application\Contracts\PollDispatcher;
+use App\Modules\Ingestion\Application\Data\PollLimits;
+use App\Modules\Ingestion\Domain\PollSchedule;
+use App\Modules\Ingestion\Infrastructure\Jobs\QueuePollDispatcher;
+use App\Modules\Ingestion\Infrastructure\Persistence\EloquentIngestionRunRepository;
+use Illuminate\Support\ServiceProvider;
+
+/**
+ * Wires the Ingestion application contracts to their infrastructure and reads
+ * the schedule and run limits from config/sift.php. It carries no behaviour.
+ */
+final class IngestionServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->bind(IngestionRunRepository::class, EloquentIngestionRunRepository::class);
+        $this->app->bind(PollDispatcher::class, QueuePollDispatcher::class);
+
+        $this->app->bind(PollSchedule::class, function (): PollSchedule {
+            /** @var array<string, int> $overrides */
+            $overrides = array_map(intval(...), config()->array('sift.schedule.intervals', []));
+
+            return new PollSchedule(
+                defaultIntervalMinutes: config()->integer('sift.schedule.default_interval_minutes'),
+                maxJitterSeconds: config()->integer('sift.schedule.jitter_seconds'),
+                intervalMinutesBySource: $overrides,
+            );
+        });
+
+        $this->app->bind(PollLimits::class, fn (): PollLimits => new PollLimits(
+            maxDiscoveryPages: config()->integer('sift.ingestion.max_discovery_pages'),
+            maxListingsPerRun: config()->integer('sift.ingestion.max_listings_per_run'),
+        ));
+    }
+}

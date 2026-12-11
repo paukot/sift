@@ -9,3 +9,8 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('horizon:snapshot')->everyFiveMinutes();
+
+Schedule::command('sources:schedule')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer();

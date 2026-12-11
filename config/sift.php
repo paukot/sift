@@ -44,6 +44,41 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Polling schedule
+    |--------------------------------------------------------------------------
+    |
+    | The scheduler runs `sources:schedule` every minute; a source is polled
+    | when its last run plus its interval plus a deterministic jitter has
+    | passed (docs/04, section 4.1). The jitter is derived from the source code
+    | and capped at half the interval. `intervals` overrides the default per
+    | source code, in minutes; the fake source polls every minute locally.
+    |
+    */
+
+    'schedule' => [
+        'default_interval_minutes' => (int) env('SIFT_POLL_INTERVAL_MINUTES', 15),
+        'jitter_seconds' => (int) env('SIFT_POLL_JITTER_SECONDS', 60),
+        'intervals' => [
+            'fake_source' => (int) env('SIFT_FAKE_SOURCE_INTERVAL_MINUTES', 1),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Ingestion run limits
+    |--------------------------------------------------------------------------
+    |
+    | Hard bounds of one run, applied on top of what an adapter declares.
+    |
+    */
+
+    'ingestion' => [
+        'max_discovery_pages' => (int) env('SIFT_MAX_DISCOVERY_PAGES', 5),
+        'max_listings_per_run' => (int) env('SIFT_MAX_LISTINGS_PER_RUN', 100),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Outbound source HTTP
     |--------------------------------------------------------------------------
     |
