@@ -1,9 +1,14 @@
 import { usePage } from '@inertiajs/react';
 
+/**
+ * Flash messages from the last action, plus the validation errors Laravel returned for it. Errors are announced
+ * immediately (role alert); successes are announced politely (role status).
+ */
 export default function FlashMessages() {
-    const { flash } = usePage().props;
+    const { flash, errors } = usePage().props;
+    const errorMessages = Object.values(errors);
 
-    if (flash.success === null && flash.error === null) {
+    if (flash.success === null && flash.error === null && errorMessages.length === 0) {
         return null;
     }
 
@@ -19,6 +24,11 @@ export default function FlashMessages() {
                     {flash.error}
                 </p>
             )}
+            {errorMessages.map((message) => (
+                <p key={message} role="alert" className="rounded-md border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-900">
+                    {message}
+                </p>
+            ))}
         </div>
     );
 }

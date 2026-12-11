@@ -1,16 +1,36 @@
 import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import FlashMessages from '@/components/FlashMessages';
+import { focusRing } from '@/lib/ui';
 
 type AppLayoutProps = {
     children?: ReactNode;
 };
 
-const focusRing =
-    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600';
+type NavLinkProps = {
+    href: string;
+    /** Path prefix that marks the link as the current page. */
+    activeWhen: (path: string) => boolean;
+    children: ReactNode;
+};
+
+function NavLink({ href, activeWhen, children }: NavLinkProps) {
+    const { url } = usePage();
+    const current = activeWhen(url.split('?')[0] ?? url);
+
+    return (
+        <Link
+            href={href}
+            aria-current={current ? 'page' : undefined}
+            className={`rounded-md px-2 py-1 hover:bg-slate-100 ${current ? 'font-semibold underline' : ''} ${focusRing}`}
+        >
+            {children}
+        </Link>
+    );
+}
 
 export default function AppLayout({ children }: AppLayoutProps) {
-    const { appName, auth } = usePage().props;
+    const { appName, auth, urls } = usePage().props;
 
     return (
         <div className="flex min-h-screen flex-col">
@@ -23,19 +43,22 @@ export default function AppLayout({ children }: AppLayoutProps) {
 
             <header className="border-b border-slate-200 bg-white">
                 <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-                    <Link href="/" className={`text-lg font-semibold ${focusRing}`}>
+                    <Link href={urls.dashboard} className={`text-lg font-semibold ${focusRing}`}>
                         {appName}
                     </Link>
 
                     <nav aria-label="Main" className="flex items-center gap-4 text-sm">
-                        <Link href="/" className={`rounded-md px-2 py-1 hover:bg-slate-100 ${focusRing}`}>
+                        <NavLink href={urls.dashboard} activeWhen={(path) => path === urls.dashboard}>
                             Dashboard
-                        </Link>
+                        </NavLink>
+                        <NavLink href={urls.sources} activeWhen={(path) => path.startsWith(urls.sources)}>
+                            Sources health
+                        </NavLink>
                         {auth.user !== null && (
                             <>
                                 <span className="text-slate-600">{auth.user.name}</span>
                                 <Link
-                                    href="/logout"
+                                    href={urls.logout}
                                     method="post"
                                     as="button"
                                     className={`rounded-md px-2 py-1 hover:bg-slate-100 ${focusRing}`}
