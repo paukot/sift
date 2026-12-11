@@ -42,4 +42,33 @@ return [
         'decay_seconds' => (int) env('LOGIN_DECAY_SECONDS', 60),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Outbound source HTTP
+    |--------------------------------------------------------------------------
+    |
+    | Limits for every request made on behalf of a source adapter (docs/09,
+    | section 2). The user agent names the tool honestly and must not imitate a
+    | browser. Content types are lowercase media types without parameters.
+    |
+    */
+
+    'http' => [
+        'user_agent' => env('SIFT_HTTP_USER_AGENT', 'Sift/0.1 (personal job-search tool; low-volume; policy-gated)'),
+        'timeout_seconds' => (int) env('SIFT_HTTP_TIMEOUT', 10),
+        'connect_timeout_seconds' => (int) env('SIFT_HTTP_CONNECT_TIMEOUT', 5),
+        'max_redirects' => (int) env('SIFT_HTTP_MAX_REDIRECTS', 3),
+        'max_response_bytes' => (int) env('SIFT_HTTP_MAX_RESPONSE_BYTES', 2 * 1024 * 1024),
+        'allowed_content_types' => [
+            'text/html',
+            'text/plain',
+            'text/xml',
+            'application/xml',
+            'application/json',
+            'application/ld+json',
+            'application/rss+xml',
+            'application/atom+xml',
+        ],
+    ],
+
 ];
