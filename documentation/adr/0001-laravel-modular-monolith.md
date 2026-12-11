@@ -35,6 +35,31 @@ Use Python only later for a bounded service when a measured analytical requireme
 - A React/TypeScript UI adds a second language even before Playwright.
 - One deployment can couple release cadence across modules.
 
+## Installed versions (Phase 1)
+
+Recorded at the end of Phase 1 from `composer show --direct`, `package-lock.json` (installed `node_modules`) and the lerd services. Composer constraints in `composer.json` and `package.json` stay the source of truth for allowed ranges; this list records what the Phase 1 platform was validated against.
+
+| Component | Version |
+| --- | --- |
+| PHP | 8.5.13 |
+| Laravel framework | 13.46.0 |
+| Inertia Laravel adapter | 3.8.0 |
+| Laravel Horizon | 5.52.0 |
+| Laravel Pint | 1.32.3 |
+| Larastan | 3.16.0 |
+| Deptrac | 4.7.3 |
+| PHPUnit | 12.5.48 |
+| PostgreSQL | 16.15 |
+| Redis server | 7.4.11 |
+| phpredis extension | 6.3.0 |
+| Node.js | 26 (`.node-version`; 26.14.0 used for validation) |
+| React and React DOM | 19.3.1 |
+| Inertia React adapter (`@inertiajs/react`) | 3.11.0 |
+| Vite | 8.4.2 |
+| TypeScript | 7.0.2 |
+| Tailwind CSS | 4.3.5 |
+| ECharts | 6.1.0 |
+
 ## Alternatives considered
 
 - Django + Celery: capable but adds owner learning without solving the main risks.
