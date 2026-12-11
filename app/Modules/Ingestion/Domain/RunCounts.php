@@ -6,8 +6,9 @@ use InvalidArgumentException;
 
 /**
  * Counters of one run. Errors are counted separately, as they are recorded.
- * Phase 1 persists no listings, so created, changed, unchanged and missing
- * stay zero until listing persistence exists.
+ * `created`, `changed` and `unchanged` are the listing observation outcomes of
+ * the run (a bare discovery sighting counts as unchanged); `missing` is filled
+ * when listing lifecycle runs at the end of a complete run.
  */
 final readonly class RunCounts
 {
@@ -39,5 +40,10 @@ final readonly class RunCounts
     public function withDiscovered(int $discovered): self
     {
         return new self($this->requests, $discovered, $this->created, $this->changed, $this->unchanged, $this->missing);
+    }
+
+    public function withOutcomes(int $created, int $changed, int $unchanged): self
+    {
+        return new self($this->requests, $this->discovered, $created, $changed, $unchanged, $this->missing);
     }
 }

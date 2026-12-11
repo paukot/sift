@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Ingestion;
 
+use App\Modules\Ingestion\Application\Contracts\DiscoveryCursorRepository;
 use App\Modules\Ingestion\Application\Data\PollLimits;
 use App\Modules\Ingestion\Application\Data\PollRequest;
 use App\Modules\Ingestion\Application\RunSourcePoll;
@@ -13,6 +14,7 @@ use App\Modules\Ingestion\Infrastructure\Jobs\PollSource;
 use App\Modules\Ingestion\Infrastructure\Jobs\QueuePollDispatcher;
 use App\Modules\Ingestion\Infrastructure\Models\IngestionErrorRecord;
 use App\Modules\Ingestion\Infrastructure\Models\IngestionRunRecord;
+use App\Modules\Listings\Infrastructure\Models\ListingObservation;
 use App\Modules\Sources\Application\Contracts\SourceHttpClientFactory;
 use App\Modules\Sources\Application\Contracts\SourceRepository;
 use App\Modules\Sources\Application\Data\DiscoveryPage;
@@ -165,7 +167,7 @@ class PollSourceTest extends TestCase
         $this->assertSame(IngestionRunStatus::Succeeded, $run->status);
         $this->assertSame($fixtureCount, $run->discovered_count);
         $this->assertSame(0, $run->requests_count, 'The fake adapter makes no request.');
-        $this->assertSame(0, $run->created_count);
+        $this->assertSame($fixtureCount, $run->created_count, 'The fake source is inline: every listing is committed.');
         $this->assertSame(0, $run->changed_count);
         $this->assertSame(0, $run->unchanged_count);
         $this->assertSame(0, $run->missing_count);
@@ -542,16 +544,20 @@ class PollSourceTest extends TestCase
         $this->assertSame($first->runId, $second->runId);
     }
 
-    public function test_a_stale_running_run_is_resumed_by_a_redelivery(): void
+    public function test_a_run_that_crashed_after_discovery_finished_is_completed_without_discovering_again(): void
     {
         $adapter = $this->scriptedAdapter();
         $this->runJob($this->pollJob());
-        IngestionRunRecord::query()->update(['status' => 'running', 'finished_at' => null]);
+        IngestionRunRecord::query()->update(['status' => 'running', 'finished_at' => null, 'created_count' => 0, 'discovered_count' => 0]);
 
         $this->runJob($this->pollJob());
 
-        $this->assertSame(2, $adapter->discoverCalls);
-        $this->assertSame(IngestionRunStatus::Succeeded, $this->onlyRun()->status);
+        $run = $this->onlyRun();
+        $this->assertSame(1, $adapter->discoverCalls, 'The stored cursor says this run already finished discovery.');
+        $this->assertSame(IngestionRunStatus::Succeeded, $run->status);
+        $this->assertSame(3, $run->created_count, 'The tallies come back from the cursor.');
+        $this->assertSame(3, $run->discovered_count);
+        $this->assertSame(3, ListingObservation::query()->count());
     }
 
     public function test_an_invalid_listing_is_recorded_and_the_run_ends_partial(): void
@@ -605,17 +611,26 @@ class PollSourceTest extends TestCase
         $this->assertSame(IngestionRunStatus::Queued, $this->onlyRun()->status);
     }
 
-    public function test_the_run_is_bounded_by_the_listing_limit(): void
+    public function test_the_run_is_bounded_by_the_listing_limit_between_pages(): void
     {
         $this->app->instance(PollLimits::class, new PollLimits(maxDiscoveryPages: 5, maxListingsPerRun: 2));
-        $adapter = $this->scriptedAdapter();
+        $adapter = $this->scriptedAdapter(onDiscover: fn ($cursor, int $call) => new DiscoveryPage(
+            [
+                new ListingReference('fake_source', 'fake-001', FakeListingFixtures::urlFor('fake-001')),
+                new ListingReference('fake_source', 'fake-002', FakeListingFixtures::urlFor('fake-002')),
+            ],
+            $cursor->advancedTo('page-'.$call),
+        ), maxPages: 5);
 
         $this->runJob($this->pollJob());
 
         $run = $this->onlyRun();
+        $this->assertSame(1, $adapter->discoverCalls, 'A page is never split: the limit is checked before the next page.');
         $this->assertSame(2, $adapter->fetchCalls);
         $this->assertTrue($run->metrics['truncated']);
+        $this->assertFalse($run->metrics['discovery_complete']);
         $this->assertSame(IngestionRunStatus::Succeeded, $run->status);
+        $this->assertSame('page-1', $this->app->make(DiscoveryCursorRepository::class)->find($run->source_id)->position, 'The cursor stays for the next run.');
     }
 
     public function test_discovery_is_bounded_by_the_page_limit(): void

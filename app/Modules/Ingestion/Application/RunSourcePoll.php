@@ -3,18 +3,14 @@
 namespace App\Modules\Ingestion\Application;
 
 use App\Modules\Ingestion\Application\Contracts\IngestionRunRepository;
-use App\Modules\Ingestion\Application\Data\PollLimits;
 use App\Modules\Ingestion\Application\Data\PollOutcome;
 use App\Modules\Ingestion\Application\Data\PollRequest;
+use App\Modules\Ingestion\Domain\DiscoveryCursorConflict;
 use App\Modules\Ingestion\Domain\IngestionRun;
 use App\Modules\Ingestion\Domain\IngestionRunStatus;
 use App\Modules\Ingestion\Domain\RunCounts;
 use App\Modules\Ingestion\Domain\SourceNotPollable;
-use App\Modules\Sources\Application\Contracts\SourceAdapter;
 use App\Modules\Sources\Application\Contracts\SourceRepository;
-use App\Modules\Sources\Application\Data\DiscoveryCursor;
-use App\Modules\Sources\Application\Data\NormalizationContext;
-use App\Modules\Sources\Application\Data\SourceCapabilities;
 use App\Modules\Sources\Application\GetEffectivePolicy;
 use App\Modules\Sources\Application\PolicyGate;
 use App\Modules\Sources\Application\RecordSourceHealth;
@@ -22,26 +18,27 @@ use App\Modules\Sources\Application\RequestCounter;
 use App\Modules\Sources\Application\SourceAdapterRegistry;
 use App\Modules\Sources\Domain\DenialReason;
 use App\Modules\Sources\Domain\Failure\AccessBlocked;
-use App\Modules\Sources\Domain\Failure\InvalidDomainData;
 use App\Modules\Sources\Domain\Failure\PolicyBlocked;
 use App\Modules\Sources\Domain\Failure\RateLimited;
-use App\Modules\Sources\Domain\Failure\ResponseRejected;
+use App\Modules\Sources\Domain\Failure\RetryableTransport;
 use App\Modules\Sources\Domain\Failure\SourceFailure;
 use App\Modules\Sources\Domain\SourceHealth;
-use App\Modules\Sources\Domain\SourcePolicy;
 use App\Shared\Clock\Clock;
 use App\Shared\Observability\LogContext;
 use Carbon\CarbonImmutable;
 use Psr\Log\LoggerInterface;
 
 /**
- * Runs one poll of one source: discovery, then a bounded fetch and normalize
- * of every discovered reference (docs/04, sections 4.1 to 4.4).
+ * Runs one poll of one source (docs/04, sections 4.1 to 4.4): it opens the
+ * run, checks the source-level policy, hands discovery to DiscoverSource and
+ * maps the outcome or failure to a run status.
  *
- * Phase 1 only counts what it sees and records errors. It stores no listing,
- * snapshot or observation. Every request still goes through the policy gate
- * inside the adapter's client, and the source-level policy is checked here
- * first, so a disabled or unapproved source never reaches an adapter.
+ * DiscoverSource commits discovery page by page together with a durable
+ * cursor, so a retried attempt of this run resumes at the next page, with its
+ * tallies, instead of starting again. Every request still goes through the
+ * policy gate inside the adapter's client, and the source-level policy is
+ * checked here first, so a disabled or unapproved source never reaches an
+ * adapter. Listing lifecycle is not applied here.
  *
  * Failures map to run statuses (docs/04, section 9):
  * - policy denied before the run: blocked (cancelled when only the kill switch is off), no request;
@@ -71,7 +68,7 @@ final readonly class RunSourcePoll
         private RecordIngestionError $recordError,
         private IngestionRunRepository $runs,
         private RecordSourceHealth $recordHealth,
-        private PollLimits $limits,
+        private DiscoverSource $discoverSource,
         private LogContext $logContext,
         private Clock $clock,
         private LoggerInterface $logger,
@@ -113,6 +110,7 @@ final readonly class RunSourcePoll
         }
 
         $progress = new PollProgress;
+        $progress->requestsBefore = $run->counts->requests;
         $counter = new RequestCounter;
         $counter->afterEachRequest(fn () => $this->runs->saveCounts($run->id, $this->countsOf($progress, $counter)));
         $adapter = $this->adapters->adapterFor($code, [], $counter);
@@ -123,66 +121,23 @@ final readonly class RunSourcePoll
         $this->logger->info('ingestion.run.started', ['attempt' => $attempt, 'trigger' => $run->trigger->value]);
 
         try {
-            $this->acquire($adapter, $capabilities, $policy, $run, $progress);
+            ($this->discoverSource)(
+                $run,
+                $identity,
+                $policy,
+                $adapter,
+                $progress,
+                fn () => $this->runs->saveCounts($run->id, $this->countsOf($progress, $counter)),
+            );
         } catch (SourceFailure $failure) {
             return $this->handleFailure($run, $code, $failure, $progress, $counter, $attempt, $maxAttempts, $this->elapsedMilliseconds($startedAt));
+        } catch (DiscoveryCursorConflict) {
+            $conflict = new RetryableTransport('The discovery cursor was moved by another worker.', $code, 'cursor_conflict');
+
+            return $this->handleFailure($run, $code, $conflict, $progress, $counter, $attempt, $maxAttempts, $this->elapsedMilliseconds($startedAt));
         }
 
         return $this->finishAcquired($run, $code, $progress, $counter, $this->elapsedMilliseconds($startedAt));
-    }
-
-    /**
-     * @throws SourceFailure Failures that stop the whole run; per-listing data problems are recorded and skipped.
-     */
-    private function acquire(
-        SourceAdapter $adapter,
-        SourceCapabilities $capabilities,
-        SourcePolicy $policy,
-        IngestionRun $run,
-        PollProgress $progress,
-    ): void {
-        $maxPages = min($capabilities->maxDiscoveryPagesPerRun ?? $this->limits->maxDiscoveryPages, $this->limits->maxDiscoveryPages);
-        $context = new NormalizationContext(
-            sourceCode: $policy->sourceCode,
-            policyVersion: $policy->version,
-            parserVersion: $capabilities->adapterVersion,
-            normalizedAt: $this->clock->now()->toDateTimeImmutable(),
-            mayKeepDescription: $policy->terms->permissions->storeDescription,
-        );
-
-        $cursor = DiscoveryCursor::initial();
-
-        while ($progress->pages < $maxPages) {
-            $page = $adapter->discover($cursor, $policy);
-            $progress->pages++;
-            $progress->discovered += count($page->references);
-
-            foreach ($page->references as $reference) {
-                if ($progress->fetched >= $this->limits->maxListingsPerRun) {
-                    $progress->truncated = true;
-
-                    return;
-                }
-
-                $progress->fetched++;
-
-                try {
-                    $adapter->normalize($adapter->fetch($reference, $policy), $context);
-                    $progress->normalized++;
-                } catch (InvalidDomainData|ResponseRejected $invalid) {
-                    $progress->invalid++;
-                    $this->recordError->fromFailure($run->id, $invalid, $reference->externalId);
-                }
-            }
-
-            if ($page->nextCursor === null) {
-                return;
-            }
-
-            $cursor = $page->nextCursor;
-        }
-
-        $progress->truncated = true;
     }
 
     private function finishAcquired(IngestionRun $run, string $sourceCode, PollProgress $progress, RequestCounter $counter, int $durationMilliseconds): PollOutcome
@@ -354,7 +309,10 @@ final readonly class RunSourcePoll
 
     private function countsOf(PollProgress $progress, RequestCounter $counter): RunCounts
     {
-        return RunCounts::none()->withRequests($counter->count())->withDiscovered($progress->discovered);
+        return RunCounts::none()
+            ->withRequests($progress->requestsBefore + $counter->count())
+            ->withDiscovered($progress->discovered)
+            ->withOutcomes($progress->created, $progress->changed, $progress->unchanged);
     }
 
     private function retryAfterSecondsOf(SourceFailure $failure): ?int
