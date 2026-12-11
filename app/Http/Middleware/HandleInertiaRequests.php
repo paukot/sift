@@ -48,6 +48,7 @@ class HandleInertiaRequests extends Middleware
                 'dashboard' => route('dashboard', absolute: false),
                 'sources' => route('operations.sources.index', absolute: false),
                 'logout' => route('logout', absolute: false),
+                'login' => route('login.store', absolute: false),
             ],
             'auth' => [
                 'user' => $user === null ? null : [

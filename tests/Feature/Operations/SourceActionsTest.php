@@ -32,8 +32,8 @@ class SourceActionsTest extends TestCase
         $response = $this->from(route('operations.sources.index'))
             ->patch(route('operations.sources.enabled.update', 'no_fluff_jobs'), ['enabled' => true]);
 
-        $response->assertRedirect(route('operations.sources.index'))->assertSessionHasErrors('enabled');
-        $this->assertStringContainsString('REVIEWING', session('errors')->first('enabled'));
+        $response->assertRedirect(route('operations.sources.index'))->assertSessionHas('error')->assertSessionHasNoErrors();
+        $this->assertStringContainsString('REVIEWING', session('error'));
         $this->assertFalse($this->source('no_fluff_jobs')->enabled);
     }
 
@@ -41,7 +41,7 @@ class SourceActionsTest extends TestCase
     {
         foreach (['no_fluff_jobs', 'just_join_it', 'the_protocol', 'bulldogjob', 'pracuj_pl'] as $code) {
             $this->patch(route('operations.sources.enabled.update', $code), ['enabled' => true])
-                ->assertSessionHasErrors('enabled');
+                ->assertSessionHas('error');
 
             $this->assertFalse($this->source($code)->enabled, "{$code} must stay disabled");
         }

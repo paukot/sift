@@ -19,7 +19,7 @@ final class SourceEnabledController
         } catch (SourceNotFound) {
             abort(404);
         } catch (SourceActionRefused $refusal) {
-            return back()->withErrors(['enabled' => $refusal->getMessage()]);
+            return back()->with('error', $refusal->getMessage());
         }
 
         return back()->with('success', $enabled

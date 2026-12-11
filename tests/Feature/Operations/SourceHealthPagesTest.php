@@ -217,7 +217,7 @@ class SourceHealthPagesTest extends TestCase
 
         $this->get(route('operations.sources.index'))
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('urls', ['dashboard' => '/', 'sources' => '/operations/sources', 'logout' => '/logout'])
+                ->where('urls', ['dashboard' => '/', 'sources' => '/operations/sources', 'logout' => '/logout', 'login' => '/login'])
                 ->where('auth.user.timezone', 'Europe/Warsaw')
             );
     }

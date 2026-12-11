@@ -21,6 +21,8 @@ export type SharedUrls = {
     dashboard: string;
     sources: string;
     logout: string;
+    /** Where the login form posts its credentials. */
+    login: string;
 };
 
 export type SharedProps = {
