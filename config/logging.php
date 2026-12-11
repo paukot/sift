@@ -1,5 +1,9 @@
 <?php
 
+use App\Shared\Observability\AddLogContext;
+use App\Shared\Observability\ApplyLogProcessors;
+use App\Shared\Observability\RedactSensitiveData;
+use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -63,6 +67,7 @@ return [
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'replace_placeholders' => true,
+            'tap' => [ApplyLogProcessors::class],
         ],
 
         'daily' => [
@@ -71,6 +76,7 @@ return [
             'level' => env('LOG_LEVEL', 'debug'),
             'max_files' => env('LOG_DAILY_DAYS', 14),
             'replace_placeholders' => true,
+            'tap' => [ApplyLogProcessors::class],
         ],
 
         'monthly' => [
@@ -79,6 +85,22 @@ return [
             'level' => env('LOG_LEVEL', 'debug'),
             'max_files' => 3,
             'replace_placeholders' => true,
+        ],
+
+        'structured' => [
+            'driver' => 'monolog',
+            'level' => env('LOG_LEVEL', 'debug'),
+            'handler' => StreamHandler::class,
+            'handler_with' => [
+                'stream' => env('LOG_STRUCTURED_STREAM', storage_path('logs/structured.log')),
+            ],
+            'formatter' => JsonFormatter::class,
+            'formatter_with' => [
+                'batchMode' => JsonFormatter::BATCH_MODE_JSON,
+                'appendNewline' => true,
+                'ignoreEmptyContextAndExtra' => true,
+            ],
+            'processors' => [PsrLogMessageProcessor::class, AddLogContext::class, RedactSensitiveData::class],
         ],
 
         'slack' => [
@@ -110,7 +132,7 @@ return [
                 'stream' => 'php://stderr',
             ],
             'formatter' => env('LOG_STDERR_FORMATTER'),
-            'processors' => [PsrLogMessageProcessor::class],
+            'processors' => [PsrLogMessageProcessor::class, AddLogContext::class, RedactSensitiveData::class],
         ],
 
         'syslog' => [

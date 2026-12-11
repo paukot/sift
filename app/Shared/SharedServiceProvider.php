@@ -8,6 +8,7 @@ use App\Shared\Http\DnsHostResolver;
 use App\Shared\Http\HostResolver;
 use App\Shared\Http\ResponseGuard;
 use App\Shared\Http\ResponseLimits;
+use App\Shared\Observability\LogContext;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -19,6 +20,7 @@ final class SharedServiceProvider extends ServiceProvider
     {
         $this->app->singleton(Clock::class, SystemClock::class);
         $this->app->singleton(HostResolver::class, DnsHostResolver::class);
+        $this->app->singleton(LogContext::class);
         $this->app->bind(ResponseLimits::class, fn (): ResponseLimits => ResponseLimits::fromConfig());
         $this->app->bind(ResponseGuard::class, fn (): ResponseGuard => new ResponseGuard(ResponseLimits::fromConfig()));
     }
