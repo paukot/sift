@@ -2,12 +2,17 @@
 
 namespace App\Modules\Sources\Infrastructure;
 
+use App\Modules\Sources\Application\Contracts\SourceAdapterFactory;
 use App\Modules\Sources\Application\Contracts\SourceHttpClientFactory;
 use App\Modules\Sources\Application\Contracts\SourcePolicyRepository;
 use App\Modules\Sources\Application\Contracts\SourceRepository;
+use App\Modules\Sources\Application\SourceAdapterRegistry;
+use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeSourceAdapter;
+use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeSourceAdapterFactory;
 use App\Modules\Sources\Infrastructure\Http\PolicyEnforcingHttpClientFactory;
 use App\Modules\Sources\Infrastructure\Persistence\EloquentSourcePolicyRepository;
 use App\Modules\Sources\Infrastructure\Persistence\EloquentSourceRepository;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -21,5 +26,30 @@ final class SourcesServiceProvider extends ServiceProvider
         $this->app->bind(SourcePolicyRepository::class, EloquentSourcePolicyRepository::class);
         $this->app->bind(SourceRepository::class, EloquentSourceRepository::class);
         $this->app->bind(SourceHttpClientFactory::class, PolicyEnforcingHttpClientFactory::class);
+
+        $this->app->singleton(
+            SourceAdapterRegistry::class,
+            fn (Application $app): SourceAdapterRegistry => new SourceAdapterRegistry(
+                $this->adapterFactories($app),
+                $app->make(SourceHttpClientFactory::class),
+            ),
+        );
+    }
+
+    /**
+     * Adapter factories by source code. The fake adapter exists only in the
+     * local and testing environments, like its source record.
+     *
+     * @return array<string, SourceAdapterFactory>
+     */
+    private function adapterFactories(Application $app): array
+    {
+        $factories = [];
+
+        if ($app->environment(['local', 'testing'])) {
+            $factories[FakeSourceAdapter::SOURCE_CODE] = $app->make(FakeSourceAdapterFactory::class);
+        }
+
+        return $factories;
     }
 }
