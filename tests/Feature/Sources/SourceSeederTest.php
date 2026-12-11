@@ -75,10 +75,12 @@ class SourceSeederTest extends TestCase
             $this->assertSame(2, $policy->terms->requestsPerMinute, $code);
             $this->assertSame(1, $policy->terms->maxConcurrency, $code);
             $this->assertFalse($policy->terms->permissions->allowsMetadata('title'), $code);
+            $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $policy->terms->pollingWindow?->describe(), $code);
         }
 
         $fake = Source::query()->where('code', 'fake_source')->firstOrFail();
 
+        $this->assertNull($this->policyOf('fake_source')->terms->pollingWindow, 'The fake source is unrestricted.');
         $this->assertTrue($fake->enabled);
         $this->assertSame(SourcePolicyStatus::Approved, $fake->policy_status);
         $this->assertSame(['fake-source.test'], $this->policyOf('fake_source')->terms->allowedHosts);

@@ -70,6 +70,11 @@ class SourcePolicyDraftParityTest extends TestCase
 
         $this->assertSame($draft['rate']['requests_per_minute'], $terms->requestsPerMinute);
         $this->assertSame($draft['rate']['max_concurrency'], $terms->maxConcurrency);
+        $this->assertArrayHasKey('polling_window', $draft, 'Every draft states its polling window.');
+        $this->assertSame(
+            $this->sorted($draft['polling_window']),
+            $this->sorted($terms->pollingWindow?->toArray() ?? []),
+        );
         $this->assertSame($draft['retention']['raw_body_days'], $terms->rawBodyRetentionDays);
         $this->assertSame($draft['retention']['normalized_history_days'], $terms->normalizedHistoryRetentionDays);
         $this->assertSame($draft['attribution']['link_back_required'], $terms->linkBackRequired);

@@ -136,6 +136,28 @@ class PollingWindowOperationsTest extends TestCase
             );
     }
 
+    public function test_every_seeded_board_carries_the_working_hours_window(): void
+    {
+        $this->get(route('operations.sources.show', 'no_fluff_jobs'))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('source.pollingWindow.description', 'Mon-Fri 08:00-18:00 Europe/Warsaw')
+                ->where('policy.pollingWindow', 'Mon-Fri 08:00-18:00 Europe/Warsaw')
+            );
+
+        $this->get(route('operations.sources.index'))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('sources', function ($sources): bool {
+                    foreach (['no_fluff_jobs', 'just_join_it', 'the_protocol', 'bulldogjob', 'pracuj_pl'] as $code) {
+                        if (($this->rowOf($sources, $code)['pollingWindow']['description'] ?? null) !== 'Mon-Fri 08:00-18:00 Europe/Warsaw') {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                })
+            );
+    }
+
     public function test_the_show_page_carries_the_window_of_the_policy_and_the_source(): void
     {
         $this->get(route('operations.sources.show', 'fake_source'))
