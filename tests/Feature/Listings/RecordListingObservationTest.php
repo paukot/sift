@@ -387,7 +387,7 @@ class RecordListingObservationTest extends TestCase
         $this->assertEquals($this->clock->now(), $listing->reactivated_at);
         $this->assertEquals(new DateTimeImmutable('2026-12-11 12:30:00+00:00'), $listing->removed_at);
 
-        $event = SourceStatusEvent::query()->orderBy('occurred_at')->get()->last();
+        $event = SourceStatusEvent::query()->orderByDesc('occurred_at')->first();
         $this->assertNotNull($event);
         $this->assertSame(LifecycleStatus::Removed, $event->from_status);
         $this->assertSame(LifecycleStatus::Active, $event->to_status);
