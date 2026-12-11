@@ -142,6 +142,34 @@ final readonly class SourcePolicyTerms
     }
 
     /**
+     * The same terms with other permissions.
+     */
+    public function withPermissions(SourcePermissions $permissions): self
+    {
+        return new self(
+            $this->status,
+            $this->acquisitionMethod,
+            $permissions,
+            $this->allowedHosts,
+            $this->allowedPaths,
+            $this->forbiddenPaths,
+            $this->robotsSignals,
+            $this->requestsPerMinute,
+            $this->maxConcurrency,
+            $this->rawBodyRetentionDays,
+            $this->normalizedHistoryRetentionDays,
+            $this->linkBackRequired,
+            $this->showSourceName,
+            $this->robotsReviewedAt,
+            $this->termsReviewedAt,
+            $this->nextReviewAt,
+            $this->reviewer,
+            $this->decisionNotes,
+            $this->pollingWindow,
+        );
+    }
+
+    /**
      * Canonical form used to detect unchanged content: maps are key-sorted and
      * dates are UTC strings, so a database round trip compares equal.
      *
