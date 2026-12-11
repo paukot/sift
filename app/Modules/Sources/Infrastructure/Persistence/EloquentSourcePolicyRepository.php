@@ -72,6 +72,7 @@ final readonly class EloquentSourcePolicyRepository implements SourcePolicyRepos
             'next_review_at' => $terms->nextReviewAt,
             'reviewer' => $terms->reviewer,
             'decision_notes' => $terms->decisionNotes,
+            'polling_window' => $terms->pollingWindow?->toArray(),
             'effective_from' => $effectiveFrom,
             'effective_to' => null,
         ]);

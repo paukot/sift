@@ -17,6 +17,7 @@ use App\Modules\Sources\Domain\Failure\RateLimited;
 use App\Modules\Sources\Domain\Failure\ResponseRejected;
 use App\Modules\Sources\Domain\Failure\RetryableTransport;
 use App\Modules\Sources\Domain\Failure\SourceFailure;
+use App\Modules\Sources\Domain\PollingWindow;
 use App\Modules\Sources\Domain\SourcePolicyStatus;
 use App\Modules\Sources\Infrastructure\Http\PolicyEnforcingHttpClient;
 use App\Modules\Sources\Infrastructure\Models\Source;
@@ -185,6 +186,99 @@ class PolicyEnforcingHttpClientTest extends TestCase
         $this->assertInstanceOf(PolicyBlocked::class, $failure);
         $this->assertSame(DenialReason::SourceDisabled, $failure->reason);
         Http::assertSentCount(1);
+    }
+
+    private function publishWorkingHoursPolicy(): void
+    {
+        $this->app->make(PublishSourcePolicyVersion::class)('test_source', PolicyFixtures::terms(
+            allowedHosts: ['fake-source.test'],
+            allowedPaths: [new AllowedPath('fake-source.test', '/jobs/*')],
+            requestsPerMinute: 100,
+            pollingWindow: PollingWindow::workingHours(),
+        ));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function momentsOutsideTheWindow(): array
+    {
+        return [
+            'one second before opening' => ['2026-12-11 06:59:59'],
+            'closing minute' => ['2026-12-11 17:00:00'],
+            'the middle of the night' => ['2026-12-11 23:30:00'],
+            'Saturday midday' => ['2026-12-12 11:00:00'],
+            'Sunday evening' => ['2026-12-13 19:00:00'],
+        ];
+    }
+
+    #[DataProvider('momentsOutsideTheWindow')]
+    public function test_outside_the_polling_window_nothing_is_sent_and_the_failure_is_retryable(string $at): void
+    {
+        Http::fake();
+        $this->publishWorkingHoursPolicy();
+        $this->clock->travelTo($at);
+
+        foreach (['GET', 'HEAD'] as $method) {
+            $failure = $this->failureOf(fn () => $this->client()->send($method, self::JOB_URL));
+
+            $this->assertInstanceOf(PolicyBlocked::class, $failure);
+            $this->assertSame(DenialReason::OutsidePollingWindow, $failure->reason);
+            $this->assertSame('outside_polling_window', $failure->reasonCode);
+            $this->assertTrue($failure->isRetryable());
+            $this->assertSame(FailureCategory::PolicyBlocked, $failure->category());
+            $this->assertGreaterThan(0, $failure->retryAfterSeconds);
+        }
+
+        Http::assertNothingSent();
+    }
+
+    public function test_the_window_opens_at_eight_local_and_closes_at_eighteen_local(): void
+    {
+        Http::fake(['fake-source.test/*' => Http::response('ok', 200, ['Content-Type' => 'text/plain'])]);
+        $this->publishWorkingHoursPolicy();
+
+        foreach (['2026-12-11 07:00:00' => true, '2026-12-11 16:59:59' => true, '2026-12-11 17:00:00' => false, '2026-07-15 05:59:59' => false, '2026-07-15 06:00:00' => true] as $at => $allowed) {
+            $this->clock->travelTo($at);
+
+            if ($allowed) {
+                $this->assertSame('ok', $this->client()->get(self::JOB_URL)->body, $at);
+
+                continue;
+            }
+
+            $failure = $this->failureOf(fn () => $this->client()->get(self::JOB_URL));
+
+            $this->assertInstanceOf(PolicyBlocked::class, $failure, $at);
+            $this->assertSame(DenialReason::OutsidePollingWindow, $failure->reason, $at);
+        }
+
+        Http::assertSentCount(3);
+    }
+
+    public function test_a_redirect_hop_that_crosses_the_closing_minute_is_blocked(): void
+    {
+        $this->publishWorkingHoursPolicy();
+        $this->clock->travelTo('2026-12-11 16:59:59');
+        Http::fake(function (Request $request) {
+            $this->clock->travelTo('2026-12-11 17:00:00');
+
+            return Http::response('', 302, ['Location' => '/jobs/2']);
+        });
+
+        $failure = $this->failureOf(fn () => $this->client()->get(self::JOB_URL));
+
+        $this->assertInstanceOf(PolicyBlocked::class, $failure);
+        $this->assertSame(DenialReason::OutsidePollingWindow, $failure->reason);
+        Http::assertSentCount(1);
+    }
+
+    public function test_a_source_without_a_polling_window_is_reachable_at_night(): void
+    {
+        Http::fake(['fake-source.test/*' => Http::response('ok', 200, ['Content-Type' => 'text/plain'])]);
+        $this->clock->travelTo('2026-12-13 02:00:00');
+
+        $this->assertSame('ok', $this->client()->get(self::JOB_URL)->body);
     }
 
     public function test_a_source_without_a_policy_sends_zero_requests(): void

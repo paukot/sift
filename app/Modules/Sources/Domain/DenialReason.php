@@ -18,13 +18,17 @@ enum DenialReason: string
     case ConcurrencyLimited = 'concurrency_limited';
     case MethodNotAllowed = 'method_not_allowed';
     case UnsafeUrl = 'unsafe_url';
+    case OutsidePollingWindow = 'outside_polling_window';
 
     /**
-     * Throttling denials clear by themselves; every other denial lasts until
-     * the policy, the source switch or the URL changes.
+     * Throttling denials and a closed polling window clear by themselves;
+     * every other denial lasts until the policy, the source switch or the URL
+     * changes.
      */
     public function isTransient(): bool
     {
-        return $this === self::RateLimited || $this === self::ConcurrencyLimited;
+        return $this === self::RateLimited
+            || $this === self::ConcurrencyLimited
+            || $this === self::OutsidePollingWindow;
     }
 }

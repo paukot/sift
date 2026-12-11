@@ -6,8 +6,8 @@ use App\Modules\Sources\Domain\DenialReason;
 
 /**
  * The policy gate refused the request. It is thrown before any network I/O.
- * Throttling denials are retryable after the delay; all others last until the
- * policy changes.
+ * Throttling denials and a closed polling window are retryable after the
+ * delay; all others last until the policy changes.
  */
 final class PolicyBlocked extends SourceFailure
 {

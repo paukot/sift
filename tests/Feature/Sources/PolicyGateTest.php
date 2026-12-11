@@ -5,7 +5,10 @@ namespace Tests\Feature\Sources;
 use App\Modules\Sources\Application\PolicyGate;
 use App\Modules\Sources\Domain\AllowedPath;
 use App\Modules\Sources\Domain\DenialReason;
+use App\Modules\Sources\Domain\PollingWindow;
 use App\Modules\Sources\Domain\SourcePolicyStatus;
+use Carbon\CarbonImmutable;
+use DateTimeImmutable;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -206,5 +209,105 @@ class PolicyGateTest extends TestCase
         $this->gate->authorize($policy, 'POST', 'https://fake-source.test/jobs/1');
 
         $this->assertTrue($this->gate->authorize($policy, 'GET', 'https://fake-source.test/jobs/1')->isAllowed());
+    }
+
+    public function test_a_policy_without_a_polling_window_is_open_at_any_time(): void
+    {
+        $this->clock->travelTo('2026-12-13 01:00:00');
+
+        $this->assertTrue($this->gate->evaluateSource(PolicyFixtures::policy())->isAllowed());
+    }
+
+    public function test_inside_the_polling_window_requests_are_allowed(): void
+    {
+        $policy = PolicyFixtures::policy(PolicyFixtures::terms(pollingWindow: PollingWindow::workingHours()));
+
+        $this->assertTrue($this->gate->authorize($policy, 'GET', 'https://fake-source.test/jobs/1')->isAllowed());
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function closedMoments(): array
+    {
+        return [
+            'one minute before opening' => ['2026-12-11 06:59:00'],
+            'closing minute' => ['2026-12-11 17:00:00'],
+            'Saturday' => ['2026-12-12 12:00:00'],
+            'Sunday night' => ['2026-12-13 23:30:00'],
+        ];
+    }
+
+    #[DataProvider('closedMoments')]
+    public function test_outside_the_polling_window_every_request_is_denied_with_a_retry_hint(string $at): void
+    {
+        $this->clock->travelTo($at);
+        $policy = PolicyFixtures::policy(PolicyFixtures::terms(pollingWindow: PollingWindow::workingHours()));
+
+        foreach ([
+            $this->gate->evaluateSource($policy),
+            $this->gate->evaluate($policy, 'GET', 'https://fake-source.test/jobs/1'),
+            $this->gate->authorize($policy, 'GET', 'https://fake-source.test/jobs/1'),
+        ] as $decision) {
+            $this->assertSame(DenialReason::OutsidePollingWindow, $decision->reason);
+            $this->assertTrue($decision->reason->isTransient());
+            $this->assertSame(
+                PollingWindow::workingHours()->secondsUntilOpening(CarbonImmutable::parse($at, 'UTC')),
+                $decision->retryAfterSeconds,
+            );
+        }
+    }
+
+    public function test_the_denial_names_the_window_and_the_next_opening_in_the_window_timezone(): void
+    {
+        $this->clock->travelTo('2026-12-11 17:00:00');
+        $policy = PolicyFixtures::policy(PolicyFixtures::terms(pollingWindow: PollingWindow::workingHours()));
+
+        $decision = $this->gate->evaluateSource($policy);
+
+        $this->assertSame(
+            'The source is only polled Mon-Fri 08:00-18:00 Europe/Warsaw. The next opening is Mon 2026-12-14 08:00 Europe/Warsaw.',
+            $decision->detail,
+        );
+        $this->assertSame(2 * 86400 + 14 * 3600, $decision->retryAfterSeconds);
+    }
+
+    public function test_a_closed_window_is_not_hidden_behind_a_url_level_denial(): void
+    {
+        $this->clock->travelTo('2026-12-12 12:00:00');
+        $policy = PolicyFixtures::policy(PolicyFixtures::terms(pollingWindow: PollingWindow::workingHours()));
+
+        $this->assertSame(DenialReason::OutsidePollingWindow, $this->gate->evaluate($policy, 'POST', 'https://evil.test/')->reason);
+    }
+
+    public function test_status_and_kill_switch_denials_win_over_a_closed_window(): void
+    {
+        $this->clock->travelTo('2026-12-12 12:00:00');
+        $window = PollingWindow::workingHours();
+
+        $this->assertSame(
+            DenialReason::StatusNotApproved,
+            $this->gate->evaluateSource(PolicyFixtures::policy(PolicyFixtures::terms(status: SourcePolicyStatus::Reviewing, pollingWindow: $window)))->reason,
+        );
+        $this->assertSame(
+            DenialReason::SourceDisabled,
+            $this->gate->evaluateSource(PolicyFixtures::policy(PolicyFixtures::terms(pollingWindow: $window), enabled: false))->reason,
+        );
+        $this->assertSame(
+            DenialReason::ReviewExpired,
+            $this->gate->evaluateSource(PolicyFixtures::policy(PolicyFixtures::terms(nextReviewAt: new DateTimeImmutable('2026-12-01T00:00:00Z'), pollingWindow: $window)))->reason,
+        );
+    }
+
+    public function test_a_denied_request_outside_the_window_does_not_consume_the_rate_budget(): void
+    {
+        $policy = PolicyFixtures::policy(PolicyFixtures::terms(requestsPerMinute: 1, pollingWindow: PollingWindow::workingHours()));
+        $url = 'https://fake-source.test/jobs/1';
+
+        $this->clock->travelTo('2026-12-12 12:00:00');
+        $this->gate->authorize($policy, 'GET', $url);
+        $this->clock->travelTo('2026-12-14 08:00:00');
+
+        $this->assertTrue($this->gate->authorize($policy, 'GET', $url)->isAllowed());
     }
 }

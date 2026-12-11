@@ -45,6 +45,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $next_review_at
  * @property string|null $reviewer
  * @property string|null $decision_notes
+ * @property array{timezone: string, days: list<int>, start: string, end: string}|null $polling_window
  * @property CarbonImmutable $effective_from
  * @property CarbonImmutable|null $effective_to
  * @property CarbonImmutable|null $created_at
@@ -56,7 +57,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'allowed_hosts', 'allowed_paths', 'forbidden_paths', 'robots_signals',
     'requests_per_minute', 'max_concurrency', 'raw_retention_days', 'normalized_retention_days',
     'attribution', 'robots_reviewed_at', 'terms_reviewed_at', 'next_review_at',
-    'reviewer', 'decision_notes', 'effective_from', 'effective_to',
+    'reviewer', 'decision_notes', 'polling_window', 'effective_from', 'effective_to',
 ])]
 #[UseFactory(SourcePolicyRecordFactory::class)]
 class SourcePolicyRecord extends Model
@@ -109,6 +110,7 @@ class SourcePolicyRecord extends Model
             'raw_retention_days' => 'integer',
             'normalized_retention_days' => 'integer',
             'attribution' => 'array',
+            'polling_window' => 'array',
             'robots_reviewed_at' => 'immutable_datetime',
             'terms_reviewed_at' => 'immutable_datetime',
             'next_review_at' => 'immutable_datetime',

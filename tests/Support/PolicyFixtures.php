@@ -4,6 +4,7 @@ namespace Tests\Support;
 
 use App\Modules\Sources\Domain\AllowedPath;
 use App\Modules\Sources\Domain\MetadataPermission;
+use App\Modules\Sources\Domain\PollingWindow;
 use App\Modules\Sources\Domain\SourcePermissions;
 use App\Modules\Sources\Domain\SourcePolicy;
 use App\Modules\Sources\Domain\SourcePolicyStatus;
@@ -31,6 +32,7 @@ final class PolicyFixtures
         int $requestsPerMinute = 2,
         int $maxConcurrency = 1,
         ?string $decisionNotes = null,
+        ?PollingWindow $pollingWindow = null,
     ): SourcePolicyTerms {
         return new SourcePolicyTerms(
             status: $status,
@@ -53,6 +55,7 @@ final class PolicyFixtures
             termsReviewedAt: null,
             nextReviewAt: $nextReviewAt,
             decisionNotes: $decisionNotes,
+            pollingWindow: $pollingWindow,
         );
     }
 

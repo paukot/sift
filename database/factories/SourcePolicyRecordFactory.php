@@ -48,6 +48,7 @@ class SourcePolicyRecordFactory extends Factory
             'next_review_at' => '2027-03-11 00:00:00+00',
             'reviewer' => null,
             'decision_notes' => null,
+            'polling_window' => null,
             'effective_from' => '2026-12-11 00:00:00+00',
             'effective_to' => null,
         ];

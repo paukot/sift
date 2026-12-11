@@ -28,7 +28,7 @@ final readonly class PollingWindow
     public array $days;
 
     /**
-     * @param  list<int>  $days  ISO-8601 weekday numbers; any order, no duplicates.
+     * @param  array<array-key, mixed>  $days  ISO-8601 weekday numbers; any order, no duplicates.
      * @param  string  $start  Local opening time, `HH:MM`, inclusive.
      * @param  string  $end  Local closing time, `HH:MM`, exclusive and later than the start.
      *
@@ -44,22 +44,26 @@ final readonly class PollingWindow
             throw new InvalidArgumentException('The polling window timezone must be an IANA identifier such as Europe/Warsaw.');
         }
 
-        if ($days === []) {
-            throw new InvalidArgumentException('A polling window needs at least one weekday.');
+        if ($days === [] || ! array_is_list($days)) {
+            throw new InvalidArgumentException('A polling window needs a non-empty list of weekdays.');
         }
+
+        $weekdays = [];
 
         foreach ($days as $day) {
             if (! is_int($day) || $day < 1 || $day > 7) {
                 throw new InvalidArgumentException('Polling window weekdays are ISO-8601 numbers from 1 (Monday) to 7 (Sunday).');
             }
+
+            $weekdays[] = $day;
         }
 
-        if (count(array_unique($days)) !== count($days)) {
+        if (count(array_unique($weekdays)) !== count($weekdays)) {
             throw new InvalidArgumentException('Polling window weekdays must be unique.');
         }
 
-        sort($days);
-        $this->days = $days;
+        sort($weekdays);
+        $this->days = $weekdays;
 
         if (self::secondsOfDay($start) >= self::secondsOfDay($end)) {
             throw new InvalidArgumentException('A polling window must start before it ends; overnight windows are not supported.');
@@ -90,7 +94,7 @@ final readonly class PollingWindow
             throw new InvalidArgumentException('Polling window timezone, start and end must be strings.');
         }
 
-        return new self($data['timezone'], array_values($days), $data['start'], $data['end']);
+        return new self($data['timezone'], $days, $data['start'], $data['end']);
     }
 
     /**

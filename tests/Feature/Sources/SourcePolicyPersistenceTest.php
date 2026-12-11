@@ -8,6 +8,7 @@ use App\Modules\Sources\Application\PolicyGate;
 use App\Modules\Sources\Application\PublishSourcePolicyVersion;
 use App\Modules\Sources\Application\SetSourceEnabled;
 use App\Modules\Sources\Domain\DenialReason;
+use App\Modules\Sources\Domain\PollingWindow;
 use App\Modules\Sources\Domain\SourceCannotBeEnabled;
 use App\Modules\Sources\Domain\SourcePolicy;
 use App\Modules\Sources\Domain\SourcePolicyStatus;
@@ -163,6 +164,42 @@ class SourcePolicyPersistenceTest extends TestCase
 
         $this->assertSame($first->policyId, $again->policyId);
         $this->assertSame(1, SourcePolicyRecord::query()->where('source_id', $source->id)->count());
+    }
+
+    public function test_the_polling_window_survives_a_database_round_trip_and_unchanged_terms_stay_a_no_op(): void
+    {
+        $source = Source::factory()->create();
+        $publish = $this->app->make(PublishSourcePolicyVersion::class);
+        $window = new PollingWindow('Europe/Warsaw', [1, 2, 3, 4, 5], '08:00', '18:00');
+
+        $first = $publish($source->code, PolicyFixtures::terms(pollingWindow: $window));
+        $stored = $this->app->make(GetEffectivePolicy::class)($source->code);
+
+        $this->assertNotNull($stored);
+        $this->assertEquals($window, $stored->terms->pollingWindow);
+        $this->assertEquals(['timezone' => 'Europe/Warsaw', 'days' => [1, 2, 3, 4, 5], 'start' => '08:00', 'end' => '18:00'], SourcePolicyRecord::query()->findOrFail($first->policyId)->polling_window);
+
+        $again = $publish($source->code, PolicyFixtures::terms(pollingWindow: new PollingWindow('Europe/Warsaw', [5, 4, 3, 2, 1], '08:00', '18:00')));
+
+        $this->assertSame($first->policyId, $again->policyId);
+        $this->assertSame(1, SourcePolicyRecord::query()->where('source_id', $source->id)->count());
+    }
+
+    public function test_changing_only_the_polling_window_publishes_a_new_immutable_version(): void
+    {
+        $source = Source::factory()->create();
+        $publish = $this->app->make(PublishSourcePolicyVersion::class);
+
+        $withoutWindow = $publish($source->code, PolicyFixtures::terms());
+        $this->clock->travelTo('2026-12-12 08:00:00');
+        $withWindow = $publish($source->code, PolicyFixtures::terms(pollingWindow: PollingWindow::workingHours()));
+        $this->clock->travelTo('2026-12-13 08:00:00');
+        $widened = $publish($source->code, PolicyFixtures::terms(pollingWindow: new PollingWindow('Europe/Warsaw', [1, 2, 3, 4, 5], '07:00', '19:00')));
+
+        $this->assertSame([1, 2, 3], [$withoutWindow->version, $withWindow->version, $widened->version]);
+        $this->assertNull(SourcePolicyRecord::query()->findOrFail($withoutWindow->policyId)->polling_window);
+        $this->assertSame('08:00', SourcePolicyRecord::query()->findOrFail($withWindow->policyId)->polling_window['start'] ?? null);
+        $this->assertSame('07:00', SourcePolicyRecord::query()->findOrFail($widened->policyId)->polling_window['start'] ?? null);
     }
 
     public function test_publishing_for_an_unknown_source_fails(): void

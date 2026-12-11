@@ -4,6 +4,7 @@ namespace App\Modules\Sources\Application;
 
 use App\Modules\Sources\Domain\DenialReason;
 use App\Modules\Sources\Domain\PolicyDecision;
+use App\Modules\Sources\Domain\PollingWindow;
 use App\Modules\Sources\Domain\RequestTarget;
 use App\Modules\Sources\Domain\SourcePolicy;
 use App\Shared\Clock\Clock;
@@ -15,7 +16,7 @@ use Illuminate\Cache\RateLimiter;
  * evaluate() is a pure check of the policy. authorize() adds the per-source
  * rate limit and consumes one unit of it when the request is allowed. Checks
  * run in this order, and the first failure wins: status, source switch, review
- * expiry, method, host, forbidden paths, allowlist, rate.
+ * expiry, polling window, method, host, forbidden paths, allowlist, rate.
  */
 final readonly class PolicyGate
 {
@@ -53,7 +54,7 @@ final readonly class PolicyGate
             return PolicyDecision::deny(DenialReason::ReviewExpired, 'The policy review has expired or has no next review date.');
         }
 
-        return PolicyDecision::allow();
+        return $this->evaluatePollingWindow($terms->pollingWindow);
     }
 
     public function evaluate(SourcePolicy $policy, string $method, string $url): PolicyDecision
@@ -85,6 +86,30 @@ final readonly class PolicyGate
         }
 
         return PolicyDecision::allow();
+    }
+
+    /**
+     * Outside the polling window the source is closed: no request, from any
+     * caller or redirect hop. The denial is transient and carries the seconds
+     * until the next opening.
+     */
+    private function evaluatePollingWindow(?PollingWindow $window): PolicyDecision
+    {
+        if ($window === null) {
+            return PolicyDecision::allow();
+        }
+
+        $now = $this->clock->now();
+
+        if ($window->contains($now)) {
+            return PolicyDecision::allow();
+        }
+
+        return PolicyDecision::deny(
+            DenialReason::OutsidePollingWindow,
+            'The source is only polled '.$window->describe().'. The next opening is '.$window->formatLocal($window->nextOpening($now)).'.',
+            $window->secondsUntilOpening($now),
+        );
     }
 
     public function authorize(SourcePolicy $policy, string $method, string $url): PolicyDecision

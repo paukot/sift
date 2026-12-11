@@ -4,6 +4,7 @@ namespace App\Modules\Sources\Infrastructure\Persistence;
 
 use App\Modules\Sources\Domain\AllowedPath;
 use App\Modules\Sources\Domain\MetadataPermission;
+use App\Modules\Sources\Domain\PollingWindow;
 use App\Modules\Sources\Domain\SourcePermissions;
 use App\Modules\Sources\Domain\SourcePolicy;
 use App\Modules\Sources\Domain\SourcePolicyTerms;
@@ -50,6 +51,7 @@ final class SourcePolicyMapper
             nextReviewAt: $record->next_review_at,
             reviewer: $record->reviewer,
             decisionNotes: $record->decision_notes,
+            pollingWindow: $record->polling_window === null ? null : PollingWindow::fromArray($record->polling_window),
         );
 
         return new SourcePolicy(

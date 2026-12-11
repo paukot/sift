@@ -21,6 +21,7 @@ final readonly class SourcePolicyTerms
      * @param  list<AllowedPath>  $allowedPaths  Glob allowlist per host. Empty means no path is allowed.
      * @param  list<string>  $forbiddenPaths  Robots-style patterns that apply on every allowed host.
      * @param  array<string, mixed>  $robotsSignals  Evidence recorded from robots.txt; informational only.
+     * @param  PollingWindow|null  $pollingWindow  When the source may be contacted; null means at any time and is only meant for the fake source.
      */
     public function __construct(
         public SourcePolicyStatus $status,
@@ -41,6 +42,7 @@ final readonly class SourcePolicyTerms
         public ?DateTimeImmutable $nextReviewAt,
         public ?string $reviewer = null,
         public ?string $decisionNotes = null,
+        public ?PollingWindow $pollingWindow = null,
     ) {
         if ($requestsPerMinute < 1 || $maxConcurrency < 1) {
             throw new InvalidArgumentException('A policy needs at least one request per minute and one concurrent request.');
@@ -141,6 +143,7 @@ final readonly class SourcePolicyTerms
             'next_review_at' => self::formatUtc($this->nextReviewAt),
             'reviewer' => $this->reviewer,
             'decision_notes' => $this->decisionNotes,
+            'polling_window' => $this->pollingWindow?->toArray(),
         ];
     }
 
