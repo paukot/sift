@@ -175,21 +175,23 @@ function RunRow({ run }: { run: IngestionRun }) {
             <td className="px-4 py-3">{run.trigger === 'manual' ? 'Manual' : 'Scheduled'}</td>
             <td className="px-4 py-3">{duration === null ? (run.inProgress ? 'In progress' : '-') : `${duration} s`}</td>
             <td className="px-4 py-3">
-                <dl className="grid grid-cols-[auto_auto] gap-x-3 text-xs">
-                    <dt>Requests</dt>
-                    <dd>{run.counts.requests}</dd>
-                    <dt>Discovered</dt>
-                    <dd>{run.counts.discovered}</dd>
-                    <dt>Created</dt>
-                    <dd>{run.counts.created}</dd>
-                    <dt>Changed</dt>
-                    <dd>{run.counts.changed}</dd>
-                    <dt>Unchanged</dt>
-                    <dd>{run.counts.unchanged}</dd>
-                    <dt>Missing</dt>
-                    <dd>{run.counts.missing}</dd>
-                    <dt>Errors</dt>
-                    <dd>{run.counts.errors}</dd>
+                <dl className="flex max-w-xs flex-wrap gap-x-4 gap-y-1 text-xs">
+                    {(
+                        [
+                            ['Requests', run.counts.requests],
+                            ['Discovered', run.counts.discovered],
+                            ['Created', run.counts.created],
+                            ['Changed', run.counts.changed],
+                            ['Unchanged', run.counts.unchanged],
+                            ['Missing', run.counts.missing],
+                            ['Errors', run.counts.errors],
+                        ] as const
+                    ).map(([label, value]) => (
+                        <div key={label} className="flex gap-1">
+                            <dt>{label}</dt>
+                            <dd className="font-medium">{value}</dd>
+                        </div>
+                    ))}
                 </dl>
             </td>
             <td className="px-4 py-3">{run.adapterVersion ?? '-'}</td>
