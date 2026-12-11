@@ -29,7 +29,9 @@ class HandleInertiaRequests extends Middleware
     /**
      * Define the props that are shared by default.
      *
-     * Only the id, name and email of the signed-in user are exposed to the browser.
+     * Only the id, name, email and timezone of the signed-in user are exposed to the browser.
+     * The timezone lets pages show times in the owner's zone. The urls come from the server's
+     * named routes, so the frontend never hard-codes a path it could get wrong.
      *
      * @see https://inertiajs.com/shared-data
      *
@@ -42,11 +44,17 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'appName' => config('app.name'),
+            'urls' => [
+                'dashboard' => route('dashboard', absolute: false),
+                'sources' => route('operations.sources.index', absolute: false),
+                'logout' => route('logout', absolute: false),
+            ],
             'auth' => [
                 'user' => $user === null ? null : [
                     'id' => $user->getKey(),
                     'name' => $user->name,
                     'email' => $user->email,
+                    'timezone' => $user->timezone,
                 ],
             ],
             'flash' => [

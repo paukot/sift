@@ -20,6 +20,8 @@ class AuthenticationTest extends TestCase
 
     private function createOwner(): User
     {
+        config(['sift.owner.email' => self::OWNER_EMAIL]);
+
         return User::factory()->owner()->create([
             'email' => self::OWNER_EMAIL,
             'password' => self::OWNER_PASSWORD,
@@ -124,6 +126,7 @@ class AuthenticationTest extends TestCase
                     'id' => $owner->id,
                     'name' => $owner->name,
                     'email' => self::OWNER_EMAIL,
+                    'timezone' => $owner->timezone,
                 ])
                 ->where('flash.success', null)
                 ->where('flash.error', null)

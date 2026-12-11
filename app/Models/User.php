@@ -45,6 +45,17 @@ class User extends Authenticatable
     }
 
     /**
+     * True for the configured owner account (case-insensitive email match).
+     * Sift runs as a single-owner application, so this is the one role.
+     */
+    public function isOwner(): bool
+    {
+        $ownerEmail = strtolower((string) config('sift.owner.email'));
+
+        return $ownerEmail !== '' && strtolower($this->email) === $ownerEmail;
+    }
+
+    /**
      * @return BelongsTo<Tenant, $this>
      */
     public function tenant(): BelongsTo

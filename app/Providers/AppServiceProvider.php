@@ -2,8 +2,11 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -23,7 +26,20 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // A relation that is not eager loaded throws outside production, so an N+1 query fails loudly in
+        // development and tests instead of slowing a page down quietly.
+        Model::preventLazyLoading(! $this->app->isProduction());
+
+        $this->configureAuthorization();
         $this->configureRateLimiting();
+    }
+
+    /**
+     * Sift has one role, the owner, who operates the sources.
+     */
+    private function configureAuthorization(): void
+    {
+        Gate::define('operate-sources', static fn (User $user): bool => $user->isOwner());
     }
 
     /**

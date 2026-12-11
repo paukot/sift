@@ -2,6 +2,10 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LogoutController;
+use App\Modules\Operations\Presentation\Http\Controllers\DashboardController;
+use App\Modules\Operations\Presentation\Http\Controllers\SourceEnabledController;
+use App\Modules\Operations\Presentation\Http\Controllers\SourceHealthController;
+use App\Modules\Operations\Presentation\Http\Controllers\SourceRunController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function (): void {
@@ -12,6 +16,22 @@ Route::middleware('guest')->group(function (): void {
 });
 
 Route::middleware('auth')->group(function (): void {
-    Route::inertia('/', 'Dashboard')->name('dashboard');
     Route::post('/logout', LogoutController::class)->name('logout');
+
+    Route::middleware('can:operate-sources')->group(function (): void {
+        Route::get('/', DashboardController::class)->name('dashboard');
+
+        Route::prefix('operations')->name('operations.')->group(function (): void {
+            Route::get('/sources', [SourceHealthController::class, 'index'])->name('sources.index');
+
+            Route::prefix('/sources/{sourceCode}')
+                ->where(['sourceCode' => '[a-z0-9_]{1,64}'])
+                ->name('sources.')
+                ->group(function (): void {
+                    Route::get('/', [SourceHealthController::class, 'show'])->name('show');
+                    Route::patch('/enabled', [SourceEnabledController::class, 'update'])->name('enabled.update');
+                    Route::post('/runs', [SourceRunController::class, 'store'])->name('runs.store');
+                });
+        });
+    });
 });

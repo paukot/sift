@@ -13,6 +13,8 @@ class ExampleTest extends TestCase
 
     public function test_guest_is_sent_to_login_and_the_owner_then_reaches_the_dashboard(): void
     {
+        config(['sift.owner.email' => 'owner@example.test']);
+
         User::factory()->owner()->create([
             'email' => 'owner@example.test',
             'password' => 'correct-horse-battery',

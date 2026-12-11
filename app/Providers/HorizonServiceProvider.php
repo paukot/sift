@@ -29,12 +29,6 @@ class HorizonServiceProvider extends HorizonApplicationServiceProvider
      */
     protected function gate(): void
     {
-        Gate::define('viewHorizon', static function (?User $user = null): bool {
-            $ownerEmail = strtolower((string) config('sift.owner.email'));
-
-            return $user !== null
-                && $ownerEmail !== ''
-                && strtolower($user->email) === $ownerEmail;
-        });
+        Gate::define('viewHorizon', static fn (?User $user = null): bool => $user !== null && $user->isOwner());
     }
 }
