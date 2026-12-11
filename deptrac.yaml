@@ -1,0 +1,674 @@
+deptrac:
+  paths:
+    - ./app
+  layers:
+    - name: SourcesDomain
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Sources\\Domain\\.*'
+    - name: SourcesApplication
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Sources\\Application\\.*'
+    - name: SourcesInfrastructure
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Sources\\Infrastructure\\.*'
+    - name: SourcesPresentation
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Sources\\Presentation\\.*'
+    - name: IngestionDomain
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Ingestion\\Domain\\.*'
+    - name: IngestionApplication
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Ingestion\\Application\\.*'
+    - name: IngestionInfrastructure
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Ingestion\\Infrastructure\\.*'
+    - name: IngestionPresentation
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Ingestion\\Presentation\\.*'
+    - name: ListingsDomain
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Listings\\Domain\\.*'
+    - name: ListingsApplication
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Listings\\Application\\.*'
+    - name: ListingsInfrastructure
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Listings\\Infrastructure\\.*'
+    - name: ListingsPresentation
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Listings\\Presentation\\.*'
+    - name: TaxonomyDomain
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Taxonomy\\Domain\\.*'
+    - name: TaxonomyApplication
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Taxonomy\\Application\\.*'
+    - name: TaxonomyInfrastructure
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Taxonomy\\Infrastructure\\.*'
+    - name: TaxonomyPresentation
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Taxonomy\\Presentation\\.*'
+    - name: DeduplicationDomain
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Deduplication\\Domain\\.*'
+    - name: DeduplicationApplication
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Deduplication\\Application\\.*'
+    - name: DeduplicationInfrastructure
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Deduplication\\Infrastructure\\.*'
+    - name: DeduplicationPresentation
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Deduplication\\Presentation\\.*'
+    - name: MatchingDomain
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Matching\\Domain\\.*'
+    - name: MatchingApplication
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Matching\\Application\\.*'
+    - name: MatchingInfrastructure
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Matching\\Infrastructure\\.*'
+    - name: MatchingPresentation
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Matching\\Presentation\\.*'
+    - name: WorkflowDomain
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Workflow\\Domain\\.*'
+    - name: WorkflowApplication
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Workflow\\Application\\.*'
+    - name: WorkflowInfrastructure
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Workflow\\Infrastructure\\.*'
+    - name: WorkflowPresentation
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Workflow\\Presentation\\.*'
+    - name: SummariesDomain
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Summaries\\Domain\\.*'
+    - name: SummariesApplication
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Summaries\\Application\\.*'
+    - name: SummariesInfrastructure
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Summaries\\Infrastructure\\.*'
+    - name: SummariesPresentation
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Summaries\\Presentation\\.*'
+    - name: NotificationsDomain
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Notifications\\Domain\\.*'
+    - name: NotificationsApplication
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Notifications\\Application\\.*'
+    - name: NotificationsInfrastructure
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Notifications\\Infrastructure\\.*'
+    - name: NotificationsPresentation
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Notifications\\Presentation\\.*'
+    - name: AnalyticsDomain
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Analytics\\Domain\\.*'
+    - name: AnalyticsApplication
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Analytics\\Application\\.*'
+    - name: AnalyticsInfrastructure
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Analytics\\Infrastructure\\.*'
+    - name: AnalyticsPresentation
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Analytics\\Presentation\\.*'
+    - name: OperationsDomain
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Operations\\Domain\\.*'
+    - name: OperationsApplication
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Operations\\Application\\.*'
+    - name: OperationsInfrastructure
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Operations\\Infrastructure\\.*'
+    - name: OperationsPresentation
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Operations\\Presentation\\.*'
+    - name: SharedClock
+      collectors:
+        - type: classLike
+          value: '^App\\Shared\\Clock\\.*'
+    - name: Shared
+      collectors:
+        - type: bool
+          must:
+            - type: classLike
+              value: '^App\\Shared\\.*'
+          must_not:
+            - type: layer
+              value: SharedClock
+    - name: AppBootstrap
+      collectors:
+        - type: classLike
+          value: '^App\\(Console|Http|Models|Providers)\\.*'
+    - name: Framework
+      collectors:
+        - type: classLike
+          value: '^(Illuminate|Laravel|Inertia|Carbon|Psr|Symfony|Monolog)\\.*'
+  ruleset:
+    SourcesDomain:
+      - SharedClock
+    SourcesApplication:
+      - SourcesDomain
+      - IngestionDomain
+      - IngestionApplication
+      - ListingsDomain
+      - ListingsApplication
+      - TaxonomyDomain
+      - TaxonomyApplication
+      - DeduplicationDomain
+      - DeduplicationApplication
+      - MatchingDomain
+      - MatchingApplication
+      - WorkflowDomain
+      - WorkflowApplication
+      - SummariesDomain
+      - SummariesApplication
+      - NotificationsDomain
+      - NotificationsApplication
+      - AnalyticsDomain
+      - AnalyticsApplication
+      - OperationsDomain
+      - OperationsApplication
+      - Shared
+      - SharedClock
+      - Framework
+    SourcesInfrastructure:
+      - SourcesDomain
+      - SourcesApplication
+      - Shared
+      - SharedClock
+      - Framework
+    SourcesPresentation:
+      - SourcesApplication
+      - Shared
+      - SharedClock
+      - Framework
+    IngestionDomain:
+      - SharedClock
+    IngestionApplication:
+      - SourcesDomain
+      - SourcesApplication
+      - IngestionDomain
+      - ListingsDomain
+      - ListingsApplication
+      - TaxonomyDomain
+      - TaxonomyApplication
+      - DeduplicationDomain
+      - DeduplicationApplication
+      - MatchingDomain
+      - MatchingApplication
+      - WorkflowDomain
+      - WorkflowApplication
+      - SummariesDomain
+      - SummariesApplication
+      - NotificationsDomain
+      - NotificationsApplication
+      - AnalyticsDomain
+      - AnalyticsApplication
+      - OperationsDomain
+      - OperationsApplication
+      - Shared
+      - SharedClock
+      - Framework
+    IngestionInfrastructure:
+      - IngestionDomain
+      - IngestionApplication
+      - Shared
+      - SharedClock
+      - Framework
+    IngestionPresentation:
+      - IngestionApplication
+      - Shared
+      - SharedClock
+      - Framework
+    ListingsDomain:
+      - SharedClock
+    ListingsApplication:
+      - SourcesDomain
+      - SourcesApplication
+      - IngestionDomain
+      - IngestionApplication
+      - ListingsDomain
+      - TaxonomyDomain
+      - TaxonomyApplication
+      - DeduplicationDomain
+      - DeduplicationApplication
+      - MatchingDomain
+      - MatchingApplication
+      - WorkflowDomain
+      - WorkflowApplication
+      - SummariesDomain
+      - SummariesApplication
+      - NotificationsDomain
+      - NotificationsApplication
+      - AnalyticsDomain
+      - AnalyticsApplication
+      - OperationsDomain
+      - OperationsApplication
+      - Shared
+      - SharedClock
+      - Framework
+    ListingsInfrastructure:
+      - ListingsDomain
+      - ListingsApplication
+      - Shared
+      - SharedClock
+      - Framework
+    ListingsPresentation:
+      - ListingsApplication
+      - Shared
+      - SharedClock
+      - Framework
+    TaxonomyDomain:
+      - SharedClock
+    TaxonomyApplication:
+      - SourcesDomain
+      - SourcesApplication
+      - IngestionDomain
+      - IngestionApplication
+      - ListingsDomain
+      - ListingsApplication
+      - TaxonomyDomain
+      - DeduplicationDomain
+      - DeduplicationApplication
+      - MatchingDomain
+      - MatchingApplication
+      - WorkflowDomain
+      - WorkflowApplication
+      - SummariesDomain
+      - SummariesApplication
+      - NotificationsDomain
+      - NotificationsApplication
+      - AnalyticsDomain
+      - AnalyticsApplication
+      - OperationsDomain
+      - OperationsApplication
+      - Shared
+      - SharedClock
+      - Framework
+    TaxonomyInfrastructure:
+      - TaxonomyDomain
+      - TaxonomyApplication
+      - Shared
+      - SharedClock
+      - Framework
+    TaxonomyPresentation:
+      - TaxonomyApplication
+      - Shared
+      - SharedClock
+      - Framework
+    DeduplicationDomain:
+      - SharedClock
+    DeduplicationApplication:
+      - SourcesDomain
+      - SourcesApplication
+      - IngestionDomain
+      - IngestionApplication
+      - ListingsDomain
+      - ListingsApplication
+      - TaxonomyDomain
+      - TaxonomyApplication
+      - DeduplicationDomain
+      - MatchingDomain
+      - MatchingApplication
+      - WorkflowDomain
+      - WorkflowApplication
+      - SummariesDomain
+      - SummariesApplication
+      - NotificationsDomain
+      - NotificationsApplication
+      - AnalyticsDomain
+      - AnalyticsApplication
+      - OperationsDomain
+      - OperationsApplication
+      - Shared
+      - SharedClock
+      - Framework
+    DeduplicationInfrastructure:
+      - DeduplicationDomain
+      - DeduplicationApplication
+      - Shared
+      - SharedClock
+      - Framework
+    DeduplicationPresentation:
+      - DeduplicationApplication
+      - Shared
+      - SharedClock
+      - Framework
+    MatchingDomain:
+      - SharedClock
+    MatchingApplication:
+      - SourcesDomain
+      - SourcesApplication
+      - IngestionDomain
+      - IngestionApplication
+      - ListingsDomain
+      - ListingsApplication
+      - TaxonomyDomain
+      - TaxonomyApplication
+      - DeduplicationDomain
+      - DeduplicationApplication
+      - MatchingDomain
+      - WorkflowDomain
+      - WorkflowApplication
+      - SummariesDomain
+      - SummariesApplication
+      - NotificationsDomain
+      - NotificationsApplication
+      - AnalyticsDomain
+      - AnalyticsApplication
+      - OperationsDomain
+      - OperationsApplication
+      - Shared
+      - SharedClock
+      - Framework
+    MatchingInfrastructure:
+      - MatchingDomain
+      - MatchingApplication
+      - Shared
+      - SharedClock
+      - Framework
+    MatchingPresentation:
+      - MatchingApplication
+      - Shared
+      - SharedClock
+      - Framework
+    WorkflowDomain:
+      - SharedClock
+    WorkflowApplication:
+      - SourcesDomain
+      - SourcesApplication
+      - IngestionDomain
+      - IngestionApplication
+      - ListingsDomain
+      - ListingsApplication
+      - TaxonomyDomain
+      - TaxonomyApplication
+      - DeduplicationDomain
+      - DeduplicationApplication
+      - MatchingDomain
+      - MatchingApplication
+      - WorkflowDomain
+      - SummariesDomain
+      - SummariesApplication
+      - NotificationsDomain
+      - NotificationsApplication
+      - AnalyticsDomain
+      - AnalyticsApplication
+      - OperationsDomain
+      - OperationsApplication
+      - Shared
+      - SharedClock
+      - Framework
+    WorkflowInfrastructure:
+      - WorkflowDomain
+      - WorkflowApplication
+      - Shared
+      - SharedClock
+      - Framework
+    WorkflowPresentation:
+      - WorkflowApplication
+      - Shared
+      - SharedClock
+      - Framework
+    SummariesDomain:
+      - SharedClock
+    SummariesApplication:
+      - SourcesDomain
+      - SourcesApplication
+      - IngestionDomain
+      - IngestionApplication
+      - ListingsDomain
+      - ListingsApplication
+      - TaxonomyDomain
+      - TaxonomyApplication
+      - DeduplicationDomain
+      - DeduplicationApplication
+      - MatchingDomain
+      - MatchingApplication
+      - WorkflowDomain
+      - WorkflowApplication
+      - SummariesDomain
+      - NotificationsDomain
+      - NotificationsApplication
+      - AnalyticsDomain
+      - AnalyticsApplication
+      - OperationsDomain
+      - OperationsApplication
+      - Shared
+      - SharedClock
+      - Framework
+    SummariesInfrastructure:
+      - SummariesDomain
+      - SummariesApplication
+      - Shared
+      - SharedClock
+      - Framework
+    SummariesPresentation:
+      - SummariesApplication
+      - Shared
+      - SharedClock
+      - Framework
+    NotificationsDomain:
+      - SharedClock
+    NotificationsApplication:
+      - SourcesDomain
+      - SourcesApplication
+      - IngestionDomain
+      - IngestionApplication
+      - ListingsDomain
+      - ListingsApplication
+      - TaxonomyDomain
+      - TaxonomyApplication
+      - DeduplicationDomain
+      - DeduplicationApplication
+      - MatchingDomain
+      - MatchingApplication
+      - WorkflowDomain
+      - WorkflowApplication
+      - SummariesDomain
+      - SummariesApplication
+      - NotificationsDomain
+      - AnalyticsDomain
+      - AnalyticsApplication
+      - OperationsDomain
+      - OperationsApplication
+      - Shared
+      - SharedClock
+      - Framework
+    NotificationsInfrastructure:
+      - NotificationsDomain
+      - NotificationsApplication
+      - Shared
+      - SharedClock
+      - Framework
+    NotificationsPresentation:
+      - NotificationsApplication
+      - Shared
+      - SharedClock
+      - Framework
+    AnalyticsDomain:
+      - SharedClock
+    AnalyticsApplication:
+      - SourcesDomain
+      - SourcesApplication
+      - IngestionDomain
+      - IngestionApplication
+      - ListingsDomain
+      - ListingsApplication
+      - TaxonomyDomain
+      - TaxonomyApplication
+      - DeduplicationDomain
+      - DeduplicationApplication
+      - MatchingDomain
+      - MatchingApplication
+      - WorkflowDomain
+      - WorkflowApplication
+      - SummariesDomain
+      - SummariesApplication
+      - NotificationsDomain
+      - NotificationsApplication
+      - AnalyticsDomain
+      - OperationsDomain
+      - OperationsApplication
+      - Shared
+      - SharedClock
+      - Framework
+    AnalyticsInfrastructure:
+      - AnalyticsDomain
+      - AnalyticsApplication
+      - Shared
+      - SharedClock
+      - Framework
+    AnalyticsPresentation:
+      - AnalyticsApplication
+      - Shared
+      - SharedClock
+      - Framework
+    OperationsDomain:
+      - SharedClock
+    OperationsApplication:
+      - SourcesDomain
+      - SourcesApplication
+      - IngestionDomain
+      - IngestionApplication
+      - ListingsDomain
+      - ListingsApplication
+      - TaxonomyDomain
+      - TaxonomyApplication
+      - DeduplicationDomain
+      - DeduplicationApplication
+      - MatchingDomain
+      - MatchingApplication
+      - WorkflowDomain
+      - WorkflowApplication
+      - SummariesDomain
+      - SummariesApplication
+      - NotificationsDomain
+      - NotificationsApplication
+      - AnalyticsDomain
+      - AnalyticsApplication
+      - OperationsDomain
+      - Shared
+      - SharedClock
+      - Framework
+    OperationsInfrastructure:
+      - OperationsDomain
+      - OperationsApplication
+      - Shared
+      - SharedClock
+      - Framework
+    OperationsPresentation:
+      - OperationsApplication
+      - Shared
+      - SharedClock
+      - Framework
+    SharedClock:
+      - Framework
+    Shared:
+      - SharedClock
+      - Framework
+    AppBootstrap:
+      - SourcesDomain
+      - SourcesApplication
+      - SourcesInfrastructure
+      - SourcesPresentation
+      - IngestionDomain
+      - IngestionApplication
+      - IngestionInfrastructure
+      - IngestionPresentation
+      - ListingsDomain
+      - ListingsApplication
+      - ListingsInfrastructure
+      - ListingsPresentation
+      - TaxonomyDomain
+      - TaxonomyApplication
+      - TaxonomyInfrastructure
+      - TaxonomyPresentation
+      - DeduplicationDomain
+      - DeduplicationApplication
+      - DeduplicationInfrastructure
+      - DeduplicationPresentation
+      - MatchingDomain
+      - MatchingApplication
+      - MatchingInfrastructure
+      - MatchingPresentation
+      - WorkflowDomain
+      - WorkflowApplication
+      - WorkflowInfrastructure
+      - WorkflowPresentation
+      - SummariesDomain
+      - SummariesApplication
+      - SummariesInfrastructure
+      - SummariesPresentation
+      - NotificationsDomain
+      - NotificationsApplication
+      - NotificationsInfrastructure
+      - NotificationsPresentation
+      - AnalyticsDomain
+      - AnalyticsApplication
+      - AnalyticsInfrastructure
+      - AnalyticsPresentation
+      - OperationsDomain
+      - OperationsApplication
+      - OperationsInfrastructure
+      - OperationsPresentation
+      - Shared
+      - SharedClock
+      - Framework
+    Framework: ~
