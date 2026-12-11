@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Ingestion\Infrastructure\IngestionServiceProvider;
+use App\Modules\Listings\Infrastructure\ListingsServiceProvider;
 use App\Modules\Notifications\Infrastructure\NotificationsServiceProvider;
 use App\Modules\Sources\Infrastructure\SourcesServiceProvider;
 use App\Modules\Summaries\Infrastructure\SummariesServiceProvider;
@@ -14,6 +15,7 @@ return [
     SharedServiceProvider::class,
     SourcesServiceProvider::class,
     IngestionServiceProvider::class,
+    ListingsServiceProvider::class,
     TaxonomyServiceProvider::class,
     SummariesServiceProvider::class,
     NotificationsServiceProvider::class,

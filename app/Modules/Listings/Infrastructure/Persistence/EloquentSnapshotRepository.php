@@ -1,0 +1,161 @@
+<?php
+
+namespace App\Modules\Listings\Infrastructure\Persistence;
+
+use App\Modules\Listings\Application\Contracts\SnapshotRepository;
+use App\Modules\Listings\Application\Data\NewSnapshot;
+use App\Modules\Listings\Application\Data\StoredSnapshot;
+use App\Modules\Listings\Domain\FieldChange;
+use App\Modules\Listings\Infrastructure\Models\ListingChangeEvent;
+use App\Modules\Listings\Infrastructure\Models\ListingSnapshot;
+use App\Modules\Listings\Infrastructure\Models\SalaryRange;
+use App\Modules\Listings\Infrastructure\Models\SnapshotTerm;
+use App\Shared\Clock\Clock;
+use Carbon\CarbonImmutable;
+use DateTimeImmutable;
+use Illuminate\Support\Str;
+
+final readonly class EloquentSnapshotRepository implements SnapshotRepository
+{
+    public function __construct(private Clock $clock) {}
+
+    public function find(string $snapshotId): ?StoredSnapshot
+    {
+        $record = ListingSnapshot::query()->find($snapshotId);
+
+        if ($record === null) {
+            return null;
+        }
+
+        return new StoredSnapshot(
+            id: $record->id,
+            snapshotNumber: $record->snapshot_number,
+            contentHash: $record->content_hash,
+            hashVersion: $record->hash_version,
+            validFrom: $record->valid_from->toDateTimeImmutable(),
+            canonicalContent: $record->canonical_content,
+        );
+    }
+
+    public function close(string $snapshotId, DateTimeImmutable $validTo): void
+    {
+        ListingSnapshot::query()->whereKey($snapshotId)->whereNull('valid_to')->update([
+            'valid_to' => $validTo,
+            'updated_at' => $this->clock->now(),
+        ]);
+    }
+
+    public function create(NewSnapshot $snapshot): string
+    {
+        $now = $this->clock->now();
+
+        $record = new ListingSnapshot;
+        $record->forceFill([
+            'source_listing_id' => $snapshot->listingId,
+            'snapshot_number' => $snapshot->snapshotNumber,
+            'observed_at' => $snapshot->observedAt,
+            'valid_from' => $snapshot->validFrom,
+            'valid_to' => null,
+            'adapter_version' => $snapshot->versions->adapterVersion,
+            'parser_version' => $snapshot->versions->parserVersion,
+            'normalizer_version' => $snapshot->versions->normalizerVersion,
+            'dictionary_version' => $snapshot->versions->dictionaryVersion,
+            'hash_version' => $snapshot->hashVersion,
+            'content_hash' => $snapshot->contentHash,
+            'title' => $snapshot->title,
+            'normalized_title' => $snapshot->normalizedTitle,
+            'description' => $snapshot->description,
+            'description_hash' => $snapshot->descriptionHash,
+            'employer_id' => $snapshot->employerId,
+            'role_term_id' => $snapshot->roleTermId,
+            'seniority_term_id' => $snapshot->seniorityTermId,
+            'work_mode' => $snapshot->workMode,
+            'published_at' => $snapshot->publishedAt,
+            'expires_at' => $snapshot->expiresAt,
+            'locations' => $snapshot->locations,
+            'languages' => $snapshot->languages,
+            'source_attributes' => $snapshot->sourceAttributes,
+            'field_confidence' => $snapshot->fieldConfidence,
+            'warnings' => $snapshot->warnings,
+            'canonical_content' => $snapshot->canonicalContent,
+            'policy_version' => $snapshot->versions->policyVersion,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $record->save();
+
+        $this->insertSalaries($record->id, $snapshot, $now);
+        $this->insertTerms($record->id, $snapshot, $now);
+
+        return $record->id;
+    }
+
+    public function recordChanges(string $listingId, string $oldSnapshotId, string $newSnapshotId, array $changes, DateTimeImmutable $detectedAt): void
+    {
+        if ($changes === []) {
+            return;
+        }
+
+        $now = $this->clock->now();
+
+        ListingChangeEvent::query()->insert(array_map(fn (FieldChange $change): array => [
+            'id' => (string) Str::uuid7(),
+            'source_listing_id' => $listingId,
+            'old_snapshot_id' => $oldSnapshotId,
+            'new_snapshot_id' => $newSnapshotId,
+            'field_code' => $change->field->value,
+            'old_value' => $this->json($change->oldValue),
+            'new_value' => $this->json($change->newValue),
+            'materiality' => $change->materiality()->value,
+            'detected_at' => $detectedAt,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], $changes));
+    }
+
+    private function insertSalaries(string $snapshotId, NewSnapshot $snapshot, CarbonImmutable $now): void
+    {
+        if ($snapshot->salaries === []) {
+            return;
+        }
+
+        SalaryRange::query()->insert(array_map(fn ($salary): array => [
+            'id' => (string) Str::uuid7(),
+            'snapshot_id' => $snapshotId,
+            'contract_term_id' => $salary->contractTermId,
+            'contract_label' => $salary->contractLabel,
+            'amount_min_minor' => $salary->minMinor,
+            'amount_max_minor' => $salary->maxMinor,
+            'currency' => $salary->currency,
+            'period' => $salary->period->value,
+            'tax_basis' => $salary->taxBasis->value,
+            'is_explicit' => $salary->isExplicit,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], $snapshot->salaries));
+    }
+
+    private function insertTerms(string $snapshotId, NewSnapshot $snapshot, CarbonImmutable $now): void
+    {
+        if ($snapshot->terms === []) {
+            return;
+        }
+
+        SnapshotTerm::query()->insert(array_map(fn ($term): array => [
+            'id' => (string) Str::uuid7(),
+            'snapshot_id' => $snapshotId,
+            'term_id' => $term->termId,
+            'relation' => $term->relation->value,
+            'requirement' => $term->requirement->value,
+            'confidence' => $term->confidence,
+            'evidence' => json_encode($term->evidence === [] ? new \stdClass : $term->evidence, JSON_THROW_ON_ERROR),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], $snapshot->terms));
+    }
+
+    private function json(mixed $value): ?string
+    {
+        return $value === null ? null : json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+    }
+}
