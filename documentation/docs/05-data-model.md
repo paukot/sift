@@ -138,6 +138,8 @@ Unique constraints:
 - `(source_id, external_id)` where external ID is present;
 - `(source_id, canonical_url)` fallback.
 
+Implementation notes (Phase 2): `external_id` and `canonical_url` are both required and both unique per source. The lifecycle status is `active`, `stale` or `removed`. `last_checked_at` is the last successful content check, `last_seen_at` the last sighting (discovery or detail) and `last_detail_fetched_at` the last detail fetch, which drives rechecks. `missing_run_count` counts successive successful, complete runs that omitted the listing. `removed_at` keeps the last removal time after a reactivation; the transition history is in `source_status_events`.
+
 ### `listing_observations`
 
 - listing and ingestion run
@@ -147,6 +149,8 @@ Unique constraints:
 - HTTP status and availability signal
 
 An unchanged successful check creates an observation but no new snapshot.
+
+Implementation notes (Phase 2): an observation has a `kind` (`discovery` for a sighting in a discovery page, `detail` for a detail fetch) and is unique per `(listing, run, kind)`, so a replayed record is a no-op. An `absent` discovery observation is written for a listing a complete, successful run omitted. Only `present` and `absent` are written so far.
 
 ### `listing_snapshots`
 
@@ -164,6 +168,8 @@ An unchanged successful check creates an observation but no new snapshot.
 - raw record reference when permitted
 
 Use child tables for frequently queried many-to-many facts.
+
+Implementation notes (Phase 2): a snapshot also stores `hash_version` (the version of the content-hash scheme), `published_at` and `expires_at`, `policy_version` and `canonical_content`, the exact normalized payload that was hashed (changes between two snapshots are derived from it). The hash covers only normalized business content (title, employer, role, seniority, work mode, locations, contracts, salaries, technologies, languages, publication and expiry times, description hash); adapter, parser, normalizer, dictionary and policy versions, provenance, confidences, warnings and source attributes are excluded, so a parser bump alone never creates a snapshot. At most one snapshot per listing is open (`valid_to IS NULL`). Unknown term codes are kept in `source_attributes.unmapped_terms` with an `unmapped_term:{type}:{code}` warning.
 
 ### `snapshot_terms`
 
@@ -191,6 +197,8 @@ Each contract-specific range is separate:
 
 Do not force incomparable salary ranges into one column.
 
+Implementation notes (Phase 2): amounts are `bigint` minor units (grosz, cent) and a database check requires `0 <= min <= max` with at least one bound. The FTE/hours context, converted values and exchange-rate references are not implemented yet.
+
 ### `listing_change_events`
 
 - old/new snapshot
@@ -198,6 +206,8 @@ Do not force incomparable salary ranges into one column.
 - old/new structured values
 - materiality
 - detected timestamp
+
+Implementation notes (Phase 2): one event per changed field between consecutive snapshots; the first snapshot of a listing writes none. Field codes: `title`, `employer`, `role`, `seniority`, `work_mode`, `locations`, `contract`, `salary`, `technologies`, `languages`, `description`, `published_at`, `expires_at`. Salary, title, seniority, work mode, locations, contract and technologies changes are `material`, the rest `minor`.
 
 ### `source_status_events`
 
@@ -220,6 +230,8 @@ Do not force incomparable salary ranges into one column.
 - employer/source/alias
 - normalized alias
 - confidence and user verification
+
+Implementation notes (Phase 2): the employer identity is its normalized name (the taxonomy matching form: case, punctuation and Polish diacritics folded; legal-form suffixes are not stripped). An alias is unique per `(source, normalized alias)` and a known alias of a source wins over a name match.
 
 ### `taxonomy_versions`
 
