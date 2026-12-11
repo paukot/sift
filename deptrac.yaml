@@ -198,7 +198,7 @@ deptrac:
     - name: Framework
       collectors:
         - type: classLike
-          value: '^(Illuminate|Laravel|Inertia|Carbon|Psr|Symfony|Monolog)\\.*'
+          value: '^(Illuminate|Laravel|Inertia|Carbon|Psr|Symfony|Monolog|GuzzleHttp)\\.*'
   ruleset:
     SourcesDomain:
       - SharedClock
