@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Modules\Sources\Domain;
+
+/**
+ * Why the policy gate refused a request. UNSAFE_URL is added to the documented
+ * list so a URL rejected by the shared URL guard is also a typed policy denial.
+ */
+enum DenialReason: string
+{
+    case StatusNotApproved = 'status_not_approved';
+    case ReviewExpired = 'review_expired';
+    case HostNotAllowed = 'host_not_allowed';
+    case PathForbidden = 'path_forbidden';
+    case PathNotAllowed = 'path_not_allowed';
+    case SourceDisabled = 'source_disabled';
+    case RateLimited = 'rate_limited';
+    case ConcurrencyLimited = 'concurrency_limited';
+    case MethodNotAllowed = 'method_not_allowed';
+    case UnsafeUrl = 'unsafe_url';
+
+    /**
+     * Throttling denials clear by themselves; every other denial lasts until
+     * the policy, the source switch or the URL changes.
+     */
+    public function isTransient(): bool
+    {
+        return $this === self::RateLimited || $this === self::ConcurrencyLimited;
+    }
+}

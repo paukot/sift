@@ -1,0 +1,95 @@
+<?php
+
+namespace App\Modules\Sources\Application;
+
+use App\Modules\Sources\Domain\DenialReason;
+use App\Modules\Sources\Domain\PolicyDecision;
+use App\Modules\Sources\Domain\RequestTarget;
+use App\Modules\Sources\Domain\SourcePolicy;
+use App\Shared\Clock\Clock;
+use Illuminate\Cache\RateLimiter;
+
+/**
+ * Decides whether one request may leave the application (docs/09, section 3).
+ *
+ * evaluate() is a pure check of the policy. authorize() adds the per-source
+ * rate limit and consumes one unit of it when the request is allowed. Checks
+ * run in this order, and the first failure wins: status, source switch, review
+ * expiry, method, host, forbidden paths, allowlist, rate.
+ */
+final readonly class PolicyGate
+{
+    private const ALLOWED_METHODS = ['GET', 'HEAD'];
+
+    private const RATE_WINDOW_SECONDS = 60;
+
+    public function __construct(
+        private Clock $clock,
+        private RateLimiter $rateLimiter,
+    ) {}
+
+    public function evaluate(SourcePolicy $policy, string $method, string $url): PolicyDecision
+    {
+        $terms = $policy->terms;
+
+        if (! $terms->status->allowsNetworkAccess()) {
+            return PolicyDecision::deny(DenialReason::StatusNotApproved, 'The policy status is '.$terms->status->value.'.');
+        }
+
+        if (! $terms->permissions->automatedAccess) {
+            return PolicyDecision::deny(DenialReason::StatusNotApproved, 'The policy does not permit automated access.');
+        }
+
+        if (! $policy->sourceEnabled) {
+            return PolicyDecision::deny(DenialReason::SourceDisabled, 'The source is disabled.');
+        }
+
+        if ($terms->isReviewExpired($this->clock->now())) {
+            return PolicyDecision::deny(DenialReason::ReviewExpired, 'The policy review has expired or has no next review date.');
+        }
+
+        if (! in_array(strtoupper($method), self::ALLOWED_METHODS, true)) {
+            return PolicyDecision::deny(DenialReason::MethodNotAllowed, 'Only GET and HEAD requests are allowed.');
+        }
+
+        $target = RequestTarget::fromUrl($url);
+
+        if ($target === null || ! $terms->allowsHost($target->host)) {
+            return PolicyDecision::deny(DenialReason::HostNotAllowed, 'The host is not on the policy allowlist.');
+        }
+
+        if ($terms->forbidsPath($target)) {
+            return PolicyDecision::deny(DenialReason::PathForbidden, 'The path is forbidden by the policy.');
+        }
+
+        if (! $terms->allowsPath($target)) {
+            return PolicyDecision::deny(DenialReason::PathNotAllowed, 'The path is not on the policy allowlist.');
+        }
+
+        return PolicyDecision::allow();
+    }
+
+    public function authorize(SourcePolicy $policy, string $method, string $url): PolicyDecision
+    {
+        $decision = $this->evaluate($policy, $method, $url);
+
+        if ($decision->isDenied()) {
+            return $decision;
+        }
+
+        $key = 'sources:rate:'.$policy->sourceCode;
+        $limit = $policy->terms->requestsPerMinute;
+
+        if ($this->rateLimiter->tooManyAttempts($key, $limit)) {
+            return PolicyDecision::deny(
+                DenialReason::RateLimited,
+                'The source request rate limit is reached.',
+                $this->rateLimiter->availableIn($key),
+            );
+        }
+
+        $this->rateLimiter->hit($key, self::RATE_WINDOW_SECONDS);
+
+        return PolicyDecision::allow();
+    }
+}
