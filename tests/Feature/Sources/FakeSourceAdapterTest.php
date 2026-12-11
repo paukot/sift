@@ -8,6 +8,7 @@ use App\Modules\Sources\Application\Data\DiscoveryCursor;
 use App\Modules\Sources\Application\Data\ListingCandidate;
 use App\Modules\Sources\Application\Data\ListingReference;
 use App\Modules\Sources\Application\Data\NormalizationContext;
+use App\Modules\Sources\Application\Data\SalaryOffer;
 use App\Modules\Sources\Application\SourceAdapterRegistry;
 use App\Modules\Sources\Domain\Failure\FailureCategory;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
@@ -68,7 +69,9 @@ class FakeSourceAdapterTest extends TestCase
         $this->assertFalse($capabilities->supportsRawRetention);
         $this->assertFalse($capabilities->supportsDescriptionRetention);
         $this->assertFalse($capabilities->allowsAiProcessing);
-        $this->assertTrue($capabilities->requiresDetailFetch);
+        $this->assertFalse($capabilities->requiresDetailFetch, 'The fake source is an inline source.');
+        $this->assertSame(0, $capabilities->maxFetchesPerRun);
+        $this->assertSame(7, $capabilities->recheckAfterDays);
     }
 
     public function test_discover_fetch_and_normalize_produce_valid_candidates_without_any_http_request(): void
@@ -102,10 +105,15 @@ class FakeSourceAdapterTest extends TestCase
         $candidate = $adapter->normalize($adapter->fetch($reference, $policy), $this->context());
 
         $this->assertSame('Senior Backend Developer (PHP)', $candidate->title);
-        $this->assertSame('hybrid', $candidate->workMode);
-        $this->assertSame(2_000_000, $candidate->salaryMinMinorUnits);
-        $this->assertSame(2_800_000, $candidate->salaryMaxMinorUnits);
-        $this->assertSame('PLN', $candidate->salaryCurrency);
+        $this->assertSame(['hybrid'], $candidate->workModeLabels);
+        $this->assertSame(['Warsaw'], $candidate->locationTexts);
+        $this->assertSame(['senior'], $candidate->seniorityLabels);
+        $this->assertSame(['b2b'], $candidate->contractLabels);
+        $this->assertCount(1, $candidate->salaries);
+        $this->assertSame(2_000_000, $candidate->salaries[0]->minMinor);
+        $this->assertSame(2_800_000, $candidate->salaries[0]->maxMinor);
+        $this->assertSame('PLN', $candidate->salaries[0]->currency);
+        $this->assertSame('month', $candidate->salaries[0]->period);
         $this->assertSame(['php', 'laravel', 'postgresql'], $candidate->technologies);
         $this->assertEquals(new DateTimeImmutable('2026-12-08T09:00:00Z'), $candidate->publishedAt);
         $this->assertNull($candidate->description);
@@ -166,14 +174,24 @@ class FakeSourceAdapterTest extends TestCase
             'blank company' => [['companyName' => ''], 'company_missing'],
             'url without scheme' => [['canonicalUrl' => 'fake-source.test/jobs/1'], 'url_invalid'],
             'javascript url' => [['canonicalUrl' => 'javascript:alert(1)'], 'url_invalid'],
-            'unknown work mode' => [['workMode' => 'anywhere'], 'work_mode_invalid'],
-            'salary without currency' => [['salaryMinMinorUnits' => 100], 'salary_currency_invalid'],
-            'salary with lowercase currency' => [['salaryMinMinorUnits' => 100, 'salaryCurrency' => 'pln', 'salaryPeriod' => 'month'], 'salary_currency_invalid'],
-            'salary without period' => [['salaryMinMinorUnits' => 100, 'salaryCurrency' => 'PLN'], 'salary_period_invalid'],
-            'inverted salary range' => [['salaryMinMinorUnits' => 300, 'salaryMaxMinorUnits' => 200, 'salaryCurrency' => 'PLN', 'salaryPeriod' => 'month'], 'salary_range_invalid'],
-            'negative salary' => [['salaryMinMinorUnits' => -1, 'salaryCurrency' => 'PLN', 'salaryPeriod' => 'month'], 'salary_range_invalid'],
-            'currency without amount' => [['salaryCurrency' => 'PLN'], 'salary_incomplete'],
+            'blank work mode label' => [['workModeLabels' => [' ']], 'work_mode_invalid'],
+            'blank seniority label' => [['seniorityLabels' => ['']], 'seniority_invalid'],
+            'blank contract label' => [['contractLabels' => ['b2b', ' ']], 'contract_invalid'],
+            'blank location text' => [['locationTexts' => [' ']], 'location_invalid'],
+            'blank language label' => [['languageLabels' => ['']], 'language_invalid'],
+            'blank category label' => [['categoryLabel' => ' '], 'category_invalid'],
+            'blank warning code' => [['warnings' => ['']], 'warning_invalid'],
+            'salary without currency' => [['salaries' => [new SalaryOffer(100, null, '', 'month')]], 'salary_currency_invalid'],
+            'salary with lowercase currency' => [['salaries' => [new SalaryOffer(100, null, 'pln', 'month')]], 'salary_currency_invalid'],
+            'salary with an unknown period' => [['salaries' => [new SalaryOffer(100, null, 'PLN', 'fortnight')]], 'salary_period_invalid'],
+            'salary with an unknown tax basis' => [['salaries' => [new SalaryOffer(100, null, 'PLN', 'month', 'brutto')]], 'salary_tax_basis_invalid'],
+            'inverted salary range' => [['salaries' => [new SalaryOffer(300, 200, 'PLN', 'month')]], 'salary_range_invalid'],
+            'negative salary' => [['salaries' => [new SalaryOffer(-1, null, 'PLN', 'month')]], 'salary_range_invalid'],
+            'salary without an amount' => [['salaries' => [new SalaryOffer(null, null, 'PLN', 'month')]], 'salary_amount_missing'],
+            'blank salary contract label' => [['salaries' => [new SalaryOffer(100, null, 'PLN', 'month', 'gross', true, ' ')]], 'contract_invalid'],
             'empty technology label' => [['technologies' => ['php', ' ']], 'technology_invalid'],
+            'expiry before publication' => [['publishedAt' => new DateTimeImmutable('2026-12-10'), 'expiresAt' => new DateTimeImmutable('2026-12-09')], 'dates_inverted'],
+            'description hash that is not sha256' => [['descriptionHash' => 'ABC'], 'description_hash_invalid'],
         ];
     }
 

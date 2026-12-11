@@ -10,6 +10,7 @@ use App\Modules\Sources\Application\Data\DiscoveryPage;
 use App\Modules\Sources\Application\Data\ListingCandidate;
 use App\Modules\Sources\Application\Data\ListingReference;
 use App\Modules\Sources\Application\Data\NormalizationContext;
+use App\Modules\Sources\Application\Data\SalaryOffer;
 use App\Modules\Sources\Application\Data\SourceCapabilities;
 use App\Modules\Sources\Domain\AcquisitionMethod;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
@@ -21,6 +22,10 @@ use DateTimeImmutable;
  * Deterministic adapter for tests and local development. It serves the
  * in-memory FakeListingFixtures, makes no HTTP request at all and needs no
  * HTTP client; `fake-source.test` only appears in URLs and provenance.
+ *
+ * It behaves like an inline source (requiresDetailFetch is false): discovery
+ * already holds everything, so fetch() performs no request and Ingestion
+ * commits each listing straight from the discovery page.
  */
 final readonly class FakeSourceAdapter implements SourceAdapter
 {
@@ -36,7 +41,7 @@ final readonly class FakeSourceAdapter implements SourceAdapter
             adapterVersion: self::ADAPTER_VERSION,
             acquisitionMethods: [AcquisitionMethod::Manual],
             supportsIncrementalCursor: false,
-            requiresDetailFetch: true,
+            requiresDetailFetch: false,
             providesPublicationDate: true,
             providesExpiration: false,
             supportsRawRetention: false,
@@ -55,7 +60,12 @@ final readonly class FakeSourceAdapter implements SourceAdapter
         }
 
         $references = array_map(
-            fn (string $id): ListingReference => new ListingReference(self::SOURCE_CODE, $id, FakeListingFixtures::urlFor($id)),
+            fn (string $id): ListingReference => new ListingReference(
+                self::SOURCE_CODE,
+                $id,
+                FakeListingFixtures::urlFor($id),
+                ['lastmod' => FakeListingFixtures::find($id)['published_at'] ?? null],
+            ),
             FakeListingFixtures::discoverableIds(),
         );
 
@@ -95,17 +105,47 @@ final readonly class FakeSourceAdapter implements SourceAdapter
             title: trim($this->stringOrEmpty($data['title'] ?? null)),
             companyName: trim($this->stringOrEmpty($data['company'] ?? null)),
             provenance: $listing->provenance,
-            locationText: $this->stringOrNull($data['city'] ?? null),
-            workMode: $this->stringOrNull($data['work_mode'] ?? null),
-            seniority: $this->stringOrNull($data['seniority'] ?? null),
-            contractType: $this->stringOrNull($data['contract'] ?? null),
-            salaryMinMinorUnits: $this->intOrNull($data['salary_from'] ?? null),
-            salaryMaxMinorUnits: $this->intOrNull($data['salary_to'] ?? null),
-            salaryCurrency: $this->stringOrNull($data['currency'] ?? null),
-            salaryPeriod: $this->stringOrNull($data['period'] ?? null),
+            locationTexts: $this->labelList($data['city'] ?? null),
+            workModeLabels: $this->labelList($data['work_mode'] ?? null),
+            seniorityLabels: $this->labelList($data['seniority'] ?? null),
+            contractLabels: $this->labelList($data['contract'] ?? null),
+            salaries: $this->salariesOf($data),
             technologies: $this->stringList($data['technologies'] ?? null),
             publishedAt: $this->dateOrNull($data['published_at'] ?? null),
         );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return list<SalaryOffer>
+     */
+    private function salariesOf(array $data): array
+    {
+        $minimum = $this->intOrNull($data['salary_from'] ?? null);
+        $maximum = $this->intOrNull($data['salary_to'] ?? null);
+
+        if ($minimum === null && $maximum === null) {
+            return [];
+        }
+
+        return [new SalaryOffer(
+            minMinor: $minimum,
+            maxMinor: $maximum,
+            currency: $this->stringOrEmpty($data['currency'] ?? null),
+            period: $this->stringOrEmpty($data['period'] ?? null),
+            taxBasis: 'gross',
+            contractLabel: $this->stringOrNull($data['contract'] ?? null),
+        )];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function labelList(mixed $value): array
+    {
+        $label = $this->stringOrNull($value);
+
+        return $label === null ? [] : [$label];
     }
 
     private function stringOrEmpty(mixed $value): string

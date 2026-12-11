@@ -30,17 +30,22 @@ final class ScriptedSourceAdapter implements SourceAdapter
     /**
      * @param  Closure(DiscoveryCursor, int): DiscoveryPage|null  $onDiscover
      * @param  Closure(ListingReference, int): void|null  $beforeFetch  Throw to fail the fetch.
+     * @param  Closure(ListingCandidate, AcquiredListing): ListingCandidate|null  $onNormalize  Rewrites the normalized candidate, for example to change its content.
+     * @param  SourceCapabilities|null  $capabilities  Replaces the fake adapter's capabilities, for example to
+     *                                                 make the scripted source a detail-fetching one.
      */
     public function __construct(
         private readonly FakeSourceAdapter $inner,
         private readonly ?Closure $onDiscover = null,
         private readonly ?Closure $beforeFetch = null,
         private readonly ?int $maxPages = null,
+        private readonly ?SourceCapabilities $capabilities = null,
+        private readonly ?Closure $onNormalize = null,
     ) {}
 
     public function capabilities(): SourceCapabilities
     {
-        $capabilities = $this->inner->capabilities();
+        $capabilities = $this->capabilities ?? $this->inner->capabilities();
 
         return new SourceCapabilities(
             adapterVersion: $capabilities->adapterVersion,
@@ -55,6 +60,8 @@ final class ScriptedSourceAdapter implements SourceAdapter
             safeRequestsPerMinute: $capabilities->safeRequestsPerMinute,
             safeConcurrency: $capabilities->safeConcurrency,
             maxDiscoveryPagesPerRun: $this->maxPages ?? $capabilities->maxDiscoveryPagesPerRun,
+            maxFetchesPerRun: $capabilities->maxFetchesPerRun,
+            recheckAfterDays: $capabilities->recheckAfterDays,
         );
     }
 
@@ -84,6 +91,8 @@ final class ScriptedSourceAdapter implements SourceAdapter
     {
         $this->normalizeCalls++;
 
-        return $this->inner->normalize($listing, $context);
+        $candidate = $this->inner->normalize($listing, $context);
+
+        return $this->onNormalize === null ? $candidate : ($this->onNormalize)($candidate, $listing);
     }
 }

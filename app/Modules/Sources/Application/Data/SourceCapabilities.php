@@ -14,6 +14,12 @@ final readonly class SourceCapabilities
     /**
      * @param  list<AcquisitionMethod>  $acquisitionMethods
      * @param  int|null  $maxDiscoveryPagesPerRun  Null when discovery is not page-bounded.
+     * @param  int  $maxFetchesPerRun  Detail pages a run may request for a source that needs them
+     *                                 (requiresDetailFetch); 0 means the source needs no detail fetch
+     *                                 or declares no budget. Config can lower it per source.
+     * @param  int  $recheckAfterDays  Days after which a tracked listing's detail page is fetched again
+     *                                 even when nothing suggests a change. Defaults to a week; a hint
+     *                                 such as lastmod alone is never a sufficient trigger.
      */
     public function __construct(
         public string $adapterVersion,
@@ -28,6 +34,8 @@ final readonly class SourceCapabilities
         public int $safeRequestsPerMinute,
         public int $safeConcurrency,
         public ?int $maxDiscoveryPagesPerRun = null,
+        public int $maxFetchesPerRun = 0,
+        public int $recheckAfterDays = 7,
     ) {
         if ($adapterVersion === '' || $acquisitionMethods === []) {
             throw new InvalidArgumentException('An adapter needs a version and at least one acquisition method.');
@@ -35,6 +43,10 @@ final readonly class SourceCapabilities
 
         if ($safeRequestsPerMinute < 1 || $safeConcurrency < 1 || ($maxDiscoveryPagesPerRun !== null && $maxDiscoveryPagesPerRun < 1)) {
             throw new InvalidArgumentException('Adapter rate, concurrency and page limits must be positive.');
+        }
+
+        if ($maxFetchesPerRun < 0 || $recheckAfterDays < 1) {
+            throw new InvalidArgumentException('The fetch budget cannot be negative and the recheck interval must be at least one day.');
         }
     }
 }
