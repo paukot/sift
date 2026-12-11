@@ -15,8 +15,10 @@ use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-final class EloquentIngestionRunRepository implements IngestionRunRepository
+final readonly class EloquentIngestionRunRepository implements IngestionRunRepository
 {
+    public function __construct(private IngestionRunMapper $mapper) {}
+
     public function createOrGet(NewIngestionRun $run): StartedRun
     {
         $now = now();
@@ -131,27 +133,6 @@ final class EloquentIngestionRunRepository implements IngestionRunRepository
 
     private function toDomain(IngestionRunRecord $record): IngestionRun
     {
-        return new IngestionRun(
-            id: $record->id,
-            sourceId: $record->source_id,
-            sourcePolicyId: $record->source_policy_id,
-            idempotencyKey: $record->idempotency_key,
-            trigger: $record->trigger,
-            status: $record->status,
-            correlationId: $record->correlation_id,
-            adapterVersion: $record->adapter_version,
-            counts: new RunCounts(
-                requests: $record->requests_count,
-                discovered: $record->discovered_count,
-                created: $record->created_count,
-                changed: $record->changed_count,
-                unchanged: $record->unchanged_count,
-                missing: $record->missing_count,
-            ),
-            errorCount: $record->error_count,
-            startedAt: $record->started_at?->toDateTimeImmutable(),
-            finishedAt: $record->finished_at?->toDateTimeImmutable(),
-            createdAt: $record->created_at->toDateTimeImmutable(),
-        );
+        return $this->mapper->toDomain($record);
     }
 }

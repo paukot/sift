@@ -2,11 +2,13 @@
 
 namespace App\Modules\Ingestion\Infrastructure;
 
+use App\Modules\Ingestion\Application\Contracts\IngestionRunReader;
 use App\Modules\Ingestion\Application\Contracts\IngestionRunRepository;
 use App\Modules\Ingestion\Application\Contracts\PollDispatcher;
 use App\Modules\Ingestion\Application\Data\PollLimits;
 use App\Modules\Ingestion\Domain\PollSchedule;
 use App\Modules\Ingestion\Infrastructure\Jobs\QueuePollDispatcher;
+use App\Modules\Ingestion\Infrastructure\Persistence\EloquentIngestionRunReader;
 use App\Modules\Ingestion\Infrastructure\Persistence\EloquentIngestionRunRepository;
 use Illuminate\Support\ServiceProvider;
 
@@ -19,6 +21,7 @@ final class IngestionServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(IngestionRunRepository::class, EloquentIngestionRunRepository::class);
+        $this->app->bind(IngestionRunReader::class, EloquentIngestionRunReader::class);
         $this->app->bind(PollDispatcher::class, QueuePollDispatcher::class);
 
         $this->app->bind(PollSchedule::class, function (): PollSchedule {

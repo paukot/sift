@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A job board registered with the application. Shared market data: no tenant.
@@ -58,5 +59,16 @@ class Source extends Model
     public function policies(): HasMany
     {
         return $this->hasMany(SourcePolicyRecord::class, 'source_id');
+    }
+
+    /**
+     * The open (not yet closed) policy version. The partial unique index
+     * source_policies_one_open_version_idx guarantees there is at most one.
+     *
+     * @return HasOne<SourcePolicyRecord, $this>
+     */
+    public function openPolicy(): HasOne
+    {
+        return $this->hasOne(SourcePolicyRecord::class, 'source_id')->whereNull('effective_to');
     }
 }

@@ -5,6 +5,7 @@ namespace App\Modules\Sources\Application;
 use App\Modules\Sources\Application\Contracts\SourcePolicyRepository;
 use App\Modules\Sources\Application\Contracts\SourceRepository;
 use App\Modules\Sources\Domain\SourceCannotBeEnabled;
+use App\Modules\Sources\Domain\SourcePolicy;
 use App\Modules\Sources\Domain\UnknownSource;
 use App\Shared\Clock\Clock;
 
@@ -36,22 +37,36 @@ final readonly class SetSourceEnabled
 
     private function assertCanBeEnabled(string $sourceCode): void
     {
-        $policy = $this->policies->effectivePolicy($sourceCode);
+        $reason = $this->refusalReason($this->policies->effectivePolicy($sourceCode));
 
+        if ($reason !== null) {
+            throw SourceCannotBeEnabled::because($sourceCode, $reason);
+        }
+    }
+
+    /**
+     * Why a source with this effective policy cannot be enabled, or null when
+     * it can. Read-only, so screens can explain a disabled button with the
+     * same rule the kill switch enforces.
+     */
+    public function refusalReason(?SourcePolicy $policy): ?string
+    {
         if ($policy === null) {
-            throw SourceCannotBeEnabled::because($sourceCode, 'it has no effective policy');
+            return 'it has no effective policy';
         }
 
         if (! $policy->terms->status->allowsNetworkAccess()) {
-            throw SourceCannotBeEnabled::because($sourceCode, 'its policy status is '.$policy->terms->status->value);
+            return 'its policy status is '.$policy->terms->status->value;
         }
 
         if (! $policy->terms->permissions->automatedAccess) {
-            throw SourceCannotBeEnabled::because($sourceCode, 'its policy does not permit automated access');
+            return 'its policy does not permit automated access';
         }
 
         if ($policy->terms->isReviewExpired($this->clock->now())) {
-            throw SourceCannotBeEnabled::because($sourceCode, 'its policy review has expired');
+            return 'its policy review has expired';
         }
+
+        return null;
     }
 }
