@@ -1,0 +1,231 @@
+<?php
+
+namespace App\Modules\Ingestion\Application;
+
+use App\Modules\Ingestion\Application\Data\CommittedListing;
+use App\Modules\Listings\Application\ContentHasher;
+use App\Modules\Listings\Application\Data\ContentProvenance;
+use App\Modules\Listings\Application\Data\ContentVersions;
+use App\Modules\Listings\Application\Data\ObservationContext;
+use App\Modules\Listings\Application\Data\ObservedListing;
+use App\Modules\Listings\Application\Data\ObservedLocation;
+use App\Modules\Listings\Application\Data\ObservedSalary;
+use App\Modules\Listings\Application\Data\ObservedTechnology;
+use App\Modules\Listings\Application\RecordListingObservation;
+use App\Modules\Listings\Domain\ListingIdentityConflict;
+use App\Modules\Listings\Domain\ListingWorkMode;
+use App\Modules\Listings\Domain\ObservationKind;
+use App\Modules\Listings\Domain\SalaryPeriod;
+use App\Modules\Listings\Domain\TaxBasis;
+use App\Modules\Sources\Application\Data\AcquiredListing;
+use App\Modules\Sources\Application\Data\ListingCandidate;
+use App\Modules\Sources\Application\Data\SalaryOffer;
+use App\Modules\Sources\Application\Data\SourceIdentity;
+use App\Modules\Sources\Domain\SourcePolicy;
+use App\Modules\Taxonomy\Application\Contracts\NormalizesListingFacets;
+use App\Modules\Taxonomy\Application\Data\NormalizedFacets;
+use App\Modules\Taxonomy\Application\Data\NormalizedLocation;
+use App\Modules\Taxonomy\Application\Data\NormalizedTechnology;
+use App\Modules\Taxonomy\Application\Data\RawListingFacets;
+use App\Shared\Clock\Clock;
+
+/**
+ * Turns one validated ListingCandidate into a canonical observation (docs/04,
+ * section 4.4). This is the only place that maps between the Sources, Taxonomy
+ * and Listings modules, which do not import each other.
+ *
+ * Steps:
+ * 1. The raw labels go through the Taxonomy facet normalizer (pure).
+ * 2. The description is kept only when the effective policy allows storing it;
+ *    otherwise only its hash survives, so a description change is still
+ *    detected without storing text.
+ * 3. The candidate, the facets, the policy version and the provenance are
+ *    mapped into the Listings module's own ObservedListing and context.
+ * 4. RecordListingObservation writes the observation, and a snapshot when the
+ *    normalized content changed, in one transaction.
+ *
+ * Nothing is swallowed here: InvalidDomainData and ListingIdentityConflict
+ * reach the caller, who decides how to record them (quarantine arrives later;
+ * today they are recorded as run errors). The raw body of the acquired
+ * listing is never read.
+ */
+final readonly class CommitListing
+{
+    public function __construct(
+        private NormalizesListingFacets $facets,
+        private RecordListingObservation $record,
+        private ContentHasher $hasher,
+        private Clock $clock,
+    ) {}
+
+    /**
+     * @throws ListingIdentityConflict When the canonical URL belongs to another listing of the source.
+     */
+    public function __invoke(
+        SourceIdentity $source,
+        SourcePolicy $policy,
+        string $runId,
+        ListingCandidate $candidate,
+        AcquiredListing $acquired,
+        ObservationKind $kind = ObservationKind::Discovery,
+    ): CommittedListing {
+        $facets = $this->facets->normalize(new RawListingFacets(
+            sourceCode: $source->code,
+            title: $candidate->title,
+            boardCategory: $candidate->categoryLabel,
+            seniorityLabels: $candidate->seniorityLabels,
+            workModeLabels: $candidate->workModeLabels,
+            contractLabels: $candidate->contractLabels,
+            technologyLabels: $candidate->technologies,
+            locationTexts: $candidate->locationTexts,
+        ));
+
+        $recorded = ($this->record)(
+            $this->observed($source, $policy, $candidate, $facets),
+            new ObservationContext(
+                runId: $runId,
+                kind: $kind,
+                observedAt: $this->clock->now()->toDateTimeImmutable(),
+                httpStatus: $acquired->httpStatus,
+            ),
+        );
+
+        return new CommittedListing(
+            listingId: $recorded->listingId,
+            outcome: $recorded->outcome,
+            snapshotCreated: $recorded->snapshotCreated,
+            reactivated: $recorded->reactivated,
+            replayed: $recorded->replayed,
+        );
+    }
+
+    private function observed(SourceIdentity $source, SourcePolicy $policy, ListingCandidate $candidate, NormalizedFacets $facets): ObservedListing
+    {
+        $keepsDescription = $policy->terms->permissions->storeDescription;
+        $description = $keepsDescription ? $candidate->description : null;
+        $descriptionHash = $candidate->descriptionHash
+            ?? ($candidate->description === null ? null : $this->hasher->descriptionHash($candidate->description));
+
+        return new ObservedListing(
+            sourceId: $source->id,
+            externalId: $candidate->externalId,
+            canonicalUrl: $candidate->canonicalUrl,
+            title: $candidate->title,
+            normalizedTitle: $facets->normalizedTitle,
+            versions: new ContentVersions(
+                adapterVersion: $candidate->provenance->adapterVersion,
+                parserVersion: $candidate->provenance->adapterVersion,
+                normalizerVersion: $facets->normalizerVersion,
+                dictionaryVersion: $facets->dictionaryVersion,
+                policyVersion: $policy->version,
+            ),
+            employerName: $candidate->companyName,
+            roleCode: $facets->role?->code,
+            seniorityCode: $facets->seniority?->code,
+            workMode: $facets->workMode === null ? null : ListingWorkMode::from($facets->workMode->value),
+            locations: array_map($this->location(...), $facets->locations),
+            contractCodes: $facets->contractCodes(),
+            technologies: array_map(fn (NormalizedTechnology $technology): ObservedTechnology => $this->technology($technology, $facets), $facets->technologies),
+            languageCodes: $this->languageCodes($candidate->languageLabels),
+            salaries: array_map(fn (SalaryOffer $offer): ObservedSalary => $this->salary($source->code, $offer), $candidate->salaries),
+            publishedAt: $candidate->publishedAt,
+            expiresAt: $candidate->expiresAt,
+            description: $description,
+            descriptionHash: $descriptionHash,
+            sourceAttributes: $this->sourceAttributes($candidate),
+            fieldConfidence: $facets->confidence,
+            warnings: array_values(array_unique([...$facets->warningCodes(), ...$candidate->warnings])),
+            provenance: new ContentProvenance($candidate->provenance->canonicalUrl, $candidate->provenance->acquiredAt),
+        );
+    }
+
+    private function location(NormalizedLocation $location): ObservedLocation
+    {
+        return new ObservedLocation(
+            kind: $location->kind->value,
+            rawText: $location->rawText,
+            termCode: $location->term?->code,
+            country: $location->country,
+            isRemote: $location->isRemote,
+        );
+    }
+
+    private function technology(NormalizedTechnology $technology, NormalizedFacets $facets): ObservedTechnology
+    {
+        $evidence = [];
+
+        foreach ($facets->evidence[NormalizedFacets::FIELD_TECHNOLOGY] ?? [] as $item) {
+            if ($item->termCode === $technology->term->code && $item->rawLabel === $technology->rawLabel) {
+                $evidence[] = $item->toArray();
+            }
+        }
+
+        return new ObservedTechnology(
+            code: $technology->term->code,
+            rawLabel: $technology->rawLabel,
+            confidence: $technology->confidence,
+            sourceField: $technology->sourceField,
+            evidence: $evidence === [] ? [] : ['matches' => $evidence],
+        );
+    }
+
+    /**
+     * The contract of a salary range is resolved with the same pure normalizer
+     * as the listing's own contracts, and only when the label maps to exactly
+     * one canonical contract; otherwise the board's label is kept.
+     */
+    private function salary(string $sourceCode, SalaryOffer $offer): ObservedSalary
+    {
+        $contractCode = null;
+
+        if ($offer->contractLabel !== null) {
+            $codes = $this->facets->normalize(new RawListingFacets(
+                sourceCode: $sourceCode,
+                title: $offer->contractLabel,
+                contractLabels: [$offer->contractLabel],
+            ))->contractCodes();
+
+            $contractCode = count($codes) === 1 ? $codes[0] : null;
+        }
+
+        return new ObservedSalary(
+            minMinor: $offer->minMinor,
+            maxMinor: $offer->maxMinor,
+            currency: $offer->currency,
+            period: SalaryPeriod::from($offer->period),
+            taxBasis: TaxBasis::from($offer->taxBasis),
+            isExplicit: $offer->explicit,
+            contractCode: $contractCode,
+            contractLabel: $offer->contractLabel,
+        );
+    }
+
+    /**
+     * Human languages have no dictionary yet, so a trimmed lowercase label is
+     * the code; duplicates collapse.
+     *
+     * @param  list<string>  $labels
+     * @return list<string>
+     */
+    private function languageCodes(array $labels): array
+    {
+        return array_values(array_unique(array_map(static fn (string $label): string => mb_strtolower(trim($label)), $labels)));
+    }
+
+    /**
+     * Board-specific context that never takes part in the content hash: the
+     * raw labels the facets were read from, for later audits and re-mapping.
+     *
+     * @return array<string, mixed>
+     */
+    private function sourceAttributes(ListingCandidate $candidate): array
+    {
+        return array_filter([
+            'category_label' => $candidate->categoryLabel,
+            'seniority_labels' => $candidate->seniorityLabels,
+            'work_mode_labels' => $candidate->workModeLabels,
+            'contract_labels' => $candidate->contractLabels,
+            'location_texts' => $candidate->locationTexts,
+        ], static fn (mixed $value): bool => $value !== null && $value !== []);
+    }
+}
