@@ -79,6 +79,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Listing lifecycle
+    |--------------------------------------------------------------------------
+    |
+    | How many successive SUCCESSFUL, COMPLETE runs must omit a listing before
+    | it becomes stale and before it becomes removed (docs/04, section 4.5).
+    | Failed, blocked, partial or truncated runs never count. `sources` holds
+    | optional per-source overrides keyed by source code, for example
+    | `'just_join_it' => ['stale_after' => 3, 'removed_after' => 8]`; either
+    | number may be omitted. removed_after must be greater than stale_after.
+    |
+    */
+
+    'lifecycle' => [
+        'stale_after' => (int) env('SIFT_LIFECYCLE_STALE_AFTER', 2),
+        'removed_after' => (int) env('SIFT_LIFECYCLE_REMOVED_AFTER', 4),
+        'sources' => [],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Fake external services
     |--------------------------------------------------------------------------
     |

@@ -32,7 +32,7 @@ return new class extends Migration
             $table->string('availability_signal', 64)->nullable();
             $table->timestampsTz();
 
-            $table->unique(['source_listing_id', 'ingestion_run_id', 'kind']);
+            $table->unique(['source_listing_id', 'ingestion_run_id', 'kind'], 'listing_observations_listing_run_kind_unique');
             $table->index(['source_listing_id', 'observed_at']);
             $table->index('ingestion_run_id');
             $table->index('snapshot_id');
