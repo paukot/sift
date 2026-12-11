@@ -2,16 +2,27 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
-    public function test_the_dashboard_renders_through_inertia(): void
-    {
-        $response = $this->get(route('dashboard'));
+    use RefreshDatabase;
 
-        $response->assertOk();
-        $response->assertInertia(fn (AssertableInertia $page) => $page->component('Dashboard'));
+    public function test_guest_is_sent_to_login_and_the_owner_then_reaches_the_dashboard(): void
+    {
+        User::factory()->owner()->create([
+            'email' => 'owner@example.test',
+            'password' => 'correct-horse-battery',
+        ]);
+
+        $this->get('/')->assertRedirect('/login');
+
+        $this->followingRedirects()
+            ->post('/login', ['email' => 'owner@example.test', 'password' => 'correct-horse-battery'])
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('Dashboard'));
     }
 }
