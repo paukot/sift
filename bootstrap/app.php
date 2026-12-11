@@ -4,6 +4,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Modules\Ingestion\Presentation\Console\PollSourceCommand;
 use App\Modules\Ingestion\Presentation\Console\ScheduleSourcePollsCommand;
 use App\Modules\Sources\Presentation\Console\PublishSourcePolicyCommand;
+use App\Modules\Taxonomy\Presentation\Console\SyncTaxonomyCommand;
 use App\Shared\Observability\AssignCorrelationId;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         PollSourceCommand::class,
         ScheduleSourcePollsCommand::class,
         PublishSourcePolicyCommand::class,
+        SyncTaxonomyCommand::class,
     ])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(AssignCorrelationId::class);
