@@ -58,7 +58,35 @@ class UrlGuardTest extends TestCase
             'ipv4 mapped ipv6' => ['http://[::ffff:127.0.0.1]/', UnsafeUrlReason::PrivateAddress],
             'unique local ipv6' => ['http://[fd00::1]/', UnsafeUrlReason::PrivateAddress],
             'link local ipv6' => ['http://[fe80::1]/', UnsafeUrlReason::PrivateAddress],
+            'nat64 loopback' => ['http://[64:ff9b::7f00:1]/', UnsafeUrlReason::PrivateAddress],
+            'nat64 metadata' => ['http://[64:ff9b::a9fe:a9fe]/', UnsafeUrlReason::PrivateAddress],
+            'local use nat64' => ['http://[64:ff9b:1::808:808]/', UnsafeUrlReason::PrivateAddress],
+            '6to4 loopback' => ['http://[2002:7f00:1::]/', UnsafeUrlReason::PrivateAddress],
+            '6to4 private' => ['http://[2002:c0a8:101::1]/', UnsafeUrlReason::PrivateAddress],
+            'ipv4 compatible loopback' => ['http://[::7f00:1]/', UnsafeUrlReason::PrivateAddress],
+            'ipv4 mapped hex loopback' => ['http://[::ffff:7f00:1]/', UnsafeUrlReason::PrivateAddress],
+            'teredo' => ['http://[2001:0:4136:e378:8000:63bf:3fff:fdd2]/', UnsafeUrlReason::PrivateAddress],
+            'unspecified ipv6' => ['http://[::]/', UnsafeUrlReason::PrivateAddress],
         ];
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function publicAddressUrls(): array
+    {
+        return [
+            'public ipv4' => ['http://8.8.8.8/'],
+            'public ipv6' => ['http://[2606:4700:4700::1111]/'],
+            'nat64 with a public ipv4' => ['http://[64:ff9b::808:808]/'],
+            '6to4 with a public ipv4' => ['http://[2002:808:808::1]/'],
+        ];
+    }
+
+    #[DataProvider('publicAddressUrls')]
+    public function test_it_accepts_public_address_literals(string $url): void
+    {
+        $this->assertSame($url, $this->guard->inspect($url)->url);
     }
 
     #[DataProvider('unsafeUrls')]

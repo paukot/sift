@@ -78,11 +78,60 @@ final readonly class UrlGuard
 
     private function isPublicAddress(string $address): bool
     {
-        if (preg_match('/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i', $address, $mapped) === 1) {
-            $address = $mapped[1];
+        $packed = inet_pton($address);
+
+        if ($packed === false) {
+            return false;
         }
 
-        if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+        if (strlen($packed) === 4) {
+            return $this->isPublicIpv4($address);
+        }
+
+        $embedded = $this->embeddedIpv4Of($packed);
+
+        if ($embedded === false) {
+            return false;
+        }
+
+        if ($embedded !== null) {
+            return $this->isPublicIpv4($embedded);
+        }
+
+        return filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+    }
+
+    /**
+     * The IPv4 address an IPv6 address carries, when it belongs to a range that
+     * wraps or translates IPv4: IPv4-mapped (::ffff:0:0/96), IPv4-compatible
+     * (::/96), NAT64 (64:ff9b::/96) and 6to4 (2002::/16). Such an address is as
+     * public as the IPv4 address inside it. Ranges that cannot be judged from
+     * the address alone (local-use NAT64 64:ff9b:1::/48 and Teredo 2001::/32)
+     * are refused outright, which is signalled by false. Null means a plain
+     * IPv6 address.
+     *
+     * @param  string  $packed  The 16 bytes of the address.
+     * @return string|false|null Dotted IPv4, false to refuse, null when it is not a transition address.
+     */
+    private function embeddedIpv4Of(string $packed): string|false|null
+    {
+        $prefix = bin2hex(substr($packed, 0, 12));
+        $tail = (string) inet_ntop(substr($packed, 12, 4));
+
+        return match (true) {
+            $prefix === str_repeat('0', 20).'ffff',
+            $prefix === str_repeat('0', 24),
+            $prefix === '0064ff9b'.str_repeat('0', 16) => $tail,
+            str_starts_with($prefix, '2002') => (string) inet_ntop(substr($packed, 2, 4)),
+            str_starts_with($prefix, '0064ff9b0001'),
+            str_starts_with($prefix, '20010000') => false,
+            default => null,
+        };
+    }
+
+    private function isPublicIpv4(string $address): bool
+    {
+        if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
             return false;
         }
 
