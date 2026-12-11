@@ -1,0 +1,33 @@
+# Architecture decision records
+
+Architecture decision records (ADRs) preserve decisions that implementation agents must not silently change.
+
+## Status values
+
+- `Proposed`
+- `Accepted`
+- `Superseded by ADR-NNNN`
+- `Rejected`
+
+## Index
+
+- [ADR-0001: Laravel modular monolith](0001-laravel-modular-monolith.md)
+- [ADR-0002: Deterministic core with optional AI](0002-deterministic-core-optional-ai.md)
+- [ADR-0003: Policy-gated source adapters](0003-policy-gated-source-adapters.md)
+
+## Template
+
+```markdown
+# ADR-NNNN: Decision title
+
+- Status: Proposed
+- Date: YYYY-MM-DD
+
+## Context
+## Decision
+## Consequences
+## Alternatives considered
+## Revisit when
+```
+
+Changing an accepted decision requires a new ADR that supersedes it. Do not edit history to make an old decision appear different.

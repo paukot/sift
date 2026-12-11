@@ -1,0 +1,227 @@
+# Security, operations, and deployment
+
+## 1. Threat model
+
+The application processes untrusted internet content, stores job-search history, holds Discord and Gemini credentials, and may run a browser. Main threats are:
+
+- malicious HTML or prompt injection in listings;
+- server-side request forgery through arbitrary URLs;
+- leaked bot/API credentials;
+- unauthorized access to personal notes and applications;
+- source blocks caused by excessive requests;
+- parser changes causing silent corruption or mass removals;
+- browser sandbox escape or resource exhaustion;
+- duplicate alerts and queue storms;
+- prohibited retention or AI submission;
+- misleading analytics during source outages.
+
+## 2. Security controls
+
+### Input and rendering
+
+- Treat every source field as untrusted.
+- Convert descriptions to safe plain text or sanitize with an allowlist before rendering.
+- Escape React output and never use raw HTML without a reviewed sanitizer.
+- Validate URLs against the effective source host allowlist.
+- Block private, loopback, link-local, file, and non-HTTP(S) destinations.
+- Limit response size, redirects, content types, and decompression ratio.
+- Use parameterized queries and validated DTOs.
+
+### Browser worker
+
+- Separate container and low-privilege user.
+- Domain allowlist and restricted outbound networking.
+- Fresh browser context per task.
+- No arbitrary scripts, user selectors, downloads, extensions, or persistent profiles.
+- CPU, memory, execution-time, and artifact limits.
+- Keep Chromium sandboxing enabled according to Playwright’s [container guidance](https://playwright.dev/docs/docker); do not copy an unsafe root configuration into production without review.
+- Patch browser images frequently.
+
+### Authentication and authorization
+
+- Local development may use a seeded owner.
+- Any network-accessible deployment requires authentication.
+- Use secure, HTTP-only, same-site cookies, CSRF protection, password hashing, and session rotation.
+- Scope private rows by tenant/user from the start.
+- Before multi-user release, add policy tests that prove cross-user isolation.
+- Do not expose a public API until it has a separate authorization and rate-limit design.
+
+### Secrets
+
+- Secrets come from a deployment secret store or protected environment injection.
+- Never commit `.env`, tokens, webhook URLs, or browser cookies.
+- Encrypt application-stored channel credentials with a rotatable key.
+- Redact headers, URLs containing secrets, prompts, and notification payloads from logs.
+- Rotate Discord/Gemini credentials after suspected exposure and audit their use.
+
+## 3. Compliance enforcement
+
+Policy enforcement occurs in three places:
+
+1. **Before acquisition:** route, method, rate, concurrency, and review expiry.
+2. **Before storage:** raw body, description, personal-data stripping, and retention.
+3. **Before use:** UI display, export, notification content, and third-party AI submission.
+
+A source kill switch must prevent new jobs from beginning and cause queued jobs to exit safely. Revocation can trigger a policy-specific purge workflow.
+
+## 4. Observability
+
+### Structured logs
+
+Include:
+
+- correlation/trace ID;
+- source, policy, and adapter version;
+- ingestion run and queue job IDs;
+- listing external ID or safe hash;
+- queue, attempt, duration, and outcome;
+- failure category and reason code.
+
+Exclude source description text, personal notes, API keys, bot tokens, webhook URLs, and unredacted AI prompts.
+
+### Metrics
+
+- last successful and attempted run by source;
+- discovered/fetched/created/changed/unchanged/quarantined counts;
+- parse completeness and required-field failure rate;
+- request/rate-limit/access-block counts;
+- queue depth, age, runtime, retries, and dead letters;
+- Playwright use, duration, and challenge rate;
+- snapshots and deduplication rate;
+- match volume and notification latency;
+- Gemini calls, schema failures, tokens, latency, and estimated cost;
+- Discord success/rate-limit/permanent failure rate;
+- retention and backup outcomes.
+
+### Alerts
+
+- source stale beyond its service objective;
+- CAPTCHA/403 or policy review expiration;
+- parser failure above threshold;
+- queue oldest-job age above target;
+- sudden listing count drop without healthy source evidence;
+- AI budget threshold;
+- notification permanent failures;
+- backup or restore verification failure;
+- disk/database growth threshold.
+
+## 5. Source circuit breaker
+
+Open the circuit when a configurable rolling threshold sees:
+
+- access blocks or challenges;
+- systemic parse failure;
+- invalid/empty discovery response;
+- rate-limit violations;
+- policy expiration.
+
+While open, no automatic retry storm occurs. The operations page shows the cause, last safe request, and manual recovery steps. A half-open probe must still obey source policy.
+
+## 6. Retention defaults
+
+Source-specific rules override these examples:
+
+| Data | Default |
+|---|---:|
+| Raw response body | 7–30 days, only when permitted |
+| Parsed source payload | 90 days, only when permitted |
+| Normalized snapshots | 24 months |
+| Lightweight observations | 24 months, then aggregate |
+| Daily aggregate facts | indefinite if non-reconstructive and permitted |
+| Application logs | 30–90 days |
+| AI request text | do not persist separately |
+| Valid AI output | while the corresponding snapshot is retained |
+| Notification payload | 90 days |
+| Delivery metadata | 12 months |
+| Personal workflow | until user deletion |
+| Backups | 30–90 days |
+
+Deletion must cover object storage, database text, search vectors, summaries, notification copies, caches, exports, and eventual backup expiry.
+
+## 7. Backup and recovery
+
+- Encrypted daily PostgreSQL backup off the application host.
+- Point-in-time recovery if hosting supports it.
+- Object artifacts backed up only when policy allows and only within retention.
+- Document Redis as disposable; no recovery dependency.
+- Quarterly restore test into an isolated environment.
+- Record restore duration, integrity checks, and failures.
+
+Initial targets:
+
+- RPO: 24 hours for personal MVP; reduce to 1 hour if application workflow becomes critical.
+- RTO: 4 hours for personal MVP.
+
+## 8. Deployment topology
+
+```text
+reverse-proxy
+  └─ laravel-web
+laravel-scheduler
+laravel-worker-poll-fetch
+laravel-worker-match-notify
+laravel-worker-ai-analytics
+playwright-worker
+postgresql
+redis
+optional: error tracker / metrics collector
+```
+
+A single VPS is acceptable initially. Give Playwright its own memory limit and the ability to move to another host. Production should use immutable images, explicit migrations, health checks, graceful worker shutdown, and rollback to the prior image.
+
+## 9. Deployment procedure
+
+1. Build and scan immutable images.
+2. Run formatting, static analysis, automated checks, and contract validation.
+3. Back up the database before risky migrations.
+4. Deploy code compatible with both old and new schema where needed.
+5. Run migrations explicitly.
+6. Restart scheduler/workers gracefully.
+7. Verify database, Redis, queue, source-policy, and UI health.
+8. Execute a fixture-based ingestion smoke test, not an uncontrolled live crawl.
+9. Verify test notification and optional AI call in staging.
+10. Monitor error/queue/source metrics and keep a rollback path.
+
+## 10. Environments
+
+### Local
+
+Docker Compose, fixture sources, fake Discord/Gemini adapters by default. Live source calls require an explicit opt-in and approved policy.
+
+### Staging
+
+Production-like containers and sanitized fixtures. Use permitted, very low-rate source probes only where necessary. Separate Discord channel/bot and Gemini project.
+
+### Production
+
+Real secrets, backups, monitoring, HTTPS, authentication, source policies, retention jobs, and least-privilege credentials.
+
+## 11. Operational runbooks
+
+Create runbooks during implementation for:
+
+- source blocked or terms changed;
+- parser regression;
+- false mass removal;
+- queue backlog;
+- duplicate notification incident;
+- leaked secret;
+- Gemini quota/cost spike;
+- PostgreSQL restore;
+- source-content deletion request;
+- deduplication rollback;
+- failed migration/rollback.
+
+## 12. Service objectives
+
+For enabled, healthy, HTTP-acquired sources:
+
+- 95% of scheduled polls start within 2 minutes of schedule.
+- 95% of new observed listings are normalized within 5 minutes.
+- 95% of qualifying immediate alerts are attempted within 1 minute after match commit.
+- No duplicate alert for the same idempotency key.
+- Source-health view updates within one run interval.
+
+These objectives exclude source-side publication delay, blocked collection, quiet hours, and digest scheduling.
+
+External technical guidance was rephrased for compliance with licensing restrictions.
