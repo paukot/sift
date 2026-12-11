@@ -34,7 +34,10 @@ use Throwable;
  * - the source and its policy are read from PostgreSQL when it runs, so a
  *   kill switch or a new policy version applies to jobs already queued;
  * - it is dispatched after the surrounding transaction commits, retries
- *   retryable failures with jittered backoff and fails the run afterwards.
+ *   retryable failures with jittered backoff and fails the run afterwards;
+ * - a retry of the same run resumes at the stored discovery cursor (see
+ *   DiscoverSource), so the job's 60 second timeout only has to cover one
+ *   page of work, not the whole discovery.
  */
 #[Tries(self::TRIES)]
 #[Timeout(60)]

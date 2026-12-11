@@ -81,11 +81,15 @@ Immutable effective-dated versions:
 
 ### `source_cursors`
 
-- source and cursor kind
-- serialized cursor value
-- adapter version
-- last successful run
-- lock/version column for optimistic concurrency
+- source and cursor kind (`discovery`; unique together)
+- serialized cursor value (jsonb): the adapter's opaque `position` and `pages_fetched`, the `run_id` that last advanced it, `completed` (the last pass reached the end; the position is then back at the start) and that run's `progress` tallies
+- adapter version (a cursor written by another adapter version is discarded)
+- last successful discovery pass (`last_success_at`)
+- lock/version column for optimistic concurrency: the cursor is rewritten after every committed discovery page in the same transaction as the page, with compare-and-swap on `version`, so a retried run resumes at the next page and a concurrent writer is rejected
+
+### `ingestion_run_seen_listings`
+
+Working set of one run: the external ids its discovery saw (primary key run + external id, removed with the run). It feeds listing lifecycle and is cleared when the run is finalised; it is never carried in a queue payload.
 
 ### `ingestion_runs`
 
