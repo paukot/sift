@@ -2,18 +2,16 @@
 
 namespace Tests\Feature;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
-    /**
-     * A basic test example.
-     */
-    public function test_the_application_returns_a_successful_response(): void
+    public function test_the_dashboard_renders_through_inertia(): void
     {
-        $response = $this->get('/');
+        $response = $this->get(route('dashboard'));
 
-        $response->assertStatus(200);
+        $response->assertOk();
+        $response->assertInertia(fn (AssertableInertia $page) => $page->component('Dashboard'));
     }
 }
