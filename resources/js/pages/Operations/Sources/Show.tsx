@@ -1,6 +1,7 @@
 import { Head, Link, usePage, usePoll } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import LocalTime from '@/components/LocalTime';
+import PollingWindowBadge from '@/components/PollingWindowBadge';
 import SourceActions from '@/components/SourceActions';
 import { HealthBadge, ReviewBadge, RunStatusBadge } from '@/components/StatusBadges';
 import type { IngestionRun, RunError, SourcePolicy, SourcesShowPageProps } from '@/contracts/pages';
@@ -41,6 +42,7 @@ function PolicySection({ policy, reviewBadge }: { policy: SourcePolicy; reviewBa
                 <Fact term="Rate limit">
                     {policy.requestsPerMinute} requests per minute, {policy.maxConcurrency} at a time
                 </Fact>
+                <Fact term="Polling window">{policy.pollingWindow ?? 'No restriction'}</Fact>
                 <Fact term="Store raw body">{yesNo(policy.storeRawBodyAllowed)}</Fact>
                 <Fact term="Store description">{yesNo(policy.storeDescriptionAllowed)}</Fact>
                 <Fact term="Third-party AI">{yesNo(policy.thirdPartyAiAllowed)}</Fact>
@@ -280,6 +282,16 @@ export default function SourcesShow({ source, policy, runs, recentErrors }: Sour
                     </Fact>
                     <Fact term="Policy">
                         {source.policy === null ? 'No policy' : `${source.policy.status}, version ${source.policy.version}`}
+                    </Fact>
+                    <Fact term="Polling window">
+                        {source.pollingWindow === null ? (
+                            'No restriction'
+                        ) : (
+                            <span className="flex flex-col items-start gap-1">
+                                <PollingWindowBadge state={source.pollingWindow} />
+                                <span className="text-xs text-slate-700">{source.pollingWindow.description}</span>
+                            </span>
+                        )}
                     </Fact>
                 </dl>
             </section>

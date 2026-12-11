@@ -45,6 +45,8 @@ use Psr\Log\LoggerInterface;
  *
  * Failures map to run statuses (docs/04, section 9):
  * - policy denied before the run: blocked (cancelled when only the kill switch is off), no request;
+ * - polling window closed, before or during the run: cancelled and deferred, no error and no health
+ *   change, so a source is never reported as faulty merely because it is outside working hours;
  * - AccessBlocked: blocked, source health Incident, never retried;
  * - retryable (transport, rate limit, throttling): the run goes back to queued
  *   and the job retries; after the last attempt it is failed;
@@ -218,6 +220,10 @@ final readonly class RunSourcePoll
         int $maxAttempts,
         int $durationMilliseconds,
     ): PollOutcome {
+        if ($failure instanceof PolicyBlocked && $failure->reason === DenialReason::OutsidePollingWindow) {
+            return $this->deferOutsidePollingWindow($run, $this->countsOf($progress, $counter), $progress->metrics($durationMilliseconds), $failure->getMessage());
+        }
+
         $this->recordError->fromFailure($run->id, $failure);
 
         $logFields = [
@@ -301,6 +307,10 @@ final readonly class RunSourcePoll
      */
     private function refuse(IngestionRun $run, ?DenialReason $reason, string $detail): PollOutcome
     {
+        if ($reason === DenialReason::OutsidePollingWindow) {
+            return $this->deferOutsidePollingWindow($run, RunCounts::none(), [], $detail);
+        }
+
         $status = $reason === DenialReason::SourceDisabled ? IngestionRunStatus::Cancelled : IngestionRunStatus::Blocked;
         $code = $reason->value ?? 'no_adapter_registered';
 
@@ -309,6 +319,27 @@ final readonly class RunSourcePoll
         $this->logger->warning('ingestion.run.refused', ['status' => $status->value, 'reason_code' => $code, 'requests' => 0]);
 
         return PollOutcome::finished($run->id, $status);
+    }
+
+    /**
+     * The polling window is closed: the run is cancelled and nothing else
+     * changes. It records no error and leaves the source health alone, since a
+     * closed window is the normal state outside working hours, not a fault.
+     * The scheduler starts the next poll after the window opens.
+     *
+     * @param  array<string, scalar|null>  $metrics
+     */
+    private function deferOutsidePollingWindow(IngestionRun $run, RunCounts $counts, array $metrics, string $detail): PollOutcome
+    {
+        ($this->completeRun)($run->id, IngestionRunStatus::Cancelled, $counts, $metrics + ['reason' => DenialReason::OutsidePollingWindow->value]);
+        $this->logger->info('ingestion.run.deferred', [
+            'status' => IngestionRunStatus::Cancelled->value,
+            'reason_code' => DenialReason::OutsidePollingWindow->value,
+            'detail' => $detail,
+            'requests' => $counts->requests,
+        ]);
+
+        return PollOutcome::finished($run->id, IngestionRunStatus::Cancelled);
     }
 
     private function complete(IngestionRun $run, IngestionRunStatus $status, PollProgress $progress, RequestCounter $counter, int $durationMilliseconds): void

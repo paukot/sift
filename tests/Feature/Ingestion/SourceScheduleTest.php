@@ -6,11 +6,15 @@ use App\Modules\Ingestion\Application\DispatchDueSourcePolls;
 use App\Modules\Ingestion\Domain\IngestionRunStatus;
 use App\Modules\Ingestion\Domain\PollSchedule;
 use App\Modules\Ingestion\Infrastructure\Jobs\PollSource;
+use App\Modules\Ingestion\Infrastructure\Models\IngestionErrorRecord;
 use App\Modules\Ingestion\Infrastructure\Models\IngestionRunRecord;
 use App\Modules\Sources\Application\Contracts\SourceHttpClientFactory;
+use App\Modules\Sources\Application\GetEffectivePolicy;
+use App\Modules\Sources\Application\PublishSourcePolicyVersion;
 use App\Modules\Sources\Application\SetSourceEnabled;
 use App\Modules\Sources\Application\SourceAdapterRegistry;
 use App\Modules\Sources\Domain\Failure\RetryableTransport;
+use App\Modules\Sources\Domain\PollingWindow;
 use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeSourceAdapter;
 use App\Modules\Sources\Infrastructure\Models\Source;
 use App\Modules\Sources\Infrastructure\Models\SourcePolicyRecord;
@@ -114,6 +118,100 @@ class SourceScheduleTest extends TestCase
 
         $this->command('sources:schedule')->assertSuccessful();
 
+        $this->assertSame(['fake_source'], $this->dispatchedSourceCodes());
+    }
+
+    private function giveFakeSourceWorkingHours(): void
+    {
+        $policy = $this->app->make(GetEffectivePolicy::class)('fake_source');
+        $this->assertNotNull($policy);
+
+        $this->app->make(PublishSourcePolicyVersion::class)('fake_source', $policy->terms->withPollingWindow(PollingWindow::workingHours()));
+    }
+
+    /**
+     * @return array<string, array{string, bool}>
+     */
+    public static function scheduleMoments(): array
+    {
+        return [
+            'before opening' => ['2026-12-11 06:59:00', false],
+            'at opening' => ['2026-12-11 07:00:00', true],
+            'the last open minute' => ['2026-12-11 16:59:00', true],
+            'at closing' => ['2026-12-11 17:00:00', false],
+            'in the middle of the night' => ['2026-12-11 23:00:00', false],
+            'on Saturday' => ['2026-12-12 10:00:00', false],
+            'on Sunday' => ['2026-12-13 10:00:00', false],
+            'Monday at opening' => ['2026-12-14 07:00:00', true],
+            'Monday in summer time just before opening' => ['2027-06-14 05:59:00', false],
+            'Monday in summer time at opening' => ['2027-06-14 06:00:00', true],
+        ];
+    }
+
+    #[DataProvider('scheduleMoments')]
+    public function test_a_source_is_dispatched_only_while_its_polling_window_is_open(string $at, bool $dispatched): void
+    {
+        Queue::fake();
+        $this->giveFakeSourceWorkingHours();
+        $this->clock->travelTo($at);
+
+        $this->command('sources:schedule')->assertSuccessful();
+
+        $this->assertSame($dispatched ? ['fake_source'] : [], $this->dispatchedSourceCodes(), $at);
+    }
+
+    public function test_a_closed_window_leaves_no_run_no_error_and_no_job_and_logs_at_debug_level(): void
+    {
+        Queue::fake();
+        $this->captureLogs();
+        $this->giveFakeSourceWorkingHours();
+        $this->clock->travelTo('2026-12-11 17:00:00');
+
+        $this->command('sources:schedule')->assertSuccessful();
+
+        Queue::assertNothingPushed();
+        $this->assertSame(0, IngestionRunRecord::query()->count());
+        $this->assertSame(0, IngestionErrorRecord::query()->count());
+        $this->assertSame('unknown', Source::query()->where('code', 'fake_source')->sole()->health_status);
+
+        $records = $this->capturedRecords('scheduler.source.skipped');
+        $this->assertCount(1, $records);
+        $this->assertSame('debug', strtolower($records[0]->level->getName()));
+        $this->assertSame('fake_source', $records[0]->context['source_code']);
+        $this->assertSame('outside_polling_window', $records[0]->context['reason']);
+        $this->assertSame('2026-12-14T07:00:00Z', $records[0]->context['next_opening_at']);
+    }
+
+    public function test_a_source_without_a_polling_window_is_dispatched_at_night(): void
+    {
+        Queue::fake();
+        $this->clock->travelTo('2026-12-13 02:00:00');
+
+        $this->command('sources:schedule')->assertSuccessful();
+
+        $this->assertSame(['fake_source'], $this->dispatchedSourceCodes());
+    }
+
+    public function test_the_first_poll_after_a_closed_weekend_goes_out_when_the_window_opens(): void
+    {
+        Queue::fake();
+        $this->giveFakeSourceWorkingHours();
+        $fake = Source::query()->where('code', 'fake_source')->sole();
+        IngestionRunRecord::factory()->create([
+            'source_id' => $fake->id,
+            'source_policy_id' => $fake->policies()->whereNull('effective_to')->sole()->id,
+            'status' => IngestionRunStatus::Succeeded,
+            'started_at' => '2026-12-11 16:45:00+00',
+            'finished_at' => '2026-12-11 16:45:00+00',
+            'created_at' => '2026-12-11 16:45:00+00',
+        ]);
+
+        $this->clock->travelTo('2026-12-13 12:00:00');
+        $this->command('sources:schedule')->assertSuccessful();
+        Queue::assertNothingPushed();
+
+        $this->clock->travelTo('2026-12-14 07:00:00');
+        $this->command('sources:schedule')->assertSuccessful();
         $this->assertSame(['fake_source'], $this->dispatchedSourceCodes());
     }
 

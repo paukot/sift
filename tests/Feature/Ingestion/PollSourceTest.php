@@ -18,13 +18,16 @@ use App\Modules\Sources\Application\Contracts\SourceRepository;
 use App\Modules\Sources\Application\Data\DiscoveryPage;
 use App\Modules\Sources\Application\Data\ListingReference;
 use App\Modules\Sources\Application\GetEffectivePolicy;
+use App\Modules\Sources\Application\PublishSourcePolicyVersion;
 use App\Modules\Sources\Application\SetSourceEnabled;
 use App\Modules\Sources\Application\SourceAdapterRegistry;
 use App\Modules\Sources\Domain\DenialReason;
 use App\Modules\Sources\Domain\Failure\AccessBlocked;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
+use App\Modules\Sources\Domain\Failure\PolicyBlocked;
 use App\Modules\Sources\Domain\Failure\RateLimited;
 use App\Modules\Sources\Domain\Failure\RetryableTransport;
+use App\Modules\Sources\Domain\PollingWindow;
 use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeListingFixtures;
 use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeSourceAdapter;
 use App\Modules\Sources\Infrastructure\Models\Source;
@@ -215,6 +218,75 @@ class PollSourceTest extends TestCase
         $this->assertSame(60, $reflection->getAttributes(Timeout::class)[0]->newInstance()->timeout);
         $this->assertSame(1800, $reflection->getAttributes(UniqueFor::class)[0]->newInstance()->uniqueFor);
         $this->assertInstanceOf(ShouldQueueAfterCommit::class, $job);
+    }
+
+    private function giveFakeSourceWorkingHours(): void
+    {
+        $policy = $this->app->make(GetEffectivePolicy::class)('fake_source');
+        $this->assertNotNull($policy);
+
+        $this->app->make(PublishSourcePolicyVersion::class)('fake_source', $policy->terms->withPollingWindow(PollingWindow::workingHours()));
+    }
+
+    public function test_a_queued_job_that_starts_outside_the_polling_window_ends_cancelled_without_a_request_or_an_error(): void
+    {
+        Http::fake();
+        $this->captureLogs();
+        $adapter = $this->scriptedAdapter();
+        $this->giveFakeSourceWorkingHours();
+        $this->app->instance(Clock::class, new FrozenClock('2026-12-11 17:00:00'));
+        $stub = new StubQueueJob($this->app, 'job-1', 'poll', 1);
+
+        $job = $this->pollJob();
+        $job->setJob($stub);
+        $job->handle($this->app->make(RunSourcePoll::class));
+
+        Http::assertNothingSent();
+        $run = $this->onlyRun();
+        $this->assertSame(IngestionRunStatus::Cancelled, $run->status);
+        $this->assertSame(0, $run->requests_count);
+        $this->assertSame(0, $run->error_count);
+        $this->assertSame(0, IngestionErrorRecord::query()->count());
+        $this->assertSame('outside_polling_window', $run->metrics['reason'] ?? null);
+        $this->assertSame(0, $adapter->discoverCalls, 'A closed window must never reach the adapter.');
+        $this->assertFalse($stub->isReleased(), 'A deferral is not retried inside the job.');
+        $this->assertSame('unknown', Source::query()->where('code', 'fake_source')->sole()->health_status);
+        $this->assertNull($run->retry_not_before);
+        $this->assertCount(1, $this->capturedRecords('ingestion.run.deferred'));
+    }
+
+    public function test_a_window_that_closes_during_the_run_cancels_it_without_an_error_or_a_health_change(): void
+    {
+        $this->giveFakeSourceWorkingHours();
+        $adapter = $this->scriptedAdapter(onDiscover: fn () => throw new PolicyBlocked(
+            DenialReason::OutsidePollingWindow,
+            'The source is only polled Mon-Fri 08:00-18:00 Europe/Warsaw.',
+            'fake_source',
+            50400,
+        ));
+        $stub = new StubQueueJob($this->app, 'job-1', 'poll', 1);
+
+        $job = $this->pollJob();
+        $job->setJob($stub);
+        $job->handle($this->app->make(RunSourcePoll::class));
+
+        $run = $this->onlyRun();
+        $this->assertSame(IngestionRunStatus::Cancelled, $run->status);
+        $this->assertSame(1, $adapter->discoverCalls);
+        $this->assertSame(0, IngestionErrorRecord::query()->count());
+        $this->assertFalse($stub->isReleased());
+        $this->assertNull($run->retry_not_before);
+        $this->assertSame('unknown', Source::query()->where('code', 'fake_source')->sole()->health_status);
+    }
+
+    public function test_a_run_inside_the_polling_window_succeeds_as_before(): void
+    {
+        $this->giveFakeSourceWorkingHours();
+        $this->scriptedAdapter();
+
+        $this->runJob($this->pollJob());
+
+        $this->assertSame(IngestionRunStatus::Succeeded, $this->onlyRun()->status);
     }
 
     public function test_a_disabled_source_is_cancelled_without_any_request(): void

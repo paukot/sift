@@ -13,8 +13,11 @@ use App\Shared\Clock\Clock;
  * 3. No run has finished yet: never run.
  * 4. The last finished run was blocked: blocked.
  * 5. The last finished run failed or was partial, or an incident is open: degraded.
- * 6. No successful run within twice the poll interval: degraded.
+ * 6. No successful run within twice the poll interval: degraded. For a source with a
+ *    polling window only the time the window was open counts.
  * 7. Otherwise: healthy.
+ *
+ * A closed polling window is not a fault: it never blocks or degrades a source.
  */
 final readonly class SourceHealthEvaluator
 {
@@ -54,7 +57,8 @@ final readonly class SourceHealthEvaluator
         }
 
         $staleAfterSeconds = $facts->pollIntervalSeconds * self::STALE_AFTER_INTERVALS;
-        $secondsSinceSuccess = $this->clock->now()->getTimestamp() - $facts->lastSucceededAt->getTimestamp();
+        $secondsSinceSuccess = $facts->openSecondsSinceLastSuccess
+            ?? $this->clock->now()->getTimestamp() - $facts->lastSucceededAt->getTimestamp();
 
         if ($secondsSinceSuccess > $staleAfterSeconds) {
             return new SourceHealthAssessment(SourceHealthState::Degraded, 'The last success is older than twice the poll interval.');

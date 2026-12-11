@@ -58,6 +58,11 @@ final class SourceHealthPresenter
             'incidentOpen' => $row->incidentOpen,
             'enable' => ['allowed' => $row->enableBlockedReason === null, 'reason' => $row->enableBlockedReason],
             'run' => ['allowed' => $row->runBlockedReason === null, 'reason' => $row->runBlockedReason],
+            'pollingWindow' => $row->pollingWindow === null ? null : [
+                'description' => $row->pollingWindow->description,
+                'open' => $row->pollingWindow->open,
+                'nextOpeningAt' => $this->time($row->pollingWindow->nextOpeningAt),
+            ],
             'urls' => [
                 'show' => route('operations.sources.show', $parameters, false),
                 'enabled' => route('operations.sources.enabled.update', $parameters, false),
@@ -129,6 +134,7 @@ final class SourceHealthPresenter
             'thirdPartyAiAllowed' => $policy->thirdPartyAiAllowed,
             'requestsPerMinute' => $policy->requestsPerMinute,
             'maxConcurrency' => $policy->maxConcurrency,
+            'pollingWindow' => $policy->pollingWindow,
             'allowedHosts' => $policy->allowedHosts,
             'allowedPaths' => $policy->allowedPaths,
             'forbiddenPaths' => $policy->forbiddenPaths,

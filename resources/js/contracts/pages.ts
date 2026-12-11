@@ -84,6 +84,14 @@ export type SourceAction = {
     reason: string | null;
 };
 
+export type PollingWindowState = {
+    /** For example "Mon-Fri 08:00-18:00 Europe/Warsaw". */
+    description: string;
+    open: boolean;
+    /** UTC instant at which the window opens next; null while it is open. */
+    nextOpeningAt: string | null;
+};
+
 export type SourceRow = {
     code: string;
     name: string;
@@ -102,6 +110,8 @@ export type SourceRow = {
     incidentOpen: boolean;
     enable: SourceAction;
     run: SourceAction;
+    /** Null when the source may be polled at any time. */
+    pollingWindow: PollingWindowState | null;
     urls: {
         show: string;
         enabled: string;
@@ -119,6 +129,8 @@ export type SourcePolicy = {
     thirdPartyAiAllowed: boolean;
     requestsPerMinute: number;
     maxConcurrency: number;
+    /** Null when the source may be polled at any time. */
+    pollingWindow: string | null;
     allowedHosts: string[];
     allowedPaths: string[];
     forbiddenPaths: string[];

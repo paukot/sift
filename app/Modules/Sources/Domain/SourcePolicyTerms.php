@@ -114,6 +114,34 @@ final readonly class SourcePolicyTerms
     }
 
     /**
+     * The same terms with another polling window.
+     */
+    public function withPollingWindow(?PollingWindow $pollingWindow): self
+    {
+        return new self(
+            $this->status,
+            $this->acquisitionMethod,
+            $this->permissions,
+            $this->allowedHosts,
+            $this->allowedPaths,
+            $this->forbiddenPaths,
+            $this->robotsSignals,
+            $this->requestsPerMinute,
+            $this->maxConcurrency,
+            $this->rawBodyRetentionDays,
+            $this->normalizedHistoryRetentionDays,
+            $this->linkBackRequired,
+            $this->showSourceName,
+            $this->robotsReviewedAt,
+            $this->termsReviewedAt,
+            $this->nextReviewAt,
+            $this->reviewer,
+            $this->decisionNotes,
+            $pollingWindow,
+        );
+    }
+
+    /**
      * Canonical form used to detect unchanged content: maps are key-sorted and
      * dates are UTC strings, so a database round trip compares equal.
      *

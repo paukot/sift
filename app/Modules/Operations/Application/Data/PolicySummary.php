@@ -35,5 +35,7 @@ final readonly class PolicySummary
         public ?DateTimeImmutable $nextReviewAt,
         public ?string $reviewer,
         public ?string $decisionNotes,
+        /** For example "Mon-Fri 08:00-18:00 Europe/Warsaw"; null when the source may be polled at any time. */
+        public ?string $pollingWindow = null,
     ) {}
 }

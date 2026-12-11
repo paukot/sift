@@ -19,5 +19,11 @@ final readonly class SourceHealthFacts
         /** True when the last run recorded an incident (for example an access block). */
         public bool $incidentOpen,
         public int $pollIntervalSeconds,
+        /**
+         * Seconds the polling window was open since the last success, when the
+         * source has a window. Nights and weekends are not a reason to call a
+         * source stale, so they are left out. Null means wall-clock time.
+         */
+        public ?int $openSecondsSinceLastSuccess = null,
     ) {}
 }

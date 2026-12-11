@@ -91,6 +91,7 @@ final readonly class SourceDetailQuery
             nextReviewAt: $terms->nextReviewAt,
             reviewer: $terms->reviewer,
             decisionNotes: $terms->decisionNotes,
+            pollingWindow: $terms->pollingWindow?->describe(),
         );
     }
 }

@@ -114,6 +114,26 @@ class SourceHealthEvaluatorTest extends TestCase
         );
     }
 
+    public function test_staleness_uses_the_open_time_of_the_polling_window_when_it_is_given(): void
+    {
+        $evaluator = new SourceHealthEvaluator(new FrozenClock(self::NOW));
+        $lastFriday = new DateTimeImmutable('2026-12-04 16:55:00');
+
+        $this->assertSame(
+            SourceHealthState::Degraded,
+            $evaluator->assess($this->facts(['lastSucceededAt' => $lastFriday]))->state,
+            'Without a window the wall-clock age decides.',
+        );
+        $this->assertSame(
+            SourceHealthState::Healthy,
+            $evaluator->assess($this->facts(['lastSucceededAt' => $lastFriday, 'openSecondsSinceLastSuccess' => 2 * self::INTERVAL_SECONDS]))->state,
+        );
+        $this->assertSame(
+            SourceHealthState::Degraded,
+            $evaluator->assess($this->facts(['lastSucceededAt' => $lastFriday, 'openSecondsSinceLastSuccess' => 2 * self::INTERVAL_SECONDS + 1]))->state,
+        );
+    }
+
     public function test_every_assessment_explains_itself(): void
     {
         $evaluator = new SourceHealthEvaluator(new FrozenClock(self::NOW));

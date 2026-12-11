@@ -1,6 +1,7 @@
 import { Head, Link, usePage, usePoll } from '@inertiajs/react';
 import HealthSummary from '@/components/HealthSummary';
 import LocalTime from '@/components/LocalTime';
+import PollingWindowBadge from '@/components/PollingWindowBadge';
 import SourceActions from '@/components/SourceActions';
 import { HealthBadge, ReviewBadge, RunStatusBadge } from '@/components/StatusBadges';
 import type { IngestionRun, SourceRow, SourcesIndexPageProps } from '@/contracts/pages';
@@ -39,6 +40,12 @@ function SourceTableRow({ source }: { source: SourceRow }) {
                 <HealthBadge state={source.state} />
                 <p className="mt-1 max-w-48 text-xs text-slate-700">{source.stateReason}</p>
                 {source.incidentOpen && <p className="mt-1 text-xs font-medium text-red-800">Incident open</p>}
+                {source.pollingWindow !== null && (
+                    <div className="mt-2 flex flex-col items-start gap-1">
+                        <PollingWindowBadge state={source.pollingWindow} />
+                        <span className="text-xs text-slate-600">{source.pollingWindow.description}</span>
+                    </div>
+                )}
             </td>
             <td className="px-4 py-3">
                 {source.policy === null ? (
