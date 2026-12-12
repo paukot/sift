@@ -2,6 +2,7 @@
 
 namespace App\Modules\Ingestion\Application;
 
+use App\Modules\Ingestion\Application\Contracts\FetchTaskRepository;
 use App\Modules\Ingestion\Application\Contracts\IngestionRunRepository;
 use App\Modules\Ingestion\Application\Data\PollOutcome;
 use App\Modules\Ingestion\Application\Data\PollRequest;
@@ -38,7 +39,9 @@ use Psr\Log\LoggerInterface;
  * tallies, instead of starting again. Every request still goes through the
  * policy gate inside the adapter's client, and the source-level policy is
  * checked here first, so a disabled or unapproved source never reaches an
- * adapter. Listing lifecycle is not applied here.
+ * adapter. When discovery ends, FinalizeIngestionRun gives the run its final
+ * status, or leaves it `running` while its detail-fetch tasks are open; it
+ * also applies the listing lifecycle after a complete, successful run.
  *
  * Failures map to run statuses (docs/04, section 9):
  * - policy denied before the run: blocked (cancelled when only the kill switch is off), no request;
@@ -69,6 +72,8 @@ final readonly class RunSourcePoll
         private IngestionRunRepository $runs,
         private RecordSourceHealth $recordHealth,
         private DiscoverSource $discoverSource,
+        private FetchTaskRepository $tasks,
+        private FinalizeIngestionRun $finalizeRun,
         private LogContext $logContext,
         private Clock $clock,
         private LoggerInterface $logger,
@@ -94,6 +99,12 @@ final readonly class RunSourcePoll
 
         if ($run->status->isTerminal()) {
             $this->logger->info('ingestion.run.duplicate_ignored', ['status' => $run->status->value, 'outcome' => 'duplicate']);
+
+            return PollOutcome::duplicate($run->id, $run->status);
+        }
+
+        if (($run->metrics['phase'] ?? null) === FinalizeIngestionRun::PHASE_FETCHING) {
+            $this->logger->info('ingestion.run.duplicate_ignored', ['status' => $run->status->value, 'outcome' => 'fetching']);
 
             return PollOutcome::duplicate($run->id, $run->status);
         }
@@ -137,30 +148,33 @@ final readonly class RunSourcePoll
             return $this->handleFailure($run, $code, $conflict, $progress, $counter, $attempt, $maxAttempts, $this->elapsedMilliseconds($startedAt));
         }
 
-        return $this->finishAcquired($run, $code, $progress, $counter, $this->elapsedMilliseconds($startedAt));
+        return $this->finishAcquired($run, $progress, $counter, $this->elapsedMilliseconds($startedAt));
     }
 
-    private function finishAcquired(IngestionRun $run, string $sourceCode, PollProgress $progress, RequestCounter $counter, int $durationMilliseconds): PollOutcome
+    /**
+     * Discovery is over. The run's tallies are stored and FinalizeIngestionRun
+     * decides what happens next: a run without fetch tasks (every inline
+     * source) ends here; a run whose tasks are still open stays `running` in
+     * the `fetching` phase until the last task finishes.
+     */
+    private function finishAcquired(IngestionRun $run, PollProgress $progress, RequestCounter $counter, int $durationMilliseconds): PollOutcome
     {
-        $status = match (true) {
-            $progress->invalid === 0 => IngestionRunStatus::Succeeded,
-            $progress->normalized === 0 => IngestionRunStatus::Failed,
-            default => IngestionRunStatus::Partial,
-        };
+        $this->runs->saveCounts($run->id, $this->countsOf($progress, $counter));
+        $this->runs->mergeMetrics($run->id, $progress->metrics($durationMilliseconds) + (
+            $this->tasks->summaryOf($run->id)->total() > 0 ? ['phase' => FinalizeIngestionRun::PHASE_FETCHING] : []
+        ));
 
-        $this->complete($run, $status, $progress, $counter, $durationMilliseconds);
-        ($this->recordHealth)(
-            $sourceCode,
-            $status === IngestionRunStatus::Succeeded ? SourceHealth::Healthy : SourceHealth::Degraded,
-        );
-        $this->logger->info('ingestion.run.finished', [
-            'status' => $status->value,
-            'discovered' => $progress->discovered,
-            'normalized' => $progress->normalized,
-            'invalid' => $progress->invalid,
-            'requests' => $counter->count(),
-            'duration_ms' => $durationMilliseconds,
-        ]);
+        $status = ($this->finalizeRun)($run->id);
+
+        if ($status === null) {
+            $this->logger->info('ingestion.run.fetching', [
+                'discovered' => $progress->discovered,
+                'requests' => $counter->count(),
+                'duration_ms' => $durationMilliseconds,
+            ]);
+
+            return PollOutcome::finished($run->id, IngestionRunStatus::Running);
+        }
 
         return PollOutcome::finished($run->id, $status);
     }

@@ -50,7 +50,7 @@ use Illuminate\Support\Facades\DB;
  *    goes through CommitListing; a tracked listing that is out of scope, or
  *    that belongs to a detail-fetching source, only gets a discovery sighting;
  *    the in-scope references of a detail-fetching source are handed to
- *    DispatchesFetchTasks::plan() (FEAT-006 turns them into fetch tasks); every
+ *    DispatchesFetchTasks::plan() (PlanFetchTasks turns them into backlog entries); every
  *    external id of the page is added to the run's seen set; and the next
  *    cursor is saved with compare-and-swap. The page and its cursor stand or
  *    fall together.
@@ -80,6 +80,7 @@ final readonly class DiscoverSource
         private RecordDiscoveryPresence $recordPresence,
         private CommitListing $commit,
         private DispatchesFetchTasks $fetchTasks,
+        private ResolveFetchBudget $fetchBudget,
         private RecordIngestionError $recordError,
         private PollLimits $limits,
         private Clock $clock,
@@ -106,7 +107,7 @@ final readonly class DiscoverSource
             return;
         }
 
-        $maxPages = min($capabilities->maxDiscoveryPagesPerRun ?? $this->limits->maxDiscoveryPages, $this->limits->maxDiscoveryPages);
+        $maxPages = $this->limits->pageBudget($capabilities->maxDiscoveryPagesPerRun);
         $context = new NormalizationContext(
             sourceCode: $policy->sourceCode,
             policyVersion: $policy->version,
@@ -141,7 +142,7 @@ final readonly class DiscoverSource
         }
 
         if ($capabilities->requiresDetailFetch) {
-            $this->fetchTasks->dispatchPlanned($run->id);
+            $this->fetchTasks->dispatchPlanned($run->id, $source->id, ($this->fetchBudget)($policy, $capabilities));
         }
     }
 
@@ -241,7 +242,7 @@ final readonly class DiscoverSource
         }
 
         if ($planned !== []) {
-            $this->fetchTasks->plan(new DiscoveredReferences($run->id, $source->id, $source->code, $planned, $tracked));
+            $this->fetchTasks->plan(new DiscoveredReferences($run->id, $source->id, $source->code, $planned, $tracked, ($this->fetchBudget)($policy, $capabilities)));
         }
 
         $this->seen->remember($run->id, $externalIds);

@@ -14,3 +14,13 @@ Schedule::command('sources:schedule')
     ->everyMinute()
     ->withoutOverlapping(5)
     ->onOneServer();
+
+Schedule::command('ingestion:dispatch-pending-fetches')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(5)
+    ->onOneServer();
+
+Schedule::command('ingestion:finalize-stuck-runs')
+    ->everyTenMinutes()
+    ->withoutOverlapping(10)
+    ->onOneServer();

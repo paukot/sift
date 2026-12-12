@@ -6,10 +6,10 @@ use App\Modules\Ingestion\Application\Contracts\DiscoveryCursorRepository;
 use App\Modules\Ingestion\Application\Contracts\DispatchesFetchTasks;
 use App\Modules\Ingestion\Application\Contracts\SeenListingRegistry;
 use App\Modules\Ingestion\Application\Data\DiscoveryState;
+use App\Modules\Ingestion\Application\PlanFetchTasks;
 use App\Modules\Ingestion\Domain\DiscoveryCursorConflict;
 use App\Modules\Ingestion\Infrastructure\Models\IngestionRunRecord;
 use App\Modules\Ingestion\Infrastructure\Models\SourceCursorRecord;
-use App\Modules\Ingestion\Infrastructure\NoFetchTasks;
 use App\Modules\Sources\Application\Data\DiscoveryCursor;
 use App\Modules\Sources\Infrastructure\Models\Source;
 use App\Shared\Clock\Clock;
@@ -117,9 +117,9 @@ class DiscoveryCursorRepositoryTest extends TestCase
         SourceCursorRecord::query()->create(['source_id' => $this->source->id, 'kind' => 'discovery', 'value' => [], 'version' => 1]);
     }
 
-    public function test_the_default_fetch_task_seam_does_nothing(): void
+    public function test_the_fetch_task_seam_is_bound_to_the_planner(): void
     {
-        $this->assertInstanceOf(NoFetchTasks::class, $this->app->make(DispatchesFetchTasks::class));
+        $this->assertInstanceOf(PlanFetchTasks::class, $this->app->make(DispatchesFetchTasks::class));
     }
 
     public function test_the_seen_registry_adds_ids_once_lists_them_and_clears_per_run(): void

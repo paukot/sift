@@ -25,6 +25,8 @@ final class LogContext
 
     public const INGESTION_RUN_ID = 'ingestion_run_id';
 
+    public const FETCH_TASK_ID = 'fetch_task_id';
+
     public const JOB_ID = 'job_id';
 
     public const QUEUE = 'queue';
@@ -38,6 +40,7 @@ final class LogContext
         self::SOURCE_POLICY_VERSION,
         self::ADAPTER_VERSION,
         self::INGESTION_RUN_ID,
+        self::FETCH_TASK_ID,
         self::JOB_ID,
         self::QUEUE,
         self::ATTEMPT,

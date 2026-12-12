@@ -74,8 +74,57 @@ return [
 
     'ingestion' => [
         'max_discovery_pages' => (int) env('SIFT_MAX_DISCOVERY_PAGES', 5),
+        'max_discovery_pages_ceiling' => (int) env('SIFT_MAX_DISCOVERY_PAGES_CEILING', 50),
         'max_listings_per_run' => (int) env('SIFT_MAX_LISTINGS_PER_RUN', 100),
+
+        /*
+        | Detail fetches (docs/04, section 4.3). `max_attempts` is how many
+        | RETRYABLE failures one task may have; a closed window or a rate limit
+        | never counts. `run_idle_timeout_hours` is how long a run may wait for
+        | its tasks without any activity before the safety job gives up on the
+        | rest: it must outlast a weekend with a closed polling window.
+        | `worker_lost_minutes` is how long a task may stay `running` before it
+        | is considered abandoned by a crashed worker. `redispatch_minutes` is
+        | how long a pending task may go without a queued job before the
+        | pending-fetches command queues it again.
+        */
+        'fetch' => [
+            'max_attempts' => (int) env('SIFT_FETCH_MAX_ATTEMPTS', 3),
+            'run_idle_timeout_hours' => (int) env('SIFT_FETCH_RUN_IDLE_TIMEOUT_HOURS', 72),
+            'worker_lost_minutes' => (int) env('SIFT_FETCH_WORKER_LOST_MINUTES', 15),
+            'redispatch_minutes' => (int) env('SIFT_FETCH_REDISPATCH_MINUTES', 15),
+            'redispatch_batch' => (int) env('SIFT_FETCH_REDISPATCH_BATCH', 50),
+        ],
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Per-source adapter settings
+    |--------------------------------------------------------------------------
+    |
+    | Board specifics stay here, never in the pipeline. Keyed by source code;
+    | every key is optional and falls back to what the adapter declares:
+    |
+    | - `max_fetches_per_run`: detail pages one run may activate (overrides the
+    |   adapter's capability; 0 activates nothing, the backlog just grows);
+    | - `recheck_after_days`: age of the last detail fetch after which a tracked
+    |   listing is fetched again (default: the adapter's capability, 7);
+    | - `max_discovery_pages`: page budget of one run, never above
+    |   `ingestion.max_discovery_pages_ceiling`;
+    | - `scope`, `lists`: adapter specific discovery settings, read by the
+    |   adapter itself.
+    |
+    | Lifecycle thresholds of a source live under `lifecycle.sources`.
+    |
+    | Example:
+    |   'just_join_it' => [
+    |       'max_fetches_per_run' => (int) env('SIFT_JUSTJOINIT_MAX_FETCHES', 40),
+    |       'recheck_after_days' => 7,
+    |   ],
+    |
+    */
+
+    'sources' => [],
 
     /*
     |--------------------------------------------------------------------------

@@ -4,6 +4,7 @@ namespace Tests\Support;
 
 use App\Modules\Ingestion\Application\Contracts\DispatchesFetchTasks;
 use App\Modules\Ingestion\Application\Data\DiscoveredReferences;
+use App\Modules\Ingestion\Application\Data\FetchBudget;
 
 /**
  * Stands in for the fetch task planner and remembers what discovery handed
@@ -26,7 +27,7 @@ final class RecordingFetchTaskPlanner implements DispatchesFetchTasks
         $this->planned[] = $page;
     }
 
-    public function dispatchPlanned(string $runId): void
+    public function dispatchPlanned(string $runId, string $sourceId, FetchBudget $budget): void
     {
         $this->calls[] = 'dispatch';
         $this->dispatchedRuns[] = $runId;

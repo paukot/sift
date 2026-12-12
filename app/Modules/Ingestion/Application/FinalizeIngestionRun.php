@@ -1,0 +1,208 @@
+<?php
+
+namespace App\Modules\Ingestion\Application;
+
+use App\Modules\Ingestion\Application\Contracts\FetchTaskRepository;
+use App\Modules\Ingestion\Application\Contracts\IngestionRunRepository;
+use App\Modules\Ingestion\Application\Contracts\SeenListingRegistry;
+use App\Modules\Ingestion\Domain\IngestionRun;
+use App\Modules\Ingestion\Domain\IngestionRunStatus;
+use App\Modules\Listings\Application\ApplyListingLifecycle;
+use App\Modules\Listings\Application\LifecycleThresholdsResolver;
+use App\Modules\Listings\Domain\DiscoveryCompleteness;
+use App\Modules\Sources\Application\Contracts\SourceRepository;
+use App\Modules\Sources\Application\RecordSourceHealth;
+use App\Modules\Sources\Domain\SourceHealth;
+use App\Shared\Clock\Clock;
+use Illuminate\Support\Facades\DB;
+use Psr\Log\LoggerInterface;
+
+/**
+ * Gives a run its final status once ALL its work is over (docs/04, sections
+ * 4.4 and 4.5): the discovery pages and every fetch task the run activated.
+ * It is the single place where a run ends after discovery, whoever calls it:
+ * RunSourcePoll right after discovery, the last finishing FetchListing job,
+ * and the scheduled safety job for runs that went quiet.
+ *
+ * EXACTLY ONCE. The run row is read with a lock inside one transaction and
+ * only an unfinished run is finalised, so two callers that finish at the same
+ * time take turns and the second finds the run final and does nothing. The
+ * status update, the counters, the lifecycle and the clearing of the seen set
+ * commit together.
+ *
+ * Not ready (returns null): the run has open tasks, or `$afterDiscovery` is
+ * required and discovery has not announced itself over yet (metrics.phase =
+ * fetching, set by RunSourcePoll), so a fast fetch job cannot end a run whose
+ * discovery tallies are not stored yet. A closed polling window never ends a
+ * run: its tasks stay pending and the run finalises in a later window.
+ *
+ * Status (docs/04, section 9). Failures and successes are counted over
+ * discovery and tasks together: a rejected listing or a failed or skipped task
+ * is a failure; a normalized listing or a done task (also an unavailable page)
+ * is a success. No failure: succeeded. Successes only: partial. No success:
+ * failed. A recorded stop reason wins: access_blocked and policy_blocked end
+ * the run blocked, cancelled ends it cancelled.
+ *
+ * Lifecycle: ApplyListingLifecycle receives `Complete` ONLY when the run
+ * succeeded, its discovery was complete (metrics.discovery_complete: one pass
+ * from page one to the last, no budget hit), no stop reason was recorded and
+ * no later run of the source has produced evidence since. In every other case
+ * it receives `Incomplete`, which changes nothing: a failed, partial,
+ * truncated, blocked or cancelled run never moves a missing counter, a
+ * lifecycle status or last_seen_at.
+ */
+final readonly class FinalizeIngestionRun
+{
+    public const PHASE_FETCHING = 'fetching';
+
+    public const STOP_ACCESS_BLOCKED = 'access_blocked';
+
+    public const STOP_POLICY_BLOCKED = 'policy_blocked';
+
+    public const STOP_CANCELLED = 'cancelled';
+
+    public function __construct(
+        private IngestionRunRepository $runs,
+        private FetchTaskRepository $tasks,
+        private SeenListingRegistry $seen,
+        private ApplyListingLifecycle $applyLifecycle,
+        private LifecycleThresholdsResolver $thresholds,
+        private SourceRepository $sources,
+        private RecordSourceHealth $recordHealth,
+        private Clock $clock,
+        private LoggerInterface $logger,
+    ) {}
+
+    /**
+     * @return IngestionRunStatus|null The final status when THIS call finalised the run.
+     */
+    public function __invoke(string $runId, bool $afterDiscovery = false): ?IngestionRunStatus
+    {
+        $finalised = DB::transaction(fn (): ?array => $this->finalise($runId, $afterDiscovery));
+
+        if ($finalised === null) {
+            return null;
+        }
+
+        [$run, $status, $stop, $lifecycleApplied, $missing] = $finalised;
+        $this->afterFinal($run, $status, $stop);
+
+        $this->logger->info('ingestion.run.finished', [
+            'status' => $status->value,
+            'stop_reason' => $stop,
+            'lifecycle_applied' => $lifecycleApplied,
+            'missing' => $missing,
+        ]);
+
+        return $status;
+    }
+
+    /**
+     * @return array{0: IngestionRun, 1: IngestionRunStatus, 2: string|null, 3: bool, 4: int}|null
+     */
+    private function finalise(string $runId, bool $afterDiscovery): ?array
+    {
+        $run = $this->runs->lockUnfinished($runId);
+
+        if ($run === null) {
+            return null;
+        }
+
+        if ($afterDiscovery && ($run->metrics['phase'] ?? null) !== self::PHASE_FETCHING) {
+            return null;
+        }
+
+        $summary = $this->tasks->summaryOf($runId);
+
+        if ($summary->open > 0) {
+            return null;
+        }
+
+        $stop = is_string($run->metrics['stop_reason'] ?? null) ? $run->metrics['stop_reason'] : null;
+        $normalized = $this->integerMetric($run, 'normalized');
+        $invalid = $this->integerMetric($run, 'invalid');
+        $successes = $normalized + $summary->done;
+        $failures = $invalid + $summary->failed + $summary->skipped;
+
+        $status = match (true) {
+            $stop === self::STOP_ACCESS_BLOCKED, $stop === self::STOP_POLICY_BLOCKED => IngestionRunStatus::Blocked,
+            $stop === self::STOP_CANCELLED => IngestionRunStatus::Cancelled,
+            $failures === 0 => IngestionRunStatus::Succeeded,
+            $successes === 0 => IngestionRunStatus::Failed,
+            default => IngestionRunStatus::Partial,
+        };
+
+        $complete = $status === IngestionRunStatus::Succeeded
+            && ($run->metrics['discovery_complete'] ?? false) === true
+            && ! $this->runs->hasSupersedingRun($run);
+        $source = $this->sources->identityById($run->sourceId);
+
+        $lifecycle = $this->applyLifecycle(
+            $run,
+            $source?->code,
+            $complete ? DiscoveryCompleteness::Complete : DiscoveryCompleteness::Incomplete,
+        );
+
+        $now = $this->clock->now();
+        $counts = $run->counts->plusOutcomes($summary->created, $summary->changed, $summary->unchanged)->withMissing($lifecycle[1]);
+        $metrics = array_diff_key($run->metrics, ['phase' => true, 'stop_reason' => true]);
+        $metrics['fetch_done'] = $summary->done;
+        $metrics['fetch_failed'] = $summary->failed;
+        $metrics['fetch_skipped'] = $summary->skipped;
+        $metrics['fetch_unavailable'] = $summary->unavailable;
+        $metrics['lifecycle_applied'] = $lifecycle[0];
+        $metrics['duration_ms'] = $run->startedAt === null
+            ? $this->integerMetric($run, 'duration_ms')
+            : max(0, $now->getTimestampMs() - ($run->startedAt->getTimestamp() * 1000 + (int) $run->startedAt->format('v')));
+
+        if ($stop !== null) {
+            $metrics['stop_reason'] = $stop;
+        }
+
+        if (! $this->runs->finish($runId, $status, $counts, $metrics, $now->toDateTimeImmutable())) {
+            return null;
+        }
+
+        $this->seen->clear($runId);
+
+        return [$run, $status, $stop, $lifecycle[0], $lifecycle[1]];
+    }
+
+    /**
+     * @return array{0: bool, 1: int} Whether lifecycle ran, and how many tracked listings the run omitted.
+     */
+    private function applyLifecycle(IngestionRun $run, ?string $sourceCode, DiscoveryCompleteness $completeness): array
+    {
+        $result = ($this->applyLifecycle)(
+            $run->sourceId,
+            $run->id,
+            $completeness === DiscoveryCompleteness::Complete ? $this->seen->externalIds($run->id) : [],
+            $completeness,
+            $sourceCode === null ? null : $this->thresholds->forSource($sourceCode),
+        );
+
+        return [$result->applied, $result->missing];
+    }
+
+    private function afterFinal(IngestionRun $run, IngestionRunStatus $status, ?string $stop): void
+    {
+        $health = match (true) {
+            $stop === self::STOP_ACCESS_BLOCKED => SourceHealth::Incident,
+            $status === IngestionRunStatus::Succeeded => SourceHealth::Healthy,
+            $status === IngestionRunStatus::Partial, $status === IngestionRunStatus::Failed => SourceHealth::Degraded,
+            default => null,
+        };
+        $source = $this->sources->identityById($run->sourceId);
+
+        if ($health !== null && $source !== null) {
+            ($this->recordHealth)($source->code, $health);
+        }
+    }
+
+    private function integerMetric(IngestionRun $run, string $key): int
+    {
+        $value = $run->metrics[$key] ?? 0;
+
+        return is_int($value) ? $value : 0;
+    }
+}

@@ -35,6 +35,7 @@ final class IngestionRunMapper
             startedAt: $record->started_at?->toDateTimeImmutable(),
             finishedAt: $record->finished_at?->toDateTimeImmutable(),
             createdAt: $record->created_at->toDateTimeImmutable(),
+            metrics: $record->metrics,
         );
     }
 }

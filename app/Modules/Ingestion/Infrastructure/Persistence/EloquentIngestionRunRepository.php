@@ -142,6 +142,62 @@ final readonly class EloquentIngestionRunRepository implements IngestionRunRepos
         });
     }
 
+    public function findById(string $runId): ?IngestionRun
+    {
+        $record = IngestionRunRecord::query()->find($runId);
+
+        return $record === null ? null : $this->toDomain($record);
+    }
+
+    public function lockUnfinished(string $runId): ?IngestionRun
+    {
+        $record = IngestionRunRecord::query()
+            ->whereKey($runId)
+            ->whereIn('status', $this->unfinishedStatuses())
+            ->lockForUpdate()
+            ->first();
+
+        return $record === null ? null : $this->toDomain($record);
+    }
+
+    public function mergeMetrics(string $runId, array $metrics): void
+    {
+        DB::update(
+            "UPDATE ingestion_runs SET metrics = COALESCE(metrics, '{}'::jsonb) || ?::jsonb, updated_at = ? WHERE id = ?",
+            [json_encode($metrics, JSON_THROW_ON_ERROR), $this->clock->now(), $runId],
+        );
+    }
+
+    public function incrementRequests(string $runId, int $by): void
+    {
+        if ($by <= 0) {
+            return;
+        }
+
+        IngestionRunRecord::query()->whereKey($runId)->increment('requests_count', $by, ['updated_at' => $this->clock->now()]);
+    }
+
+    public function fetchingRuns(): array
+    {
+        return array_values(IngestionRunRecord::query()
+            ->whereIn('status', $this->unfinishedStatuses())
+            ->whereRaw("metrics->>'phase' = ?", ['fetching'])
+            ->orderBy('created_at')
+            ->get()
+            ->map(fn (IngestionRunRecord $record): IngestionRun => $this->toDomain($record))
+            ->all());
+    }
+
+    public function hasSupersedingRun(IngestionRun $run): bool
+    {
+        return IngestionRunRecord::query()
+            ->where('source_id', $run->sourceId)
+            ->where('created_at', '>', $run->createdAt)
+            ->whereKeyNot($run->id)
+            ->whereIn('status', [IngestionRunStatus::Running->value, IngestionRunStatus::Succeeded->value, IngestionRunStatus::Partial->value])
+            ->exists();
+    }
+
     private function latestRecordOf(string $sourceId): ?IngestionRunRecord
     {
         return IngestionRunRecord::query()->where('source_id', $sourceId)->latest('created_at')->first();

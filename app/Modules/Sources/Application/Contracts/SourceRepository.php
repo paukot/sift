@@ -15,6 +15,8 @@ interface SourceRepository
 
     public function identityOf(string $sourceCode): ?SourceIdentity;
 
+    public function identityById(string $sourceId): ?SourceIdentity;
+
     /**
      * Codes of the sources whose kill switch is on, in a stable order.
      *

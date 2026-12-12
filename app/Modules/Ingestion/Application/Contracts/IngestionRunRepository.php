@@ -69,4 +69,41 @@ interface IngestionRunRepository
      * Store the error and raise the run's error counter in one transaction.
      */
     public function recordError(NewIngestionError $error): void;
+
+    public function findById(string $runId): ?IngestionRun;
+
+    /**
+     * Read an unfinished run and lock its row until the surrounding
+     * transaction ends, so two finishers of the same run take turns. Null when
+     * the run is final or unknown. Must be called inside a transaction.
+     */
+    public function lockUnfinished(string $runId): ?IngestionRun;
+
+    /**
+     * Add keys to the run's metrics, replacing equal keys, without touching
+     * its status or counters.
+     *
+     * @param  array<string, scalar|null>  $metrics
+     */
+    public function mergeMetrics(string $runId, array $metrics): void;
+
+    /**
+     * Add requests made by a detail fetch to the run's request counter.
+     */
+    public function incrementRequests(string $runId, int $by): void;
+
+    /**
+     * Unfinished runs whose discovery is over and that wait for their fetch
+     * tasks (metrics.phase = fetching).
+     *
+     * @return list<IngestionRun>
+     */
+    public function fetchingRuns(): array;
+
+    /**
+     * Whether a later run of the same source is running or has already
+     * finished with evidence (succeeded or partial). Lifecycle evidence of an
+     * older run must not be applied after that.
+     */
+    public function hasSupersedingRun(IngestionRun $run): bool;
 }

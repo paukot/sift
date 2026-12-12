@@ -4,14 +4,19 @@ namespace App\Modules\Ingestion\Infrastructure;
 
 use App\Modules\Ingestion\Application\Contracts\DiscoveryCursorRepository;
 use App\Modules\Ingestion\Application\Contracts\DispatchesFetchTasks;
+use App\Modules\Ingestion\Application\Contracts\FetchDispatcher;
+use App\Modules\Ingestion\Application\Contracts\FetchTaskRepository;
 use App\Modules\Ingestion\Application\Contracts\IngestionRunReader;
 use App\Modules\Ingestion\Application\Contracts\IngestionRunRepository;
 use App\Modules\Ingestion\Application\Contracts\PollDispatcher;
 use App\Modules\Ingestion\Application\Contracts\SeenListingRegistry;
 use App\Modules\Ingestion\Application\Data\PollLimits;
+use App\Modules\Ingestion\Application\PlanFetchTasks;
 use App\Modules\Ingestion\Domain\PollSchedule;
+use App\Modules\Ingestion\Infrastructure\Jobs\QueueFetchDispatcher;
 use App\Modules\Ingestion\Infrastructure\Jobs\QueuePollDispatcher;
 use App\Modules\Ingestion\Infrastructure\Persistence\EloquentDiscoveryCursorRepository;
+use App\Modules\Ingestion\Infrastructure\Persistence\EloquentFetchTaskRepository;
 use App\Modules\Ingestion\Infrastructure\Persistence\EloquentIngestionRunReader;
 use App\Modules\Ingestion\Infrastructure\Persistence\EloquentIngestionRunRepository;
 use App\Modules\Ingestion\Infrastructure\Persistence\EloquentSeenListingRegistry;
@@ -30,7 +35,9 @@ final class IngestionServiceProvider extends ServiceProvider
         $this->app->bind(PollDispatcher::class, QueuePollDispatcher::class);
         $this->app->bind(DiscoveryCursorRepository::class, EloquentDiscoveryCursorRepository::class);
         $this->app->bind(SeenListingRegistry::class, EloquentSeenListingRegistry::class);
-        $this->app->bind(DispatchesFetchTasks::class, NoFetchTasks::class);
+        $this->app->bind(DispatchesFetchTasks::class, PlanFetchTasks::class);
+        $this->app->bind(FetchTaskRepository::class, EloquentFetchTaskRepository::class);
+        $this->app->bind(FetchDispatcher::class, QueueFetchDispatcher::class);
 
         $this->app->bind(PollSchedule::class, function (): PollSchedule {
             /** @var array<string, int> $overrides */
@@ -46,6 +53,7 @@ final class IngestionServiceProvider extends ServiceProvider
         $this->app->bind(PollLimits::class, fn (): PollLimits => new PollLimits(
             maxDiscoveryPages: config()->integer('sift.ingestion.max_discovery_pages'),
             maxListingsPerRun: config()->integer('sift.ingestion.max_listings_per_run'),
+            maxDiscoveryPagesCeiling: config()->integer('sift.ingestion.max_discovery_pages_ceiling', PollLimits::DEFAULT_PAGE_CEILING),
         ));
     }
 }

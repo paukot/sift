@@ -9,6 +9,9 @@ use DateTimeImmutable;
  */
 final readonly class IngestionRun
 {
+    /**
+     * @param  array<string, scalar|null>  $metrics
+     */
     public function __construct(
         public string $id,
         public string $sourceId,
@@ -23,5 +26,6 @@ final readonly class IngestionRun
         public ?DateTimeImmutable $startedAt,
         public ?DateTimeImmutable $finishedAt,
         public DateTimeImmutable $createdAt,
+        public array $metrics = [],
     ) {}
 }

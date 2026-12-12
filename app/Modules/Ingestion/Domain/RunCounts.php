@@ -46,4 +46,17 @@ final readonly class RunCounts
     {
         return new self($this->requests, $this->discovered, $created, $changed, $unchanged, $this->missing);
     }
+
+    public function withMissing(int $missing): self
+    {
+        return new self($this->requests, $this->discovered, $this->created, $this->changed, $this->unchanged, $missing);
+    }
+
+    /**
+     * Add the outcomes of detail fetches to the discovery outcomes.
+     */
+    public function plusOutcomes(int $created, int $changed, int $unchanged): self
+    {
+        return new self($this->requests, $this->discovered, $this->created + $created, $this->changed + $changed, $this->unchanged + $unchanged, $this->missing);
+    }
 }

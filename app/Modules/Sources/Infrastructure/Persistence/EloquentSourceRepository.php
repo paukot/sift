@@ -25,6 +25,13 @@ final class EloquentSourceRepository implements SourceRepository
         return $source === null ? null : new SourceIdentity($source->id, $source->code);
     }
 
+    public function identityById(string $sourceId): ?SourceIdentity
+    {
+        $source = Source::query()->find($sourceId);
+
+        return $source === null ? null : new SourceIdentity($source->id, $source->code);
+    }
+
     public function enabledSourceCodes(): array
     {
         return array_values(Source::query()->where('enabled', true)->orderBy('code')->pluck('code')->all());

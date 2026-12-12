@@ -4,6 +4,7 @@ namespace Tests\Feature\Ingestion;
 
 use App\Modules\Ingestion\Application\Contracts\DiscoveryCursorRepository;
 use App\Modules\Ingestion\Application\Contracts\DispatchesFetchTasks;
+use App\Modules\Ingestion\Application\Contracts\SeenListingRegistry;
 use App\Modules\Ingestion\Application\Data\DiscoveryState;
 use App\Modules\Ingestion\Application\RunSourcePoll;
 use App\Modules\Ingestion\Domain\IngestionRunStatus;
@@ -39,6 +40,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\Support\FrozenClock;
 use Tests\Support\RecordingFetchTaskPlanner;
+use Tests\Support\RetainingSeenListingRegistry;
 use Tests\Support\ScriptedSourceAdapter;
 use Tests\Support\ScriptedSourceAdapterFactory;
 use Tests\Support\StubQueueJob;
@@ -67,6 +69,14 @@ class DiscoverSourceTest extends TestCase
 
         $this->app->instance(Clock::class, new FrozenClock('2026-12-11 12:00:00'));
         $this->app->make(SourceSeeder::class)->setContainer($this->app)();
+    }
+
+    /**
+     * Finalising a run clears its seen set; keep it for the tests that look at it.
+     */
+    private function keepSeenSets(): void
+    {
+        $this->app->instance(SeenListingRegistry::class, new RetainingSeenListingRegistry($this->app->make(SeenListingRegistry::class)));
     }
 
     private function sourceId(): string
@@ -377,6 +387,7 @@ class DiscoverSourceTest extends TestCase
 
     public function test_an_invalid_candidate_is_recorded_and_does_not_stop_the_page(): void
     {
+        $this->keepSeenSets();
         $this->adapter(fn (DiscoveryCursor $cursor): DiscoveryPage => new DiscoveryPage(
             [$this->reference('fake-001'), $this->reference('fake-invalid'), $this->reference('fake-002')],
             null,
@@ -417,6 +428,7 @@ class DiscoverSourceTest extends TestCase
 
     public function test_every_discovered_external_id_goes_into_the_runs_seen_set(): void
     {
+        $this->keepSeenSets();
         $this->adapter(fn (DiscoveryCursor $cursor): DiscoveryPage => new DiscoveryPage(
             [$this->reference('fake-001'), $this->reference('fake-002', inScope: false), $this->reference('fake-003')],
             null,
@@ -518,6 +530,7 @@ class DiscoverSourceTest extends TestCase
 
     public function test_a_detail_fetching_source_gets_sightings_and_the_seam_instead_of_fetches(): void
     {
+        $this->keepSeenSets();
         $this->adapter($this->threePages());
         $this->runJob();
         $planner = new RecordingFetchTaskPlanner;
