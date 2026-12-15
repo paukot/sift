@@ -93,6 +93,8 @@ Repeated fixture/live-approved ingestion is idempotent. Unchanged listings creat
 
 Given the same snapshot and preset version, evaluation is deterministic. The user can explain every inclusion/exclusion and manage job state without Gemini.
 
+**Phase 3 outcome (completed):** Exit gate satisfied and verified by `tests/Feature/Phase3ExitGateTest.php` and [ADR-0005](../adr/0005-matching-pipeline.md). Evaluation is a pure function with byte-identical results for one snapshot and preset version, stored once under a unique input hash. Every inclusion and exclusion is explained by stored reasons and evidence on the vacancy page. Job state, notes, tags, follow-up dates and bulk seen/dismiss work with Gemini switched off. On the test profile the feed p95 is about 6 ms at 100,000 rows and a preview over 100,000 current snapshots takes about 6.4 s (`FeedQueryPerformanceTest`, `PreviewPresetPerformanceTest`). Cross-source merging, reminders on follow-up dates and automatic recalculation after a dictionary change are deliberately not part of Phase 3.
+
 ## 7. Phase 4: deduplication and source expansion
 
 **Duration:** 1–3 weeks per difficult source; simpler adapters may take days.

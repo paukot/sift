@@ -20,7 +20,7 @@ class FeedQueryPerformanceTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const ROWS = 20_000;
+    private const ROWS = 100_000;
 
     private const CHUNK = 1000;
 

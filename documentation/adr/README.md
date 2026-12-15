@@ -15,6 +15,7 @@ Architecture decision records (ADRs) preserve decisions that implementation agen
 - [ADR-0002: Deterministic core with optional AI](0002-deterministic-core-optional-ai.md)
 - [ADR-0003: Policy-gated source adapters](0003-policy-gated-source-adapters.md)
 - [ADR-0004: Canonical ingestion pipeline](0004-ingestion-pipeline.md)
+- [ADR-0005: Deterministic matching, exact-identity clusters, the personal feed and the private workflow](0005-matching-pipeline.md)
 
 ## Template
 
