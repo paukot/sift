@@ -27,6 +27,15 @@ interface TaxonomyTermLookup
     public function termsByIds(array $ids): array;
 
     /**
+     * The codes of each term's ancestors, nearest parent first (php-8 has php).
+     * A term without a parent maps to an empty list; an unknown id is left out.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, list<string>> ancestor codes by term id
+     */
+    public function ancestorCodes(array $ids): array;
+
+    /**
      * @return list<TermRef> active terms of the given taxonomy type, ordered for display
      */
     public function termsOfType(TaxonomyType $type): array;

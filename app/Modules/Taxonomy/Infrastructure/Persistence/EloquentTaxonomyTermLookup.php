@@ -34,6 +34,11 @@ final class EloquentTaxonomyTermLookup implements TaxonomyTermLookup
      */
     private ?array $activeByType = null;
 
+    /**
+     * @var array<string, string|null>|null parent term id by term id
+     */
+    private ?array $parentById = null;
+
     private ?CarbonImmutable $loadedAt = null;
 
     public function __construct(private readonly Clock $clock) {}
@@ -98,6 +103,60 @@ final class EloquentTaxonomyTermLookup implements TaxonomyTermLookup
         return $matched;
     }
 
+    public function ancestorCodes(array $ids): array
+    {
+        $uniqueIds = array_values(array_unique(array_filter(
+            $ids,
+            static fn (string $id): bool => $id !== '',
+        )));
+
+        if ($uniqueIds === []) {
+            return [];
+        }
+
+        $this->ensureLoaded();
+        assert($this->byId !== null && $this->parentById !== null);
+
+        foreach ($uniqueIds as $id) {
+            if (! isset($this->byId[$id])) {
+                $this->reloadAfterMiss();
+                break;
+            }
+        }
+
+        $chains = [];
+
+        foreach ($uniqueIds as $id) {
+            if (! isset($this->byId[$id])) {
+                continue;
+            }
+
+            $chains[$id] = $this->chainOf($id);
+        }
+
+        return $chains;
+    }
+
+    /**
+     * @return list<string> ancestor codes, nearest first; a cycle in the data stops the walk
+     */
+    private function chainOf(string $id): array
+    {
+        assert($this->byId !== null && $this->parentById !== null);
+
+        $codes = [];
+        $seen = [$id => true];
+        $parentId = $this->parentById[$id] ?? null;
+
+        while ($parentId !== null && ! isset($seen[$parentId]) && isset($this->byId[$parentId])) {
+            $seen[$parentId] = true;
+            $codes[] = $this->byId[$parentId]->code;
+            $parentId = $this->parentById[$parentId] ?? null;
+        }
+
+        return $codes;
+    }
+
     public function termsOfType(TaxonomyType $type): array
     {
         $this->ensureLoaded();
@@ -147,17 +206,19 @@ final class EloquentTaxonomyTermLookup implements TaxonomyTermLookup
         $ids = [];
         $byId = [];
         $activeByType = [];
+        $parentById = [];
 
         $records = TaxonomyTermRecord::query()
             ->orderBy('display_name')
             ->orderBy('code')
-            ->get(['id', 'type', 'code', 'display_name', 'active']);
+            ->get(['id', 'type', 'code', 'display_name', 'active', 'parent_id']);
 
         foreach ($records as $term) {
             $ids[$term->type->value.'|'.$term->code] = $term->id;
 
             $ref = new TermRef($term->type, $term->code, $term->display_name);
             $byId[$term->id] = $ref;
+            $parentById[$term->id] = $term->parent_id;
 
             if ($term->active) {
                 $activeByType[$term->type->value][] = $ref;
@@ -166,6 +227,7 @@ final class EloquentTaxonomyTermLookup implements TaxonomyTermLookup
 
         $this->loadedAt = $this->clock->now();
         $this->byId = $byId;
+        $this->parentById = $parentById;
         $this->activeByType = $activeByType;
 
         return $this->ids = $ids;

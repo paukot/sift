@@ -34,6 +34,14 @@ interface PresetRepository
 
     public function findVersion(string $versionId): ?PresetVersion;
 
+    /**
+     * The active version of every enabled preset that has one, ordered by
+     * preset id so a run is reproducible.
+     *
+     * @return list<PresetVersion>
+     */
+    public function activeVersions(): array;
+
     public function latestVersion(string $presetId): ?PresetVersion;
 
     public function versionByHash(string $presetId, string $configurationHash): ?PresetVersion;

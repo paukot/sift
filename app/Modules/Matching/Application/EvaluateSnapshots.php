@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Modules\Matching\Application;
+
+use App\Modules\Listings\Application\Contracts\SnapshotFactsReader;
+use App\Modules\Matching\Application\Contracts\EvaluationRepository;
+use App\Modules\Matching\Application\Contracts\PresetRepository;
+use App\Modules\Matching\Application\Data\EvaluationOutcome;
+use App\Modules\Matching\Application\Data\NewEvaluation;
+use App\Modules\Matching\Application\Data\PresetVersion;
+use App\Modules\Matching\Domain\EvaluationIdentity;
+use App\Modules\Matching\Domain\MatchingVersions;
+use App\Modules\Matching\Domain\PresetEvaluator;
+use App\Shared\Clock\Clock;
+use DateTimeImmutable;
+use Illuminate\Support\Str;
+
+/**
+ * Evaluates snapshots against the active preset versions and stores each
+ * outcome once (docs/06, section 6).
+ *
+ * - Only a current snapshot is evaluated: a snapshot that a newer one replaced
+ *   is skipped, because the newer snapshot's own event evaluates it.
+ * - Only an active version of an enabled preset is evaluated. A named version
+ *   that is no longer active (a rollback happened since the job was queued) is
+ *   skipped.
+ * - The evaluation time is passed in, never read here, so a duplicate delivery
+ *   computes the same input hash and writes nothing. History is never changed.
+ */
+final readonly class EvaluateSnapshots
+{
+    public function __construct(
+        private SnapshotFactsReader $snapshots,
+        private PresetRepository $presets,
+        private EvaluationRepository $evaluations,
+        private BuildEvaluationInput $buildInput,
+        private PresetEvaluator $evaluator,
+        private Clock $clock,
+    ) {}
+
+    /**
+     * @param  list<string>  $snapshotIds
+     */
+    public function __invoke(array $snapshotIds, ?string $presetVersionId, DateTimeImmutable $evaluatedAt): EvaluationOutcome
+    {
+        $versions = $this->versionsToRun($presetVersionId);
+
+        if ($versions === []) {
+            return new EvaluationOutcome(0, 0, count($snapshotIds));
+        }
+
+        $outcome = new EvaluationOutcome(0, 0, 0);
+
+        foreach ($snapshotIds as $snapshotId) {
+            $outcome = $outcome->plus($this->evaluateOne($snapshotId, $versions, $evaluatedAt));
+        }
+
+        return $outcome;
+    }
+
+    /**
+     * @return list<PresetVersion>
+     */
+    private function versionsToRun(?string $presetVersionId): array
+    {
+        $active = $this->presets->activeVersions();
+
+        if ($presetVersionId === null) {
+            return $active;
+        }
+
+        return array_values(array_filter(
+            $active,
+            static fn (PresetVersion $version): bool => $version->id === $presetVersionId,
+        ));
+    }
+
+    /**
+     * @param  list<PresetVersion>  $versions
+     */
+    private function evaluateOne(string $snapshotId, array $versions, DateTimeImmutable $evaluatedAt): EvaluationOutcome
+    {
+        $facts = $this->snapshots->find($snapshotId);
+
+        if ($facts === null || ! $facts->isCurrent) {
+            return new EvaluationOutcome(0, 0, 1);
+        }
+
+        $input = null;
+        $created = 0;
+        $duplicates = 0;
+
+        foreach ($versions as $version) {
+            $inputHash = EvaluationIdentity::hash(
+                $facts->snapshotId,
+                $facts->contentHash,
+                $facts->hashVersion,
+                $version->id,
+                $version->configurationHash,
+                $facts->dictionaryVersion,
+                MatchingVersions::MATCHER,
+                MatchingVersions::RANKING,
+                MatchingVersions::CONVERSION,
+                $evaluatedAt,
+            );
+
+            if ($this->evaluations->exists($inputHash)) {
+                $duplicates++;
+
+                continue;
+            }
+
+            $input ??= ($this->buildInput)($facts);
+
+            $written = $this->evaluations->insertIfAbsent(new NewEvaluation(
+                id: (string) Str::uuid7(),
+                sourceListingId: $facts->listingId,
+                snapshotId: $facts->snapshotId,
+                presetVersionId: $version->id,
+                evaluatedAt: $evaluatedAt,
+                result: $this->evaluator->evaluate($version->configuration, $input, $evaluatedAt),
+                dictionaryVersion: $facts->dictionaryVersion,
+                inputHash: $inputHash,
+                createdAt: $this->clock->now()->toDateTimeImmutable(),
+            ));
+
+            $written ? $created++ : $duplicates++;
+        }
+
+        return new EvaluationOutcome($created, $duplicates, 0);
+    }
+}

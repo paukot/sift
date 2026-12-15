@@ -78,6 +78,16 @@ final class EloquentPresetRepository implements PresetRepository
         return $record === null ? null : $this->version($record);
     }
 
+    public function activeVersions(): array
+    {
+        $versions = RolePresetVersionRecord::query()
+            ->whereIn('id', RolePresetRecord::query()->where('enabled', true)->whereNotNull('active_version_id')->select('active_version_id'))
+            ->orderBy('preset_id')
+            ->get();
+
+        return array_values($versions->map(fn (RolePresetVersionRecord $record): PresetVersion => $this->version($record))->all());
+    }
+
     public function latestVersion(string $presetId): ?PresetVersion
     {
         $record = RolePresetVersionRecord::query()->where('preset_id', $presetId)->orderByDesc('version')->first();

@@ -33,6 +33,9 @@ return Application::configure(basePath: dirname(__DIR__))
         SyncTaxonomyCommand::class,
         InstallPresetTemplatesCommand::class,
     ])
+    ->withEvents(discover: [
+        __DIR__.'/../app/Modules/Matching/Application/Listeners',
+    ])
     ->withMiddleware(function (Middleware $middleware): void {
         $rawProxies = (string) env('TRUSTED_PROXIES', '127.0.0.1,::1');
         $trustedProxies = array_values(array_filter(

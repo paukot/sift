@@ -16,6 +16,14 @@ final class MatchingVersions
     /** The scoring formulas, bands, rounding and the stable ordering. */
     public const RANKING = 'ranking-1';
 
+    /**
+     * The exchange-rate and conversion model used when comparing money. No
+     * conversion is enabled: amounts are compared only in their own currency,
+     * period and tax basis. It is part of an evaluation's identity, so enabling
+     * a model later cannot collide with an evaluation made without one.
+     */
+    public const CONVERSION = 'none';
+
     /** The shape of the preset configuration document. */
     public const CONFIGURATION_SCHEMA = 1;
 }

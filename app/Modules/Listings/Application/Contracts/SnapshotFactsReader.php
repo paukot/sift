@@ -1,0 +1,22 @@
+<?php
+
+namespace App\Modules\Listings\Application\Contracts;
+
+use App\Modules\Listings\Application\Data\SnapshotFacts;
+
+/**
+ * Read-side contract for consumers that evaluate stored snapshots (matching).
+ * It returns plain values and term ids, never Eloquent models.
+ */
+interface SnapshotFactsReader
+{
+    public function find(string $snapshotId): ?SnapshotFacts;
+
+    /**
+     * The current snapshot ids of every listing that is not removed, in a
+     * stable order, in chunks of at most `$size` ids, read lazily.
+     *
+     * @return iterable<list<string>>
+     */
+    public function currentSnapshotIdChunks(int $size): iterable;
+}
