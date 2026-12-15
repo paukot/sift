@@ -3,7 +3,7 @@ import HealthSummary from '@/components/HealthSummary';
 import LocalTime from '@/components/LocalTime';
 import PollingWindowBadge from '@/components/PollingWindowBadge';
 import SourceActions from '@/components/SourceActions';
-import { HealthBadge, ReviewBadge, RunStatusBadge } from '@/components/StatusBadges';
+import { CircuitBadge, HealthBadge, ReviewBadge, RunStatusBadge } from '@/components/StatusBadges';
 import type { IngestionRun, SourceRow, SourcesIndexPageProps } from '@/contracts/pages';
 import { focusRing } from '@/lib/ui';
 
@@ -40,6 +40,16 @@ function SourceTableRow({ source }: { source: SourceRow }) {
                 <HealthBadge state={source.state} />
                 <p className="mt-1 max-w-48 text-xs text-slate-700">{source.stateReason}</p>
                 {source.incidentOpen && <p className="mt-1 text-xs font-medium text-red-800">Incident open</p>}
+                {source.circuit !== null && source.circuit.state !== 'closed' && (
+                    <div className="mt-1">
+                        <CircuitBadge state={source.circuit.state} />
+                    </div>
+                )}
+                {source.metrics !== null && source.metrics.openQuarantineCount > 0 && (
+                    <p className="mt-1 text-xs text-amber-900">
+                        {source.metrics.openQuarantineCount} quarantined
+                    </p>
+                )}
                 {source.pollingWindow !== null && (
                     <div className="mt-2 flex flex-col items-start gap-1">
                         <PollingWindowBadge state={source.pollingWindow} />

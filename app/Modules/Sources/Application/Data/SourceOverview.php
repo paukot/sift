@@ -2,6 +2,7 @@
 
 namespace App\Modules\Sources\Application\Data;
 
+use App\Modules\Sources\Domain\CircuitSnapshot;
 use App\Modules\Sources\Domain\SourceHealth;
 use App\Modules\Sources\Domain\SourcePolicy;
 
@@ -19,5 +20,11 @@ final readonly class SourceOverview
         public bool $enabled,
         public SourceHealth $health,
         public ?SourcePolicy $policy,
+        public ?CircuitSnapshot $circuit = null,
     ) {}
+
+    public function circuitState(): CircuitSnapshot
+    {
+        return $this->circuit ?? CircuitSnapshot::closed();
+    }
 }

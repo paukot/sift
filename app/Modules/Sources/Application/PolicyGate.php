@@ -2,12 +2,15 @@
 
 namespace App\Modules\Sources\Application;
 
+use App\Modules\Sources\Domain\CircuitSnapshot;
+use App\Modules\Sources\Domain\CircuitState;
 use App\Modules\Sources\Domain\DenialReason;
 use App\Modules\Sources\Domain\PolicyDecision;
 use App\Modules\Sources\Domain\PollingWindow;
 use App\Modules\Sources\Domain\RequestTarget;
 use App\Modules\Sources\Domain\SourcePolicy;
 use App\Shared\Clock\Clock;
+use DateTimeZone;
 use Illuminate\Cache\RateLimiter;
 
 /**
@@ -16,7 +19,8 @@ use Illuminate\Cache\RateLimiter;
  * evaluate() is a pure check of the policy. authorize() adds the per-source
  * rate limit and consumes one unit of it when the request is allowed. Checks
  * run in this order, and the first failure wins: status, source switch, review
- * expiry, polling window, method, host, forbidden paths, allowlist, rate.
+ * expiry, circuit breaker, polling window, method, host, forbidden paths,
+ * allowlist, rate.
  */
 final readonly class PolicyGate
 {
@@ -54,7 +58,40 @@ final readonly class PolicyGate
             return PolicyDecision::deny(DenialReason::ReviewExpired, 'The policy review has expired or has no next review date.');
         }
 
+        $circuitDecision = $this->evaluateCircuit($policy->circuitState());
+
+        if ($circuitDecision->isDenied()) {
+            return $circuitDecision;
+        }
+
         return $this->evaluatePollingWindow($terms->pollingWindow);
+    }
+
+    private function evaluateCircuit(CircuitSnapshot $circuit): PolicyDecision
+    {
+        $now = $this->clock->now()->toDateTimeImmutable();
+
+        if ($circuit->effectiveStateAt($now) !== CircuitState::Open) {
+            return PolicyDecision::allow();
+        }
+
+        $reason = $circuit->reason ?? 'failures';
+
+        if ($circuit->requiresManualReset()) {
+            return PolicyDecision::deny(
+                DenialReason::CircuitOpen,
+                'The circuit breaker is open ('.$reason.') until you reset it.',
+            );
+        }
+
+        $endsAt = $circuit->cooldownEndsAt();
+        $when = $endsAt === null ? '' : ' Next probe after '.$endsAt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i \U\T\C').'.';
+
+        return PolicyDecision::deny(
+            DenialReason::CircuitOpen,
+            'The circuit breaker is open ('.$reason.').'.$when,
+            $circuit->remainingCooldownSeconds($now),
+        );
     }
 
     public function evaluate(SourcePolicy $policy, string $method, string $url): PolicyDecision

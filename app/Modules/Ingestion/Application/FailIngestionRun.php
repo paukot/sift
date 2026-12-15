@@ -6,7 +6,9 @@ use App\Modules\Ingestion\Application\Contracts\IngestionRunRepository;
 use App\Modules\Ingestion\Application\Data\PollRequest;
 use App\Modules\Ingestion\Domain\IngestionRunStatus;
 use App\Modules\Sources\Application\RecordSourceHealth;
+use App\Modules\Sources\Application\RecordSourceRunOutcome;
 use App\Modules\Sources\Domain\Failure\SourceFailure;
+use App\Modules\Sources\Domain\RunOutcomeSignal;
 use App\Modules\Sources\Domain\SourceHealth;
 use Throwable;
 
@@ -22,6 +24,7 @@ final readonly class FailIngestionRun
         private RecordIngestionError $recordError,
         private CompleteIngestionRun $completeRun,
         private RecordSourceHealth $recordHealth,
+        private RecordSourceRunOutcome $recordRunOutcome,
     ) {}
 
     public function __invoke(PollRequest $request, Throwable $error): void
@@ -40,6 +43,13 @@ final readonly class FailIngestionRun
 
         if (($this->completeRun)($run->id, IngestionRunStatus::Failed, $run->counts, ['reason' => 'job_failed'])) {
             ($this->recordHealth)($request->sourceCode, SourceHealth::Degraded);
+            ($this->recordRunOutcome)($request->sourceCode, new RunOutcomeSignal(
+                accessBlocked: false,
+                failed: true,
+                succeeded: false,
+                cancelled: false,
+                discoveredCount: $run->counts->discovered,
+            ));
         }
     }
 }

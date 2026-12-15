@@ -5,13 +5,17 @@ namespace App\Modules\Ingestion\Application;
 use App\Modules\Ingestion\Application\Contracts\FetchTaskRepository;
 use App\Modules\Ingestion\Application\Contracts\IngestionRunRepository;
 use App\Modules\Ingestion\Application\Contracts\SeenListingRegistry;
+use App\Modules\Ingestion\Application\Data\FetchTaskSummary;
 use App\Modules\Ingestion\Domain\IngestionRun;
 use App\Modules\Ingestion\Domain\IngestionRunStatus;
+use App\Modules\Ingestion\Domain\RunCounts;
 use App\Modules\Listings\Application\ApplyListingLifecycle;
 use App\Modules\Listings\Application\LifecycleThresholdsResolver;
 use App\Modules\Listings\Domain\DiscoveryCompleteness;
 use App\Modules\Sources\Application\Contracts\SourceRepository;
 use App\Modules\Sources\Application\RecordSourceHealth;
+use App\Modules\Sources\Application\RecordSourceRunOutcome;
+use App\Modules\Sources\Domain\RunOutcomeSignal;
 use App\Modules\Sources\Domain\SourceHealth;
 use App\Shared\Clock\Clock;
 use Illuminate\Support\Facades\DB;
@@ -69,6 +73,7 @@ final readonly class FinalizeIngestionRun
         private LifecycleThresholdsResolver $thresholds,
         private SourceRepository $sources,
         private RecordSourceHealth $recordHealth,
+        private RecordSourceRunOutcome $recordRunOutcome,
         private Clock $clock,
         private LoggerInterface $logger,
     ) {}
@@ -84,8 +89,8 @@ final readonly class FinalizeIngestionRun
             return null;
         }
 
-        [$run, $status, $stop, $lifecycleApplied, $missing] = $finalised;
-        $this->afterFinal($run, $status, $stop);
+        [$run, $status, $stop, $lifecycleApplied, $missing, $summary, $counts] = $finalised;
+        $this->afterFinal($run, $status, $stop, $summary, $counts->discovered);
 
         $this->logger->info('ingestion.run.finished', [
             'status' => $status->value,
@@ -98,7 +103,7 @@ final readonly class FinalizeIngestionRun
     }
 
     /**
-     * @return array{0: IngestionRun, 1: IngestionRunStatus, 2: string|null, 3: bool, 4: int}|null
+     * @return array{0: IngestionRun, 1: IngestionRunStatus, 2: string|null, 3: bool, 4: int, 5: FetchTaskSummary, 6: RunCounts}|null
      */
     private function finalise(string $runId, bool $afterDiscovery): ?array
     {
@@ -165,7 +170,7 @@ final readonly class FinalizeIngestionRun
 
         $this->seen->clear($runId);
 
-        return [$run, $status, $stop, $lifecycle[0], $lifecycle[1]];
+        return [$run, $status, $stop, $lifecycle[0], $lifecycle[1], $summary, $counts];
     }
 
     /**
@@ -184,7 +189,7 @@ final readonly class FinalizeIngestionRun
         return [$result->applied, $result->missing];
     }
 
-    private function afterFinal(IngestionRun $run, IngestionRunStatus $status, ?string $stop): void
+    private function afterFinal(IngestionRun $run, IngestionRunStatus $status, ?string $stop, FetchTaskSummary $summary, int $discoveredCount): void
     {
         $health = match (true) {
             $stop === self::STOP_ACCESS_BLOCKED => SourceHealth::Incident,
@@ -194,9 +199,26 @@ final readonly class FinalizeIngestionRun
         };
         $source = $this->sources->identityById($run->sourceId);
 
-        if ($health !== null && $source !== null) {
+        if ($source === null) {
+            return;
+        }
+
+        if ($health !== null) {
             ($this->recordHealth)($source->code, $health);
         }
+
+        $parseOrInvalid = $this->integerMetric($run, 'invalid') + $this->integerMetric($run, 'parse_failures');
+        $evaluated = $this->integerMetric($run, 'normalized') + $summary->done + $parseOrInvalid;
+
+        ($this->recordRunOutcome)($source->code, new RunOutcomeSignal(
+            accessBlocked: $stop === self::STOP_ACCESS_BLOCKED,
+            failed: $status === IngestionRunStatus::Failed,
+            succeeded: $status === IngestionRunStatus::Succeeded,
+            cancelled: $status === IngestionRunStatus::Cancelled || $stop === self::STOP_POLICY_BLOCKED,
+            discoveredCount: $discoveredCount,
+            evaluatedCount: $evaluated,
+            parseOrInvalidCount: $parseOrInvalid,
+        ));
     }
 
     private function integerMetric(IngestionRun $run, string $key): int

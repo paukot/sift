@@ -19,6 +19,7 @@ enum DenialReason: string
     case MethodNotAllowed = 'method_not_allowed';
     case UnsafeUrl = 'unsafe_url';
     case OutsidePollingWindow = 'outside_polling_window';
+    case CircuitOpen = 'circuit_open';
 
     /**
      * Throttling denials and a closed polling window clear by themselves;

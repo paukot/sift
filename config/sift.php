@@ -65,6 +65,27 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Circuit breaker
+    |--------------------------------------------------------------------------
+    |
+    | Trips a source open to prevent retry storms after access blocks, systemic
+    | parse failures, consecutive failed runs or repeated empty discoveries
+    | (docs/09, section 5).
+    |
+    */
+
+    'circuit_breaker' => [
+        'parse_failure_ratio_threshold' => (float) env('SIFT_BREAKER_PARSE_FAILURE_RATIO', 0.5),
+        'parse_failure_min_sample' => (int) env('SIFT_BREAKER_PARSE_FAILURE_MIN_SAMPLE', 5),
+        'consecutive_parse_failure_runs' => (int) env('SIFT_BREAKER_CONSECUTIVE_PARSE_RUNS', 3),
+        'consecutive_failed_runs' => (int) env('SIFT_BREAKER_CONSECUTIVE_FAILED_RUNS', 3),
+        'consecutive_empty_discovery_runs' => (int) env('SIFT_BREAKER_CONSECUTIVE_EMPTY_RUNS', 2),
+        'initial_cooldown_seconds' => (int) env('SIFT_BREAKER_INITIAL_COOLDOWN_SECONDS', 900),
+        'max_cooldown_seconds' => (int) env('SIFT_BREAKER_MAX_COOLDOWN_SECONDS', 86400),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Ingestion run limits
     |--------------------------------------------------------------------------
     |

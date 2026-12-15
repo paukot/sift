@@ -12,9 +12,11 @@ use App\Modules\Sources\Application\Contracts\SourceRepository;
 use App\Modules\Sources\Application\GetEffectivePolicy;
 use App\Modules\Sources\Application\PolicyGate;
 use App\Modules\Sources\Application\SourceAdapterRegistry;
+use App\Modules\Sources\Domain\CircuitState;
 use App\Modules\Sources\Domain\DenialReason;
 use App\Modules\Sources\Domain\PolicyDecision;
 use App\Modules\Sources\Domain\SourceHealth;
+use App\Modules\Sources\Domain\SourcePolicy;
 use App\Shared\Clock\Clock;
 use App\Shared\Observability\CorrelationId;
 use DateTimeImmutable;
@@ -82,7 +84,7 @@ final readonly class DispatchDueSourcePolls
                 continue;
             }
 
-            if ($this->isHeldBack($code, $identity->id, $now->toDateTimeImmutable())) {
+            if ($this->isHeldBack($code, $identity->id, $policy, $now->toDateTimeImmutable())) {
                 continue;
             }
 
@@ -114,13 +116,24 @@ final readonly class DispatchDueSourcePolls
         ]);
     }
 
-    private function isHeldBack(string $sourceCode, string $sourceId, DateTimeImmutable $now): bool
+    private function isHeldBack(string $sourceCode, string $sourceId, SourcePolicy $policy, DateTimeImmutable $now): bool
     {
-        if ($this->runs->latestFinishedStatus($sourceId) === IngestionRunStatus::Blocked || $this->sources->healthOf($sourceCode) === SourceHealth::Incident) {
+        if ($this->runs->latestFinishedStatus($sourceId) === IngestionRunStatus::Blocked) {
             return true;
         }
 
         if ($this->runs->hasOpenFetchingRun($sourceId)) {
+            return true;
+        }
+
+        $halfOpen = $policy->circuitState()->effectiveStateAt($now) === CircuitState::HalfOpen;
+
+        if ($halfOpen) {
+            // Only one probe run may run while the circuit is half-open.
+            return $this->runs->hasUnfinishedRun($sourceId);
+        }
+
+        if ($this->sources->healthOf($sourceCode) === SourceHealth::Incident) {
             return true;
         }
 

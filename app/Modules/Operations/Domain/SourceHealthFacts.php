@@ -25,5 +25,7 @@ final readonly class SourceHealthFacts
          * source stale, so they are left out. Null means wall-clock time.
          */
         public ?int $openSecondsSinceLastSuccess = null,
+        public bool $circuitOpen = false,
+        public ?string $circuitReason = null,
     ) {}
 }

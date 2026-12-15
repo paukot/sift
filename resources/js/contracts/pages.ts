@@ -92,6 +92,25 @@ export type PollingWindowState = {
     nextOpeningAt: string | null;
 };
 
+export type CircuitState = 'closed' | 'open' | 'half_open';
+
+export type CircuitStatus = {
+    state: CircuitState;
+    reason: string | null;
+    openedAt: string | null;
+    cooldownEndsAt: string | null;
+    manualResetRequired: boolean;
+    resetAllowed: boolean;
+};
+
+export type AdapterHealthMetrics = {
+    recentRunsTotal: number;
+    recentRunsSucceeded: number;
+    recentParseFailures: number;
+    openQuarantineCount: number;
+    lastCompleteRunAt: string | null;
+};
+
 export type SourceRow = {
     code: string;
     name: string;
@@ -112,10 +131,13 @@ export type SourceRow = {
     run: SourceAction;
     /** Null when the source may be polled at any time. */
     pollingWindow: PollingWindowState | null;
+    circuit: CircuitStatus | null;
+    metrics: AdapterHealthMetrics | null;
     urls: {
         show: string;
         enabled: string;
         run: string;
+        resetCircuit: string;
     };
 };
 

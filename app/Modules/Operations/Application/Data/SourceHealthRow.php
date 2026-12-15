@@ -32,5 +32,7 @@ final readonly class SourceHealthRow
         public ?string $runBlockedReason,
         /** Null when the source may be polled at any time. */
         public ?PollingWindowStatus $pollingWindow = null,
+        public ?CircuitStatus $circuit = null,
+        public ?AdapterHealthMetrics $metrics = null,
     ) {}
 }

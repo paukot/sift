@@ -5,6 +5,7 @@ namespace App\Modules\Ingestion\Application\Contracts;
 use App\Modules\Ingestion\Application\Data\RecordedError;
 use App\Modules\Ingestion\Application\Data\RunPage;
 use App\Modules\Ingestion\Application\Data\SourceRunActivity;
+use App\Modules\Ingestion\Application\Data\SourceRunMetrics;
 
 /**
  * Read-only queries over ingestion runs for other modules. Every method is
@@ -32,4 +33,13 @@ interface IngestionRunReader
      * @return list<RecordedError>
      */
     public function recentErrorsOfSource(string $sourceId, int $limit): array;
+
+    /**
+     * Bounded adapter health metrics per source (last 10 non-cancelled finished
+     * runs plus the latest complete succeeded run).
+     *
+     * @param  list<string>  $sourceIds
+     * @return array<string, SourceRunMetrics>
+     */
+    public function metricsBySource(array $sourceIds): array;
 }

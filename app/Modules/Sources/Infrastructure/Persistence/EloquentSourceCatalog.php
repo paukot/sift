@@ -41,6 +41,7 @@ final readonly class EloquentSourceCatalog implements SourceCatalog
             enabled: $source->enabled,
             health: SourceHealth::tryFrom($source->health_status) ?? SourceHealth::Unknown,
             policy: $policy === null ? null : $this->mapper->toDomain($source, $policy),
+            circuit: $this->mapper->circuitOf($source),
         );
     }
 }

@@ -1,9 +1,10 @@
-import { Head, Link, usePage, usePoll } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { Head, Link, router, usePage, usePoll } from '@inertiajs/react';
+import { type ReactNode, useState } from 'react';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import LocalTime from '@/components/LocalTime';
 import PollingWindowBadge from '@/components/PollingWindowBadge';
 import SourceActions from '@/components/SourceActions';
-import { HealthBadge, ReviewBadge, RunStatusBadge } from '@/components/StatusBadges';
+import { CircuitBadge, HealthBadge, ReviewBadge, RunStatusBadge } from '@/components/StatusBadges';
 import type { IngestionRun, RunError, SourcePolicy, SourcesShowPageProps } from '@/contracts/pages';
 import { secondsBetween } from '@/lib/time';
 import { buttonSecondary, focusRing } from '@/lib/ui';
@@ -241,8 +242,25 @@ function ErrorsSection({ errors }: { errors: RunError[] }) {
 
 export default function SourcesShow({ source, policy, runs, recentErrors }: SourcesShowPageProps) {
     const { urls } = usePage().props;
+    const [confirmingReset, setConfirmingReset] = useState(false);
+    const [resetting, setResetting] = useState(false);
 
     usePoll(POLL_INTERVAL_MS, { only: ['source', 'runs', 'recentErrors'] });
+
+    const resetCircuit = (): void => {
+        router.post(
+            source.urls.resetCircuit,
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setResetting(true),
+                onFinish: () => {
+                    setResetting(false);
+                    setConfirmingReset(false);
+                },
+            },
+        );
+    };
 
     return (
         <>
@@ -293,8 +311,62 @@ export default function SourcesShow({ source, policy, runs, recentErrors }: Sour
                             </span>
                         )}
                     </Fact>
+                    {source.circuit !== null && (
+                        <Fact term="Circuit breaker">
+                            <div className="flex flex-col items-start gap-1">
+                                <CircuitBadge state={source.circuit.state} />
+                                {source.circuit.reason !== null && (
+                                    <span className="text-xs text-slate-700">Reason: {source.circuit.reason}</span>
+                                )}
+                                {source.circuit.manualResetRequired && (
+                                    <span className="text-xs text-red-800">Manual reset required</span>
+                                )}
+                                {!source.circuit.manualResetRequired && source.circuit.cooldownEndsAt !== null && (
+                                    <span className="text-xs text-slate-700">
+                                        Cooldown ends <LocalTime value={source.circuit.cooldownEndsAt} />
+                                    </span>
+                                )}
+                                {source.circuit.resetAllowed && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setConfirmingReset(true)}
+                                        disabled={resetting}
+                                        className={`${buttonSecondary} mt-1`}
+                                    >
+                                        Reset circuit
+                                    </button>
+                                )}
+                            </div>
+                        </Fact>
+                    )}
+                    {source.metrics !== null && (
+                        <>
+                            <Fact term="Last 10 runs">
+                                {source.metrics.recentRunsTotal === 0
+                                    ? 'No finished runs'
+                                    : `${source.metrics.recentRunsSucceeded}/${source.metrics.recentRunsTotal} succeeded`}
+                            </Fact>
+                            <Fact term="Recent parse failures">{source.metrics.recentParseFailures}</Fact>
+                            <Fact term="Open quarantine">{source.metrics.openQuarantineCount}</Fact>
+                            <Fact term="Last complete run">
+                                <LocalTime value={source.metrics.lastCompleteRunAt} empty="Never" />
+                            </Fact>
+                        </>
+                    )}
                 </dl>
             </section>
+
+            {source.circuit !== null && (
+                <ConfirmDialog
+                    open={confirmingReset}
+                    title={`Reset circuit breaker for ${source.name}?`}
+                    description="Resetting closes the breaker so the next scheduled or manual poll may run when policy permits."
+                    confirmLabel="Reset circuit"
+                    processing={resetting}
+                    onConfirm={resetCircuit}
+                    onCancel={() => setConfirmingReset(false)}
+                />
+            )}
 
             <div className="mt-6 flex flex-col gap-8">
                 {policy === null ? (

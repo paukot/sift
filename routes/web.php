@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LogoutController;
 use App\Modules\Operations\Presentation\Http\Controllers\DashboardController;
+use App\Modules\Operations\Presentation\Http\Controllers\SourceCircuitController;
 use App\Modules\Operations\Presentation\Http\Controllers\SourceEnabledController;
 use App\Modules\Operations\Presentation\Http\Controllers\SourceHealthController;
 use App\Modules\Operations\Presentation\Http\Controllers\SourceRunController;
@@ -31,6 +32,7 @@ Route::middleware('auth')->group(function (): void {
                     Route::get('/', [SourceHealthController::class, 'show'])->name('show');
                     Route::patch('/enabled', [SourceEnabledController::class, 'update'])->name('enabled.update');
                     Route::post('/runs', [SourceRunController::class, 'store'])->name('runs.store');
+                    Route::post('/circuit/reset', [SourceCircuitController::class, 'reset'])->name('circuit.reset');
                 });
         });
     });

@@ -63,10 +63,26 @@ final class SourceHealthPresenter
                 'open' => $row->pollingWindow->open,
                 'nextOpeningAt' => $this->time($row->pollingWindow->nextOpeningAt),
             ],
+            'circuit' => $row->circuit === null ? null : [
+                'state' => $row->circuit->state,
+                'reason' => $row->circuit->reason,
+                'openedAt' => $this->time($row->circuit->openedAt),
+                'cooldownEndsAt' => $this->time($row->circuit->cooldownEndsAt),
+                'manualResetRequired' => $row->circuit->manualResetRequired,
+                'resetAllowed' => $row->circuit->resetAllowed,
+            ],
+            'metrics' => $row->metrics === null ? null : [
+                'recentRunsTotal' => $row->metrics->recentRunsTotal,
+                'recentRunsSucceeded' => $row->metrics->recentRunsSucceeded,
+                'recentParseFailures' => $row->metrics->recentParseFailures,
+                'openQuarantineCount' => $row->metrics->openQuarantineCount,
+                'lastCompleteRunAt' => $this->time($row->metrics->lastCompleteRunAt),
+            ],
             'urls' => [
                 'show' => route('operations.sources.show', $parameters, false),
                 'enabled' => route('operations.sources.enabled.update', $parameters, false),
                 'run' => route('operations.sources.runs.store', $parameters, false),
+                'resetCircuit' => route('operations.sources.circuit.reset', $parameters, false),
             ],
         ];
     }

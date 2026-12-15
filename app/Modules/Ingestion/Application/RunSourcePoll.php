@@ -16,6 +16,7 @@ use App\Modules\Sources\Application\Contracts\SourceRepository;
 use App\Modules\Sources\Application\GetEffectivePolicy;
 use App\Modules\Sources\Application\PolicyGate;
 use App\Modules\Sources\Application\RecordSourceHealth;
+use App\Modules\Sources\Application\RecordSourceRunOutcome;
 use App\Modules\Sources\Application\RequestCounter;
 use App\Modules\Sources\Application\SourceAdapterRegistry;
 use App\Modules\Sources\Domain\DenialReason;
@@ -27,6 +28,7 @@ use App\Modules\Sources\Domain\Failure\RateLimited;
 use App\Modules\Sources\Domain\Failure\ResponseRejected;
 use App\Modules\Sources\Domain\Failure\RetryableTransport;
 use App\Modules\Sources\Domain\Failure\SourceFailure;
+use App\Modules\Sources\Domain\RunOutcomeSignal;
 use App\Modules\Sources\Domain\SourceHealth;
 use App\Shared\Clock\Clock;
 use App\Shared\Observability\LogContext;
@@ -76,6 +78,7 @@ final readonly class RunSourcePoll
         private QuarantineRecord $quarantine,
         private IngestionRunRepository $runs,
         private RecordSourceHealth $recordHealth,
+        private RecordSourceRunOutcome $recordRunOutcome,
         private DiscoverSource $discoverSource,
         private FetchTaskRepository $tasks,
         private FinalizeIngestionRun $finalizeRun,
@@ -223,6 +226,7 @@ final readonly class RunSourcePoll
         if ($failure instanceof AccessBlocked) {
             $this->complete($run, IngestionRunStatus::Blocked, $progress, $counter, $durationMilliseconds);
             ($this->recordHealth)($sourceCode, SourceHealth::Incident);
+            $this->recordTerminalOutcome($sourceCode, $progress, accessBlocked: true, failed: false);
             $this->logger->error('ingestion.run.access_blocked', $logFields + ['status' => 'blocked']);
 
             return PollOutcome::finished($run->id, IngestionRunStatus::Blocked);
@@ -259,6 +263,7 @@ final readonly class RunSourcePoll
 
         $this->complete($run, IngestionRunStatus::Failed, $progress, $counter, $durationMilliseconds);
         ($this->recordHealth)($sourceCode, SourceHealth::Degraded);
+        $this->recordTerminalOutcome($sourceCode, $progress, accessBlocked: false, failed: true);
         $this->logger->error('ingestion.run.failed', $logFields + ['status' => 'failed']);
 
         return PollOutcome::finished($run->id, IngestionRunStatus::Failed);
@@ -283,9 +288,26 @@ final readonly class RunSourcePoll
         $this->complete($run, IngestionRunStatus::Failed, $progress, $counter, $durationMilliseconds);
         $this->runs->holdUntil($run->id, $this->clock->now()->addSeconds($holdSeconds)->toDateTimeImmutable());
         ($this->recordHealth)($sourceCode, SourceHealth::Degraded);
+        $this->recordTerminalOutcome($sourceCode, $progress, accessBlocked: false, failed: true);
         $this->logger->error('ingestion.run.failed', $logFields + ['status' => 'failed', 'hold_seconds' => $holdSeconds]);
 
         return PollOutcome::finished($run->id, IngestionRunStatus::Failed);
+    }
+
+    private function recordTerminalOutcome(string $sourceCode, PollProgress $progress, bool $accessBlocked, bool $failed): void
+    {
+        $parseOrInvalid = $progress->invalid + $progress->parseFailures;
+        $evaluated = $progress->normalized + $parseOrInvalid;
+
+        ($this->recordRunOutcome)($sourceCode, new RunOutcomeSignal(
+            accessBlocked: $accessBlocked,
+            failed: $failed,
+            succeeded: false,
+            cancelled: false,
+            discoveredCount: $progress->discovered,
+            evaluatedCount: $evaluated,
+            parseOrInvalidCount: $parseOrInvalid,
+        ));
     }
 
     /**

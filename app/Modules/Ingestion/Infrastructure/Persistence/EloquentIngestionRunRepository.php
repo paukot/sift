@@ -228,6 +228,14 @@ final readonly class EloquentIngestionRunRepository implements IngestionRunRepos
             ->exists();
     }
 
+    public function hasUnfinishedRun(string $sourceId): bool
+    {
+        return IngestionRunRecord::query()
+            ->where('source_id', $sourceId)
+            ->whereIn('status', $this->unfinishedStatuses())
+            ->exists();
+    }
+
     public function hasSupersedingRun(IngestionRun $run): bool
     {
         return IngestionRunRecord::query()

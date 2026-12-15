@@ -115,6 +115,11 @@ interface IngestionRunRepository
     public function hasOpenFetchingRun(string $sourceId): bool;
 
     /**
+     * Whether the source currently has any queued or running ingestion run.
+     */
+    public function hasUnfinishedRun(string $sourceId): bool;
+
+    /**
      * Whether a later run of the same source is running or has already
      * finished with evidence (succeeded or partial). Lifecycle evidence of an
      * older run must not be applied after that.

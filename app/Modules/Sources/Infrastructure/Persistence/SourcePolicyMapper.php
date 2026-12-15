@@ -3,6 +3,8 @@
 namespace App\Modules\Sources\Infrastructure\Persistence;
 
 use App\Modules\Sources\Domain\AllowedPath;
+use App\Modules\Sources\Domain\CircuitSnapshot;
+use App\Modules\Sources\Domain\CircuitState;
 use App\Modules\Sources\Domain\MetadataPermission;
 use App\Modules\Sources\Domain\PollingWindow;
 use App\Modules\Sources\Domain\SourcePermissions;
@@ -62,6 +64,21 @@ final class SourcePolicyMapper
             effectiveFrom: $record->effective_from,
             effectiveTo: $record->effective_to,
             terms: $terms,
+            circuit: $this->circuitOf($source),
+        );
+    }
+
+    public function circuitOf(Source $source): CircuitSnapshot
+    {
+        return new CircuitSnapshot(
+            state: $source->circuit_state ?? CircuitState::Closed,
+            openedAt: $source->circuit_opened_at?->toDateTimeImmutable(),
+            reason: $source->circuit_reason,
+            cooldownSeconds: $source->circuit_cooldown_seconds,
+            consecutiveFailedRuns: (int) ($source->consecutive_failed_runs ?? 0),
+            consecutiveParseFailureRuns: (int) ($source->consecutive_parse_failure_runs ?? 0),
+            consecutiveEmptyRuns: (int) ($source->consecutive_empty_runs ?? 0),
+            hasDiscoveredListings: (bool) ($source->has_discovered_listings ?? false),
         );
     }
 }

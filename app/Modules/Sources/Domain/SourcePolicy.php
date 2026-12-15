@@ -18,5 +18,11 @@ final readonly class SourcePolicy
         public DateTimeImmutable $effectiveFrom,
         public ?DateTimeImmutable $effectiveTo,
         public SourcePolicyTerms $terms,
+        public ?CircuitSnapshot $circuit = null,
     ) {}
+
+    public function circuitState(): CircuitSnapshot
+    {
+        return $this->circuit ?? CircuitSnapshot::closed();
+    }
 }

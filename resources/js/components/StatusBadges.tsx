@@ -1,4 +1,4 @@
-import type { PolicyReviewState, RunStatus, SourceHealthState } from '@/contracts/pages';
+import type { CircuitState, PolicyReviewState, RunStatus, SourceHealthState } from '@/contracts/pages';
 
 type BadgeSpec = {
     label: string;
@@ -29,6 +29,12 @@ const reviewBadges: Record<Exclude<PolicyReviewState, 'current'>, BadgeSpec> = {
     expired: { label: 'Review expired', symbol: '✕', classes: 'border-red-300 bg-red-50 text-red-900' },
 };
 
+const circuitBadges: Record<CircuitState, BadgeSpec> = {
+    closed: { label: 'Circuit closed', symbol: '✓', classes: 'border-green-300 bg-green-50 text-green-900' },
+    half_open: { label: 'Circuit half-open', symbol: '!', classes: 'border-amber-300 bg-amber-50 text-amber-900' },
+    open: { label: 'Circuit open', symbol: '✕', classes: 'border-red-300 bg-red-50 text-red-900' },
+};
+
 function Badge({ spec }: { spec: BadgeSpec }) {
     return (
         <span
@@ -53,4 +59,8 @@ export function RunStatusBadge({ status }: { status: RunStatus }) {
 
 export function ReviewBadge({ state }: { state: PolicyReviewState }) {
     return state === 'current' ? null : <Badge spec={reviewBadges[state]} />;
+}
+
+export function CircuitBadge({ state }: { state: CircuitState }) {
+    return <Badge spec={circuitBadges[state]} />;
 }

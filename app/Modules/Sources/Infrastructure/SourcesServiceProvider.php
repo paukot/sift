@@ -9,6 +9,7 @@ use App\Modules\Sources\Application\Contracts\SourcePolicyCatalog;
 use App\Modules\Sources\Application\Contracts\SourcePolicyRepository;
 use App\Modules\Sources\Application\Contracts\SourceRepository;
 use App\Modules\Sources\Application\SourceAdapterRegistry;
+use App\Modules\Sources\Domain\CircuitBreakerConfig;
 use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeSourceAdapter;
 use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeSourceAdapterFactory;
 use App\Modules\Sources\Infrastructure\Http\PolicyEnforcingHttpClientFactory;
@@ -34,6 +35,19 @@ final class SourcesServiceProvider extends ServiceProvider
         $this->app->bind(
             SourcePolicyCatalog::class,
             fn (Application $app): SourcePolicyCatalog => new BoardPolicyCatalog($app->environment(['local', 'testing'])),
+        );
+
+        $this->app->bind(
+            CircuitBreakerConfig::class,
+            fn (): CircuitBreakerConfig => new CircuitBreakerConfig(
+                parseFailureRatioThreshold: config()->float('sift.circuit_breaker.parse_failure_ratio_threshold', 0.5),
+                parseFailureMinSample: config()->integer('sift.circuit_breaker.parse_failure_min_sample', 5),
+                consecutiveParseFailureRuns: config()->integer('sift.circuit_breaker.consecutive_parse_failure_runs', 3),
+                consecutiveFailedRuns: config()->integer('sift.circuit_breaker.consecutive_failed_runs', 3),
+                consecutiveEmptyDiscoveryRuns: config()->integer('sift.circuit_breaker.consecutive_empty_discovery_runs', 2),
+                initialCooldownSeconds: config()->integer('sift.circuit_breaker.initial_cooldown_seconds', 900),
+                maxCooldownSeconds: config()->integer('sift.circuit_breaker.max_cooldown_seconds', 86400),
+            ),
         );
 
         $this->app->singleton(

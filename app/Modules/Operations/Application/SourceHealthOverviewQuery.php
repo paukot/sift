@@ -3,6 +3,7 @@
 namespace App\Modules\Operations\Application;
 
 use App\Modules\Ingestion\Application\Contracts\IngestionRunReader;
+use App\Modules\Ingestion\Application\Contracts\QuarantinedRecordRepository;
 use App\Modules\Ingestion\Application\Data\SourceRunActivity;
 use App\Modules\Operations\Application\Data\HealthCounts;
 use App\Modules\Operations\Application\Data\SourceHealthOverview;
@@ -12,30 +13,35 @@ use App\Modules\Sources\Application\Contracts\SourceCatalog;
 use App\Modules\Sources\Application\Data\SourceOverview;
 
 /**
- * Query: every source with its health state. It reads all sources with their
- * open policy in two queries and their run activity in three more, however
- * many sources and runs exist.
+ * Query: every source with its health state. Bounded to a constant number of
+ * queries however many sources, runs or quarantine entries exist.
  */
 final readonly class SourceHealthOverviewQuery
 {
     public function __construct(
         private SourceCatalog $catalog,
         private IngestionRunReader $runs,
+        private QuarantinedRecordRepository $quarantine,
         private SourceHealthRowAssembler $assembler,
     ) {}
 
     public function __invoke(): SourceHealthOverview
     {
         $sources = $this->catalog->all();
-        $activity = $this->runs->activityBySource(array_map(
+        $sourceIds = array_map(
             static fn (SourceOverview $source): string => $source->id,
             $sources,
-        ));
+        );
+        $activity = $this->runs->activityBySource($sourceIds);
+        $metrics = $this->runs->metricsBySource($sourceIds);
+        $quarantineCounts = $this->quarantine->openCountsBySource($sourceIds);
 
         $rows = array_map(
             fn (SourceOverview $source): SourceHealthRow => $this->assembler->assemble(
                 $source,
                 $activity[$source->id] ?? SourceRunActivity::none(),
+                $metrics[$source->id] ?? null,
+                $quarantineCounts[$source->id] ?? 0,
             ),
             $sources,
         );

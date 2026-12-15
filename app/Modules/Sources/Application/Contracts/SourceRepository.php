@@ -3,6 +3,7 @@
 namespace App\Modules\Sources\Application\Contracts;
 
 use App\Modules\Sources\Application\Data\SourceIdentity;
+use App\Modules\Sources\Domain\CircuitSnapshot;
 use App\Modules\Sources\Domain\SourceHealth;
 use App\Modules\Sources\Domain\UnknownSource;
 
@@ -33,4 +34,14 @@ interface SourceRepository
      * @throws UnknownSource
      */
     public function healthOf(string $sourceCode): SourceHealth;
+
+    /**
+     * @throws UnknownSource
+     */
+    public function circuitOf(string $sourceCode): CircuitSnapshot;
+
+    /**
+     * @throws UnknownSource
+     */
+    public function saveCircuit(string $sourceCode, CircuitSnapshot $circuit): void;
 }

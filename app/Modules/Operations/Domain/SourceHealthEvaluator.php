@@ -36,6 +36,12 @@ final readonly class SourceHealthEvaluator
             return new SourceHealthAssessment(SourceHealthState::Blocked, 'The source policy does not allow polling.');
         }
 
+        if ($facts->circuitOpen) {
+            $reason = $facts->circuitReason ?? 'failures';
+
+            return new SourceHealthAssessment(SourceHealthState::Blocked, 'The circuit breaker is open ('.$reason.').');
+        }
+
         if ($facts->lastFinishedOutcome === null) {
             return new SourceHealthAssessment(SourceHealthState::NeverRun, 'No run has finished yet.');
         }
