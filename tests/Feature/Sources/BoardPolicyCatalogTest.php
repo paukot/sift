@@ -30,11 +30,11 @@ class BoardPolicyCatalogTest extends TestCase
         $this->assertNull($this->app->make(SourcePolicyCatalog::class)->find('fake_source'));
     }
 
-    public function test_every_board_is_disabled_under_review_and_limited_to_working_hours(): void
+    public function test_unapproved_boards_are_disabled_under_review_and_every_board_is_limited_to_working_hours(): void
     {
         $catalog = new BoardPolicyCatalog(false);
 
-        foreach (self::BOARDS as $code) {
+        foreach (['no_fluff_jobs', 'the_protocol', 'bulldogjob', 'pracuj_pl'] as $code) {
             $definition = $catalog->find($code);
 
             $this->assertNotNull($definition, $code);
@@ -45,6 +45,15 @@ class BoardPolicyCatalogTest extends TestCase
             $this->assertEquals(PollingWindow::workingHours(), $definition->terms->pollingWindow, $code);
             $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $definition->terms->pollingWindow?->describe(), $code);
         }
+
+        $justJoin = $catalog->find('just_join_it');
+        $this->assertNotNull($justJoin);
+        $this->assertFalse($justJoin->enabled);
+        $this->assertSame(SourcePolicyStatus::Restricted, $justJoin->terms->status);
+        $this->assertTrue($justJoin->terms->permissions->automatedAccess);
+        $this->assertFalse($justJoin->terms->permissions->storeDescription);
+        $this->assertFalse($justJoin->terms->permissions->thirdPartyAi);
+        $this->assertEquals(PollingWindow::workingHours(), $justJoin->terms->pollingWindow);
     }
 
     public function test_the_fake_source_is_enabled_approved_and_has_no_window(): void

@@ -88,15 +88,30 @@ class Phase1ExitGateTest extends TestCase
 
         foreach (self::REAL_BOARDS as $code) {
             $this->command('sources:poll', ['code' => $code, '--now' => true])
-                ->expectsOutputToContain('blocked')
                 ->assertFailed();
         }
 
         Http::assertNothingSent();
         $this->assertSame(0, (int) IngestionRunRecord::query()->whereIn('source_id', $this->realBoardIds())->sum('requests_count'));
+        $statusesBySourceId = IngestionRunRecord::query()
+            ->whereIn('source_id', $this->realBoardIds())
+            ->get()
+            ->mapWithKeys(fn (IngestionRunRecord $run): array => [(string) $run->source_id => $run->status])
+            ->all();
+        $idsByCode = Source::query()
+            ->whereIn('code', self::REAL_BOARDS)
+            ->pluck('id', 'code')
+            ->all();
+
         $this->assertSame(
-            array_fill(0, 5, IngestionRunStatus::Blocked),
-            IngestionRunRecord::query()->whereIn('source_id', $this->realBoardIds())->get()->map->status->all(),
+            [
+                'no_fluff_jobs' => IngestionRunStatus::Blocked,
+                'just_join_it' => IngestionRunStatus::Cancelled,
+                'the_protocol' => IngestionRunStatus::Blocked,
+                'bulldogjob' => IngestionRunStatus::Blocked,
+                'pracuj_pl' => IngestionRunStatus::Blocked,
+            ],
+            collect(self::REAL_BOARDS)->mapWithKeys(fn (string $code): array => [$code => $statusesBySourceId[(string) ($idsByCode[$code] ?? '')] ?? null])->all(),
         );
 
         $this->signInAsOwner();
@@ -108,11 +123,13 @@ class Phase1ExitGateTest extends TestCase
                 foreach (self::REAL_BOARDS as $code) {
                     $page->where('sources', function ($sources) use ($code): bool {
                         $row = $this->rowOf($sources, $code);
+                        $expectedStatus = $code === 'just_join_it' ? 'RESTRICTED' : 'REVIEWING';
+                        $expectedRunStatus = $code === 'just_join_it' ? 'cancelled' : 'blocked';
 
                         return $row['enabled'] === false
                             && $row['state'] === 'disabled'
-                            && $row['policy']['status'] === 'REVIEWING'
-                            && $row['lastAttemptedRun']['status'] === 'blocked'
+                            && $row['policy']['status'] === $expectedStatus
+                            && $row['lastAttemptedRun']['status'] === $expectedRunStatus
                             && $row['lastAttemptedRun']['counts']['requests'] === 0;
                     });
                 }

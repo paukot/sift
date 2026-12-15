@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Derived from active-jobs.xml capture (2026-12-11), extended with a second part for cursor pagination tests. -->
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap>
+    <loc>https://justjoin.it/sitemaps/active-jobs/part0.xml</loc>
+  </sitemap>
+  <sitemap>
+    <loc>https://justjoin.it/sitemaps/active-jobs/part1.xml</loc>
+  </sitemap>
+</sitemapindex>

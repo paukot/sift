@@ -84,7 +84,8 @@ class PublishSourcePolicyCommandTest extends TestCase
             $this->assertNotNull($policy);
             $this->assertSame(2, $policy->version);
             $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $policy->terms->pollingWindow?->describe());
-            $this->assertSame(SourcePolicyStatus::Reviewing, $policy->terms->status);
+            $expectedStatus = $code === 'just_join_it' ? SourcePolicyStatus::Restricted : SourcePolicyStatus::Reviewing;
+            $this->assertSame($expectedStatus, $policy->terms->status);
         }
 
         $this->assertStringContainsString('polling window none -> Mon-Fri 08:00-18:00 Europe/Warsaw', $output);
@@ -119,8 +120,7 @@ class PublishSourcePolicyCommandTest extends TestCase
 
         $this->assertSame(0, $exitCode);
         $this->assertStringContainsString('published version 3', $output);
-        $this->assertStringContainsString('status APPROVED -> REVIEWING', $output);
-        $this->assertStringContainsString('automated access yes -> no', $output);
+        $this->assertStringContainsString('status APPROVED -> RESTRICTED', $output);
         $this->assertStringContainsString('polling window none -> Mon-Fri 08:00-18:00 Europe/Warsaw', $output);
         $this->assertStringContainsString('rate 30 -> 2 requests per minute', $output);
         $this->assertStringContainsString('concurrency 2 -> 1', $output);

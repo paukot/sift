@@ -6,6 +6,7 @@ use App\Modules\Ingestion\Presentation\Console\FinalizeStuckRunsCommand;
 use App\Modules\Ingestion\Presentation\Console\PollSourceCommand;
 use App\Modules\Ingestion\Presentation\Console\PruneRawArtifactsCommand;
 use App\Modules\Ingestion\Presentation\Console\ScheduleSourcePollsCommand;
+use App\Modules\Sources\Presentation\Console\ProbeSourceCommand;
 use App\Modules\Sources\Presentation\Console\PublishSourcePolicyCommand;
 use App\Modules\Taxonomy\Presentation\Console\SyncTaxonomyCommand;
 use App\Shared\Observability\AssignCorrelationId;
@@ -26,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
         FinalizeStuckRunsCommand::class,
         PruneRawArtifactsCommand::class,
         ScheduleSourcePollsCommand::class,
+        ProbeSourceCommand::class,
         PublishSourcePolicyCommand::class,
         SyncTaxonomyCommand::class,
     ])

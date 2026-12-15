@@ -42,14 +42,29 @@ class SourceActionsTest extends TestCase
         $this->assertFalse($this->source('no_fluff_jobs')->enabled);
     }
 
-    public function test_every_real_board_refuses_to_be_enabled(): void
+    public function test_every_unapproved_real_board_refuses_to_be_enabled(): void
     {
-        foreach (['no_fluff_jobs', 'just_join_it', 'the_protocol', 'bulldogjob', 'pracuj_pl'] as $code) {
+        foreach (['no_fluff_jobs', 'the_protocol', 'bulldogjob', 'pracuj_pl'] as $code) {
             $this->patch(route('operations.sources.enabled.update', $code), ['enabled' => true])
                 ->assertSessionHas('error');
 
             $this->assertFalse($this->source($code)->enabled, "{$code} must stay disabled");
         }
+    }
+
+    public function test_restricted_just_join_it_can_be_enabled_and_disabled(): void
+    {
+        $this->patch(route('operations.sources.enabled.update', 'just_join_it'), ['enabled' => true])
+            ->assertSessionHas('success')
+            ->assertSessionHasNoErrors();
+
+        $this->assertTrue($this->source('just_join_it')->enabled);
+
+        $this->patch(route('operations.sources.enabled.update', 'just_join_it'), ['enabled' => false])
+            ->assertSessionHas('success')
+            ->assertSessionHasNoErrors();
+
+        $this->assertFalse($this->source('just_join_it')->enabled);
     }
 
     public function test_disabling_a_source_works_and_the_next_poll_is_cancelled_without_any_acquisition(): void

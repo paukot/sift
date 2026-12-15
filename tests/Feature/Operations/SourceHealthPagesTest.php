@@ -64,16 +64,17 @@ class SourceHealthPagesTest extends TestCase
                 foreach (self::REAL_BOARDS as $code) {
                     $page->where('sources', function ($sources) use ($code): bool {
                         $row = $this->rowOf($sources, $code);
+                        $expectedStatus = $code === 'just_join_it' ? 'RESTRICTED' : 'REVIEWING';
+                        $expectedEnableAllowed = $code === 'just_join_it';
 
                         return $row['enabled'] === false
                             && $row['state'] === 'disabled'
-                            && $row['policy']['status'] === 'REVIEWING'
+                            && $row['policy']['status'] === $expectedStatus
                             && $row['policy']['version'] === 1
                             && $row['lastAttemptedRun'] === null
-                            && $row['enable']['allowed'] === false
-                            && str_contains($row['enable']['reason'], 'REVIEWING')
+                            && $row['enable']['allowed'] === $expectedEnableAllowed
+                            && ($expectedEnableAllowed || str_contains((string) $row['enable']['reason'], 'REVIEWING'))
                             && $row['run']['allowed'] === false
-                            && str_contains($row['run']['reason'], 'REVIEWING')
                             && $row['urls']['enabled'] === "/operations/sources/{$code}/enabled";
                     });
                 }

@@ -59,7 +59,7 @@ class SourceSeederTest extends TestCase
 
         $this->assertSame(6, Source::query()->count());
 
-        foreach (self::REAL_BOARDS as $code) {
+        foreach (['no_fluff_jobs', 'the_protocol', 'bulldogjob', 'pracuj_pl'] as $code) {
             $source = Source::query()->where('code', $code)->firstOrFail();
             $policy = $this->policyOf($code);
 
@@ -77,6 +77,22 @@ class SourceSeederTest extends TestCase
             $this->assertFalse($policy->terms->permissions->allowsMetadata('title'), $code);
             $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $policy->terms->pollingWindow?->describe(), $code);
         }
+
+        $justJoinSource = Source::query()->where('code', 'just_join_it')->firstOrFail();
+        $justJoinPolicy = $this->policyOf('just_join_it');
+        $this->assertFalse($justJoinSource->enabled);
+        $this->assertSame(SourcePolicyStatus::Restricted, $justJoinSource->policy_status);
+        $this->assertSame(SourcePolicyStatus::Restricted, $justJoinPolicy->terms->status);
+        $this->assertTrue($justJoinPolicy->terms->permissions->automatedAccess);
+        $this->assertSame('owner', $justJoinPolicy->terms->reviewer);
+        $this->assertNotNull($justJoinPolicy->terms->termsReviewedAt);
+        $this->assertFalse($justJoinPolicy->terms->permissions->storeDescription);
+        $this->assertFalse($justJoinPolicy->terms->permissions->thirdPartyAi);
+        $this->assertSame(0, $justJoinPolicy->terms->rawBodyRetentionDays);
+        $this->assertSame(2, $justJoinPolicy->terms->requestsPerMinute);
+        $this->assertSame(1, $justJoinPolicy->terms->maxConcurrency);
+        $this->assertTrue($justJoinPolicy->terms->permissions->allowsMetadata('title'));
+        $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $justJoinPolicy->terms->pollingWindow?->describe());
 
         $fake = Source::query()->where('code', 'fake_source')->firstOrFail();
 
@@ -97,7 +113,8 @@ class SourceSeederTest extends TestCase
 
         $justJoin = $this->policyOf('just_join_it')->terms;
         $this->assertSame(['justjoin.it', 'public.justjoin.com'], $justJoin->allowedHosts);
-        $this->assertSame('public.justjoin.com', $justJoin->allowedPaths[1]->host);
+        $this->assertSame('/job-offer/*', $justJoin->allowedPaths[2]->path);
+        $this->assertSame('public.justjoin.com', $justJoin->allowedPaths[3]->host);
         $this->assertContains('/oferty-pracy/*,*', $justJoin->forbiddenPaths);
 
         $theProtocol = $this->policyOf('the_protocol')->terms;
@@ -139,7 +156,8 @@ class SourceSeederTest extends TestCase
                 $client->get($url);
                 $this->fail('The request to '.$url.' should have been denied.');
             } catch (PolicyBlocked $failure) {
-                $this->assertSame(DenialReason::StatusNotApproved, $failure->reason, $url);
+                $expected = $code === 'just_join_it' ? DenialReason::SourceDisabled : DenialReason::StatusNotApproved;
+                $this->assertSame($expected, $failure->reason, $url);
             }
         }
 

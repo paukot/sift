@@ -60,6 +60,7 @@ return [
         'jitter_seconds' => (int) env('SIFT_POLL_JITTER_SECONDS', 60),
         'intervals' => [
             'fake_source' => (int) env('SIFT_FAKE_SOURCE_INTERVAL_MINUTES', 1),
+            'just_join_it' => (int) env('SIFT_JUST_JOIN_IT_INTERVAL_MINUTES', 240),
         ],
     ],
 
@@ -145,7 +146,17 @@ return [
     |
     */
 
-    'sources' => [],
+    'sources' => [
+        'just_join_it' => [
+            'categories' => array_values(array_filter(array_map(
+                static fn (string $category): string => strtolower(trim($category)),
+                explode(',', (string) env('SIFT_JUST_JOIN_IT_CATEGORIES', 'php,javascript,testing')),
+            ), static fn (string $category): bool => $category !== '')),
+            'max_fetches_per_run' => (int) env('SIFT_JUST_JOIN_IT_MAX_FETCHES', 40),
+            'recheck_after_days' => (int) env('SIFT_JUST_JOIN_IT_RECHECK_DAYS', 3),
+            'max_parts_per_run' => (int) env('SIFT_JUST_JOIN_IT_MAX_PARTS', 10),
+        ],
+    ],
 
     /*
     |--------------------------------------------------------------------------

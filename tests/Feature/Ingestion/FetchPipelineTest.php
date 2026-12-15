@@ -1018,7 +1018,9 @@ class FetchPipelineTest extends TestCase
 
     public function test_the_per_source_fetch_settings_are_documented_defaults_in_the_configuration(): void
     {
-        $this->assertSame([], config('sift.sources'));
+        $this->assertSame(['php', 'javascript', 'testing'], config('sift.sources.just_join_it.categories'));
+        $this->assertSame(40, config('sift.sources.just_join_it.max_fetches_per_run'));
+        $this->assertSame(3, config('sift.sources.just_join_it.recheck_after_days'));
         $this->assertSame(3, config('sift.ingestion.fetch.max_attempts'));
         $this->assertGreaterThanOrEqual(48, config('sift.ingestion.fetch.run_idle_timeout_hours'));
     }

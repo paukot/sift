@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic second sitemap part for multi-part cursor tests. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://justjoin.it/job-offer/second-part-symfony-engineer-poznan-php</loc>
+    <lastmod>2026-12-10T11:00:00+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://justjoin.it/job-offer/second-part-go-engineer-gdansk-go</loc>
+    <lastmod>2026-12-10T11:05:00+00:00</lastmod>
+  </url>
+</urlset>

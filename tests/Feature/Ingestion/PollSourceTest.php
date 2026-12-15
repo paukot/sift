@@ -332,7 +332,17 @@ class PollSourceTest extends TestCase
         $this->assertSame(1, $run->error_count);
     }
 
-    #[DataProvider('realBoards')]
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function unapprovedBoards(): array
+    {
+        $boards = ['no_fluff_jobs', 'the_protocol', 'bulldogjob', 'pracuj_pl'];
+
+        return array_combine($boards, array_map(fn (string $code): array => [$code], $boards));
+    }
+
+    #[DataProvider('unapprovedBoards')]
     public function test_an_enabled_board_that_is_not_approved_is_blocked_by_policy_status(string $code): void
     {
         Http::fake();

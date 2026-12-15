@@ -83,23 +83,7 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
                 ],
                 robotsSignals: [],
             ),
-            $this->board(
-                code: 'just_join_it',
-                name: 'Just Join IT',
-                baseUrl: 'https://justjoin.it',
-                acquisitionMethod: 'sitemap_discovery',
-                allowedHosts: ['justjoin.it', 'public.justjoin.com'],
-                allowedPaths: [
-                    new AllowedPath('justjoin.it', '/sitemaps/active-jobs.xml'),
-                    new AllowedPath('public.justjoin.com', '/justjoinit/sitemaps/*'),
-                ],
-                forbiddenPaths: [
-                    '/oferty-pracy/*,*', '/api/', '/profile', '/shared-gfx/', '/_styles', '/_scripts', '/_images',
-                    '/_images-app', '/templates', '/_includes', '/_files', '/terms-and-privacy-policies', '/pdf/',
-                    '/devs', '/admin/',
-                ],
-                robotsSignals: [],
-            ),
+            $this->justJoinIt(),
             $this->board(
                 code: 'the_protocol',
                 name: 'the:protocol',
@@ -150,6 +134,54 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
                 ],
             ),
         ];
+    }
+
+    /**
+     * Approved restricted metadata policy for Just Join IT, backed by the
+     * owner's terms review while staying disabled until the owner turns it on.
+     */
+    private function justJoinIt(): SourceDefinition
+    {
+        return new SourceDefinition(
+            code: 'just_join_it',
+            name: 'Just Join IT',
+            baseUrl: 'https://justjoin.it',
+            enabled: false,
+            initialEffectiveFrom: new DateTimeImmutable(self::EFFECTIVE_FROM),
+            terms: new SourcePolicyTerms(
+                status: SourcePolicyStatus::Restricted,
+                acquisitionMethod: 'sitemap_then_public_page',
+                permissions: new SourcePermissions(
+                    automatedAccess: true,
+                    metadata: array_fill_keys(self::METADATA_FIELDS, MetadataPermission::Allowed),
+                ),
+                allowedHosts: ['justjoin.it', 'public.justjoin.com'],
+                allowedPaths: [
+                    new AllowedPath('justjoin.it', '/sitemaps/active-jobs.xml'),
+                    new AllowedPath('justjoin.it', '/sitemaps/active-jobs/*'),
+                    new AllowedPath('justjoin.it', '/job-offer/*'),
+                    new AllowedPath('public.justjoin.com', '/justjoinit/sitemaps/*'),
+                ],
+                forbiddenPaths: [
+                    '/oferty-pracy/*,*', '/api/', '/profile', '/shared-gfx/', '/_styles', '/_scripts', '/_images',
+                    '/_images-app', '/templates', '/_includes', '/_files', '/terms-and-privacy-policies', '/pdf/',
+                    '/devs', '/admin/',
+                ],
+                robotsSignals: [],
+                requestsPerMinute: 2,
+                maxConcurrency: 1,
+                rawBodyRetentionDays: 0,
+                normalizedHistoryRetentionDays: 730,
+                linkBackRequired: true,
+                showSourceName: true,
+                robotsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
+                termsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
+                nextReviewAt: new DateTimeImmutable(self::NEXT_REVIEW_AT),
+                reviewer: 'owner',
+                decisionNotes: 'Owner reviewed and accepted the terms for personal use (owner attestation; /terms-and-privacy-policies is robots-disallowed and was not read by tooling). No official public API found; /api/ is never used. Sitemap discovery (/sitemaps/active-jobs.xml -> parts) yields URL, lastmod, and slug hints only, so public offer pages (/job-offer/*) are fetched lightly inside Mon-Fri 08:00-18:00 Europe/Warsaw at 2 rpm, concurrency 1, for new and stale in-scope offers only. Descriptions, raw bodies, and third-party AI stay disabled.',
+                pollingWindow: PollingWindow::workingHours(),
+            ),
+        );
     }
 
     /**

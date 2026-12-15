@@ -12,6 +12,8 @@ use App\Modules\Sources\Application\SourceAdapterRegistry;
 use App\Modules\Sources\Domain\CircuitBreakerConfig;
 use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeSourceAdapter;
 use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeSourceAdapterFactory;
+use App\Modules\Sources\Infrastructure\Adapters\JustJoinIt\JustJoinItAdapter;
+use App\Modules\Sources\Infrastructure\Adapters\JustJoinIt\JustJoinItAdapterFactory;
 use App\Modules\Sources\Infrastructure\Http\PolicyEnforcingHttpClientFactory;
 use App\Modules\Sources\Infrastructure\Persistence\EloquentSourceCatalog;
 use App\Modules\Sources\Infrastructure\Persistence\EloquentSourcePolicyRepository;
@@ -60,14 +62,16 @@ final class SourcesServiceProvider extends ServiceProvider
     }
 
     /**
-     * Adapter factories by source code. The fake adapter exists only in the
-     * local and testing environments, like its source record.
+     * Adapter factories by source code. Real adapters are registered in every
+     * environment; the fake adapter exists only locally and in tests.
      *
      * @return array<string, SourceAdapterFactory>
      */
     private function adapterFactories(Application $app): array
     {
-        $factories = [];
+        $factories = [
+            JustJoinItAdapter::SOURCE_CODE => $app->make(JustJoinItAdapterFactory::class),
+        ];
 
         if ($app->environment(['local', 'testing'])) {
             $factories[FakeSourceAdapter::SOURCE_CODE] = $app->make(FakeSourceAdapterFactory::class);
