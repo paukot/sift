@@ -2,6 +2,10 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LogoutController;
+use App\Modules\Matching\Presentation\Http\Controllers\PresetActivationController;
+use App\Modules\Matching\Presentation\Http\Controllers\PresetController;
+use App\Modules\Matching\Presentation\Http\Controllers\PresetPreviewController;
+use App\Modules\Matching\Presentation\Http\Controllers\PresetVersionController;
 use App\Modules\Operations\Presentation\Http\Controllers\DashboardController;
 use App\Modules\Operations\Presentation\Http\Controllers\ListingController;
 use App\Modules\Operations\Presentation\Http\Controllers\QuarantineController;
@@ -29,6 +33,24 @@ Route::middleware('auth')->group(function (): void {
             Route::get('/{listing}', [ListingController::class, 'show'])
                 ->whereUuid('listing')
                 ->name('show');
+        });
+
+        Route::prefix('presets')->name('presets.')->group(function (): void {
+            Route::get('/', [PresetController::class, 'index'])->name('index');
+            Route::get('/create', [PresetController::class, 'create'])->name('create');
+            Route::post('/', [PresetController::class, 'store'])->name('store');
+            Route::post('/preview', [PresetPreviewController::class, 'draft'])->name('preview');
+
+            Route::prefix('/{preset}')->whereUuid('preset')->group(function (): void {
+                Route::get('/', [PresetController::class, 'show'])->name('show');
+                Route::get('/versions/create', [PresetVersionController::class, 'create'])->name('versions.create');
+                Route::post('/versions', [PresetVersionController::class, 'store'])->name('versions.store');
+
+                Route::prefix('/versions/{version}')->whereUuid('version')->group(function (): void {
+                    Route::post('/preview', [PresetPreviewController::class, 'version'])->name('versions.preview');
+                    Route::post('/activate', [PresetActivationController::class, 'store'])->name('versions.activate');
+                });
+            });
         });
 
         Route::prefix('operations')->name('operations.')->group(function (): void {

@@ -24,18 +24,56 @@ final class EloquentSnapshotFactsReader implements SnapshotFactsReader
             ->with(['listing', 'employer', 'salaryRanges', 'terms'])
             ->find($snapshotId);
 
-        if ($snapshot === null) {
+        $listing = $snapshot?->listing;
+
+        if ($snapshot === null || $listing === null) {
             return null;
         }
 
-        $listing = $snapshot->listing;
+        return $this->toFacts(
+            $snapshot,
+            $listing,
+            (string) DB::table('sources')->where('id', $listing->source_id)->value('code'),
+            $this->lastMaterialChange($listing->id),
+        );
+    }
 
-        if ($listing === null) {
-            return null;
+    public function currentFactsChunks(int $size): iterable
+    {
+        $sourceCodes = DB::table('sources')->pluck('code', 'id')->all();
+        $listings = SourceListing::query()
+            ->whereNotNull('current_snapshot_id')
+            ->where('lifecycle_status', '!=', LifecycleStatus::Removed->value)
+            ->orderBy('id');
+
+        foreach ($listings->lazyById($size)->chunk($size) as $chunk) {
+            $byId = $chunk->keyBy('id');
+            $snapshots = ListingSnapshot::query()
+                ->with(['employer', 'salaryRanges', 'terms'])
+                ->whereIn('id', $chunk->pluck('current_snapshot_id')->all())
+                ->get()
+                ->keyBy('id');
+            $material = $this->lastMaterialChanges(array_values(array_map(static fn (SourceListing $listing): string => $listing->id, $chunk->all())));
+            $facts = [];
+
+            foreach ($byId as $listing) {
+                $snapshot = $snapshots->get($listing->current_snapshot_id);
+
+                if ($snapshot === null) {
+                    continue;
+                }
+
+                $facts[] = $this->toFacts($snapshot, $listing, (string) ($sourceCodes[$listing->source_id] ?? ''), $material[$listing->id] ?? null);
+            }
+
+            if ($facts !== []) {
+                yield $facts;
+            }
         }
+    }
 
-        $sourceCode = (string) DB::table('sources')->where('id', $listing->source_id)->value('code');
-
+    private function toFacts(ListingSnapshot $snapshot, SourceListing $listing, string $sourceCode, ?DateTimeImmutable $lastMaterialChange): SnapshotFacts
+    {
         $salaries = array_values($snapshot->salaryRanges
             ->sortBy('id')
             ->map(static fn (SalaryRange $range): SnapshotSalaryFact => new SnapshotSalaryFact(
@@ -79,7 +117,7 @@ final class EloquentSnapshotFactsReader implements SnapshotFactsReader
             publishedAt: ($snapshot->published_at ?? $listing->published_at)?->toDateTimeImmutable(),
             firstSeenAt: $listing->first_seen_at->toDateTimeImmutable(),
             lastSeenAt: $listing->last_seen_at->toDateTimeImmutable(),
-            lastMaterialChangeAt: $this->lastMaterialChange($listing->id),
+            lastMaterialChangeAt: $lastMaterialChange,
             salaries: $salaries,
             terms: $terms,
         );
@@ -118,6 +156,28 @@ final class EloquentSnapshotFactsReader implements SnapshotFactsReader
             ->max('detected_at');
 
         return $latest === null ? null : new DateTimeImmutable((string) $latest);
+    }
+
+    /**
+     * @param  list<string>  $listingIds
+     * @return array<string, DateTimeImmutable>
+     */
+    private function lastMaterialChanges(array $listingIds): array
+    {
+        $rows = ListingChangeEvent::query()
+            ->whereIn('source_listing_id', $listingIds)
+            ->where('materiality', ChangeMateriality::Material->value)
+            ->groupBy('source_listing_id')
+            ->selectRaw('source_listing_id, max(detected_at) as latest')
+            ->get();
+
+        $latest = [];
+
+        foreach ($rows as $row) {
+            $latest[(string) $row->getAttribute('source_listing_id')] = new DateTimeImmutable((string) $row->getAttribute('latest'));
+        }
+
+        return $latest;
     }
 
     public function currentSnapshotIdChunks(int $size): iterable

@@ -32,6 +32,22 @@ final class EloquentFeedReader implements FeedReader
         return array_values($records->map(fn (ClusterFeedItemRecord $record): FeedItem => $this->item($record))->all());
     }
 
+    public function matchCountsByPreset(string $userId): array
+    {
+        $counts = [];
+
+        foreach (ClusterFeedItemRecord::query()
+            ->where('user_id', $userId)
+            ->where('cluster_status', 'active')
+            ->groupBy('preset_id')
+            ->selectRaw('preset_id, count(*) as matches')
+            ->get() as $row) {
+            $counts[(string) $row->getAttribute('preset_id')] = (int) $row->getAttribute('matches');
+        }
+
+        return $counts;
+    }
+
     /**
      * @param  Builder<ClusterFeedItemRecord>  $query
      */

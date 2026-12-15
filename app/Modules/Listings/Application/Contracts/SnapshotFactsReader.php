@@ -28,4 +28,14 @@ interface SnapshotFactsReader
      * @return iterable<list<string>>
      */
     public function currentSnapshotIdChunks(int $size): iterable;
+
+    /**
+     * The facts of the current snapshot of every listing that is not removed,
+     * in a stable order, in chunks of at most `$size`, read lazily with a fixed
+     * number of queries per chunk. For readers that look at the whole stock
+     * inside one request, such as a preset preview.
+     *
+     * @return iterable<list<SnapshotFacts>>
+     */
+    public function currentFactsChunks(int $size): iterable;
 }

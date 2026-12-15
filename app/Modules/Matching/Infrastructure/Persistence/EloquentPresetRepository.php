@@ -57,6 +57,18 @@ final class EloquentPresetRepository implements PresetRepository
         return $record === null ? null : $this->summary($record);
     }
 
+    public function forOwner(string $ownerUserId): array
+    {
+        return array_values(RolePresetRecord::query()
+            ->where('owner_user_id', $ownerUserId)
+            ->orderBy('priority')
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (RolePresetRecord $record): PresetSummary => $this->summary($record))
+            ->all());
+    }
+
     public function findByTemplate(string $tenantId, string $templateCode): ?PresetSummary
     {
         $record = RolePresetRecord::query()->where('tenant_id', $tenantId)->where('template_code', $templateCode)->first();

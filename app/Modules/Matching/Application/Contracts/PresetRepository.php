@@ -24,6 +24,14 @@ interface PresetRepository
     /**
      * The preset a tenant installed from the shipped template, if any.
      */
+    /**
+     * Every preset a user owns, enabled or not, by priority (lowest number
+     * first), then name.
+     *
+     * @return list<PresetSummary>
+     */
+    public function forOwner(string $ownerUserId): array;
+
     public function findByTemplate(string $tenantId, string $templateCode): ?PresetSummary;
 
     /**

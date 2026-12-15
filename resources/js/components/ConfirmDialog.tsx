@@ -1,11 +1,13 @@
 import { useEffect, useId, useRef } from 'react';
-import { buttonDanger, buttonSecondary } from '@/lib/ui';
+import { buttonDanger, buttonPrimary, buttonSecondary } from '@/lib/ui';
 
 type ConfirmDialogProps = {
     open: boolean;
     title: string;
     description: string;
     confirmLabel: string;
+    /** Danger for something that destroys or disables; primary for a deliberate, reversible change. */
+    confirmTone?: 'danger' | 'primary';
     processing: boolean;
     onConfirm: () => void;
     onCancel: () => void;
@@ -20,6 +22,7 @@ export default function ConfirmDialog({
     title,
     description,
     confirmLabel,
+    confirmTone = 'danger',
     processing,
     onConfirm,
     onCancel,
@@ -62,7 +65,7 @@ export default function ConfirmDialog({
                 <button type="button" autoFocus onClick={onCancel} className={buttonSecondary}>
                     Cancel
                 </button>
-                <button type="button" onClick={onConfirm} disabled={processing} className={buttonDanger}>
+                <button type="button" onClick={onConfirm} disabled={processing} className={confirmTone === 'danger' ? buttonDanger : buttonPrimary}>
                     {processing ? 'Working...' : confirmLabel}
                 </button>
             </div>

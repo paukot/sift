@@ -18,4 +18,12 @@ interface FeedReader
      * @return list<FeedItem>
      */
     public function after(string $userId, FeedCriteria $criteria, ?FeedCursor $cursor, int $limit): array;
+
+    /**
+     * How many open clusters of the user's feed each preset currently
+     * represents, by preset id. A preset without a match is left out.
+     *
+     * @return array<string, int>
+     */
+    public function matchCountsByPreset(string $userId): array;
 }

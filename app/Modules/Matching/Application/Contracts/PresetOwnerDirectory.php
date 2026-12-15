@@ -11,4 +11,6 @@ use App\Modules\Matching\Application\Data\PresetOwner;
 interface PresetOwnerDirectory
 {
     public function byEmail(string $email): ?PresetOwner;
+
+    public function byUserId(string $userId): ?PresetOwner;
 }

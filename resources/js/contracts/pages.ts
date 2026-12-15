@@ -21,6 +21,7 @@ export type SharedUrls = {
     dashboard: string;
     sources: string;
     listings: string;
+    presets: string;
     quarantine: string;
     logout: string;
     /** Where the login form posts its credentials. */
@@ -149,6 +150,7 @@ export type SourceRow = {
         run: string;
         resetCircuit: string;
         listings: string;
+    presets: string;
         quarantine: string;
     };
 };
@@ -377,6 +379,7 @@ export type ListingDetailPageProps = {
             urls: {
                 show: string;
                 listings: string;
+    presets: string;
             };
         };
         employer: {
@@ -455,4 +458,117 @@ export type QuarantineIndexPageProps = {
         previousUrl: string | null;
         nextUrl: string | null;
     };
+};
+
+/**
+ * Presets (App\Modules\Matching\Presentation\Http\PresetPresenter). Times are UTC ISO 8601 strings.
+ */
+export type PresetListItem = {
+    id: string;
+    name: string;
+    description: string | null;
+    enabled: boolean;
+    priority: number;
+    templateCode: string | null;
+    activeVersion: {
+        id: string;
+        version: number;
+        activatedAt: string | null;
+    } | null;
+    versionCount: number;
+    matchCount: number;
+    urls: { show: string };
+};
+
+export type PresetsIndexPageProps = {
+    presets: PresetListItem[];
+    urls: { create: string };
+};
+
+export type PresetVersionSummary = {
+    name: string;
+    roles: string[];
+    requiredSkills: string[];
+    workModes: string[];
+    eligibilityThreshold: number;
+    notificationThreshold: number;
+};
+
+export type PresetVersionItem = {
+    id: string;
+    version: number;
+    shortHash: string;
+    createdAt: string;
+    activatedAt: string | null;
+    isActive: boolean;
+    /** True when activating this version would move the preset back to an older one. */
+    isRollback: boolean;
+    summary: PresetVersionSummary;
+    configurationJson: string;
+    urls: { preview: string; activate: string; edit: string };
+};
+
+export type PresetShowPageProps = {
+    preset: {
+        id: string;
+        name: string;
+        description: string | null;
+        enabled: boolean;
+        priority: number;
+        matchCount: number;
+    };
+    activeVersionId: string | null;
+    versions: PresetVersionItem[];
+    urls: { index: string; newVersion: string };
+};
+
+export type PresetEditorPageProps = {
+    mode: 'create' | 'version';
+    preset: { id: string; name: string } | null;
+    baseVersion: number | null;
+    /** The configuration as pretty-printed JSON text. */
+    configuration: string;
+    defaults: { priority: number; description: string };
+    urls: { submit: string; preview: string; cancel: string };
+};
+
+export type ReasonSeverity = 'hard_failure' | 'penalty' | 'match' | 'note';
+
+export type PreviewReason = {
+    code: string;
+    label: string;
+    severity: ReasonSeverity;
+    component: string | null;
+    evidence: { key: string; value: string }[];
+};
+
+export type PreviewSampleItem = {
+    listingId: string;
+    listingUrl: string;
+    title: string;
+    employerName: string | null;
+    sourceCode: string;
+    firstSeenAt: string;
+    score: number;
+    eligible: boolean;
+    components: { component: string; points: number; maxPoints: number }[];
+    reasons: PreviewReason[];
+};
+
+/**
+ * The JSON answer of a preview request: what a configuration would do to the stored listings, with nothing saved.
+ */
+export type PresetPreviewResult = {
+    evaluatedAt: string;
+    evaluatedCount: number;
+    eligibleCount: number;
+    excludedCount: number;
+    alertEligibleCount: number;
+    alertsLastSevenDays: number;
+    eligibilityThreshold: number;
+    notificationThreshold: number;
+    warnings: string[];
+    exclusions: { code: string; label: string; count: number }[];
+    included: PreviewSampleItem[];
+    excluded: PreviewSampleItem[];
 };
