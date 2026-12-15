@@ -126,8 +126,9 @@ final readonly class FinalizeIngestionRun
         $stop = is_string($run->metrics['stop_reason'] ?? null) ? $run->metrics['stop_reason'] : null;
         $normalized = $this->integerMetric($run, 'normalized');
         $invalid = $this->integerMetric($run, 'invalid');
+        $parseFailures = $this->integerMetric($run, 'parse_failures');
         $successes = $normalized + $summary->done;
-        $failures = $invalid + $summary->failed + $summary->skipped;
+        $failures = $invalid + $parseFailures + $summary->failed + $summary->skipped;
 
         $status = match (true) {
             $stop === self::STOP_ACCESS_BLOCKED, $stop === self::STOP_POLICY_BLOCKED => IngestionRunStatus::Blocked,

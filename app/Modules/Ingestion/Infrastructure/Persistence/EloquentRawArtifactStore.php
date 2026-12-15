@@ -57,7 +57,8 @@ final readonly class EloquentRawArtifactStore implements RawArtifactStore
         $now = $this->clock->now();
         $id = (string) Str::uuid7();
 
-        RawSourceRecord::query()->create([
+        $record = new RawSourceRecord;
+        $record->forceFill([
             'id' => $id,
             'source_id' => $input->sourceId,
             'ingestion_run_id' => $input->runId,
@@ -77,7 +78,7 @@ final readonly class EloquentRawArtifactStore implements RawArtifactStore
             'expires_at' => $expiresAt,
             'created_at' => $now,
             'updated_at' => $now,
-        ]);
+        ])->save();
 
         return $id;
     }
