@@ -12,6 +12,7 @@ use App\Modules\Operations\Application\Data\SalaryView;
 use App\Modules\Operations\Application\Data\SnapshotHistoryView;
 use App\Modules\Operations\Application\Data\SnapshotTermView;
 use App\Modules\Operations\Application\Data\StatusEventView;
+use App\Shared\Presentation\DisplayText;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -291,39 +292,7 @@ final class ListingPresenter
 
     private function formatSalary(SalaryView $salary): string
     {
-        $range = match (true) {
-            $salary->amountMinMinor !== null && $salary->amountMaxMinor !== null && $salary->amountMinMinor === $salary->amountMaxMinor => $this->formatMinorAmount($salary->amountMinMinor),
-            $salary->amountMinMinor !== null && $salary->amountMaxMinor !== null => $this->formatMinorAmount($salary->amountMinMinor).'–'.$this->formatMinorAmount($salary->amountMaxMinor),
-            $salary->amountMinMinor !== null => 'from '.$this->formatMinorAmount($salary->amountMinMinor),
-            $salary->amountMaxMinor !== null => 'up to '.$this->formatMinorAmount($salary->amountMaxMinor),
-            default => 'unpublished',
-        };
-
-        $period = match ($salary->period) {
-            'unknown' => 'unknown period',
-            default => $salary->period,
-        };
-
-        $basis = match ($salary->taxBasis) {
-            'net_plus_vat' => 'net + VAT',
-            'unspecified' => 'tax basis unspecified',
-            default => $salary->taxBasis,
-        };
-
-        return "{$range} {$salary->currency} / {$period}, {$basis}";
-    }
-
-    private function formatMinorAmount(int $minor): string
-    {
-        $whole = intdiv($minor, 100);
-        $cents = abs($minor % 100);
-        $formattedWhole = number_format($whole, 0, '.', ' ');
-
-        if ($cents === 0) {
-            return $formattedWhole;
-        }
-
-        return $formattedWhole.'.'.str_pad((string) $cents, 2, '0', STR_PAD_LEFT);
+        return DisplayText::salary($salary->amountMinMinor, $salary->amountMaxMinor, $salary->currency, $salary->period, $salary->taxBasis);
     }
 
     /**
@@ -332,21 +301,7 @@ final class ListingPresenter
      */
     private function formatLocations(array $locations): array
     {
-        $formatted = [];
-
-        foreach ($locations as $location) {
-            $city = isset($location['city']) && is_string($location['city']) ? trim($location['city']) : '';
-            $country = isset($location['country']) && is_string($location['country']) ? trim($location['country']) : '';
-            $region = isset($location['region']) && is_string($location['region']) ? trim($location['region']) : '';
-
-            $parts = array_values(array_filter([$city, $region, $country], static fn (string $part): bool => $part !== ''));
-
-            if ($parts !== []) {
-                $formatted[] = implode(', ', $parts);
-            }
-        }
-
-        return array_values(array_unique($formatted));
+        return DisplayText::locations($locations);
     }
 
     private function formatValue(mixed $value): string
@@ -390,17 +345,7 @@ final class ListingPresenter
 
     private function safeUrl(?string $url): ?string
     {
-        if ($url === null || trim($url) === '') {
-            return null;
-        }
-
-        $scheme = parse_url($url, PHP_URL_SCHEME);
-
-        if (! is_string($scheme) || ! in_array(strtolower($scheme), ['http', 'https'], true)) {
-            return null;
-        }
-
-        return $url;
+        return DisplayText::safeUrl($url);
     }
 
     private function time(?DateTimeImmutable $moment): ?string

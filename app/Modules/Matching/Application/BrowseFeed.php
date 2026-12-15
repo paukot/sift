@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Modules\Matching\Application;
+
+use App\Modules\Matching\Application\Contracts\FeedReader;
+use App\Modules\Matching\Application\Contracts\PresetRepository;
+use App\Modules\Matching\Application\Data\FeedCriteria;
+use App\Modules\Matching\Application\Data\FeedView;
+use App\Modules\Matching\Application\Data\FilterOption;
+use App\Modules\Matching\Application\Data\PresetSummary;
+use App\Modules\Matching\Domain\InvalidFeedCursor;
+use App\Modules\Sources\Application\Contracts\SourceCatalog;
+use App\Modules\Sources\Application\Data\SourceOverview;
+use App\Modules\Taxonomy\Application\Contracts\TaxonomyTermLookup;
+use App\Modules\Taxonomy\Application\Data\TermRef;
+use App\Modules\Taxonomy\Domain\TaxonomyType;
+
+/**
+ * One page of the user's feed with the filter choices around it. The choices
+ * for presets and statuses are the user's own, so a filter never offers a
+ * value that cannot match.
+ */
+final readonly class BrowseFeed
+{
+    public function __construct(
+        private FeedQuery $feed,
+        private FeedReader $reader,
+        private PresetRepository $presets,
+        private SourceCatalog $sources,
+        private TaxonomyTermLookup $terms,
+    ) {}
+
+    /**
+     * @throws FeedCursorRejected when the cursor is not one the feed issued
+     */
+    public function __invoke(string $userId, FeedCriteria $criteria, ?string $cursor, int $limit = FeedQuery::DEFAULT_LIMIT): FeedView
+    {
+        try {
+            $page = ($this->feed)($userId, $criteria, $cursor, $limit);
+        } catch (InvalidFeedCursor $invalid) {
+            throw new FeedCursorRejected($invalid->getMessage(), previous: $invalid);
+        }
+
+        return new FeedView(
+            page: $page,
+            presets: array_map(static fn (PresetSummary $preset): FilterOption => new FilterOption($preset->id, $preset->name), $this->presets->forOwner($userId)),
+            sources: array_map(static fn (SourceOverview $source): FilterOption => new FilterOption($source->code, $source->name), $this->sources->all()),
+            seniorities: array_map(static fn (TermRef $term): FilterOption => new FilterOption($term->code, $term->displayName), $this->terms->termsOfType(TaxonomyType::Seniority)),
+            statuses: array_map(static fn (string $status): FilterOption => new FilterOption($status, ucfirst($status)), $this->reader->workflowStatusesInUse($userId)),
+        );
+    }
+}

@@ -221,6 +221,7 @@ class SourceHealthPagesTest extends TestCase
                 ->where('urls', [
                     'dashboard' => '/',
                     'sources' => '/operations/sources',
+                    'feed' => '/feed',
                     'listings' => '/listings',
                     'presets' => '/presets',
                     'quarantine' => '/operations/quarantine',

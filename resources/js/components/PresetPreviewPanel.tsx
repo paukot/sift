@@ -1,14 +1,8 @@
 import { Link } from '@inertiajs/react';
 import LocalTime from '@/components/LocalTime';
-import type { PresetPreviewResult, PreviewReason, PreviewSampleItem, ReasonSeverity } from '@/contracts/pages';
+import ReasonLine from '@/components/ReasonLine';
+import type { PresetPreviewResult, PreviewSampleItem } from '@/contracts/pages';
 import { focusRing } from '@/lib/ui';
-
-const severityStyles: Record<ReasonSeverity, { label: string; symbol: string; classes: string }> = {
-    hard_failure: { label: 'Excludes', symbol: '✕', classes: 'border-red-300 bg-red-50 text-red-900' },
-    penalty: { label: 'Lowers score', symbol: '!', classes: 'border-amber-300 bg-amber-50 text-amber-900' },
-    match: { label: 'Matches', symbol: '✓', classes: 'border-green-300 bg-green-50 text-green-900' },
-    note: { label: 'Note', symbol: '·', classes: 'border-slate-300 bg-slate-100 text-slate-800' },
-};
 
 function Stat({ label, value, detail }: { label: string; value: number | string; detail?: string }) {
     return (
@@ -17,27 +11,6 @@ function Stat({ label, value, detail }: { label: string; value: number | string;
             <dd className="mt-1 text-2xl font-semibold text-slate-900">{value}</dd>
             {detail !== undefined && <dd className="mt-0.5 text-xs text-slate-600">{detail}</dd>}
         </div>
-    );
-}
-
-function ReasonLine({ reason }: { reason: PreviewReason }) {
-    const style = severityStyles[reason.severity];
-
-    return (
-        <li className="flex flex-wrap items-baseline gap-2 text-xs">
-            <span
-                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 font-medium ${style.classes}`}
-            >
-                <span aria-hidden="true">{style.symbol}</span>
-                {style.label}
-            </span>
-            <span className="font-medium text-slate-900">{reason.label}</span>
-            {reason.evidence.length > 0 && (
-                <span className="text-slate-700">
-                    {reason.evidence.map((entry) => `${entry.key}: ${entry.value}`).join(' · ')}
-                </span>
-            )}
-        </li>
     );
 }
 

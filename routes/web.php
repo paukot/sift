@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LogoutController;
+use App\Modules\Matching\Presentation\Http\Controllers\ClusterController;
+use App\Modules\Matching\Presentation\Http\Controllers\FeedController;
 use App\Modules\Matching\Presentation\Http\Controllers\PresetActivationController;
 use App\Modules\Matching\Presentation\Http\Controllers\PresetController;
 use App\Modules\Matching\Presentation\Http\Controllers\PresetPreviewController;
@@ -34,6 +36,9 @@ Route::middleware('auth')->group(function (): void {
                 ->whereUuid('listing')
                 ->name('show');
         });
+
+        Route::get('/feed', [FeedController::class, 'index'])->name('feed.index');
+        Route::get('/clusters/{cluster}', [ClusterController::class, 'show'])->whereUuid('cluster')->name('clusters.show');
 
         Route::prefix('presets')->name('presets.')->group(function (): void {
             Route::get('/', [PresetController::class, 'index'])->name('index');

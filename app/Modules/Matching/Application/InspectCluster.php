@@ -1,0 +1,195 @@
+<?php
+
+namespace App\Modules\Matching\Application;
+
+use App\Modules\Deduplication\Application\Contracts\ClusterRepository;
+use App\Modules\Deduplication\Domain\ClusterStatus;
+use App\Modules\Listings\Application\Data\ListingDetail;
+use App\Modules\Listings\Application\Data\SalaryRangeSummary;
+use App\Modules\Listings\Application\ListingDetailQuery;
+use App\Modules\Listings\Domain\LifecycleStatus;
+use App\Modules\Matching\Application\Contracts\EvaluationReader;
+use App\Modules\Matching\Application\Contracts\FeedReader;
+use App\Modules\Matching\Application\Contracts\PresetRepository;
+use App\Modules\Matching\Application\Data\ClusterDetail;
+use App\Modules\Matching\Application\Data\ClusterMemberView;
+use App\Modules\Matching\Application\Data\ListingEvaluationView;
+use App\Modules\Matching\Application\Data\PresetExplanation;
+use App\Modules\Matching\Application\Data\PresetSummary;
+use App\Modules\Matching\Application\Data\SalaryContextView;
+use App\Modules\Matching\Application\Data\SkillView;
+use App\Modules\Matching\Application\Data\StoredEvaluation;
+use App\Modules\Sources\Application\Contracts\SourceCatalog;
+use App\Modules\Sources\Application\Data\SourceOverview;
+
+/**
+ * Everything the cluster page shows: each source listing with its link, salary
+ * context and snapshot count, and, for every preset of the user, what the
+ * stored evaluations of those listings decided, selected or not.
+ *
+ * The explanation reads stored evaluations of each listing's current snapshot
+ * under the preset's active version. It never re-evaluates, so what is shown
+ * is what the matcher decided and what the feed was built from.
+ */
+final readonly class InspectCluster
+{
+    public function __construct(
+        private ClusterRepository $clusters,
+        private ListingDetailQuery $listings,
+        private SourceCatalog $sources,
+        private FeedReader $feed,
+        private EvaluationReader $evaluations,
+        private PresetRepository $presets,
+    ) {}
+
+    /**
+     * @throws ClusterNotFound
+     */
+    public function __invoke(string $clusterId, string $userId): ClusterDetail
+    {
+        $cluster = $this->clusters->find($clusterId) ?? throw new ClusterNotFound("Cluster {$clusterId} was not found.");
+        $feedItem = $this->feed->find($userId, $clusterId);
+        $sources = $this->sourcesById();
+
+        $members = [];
+
+        foreach ($this->clusters->memberListingIds($clusterId) as $listingId) {
+            $detail = $this->listings->find($listingId);
+
+            if ($detail !== null) {
+                $members[] = $this->member($detail, $listingId === $cluster->representativeListingId, $sources[$detail->sourceId] ?? null);
+            }
+        }
+
+        usort($members, static fn (ClusterMemberView $a, ClusterMemberView $b): int => [! $a->isRepresentative, ! $a->isLive, $a->firstSeenAt, $a->listingId] <=> [! $b->isRepresentative, ! $b->isLive, $b->firstSeenAt, $b->listingId]);
+
+        return new ClusterDetail(
+            id: $cluster->id,
+            isClosed: $cluster->status === ClusterStatus::Closed,
+            firstSeenAt: $cluster->firstSeenAt,
+            lastActiveAt: $cluster->lastActiveAt,
+            feedItem: $feedItem,
+            members: $members,
+            explanations: $this->explanations($userId, $members, $feedItem?->bestEvaluationId),
+        );
+    }
+
+    /**
+     * @return array<string, SourceOverview>
+     */
+    private function sourcesById(): array
+    {
+        $byId = [];
+
+        foreach ($this->sources->all() as $source) {
+            $byId[$source->id] = $source;
+        }
+
+        return $byId;
+    }
+
+    private function member(ListingDetail $detail, bool $isRepresentative, ?SourceOverview $source): ClusterMemberView
+    {
+        $snapshot = $detail->currentSnapshot;
+        $skills = [];
+
+        foreach ($snapshot->termsByRelation['skill'] ?? [] as $term) {
+            $skills[] = new SkillView($term->displayName, $term->requirement->value);
+        }
+
+        return new ClusterMemberView(
+            listingId: $detail->id,
+            isRepresentative: $isRepresentative,
+            isLive: $detail->lifecycleStatus !== LifecycleStatus::Removed,
+            lifecycleStatus: $detail->lifecycleStatus->value,
+            sourceCode: $source->code ?? 'unknown',
+            sourceName: $source->name ?? 'Unknown source',
+            showSourceName: $source->policy->terms->showSourceName ?? true,
+            canonicalUrl: $detail->canonicalUrl,
+            title: $snapshot?->title,
+            employerName: $detail->employer?->canonicalName,
+            employerIsAgency: $detail->employer?->isAgency,
+            roleName: $snapshot?->roleName,
+            seniorityName: $snapshot?->seniorityName,
+            workMode: $snapshot?->workMode?->value,
+            officeFrequency: $snapshot?->officeFrequency,
+            locations: $snapshot->locations ?? [],
+            languages: $snapshot->languages ?? [],
+            publishedAt: $detail->publishedAt,
+            firstSeenAt: $detail->firstSeenAt,
+            lastSeenAt: $detail->lastSeenAt,
+            snapshotNumber: $snapshot?->snapshotNumber,
+            snapshotCount: count($detail->snapshots),
+            description: $snapshot?->description,
+            salaries: array_map(static fn (SalaryRangeSummary $range): SalaryContextView => new SalaryContextView(
+                $range->contractLabel,
+                $range->amountMinMinor,
+                $range->amountMaxMinor,
+                $range->currency,
+                $range->period->value,
+                $range->taxBasis->value,
+                $range->isExplicit,
+            ), $snapshot->salaryRanges ?? []),
+            skills: $skills,
+        );
+    }
+
+    /**
+     * @param  list<ClusterMemberView>  $members
+     * @return list<PresetExplanation>
+     */
+    private function explanations(string $userId, array $members, ?string $decidingEvaluationId): array
+    {
+        $stored = $this->evaluations->currentForListings(array_map(static fn (ClusterMemberView $member): string => $member->listingId, $members));
+        $byVersion = [];
+
+        foreach ($stored as $evaluation) {
+            $byVersion[$evaluation->presetVersionId][] = $evaluation;
+        }
+
+        $explanations = [];
+
+        foreach ($this->presets->forOwner($userId) as $preset) {
+            $explanations[] = $this->explanation($preset, $members, $byVersion, $decidingEvaluationId);
+        }
+
+        return $explanations;
+    }
+
+    /**
+     * @param  list<ClusterMemberView>  $members
+     * @param  array<string, list<StoredEvaluation>>  $byVersion
+     */
+    private function explanation(PresetSummary $preset, array $members, array $byVersion, ?string $decidingEvaluationId): PresetExplanation
+    {
+        $version = $preset->activeVersionId === null ? null : $this->presets->findVersion($preset->activeVersionId);
+
+        if ($version === null) {
+            return new PresetExplanation($preset->id, $preset->name, $preset->priority, $preset->enabled, null, null, null, null, []);
+        }
+
+        $views = [];
+
+        foreach ($byVersion[$version->id] ?? [] as $evaluation) {
+            foreach ($members as $member) {
+                if ($member->listingId === $evaluation->listingId) {
+                    $views[] = new ListingEvaluationView($evaluation, $member->sourceName, $member->isRepresentative, $evaluation->id === $decidingEvaluationId);
+                }
+            }
+        }
+
+        usort($views, static fn (ListingEvaluationView $a, ListingEvaluationView $b): int => [! $a->evaluation->eligible, -$a->evaluation->score, $a->evaluation->listingId] <=> [! $b->evaluation->eligible, -$b->evaluation->score, $b->evaluation->listingId]);
+
+        return new PresetExplanation(
+            presetId: $preset->id,
+            presetName: $preset->name,
+            priority: $preset->priority,
+            enabled: $preset->enabled,
+            versionId: $version->id,
+            versionNumber: $version->version,
+            eligibilityThreshold: $version->configuration->eligibilityThreshold,
+            notificationThreshold: $version->configuration->notificationThreshold,
+            evaluations: $views,
+        );
+    }
+}

@@ -20,6 +20,7 @@ export type FlashMessages = {
 export type SharedUrls = {
     dashboard: string;
     sources: string;
+    feed: string;
     listings: string;
     presets: string;
     quarantine: string;
@@ -150,7 +151,6 @@ export type SourceRow = {
         run: string;
         resetCircuit: string;
         listings: string;
-    presets: string;
         quarantine: string;
     };
 };
@@ -379,7 +379,6 @@ export type ListingDetailPageProps = {
             urls: {
                 show: string;
                 listings: string;
-    presets: string;
             };
         };
         employer: {
@@ -571,4 +570,155 @@ export type PresetPreviewResult = {
     exclusions: { code: string; label: string; count: number }[];
     included: PreviewSampleItem[];
     excluded: PreviewSampleItem[];
+};
+
+/**
+ * Feed (App\Modules\Matching\Presentation\Http\FeedPresenter). Times are UTC ISO 8601 strings.
+ */
+export type FeedOption = { value: string; label: string };
+
+export type FeedRow = {
+    clusterId: string;
+    title: string;
+    employerName: string | null;
+    score: number;
+    presetName: string;
+    isClosed: boolean;
+    workflowStatus: string;
+    workMode: WorkMode | null;
+    seniority: string | null;
+    sourceCount: number;
+    sources: string[];
+    /** The top of the published range with currency and period, or null when no salary is published. */
+    salary: string | null;
+    technologies: string[];
+    publishedAt: string | null;
+    firstSeenAt: string;
+    materialChangeAt: string | null;
+    urls: { show: string };
+};
+
+export type FeedFilters = {
+    preset: string;
+    minScore: string;
+    status: string[];
+    source: string;
+    workMode: string[];
+    seniority: string[];
+    salary: string;
+    q: string;
+    closed: boolean;
+};
+
+export type FeedIndexPageProps = {
+    filters: FeedFilters;
+    options: {
+        presets: FeedOption[];
+        sources: FeedOption[];
+        seniorities: FeedOption[];
+        statuses: FeedOption[];
+        workModes: FeedOption[];
+        salaryPresence: FeedOption[];
+    };
+    items: FeedRow[];
+    paging: { isFirstPage: boolean; firstUrl: string | null; nextUrl: string | null };
+    urls: { feed: string };
+};
+
+/**
+ * Cluster detail and match explanation (App\Modules\Matching\Presentation\Http\ClusterPresenter).
+ */
+export type ClusterSalary = {
+    contractLabel: string | null;
+    formatted: string;
+    isExplicit: boolean;
+    /** Every reason to doubt the figure or to refuse to compare it, in plain words. */
+    notes: string[];
+};
+
+export type ClusterMember = {
+    listingId: string;
+    isRepresentative: boolean;
+    isLive: boolean;
+    lifecycleStatus: LifecycleStatus;
+    sourceCode: string;
+    sourceName: string;
+    /** The link to the original listing; null for a listing that is no longer live or has no http(s) address. */
+    externalUrl: string | null;
+    title: string | null;
+    employerName: string | null;
+    employerIsAgency: boolean | null;
+    roleName: string | null;
+    seniorityName: string | null;
+    workMode: WorkMode | null;
+    officeFrequency: string | null;
+    locations: string[];
+    languages: string[];
+    publishedAt: string | null;
+    firstSeenAt: string;
+    lastSeenAt: string;
+    snapshotNumber: number | null;
+    snapshotCount: number;
+    /** Plain text from the source, to be shown as text and never as HTML. */
+    description: string | null;
+    salaries: ClusterSalary[];
+    skills: { name: string; requirement: string }[];
+    urls: { listing: string };
+};
+
+export type ExplanationEvaluation = {
+    id: string;
+    listingId: string;
+    sourceName: string;
+    isRepresentative: boolean;
+    /** True for the evaluation that put the cluster in the feed. */
+    decidedFeed: boolean;
+    eligible: boolean;
+    score: number;
+    evaluatedAt: string;
+    matcherVersion: string;
+    rankingVersion: string;
+    dictionaryVersion: string;
+    components: { component: string; label: string; points: number; maxPoints: number }[];
+    adjustments: { code: string; label: string; points: number }[];
+    componentPoints: number;
+    adjustmentPoints: number;
+    reasons: PreviewReason[];
+};
+
+export type ExplanationStatus = 'selected' | 'excluded' | 'not_evaluated' | 'no_active_version';
+
+export type PresetExplanationItem = {
+    presetId: string;
+    presetName: string;
+    priority: number;
+    enabled: boolean;
+    versionNumber: number | null;
+    eligibilityThreshold: number | null;
+    notificationThreshold: number | null;
+    status: ExplanationStatus;
+    evaluations: ExplanationEvaluation[];
+    urls: { preset: string };
+};
+
+export type ClusterShowPageProps = {
+    cluster: {
+        id: string;
+        title: string;
+        employerName: string | null;
+        isClosed: boolean;
+        firstSeenAt: string;
+        lastActiveAt: string;
+    };
+    /** Null when no preset of the owner selects this cluster, so it is not in the feed. */
+    feed: {
+        score: number;
+        presetId: string;
+        presetName: string;
+        workflowStatus: string;
+        bestEvaluationId: string;
+    } | null;
+    members: ClusterMember[];
+    explanations: PresetExplanationItem[];
+    urls: { feed: string };
 };

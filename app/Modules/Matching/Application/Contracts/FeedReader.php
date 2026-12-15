@@ -26,4 +26,17 @@ interface FeedReader
      * @return array<string, int>
      */
     public function matchCountsByPreset(string $userId): array;
+
+    /**
+     * The user's feed row for one cluster, if the cluster is in the feed.
+     */
+    public function find(string $userId, string $clusterId): ?FeedItem;
+
+    /**
+     * The workflow statuses that at least one row of the user's feed has, so a
+     * filter offers only values that can match.
+     *
+     * @return list<string> sorted
+     */
+    public function workflowStatusesInUse(string $userId): array;
 }

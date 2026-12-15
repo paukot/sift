@@ -17,6 +17,8 @@ use DateTimeZone;
  */
 final class PresetPresenter
 {
+    public function __construct(private readonly ReasonPresenter $reasons) {}
+
     /** A preview that would have sent more alerts than this in a week gets a noise warning. */
     private const NOISY_ALERTS_PER_WEEK = 15;
 
@@ -156,7 +158,7 @@ final class PresetPresenter
             'notificationThreshold' => $preview->configuration->notificationThreshold,
             'warnings' => $this->warnings($preview),
             'exclusions' => array_map(
-                fn (string $code, int $count): array => ['code' => $code, 'label' => $this->label($code), 'count' => $count],
+                fn (string $code, int $count): array => ['code' => $code, 'label' => $this->reasons->label($code), 'count' => $count],
                 array_keys($preview->exclusionsByReason),
                 array_values($preview->exclusionsByReason),
             ),
@@ -215,40 +217,8 @@ final class PresetPresenter
                 'points' => $component->points,
                 'maxPoints' => $component->maxPoints,
             ], $sample->result->components),
-            'reasons' => array_map(fn ($reason): array => [
-                'code' => $reason->code->value,
-                'label' => $this->label($reason->code->value),
-                'severity' => $reason->severity->value,
-                'component' => $reason->component?->value,
-                'evidence' => $this->evidence($reason->evidence),
-            ], $sample->result->reasons),
+            'reasons' => array_map(fn ($reason): array => $this->reasons->reason($reason->toArray()), $sample->result->reasons),
         ];
-    }
-
-    /**
-     * Evidence as readable text, one entry per key, so the browser never has to
-     * format a nested value.
-     *
-     * @param  array<string, scalar|list<scalar>|null>  $evidence
-     * @return list<array{key: string, value: string}>
-     */
-    private function evidence(array $evidence): array
-    {
-        $entries = [];
-
-        foreach ($evidence as $key => $value) {
-            $entries[] = [
-                'key' => $key,
-                'value' => match (true) {
-                    $value === null => 'unknown',
-                    is_array($value) => $value === [] ? 'none' : implode(', ', array_map(static fn (mixed $item): string => (string) $item, $value)),
-                    is_bool($value) => $value ? 'yes' : 'no',
-                    default => (string) $value,
-                },
-            ];
-        }
-
-        return $entries;
     }
 
     /**
@@ -266,11 +236,6 @@ final class PresetPresenter
             'eligibilityThreshold' => $configuration->eligibilityThreshold,
             'notificationThreshold' => $configuration->notificationThreshold,
         ];
-    }
-
-    private function label(string $code): string
-    {
-        return ucfirst(strtolower(str_replace('_', ' ', $code)));
     }
 
     /**

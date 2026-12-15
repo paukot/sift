@@ -51,6 +51,12 @@ export default function AppLayout({ children }: AppLayoutProps) {
                         <NavLink href={urls.dashboard} activeWhen={(path) => path === urls.dashboard}>
                             Dashboard
                         </NavLink>
+                        <NavLink
+                            href={urls.feed}
+                            activeWhen={(path) => path.startsWith(urls.feed) || path.startsWith('/clusters')}
+                        >
+                            Feed
+                        </NavLink>
                         <NavLink href={urls.sources} activeWhen={(path) => path.startsWith(urls.sources)}>
                             Sources health
                         </NavLink>

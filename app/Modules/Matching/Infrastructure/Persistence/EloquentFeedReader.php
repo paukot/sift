@@ -32,6 +32,24 @@ final class EloquentFeedReader implements FeedReader
         return array_values($records->map(fn (ClusterFeedItemRecord $record): FeedItem => $this->item($record))->all());
     }
 
+    public function find(string $userId, string $clusterId): ?FeedItem
+    {
+        $record = ClusterFeedItemRecord::query()->where('user_id', $userId)->where('cluster_id', $clusterId)->first();
+
+        return $record === null ? null : $this->item($record);
+    }
+
+    public function workflowStatusesInUse(string $userId): array
+    {
+        return array_values(ClusterFeedItemRecord::query()
+            ->where('user_id', $userId)
+            ->distinct()
+            ->orderBy('workflow_status')
+            ->pluck('workflow_status')
+            ->map(static fn (mixed $status): string => (string) $status)
+            ->all());
+    }
+
     public function matchCountsByPreset(string $userId): array
     {
         $counts = [];

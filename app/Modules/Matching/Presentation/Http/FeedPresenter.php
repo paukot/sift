@@ -1,0 +1,128 @@
+<?php
+
+namespace App\Modules\Matching\Presentation\Http;
+
+use App\Modules\Matching\Application\Data\FeedCriteria;
+use App\Modules\Matching\Application\Data\FeedItem;
+use App\Modules\Matching\Application\Data\FeedView;
+use App\Modules\Matching\Application\Data\FilterOption;
+use App\Shared\Presentation\DisplayText;
+use DateTimeImmutable;
+use DateTimeZone;
+
+/**
+ * The feed page props. Times are UTC ISO 8601 strings, the salary is the top of
+ * the published range with its currency and period, and every filter value is
+ * echoed back so the form always shows what the URL asked for.
+ */
+final class FeedPresenter
+{
+    /**
+     * @param  array<string, mixed>  $query  the filters as they appear in the URL
+     * @return array<string, mixed>
+     */
+    public function index(FeedView $view, FeedCriteria $criteria, array $query, bool $hasCursor): array
+    {
+        $sourceNames = [];
+
+        foreach ($view->sources as $source) {
+            $sourceNames[$source->value] = $source->label;
+        }
+
+        $seniorityNames = [];
+
+        foreach ($view->seniorities as $seniority) {
+            $seniorityNames[$seniority->value] = $seniority->label;
+        }
+
+        return [
+            'filters' => [
+                'preset' => $criteria->presetId ?? '',
+                'minScore' => $criteria->minScore === null ? '' : (string) $criteria->minScore,
+                'status' => $criteria->workflowStatuses,
+                'source' => $criteria->sourceCode ?? '',
+                'workMode' => $criteria->workModes,
+                'seniority' => $criteria->seniorityCodes,
+                'salary' => $criteria->hasSalary === null ? '' : ($criteria->hasSalary ? '1' : '0'),
+                'q' => $criteria->text ?? '',
+                'closed' => $criteria->includeClosed,
+            ],
+            'options' => [
+                'presets' => array_map($this->option(...), $view->presets),
+                'sources' => array_map($this->option(...), $view->sources),
+                'seniorities' => array_map($this->option(...), $view->seniorities),
+                'statuses' => array_map($this->option(...), $view->statuses),
+                'workModes' => [
+                    ['value' => 'remote', 'label' => 'Remote'],
+                    ['value' => 'hybrid', 'label' => 'Hybrid'],
+                    ['value' => 'onsite', 'label' => 'On-site'],
+                ],
+                'salaryPresence' => [
+                    ['value' => '1', 'label' => 'Has published salary'],
+                    ['value' => '0', 'label' => 'Salary not published'],
+                ],
+            ],
+            'items' => array_map(fn (FeedItem $item): array => $this->item($item, $sourceNames, $seniorityNames), $view->page->items),
+            'paging' => [
+                'isFirstPage' => ! $hasCursor,
+                'firstUrl' => $hasCursor ? route('feed.index', $query, absolute: false) : null,
+                'nextUrl' => $view->page->nextCursor === null ? null : route('feed.index', [...$query, 'cursor' => $view->page->nextCursor], absolute: false),
+            ],
+            'urls' => ['feed' => route('feed.index', absolute: false)],
+        ];
+    }
+
+    /**
+     * @param  array<string, string>  $sourceNames
+     * @param  array<string, string>  $seniorityNames
+     * @return array<string, mixed>
+     */
+    private function item(FeedItem $item, array $sourceNames, array $seniorityNames): array
+    {
+        return [
+            'clusterId' => $item->clusterId,
+            'title' => $item->title,
+            'employerName' => $item->employerName,
+            'score' => $item->score,
+            'presetName' => $item->presetName,
+            'isClosed' => ! $item->clusterActive,
+            'workflowStatus' => $item->workflowStatus,
+            'workMode' => $item->workMode,
+            'seniority' => $item->seniorityCode === null ? null : ($seniorityNames[$item->seniorityCode] ?? $item->seniorityCode),
+            'sourceCount' => $item->sourceCount,
+            'sources' => array_map(static fn (string $code): string => $sourceNames[$code] ?? $code, $item->sourceCodes),
+            'salary' => $this->salary($item),
+            'technologies' => $item->technologies,
+            'publishedAt' => $this->time($item->publishedAt),
+            'firstSeenAt' => $this->time($item->firstSeenAt),
+            'materialChangeAt' => $this->time($item->materialChangeAt),
+            'urls' => ['show' => route('clusters.show', $item->clusterId, absolute: false)],
+        ];
+    }
+
+    /**
+     * The feed row keeps only the top of the range, so it says so; the tax
+     * basis and contract are on the detail page.
+     */
+    private function salary(FeedItem $item): ?string
+    {
+        if (! $item->hasSalary || $item->salaryMaxMinor === null || $item->salaryCurrency === null) {
+            return $item->hasSalary ? 'Salary published' : null;
+        }
+
+        return 'up to '.DisplayText::amount($item->salaryMaxMinor).' '.$item->salaryCurrency.' / '.DisplayText::period($item->salaryPeriod ?? 'unknown');
+    }
+
+    /**
+     * @return array{value: string, label: string}
+     */
+    private function option(FilterOption $option): array
+    {
+        return ['value' => $option->value, 'label' => $option->label];
+    }
+
+    private function time(?DateTimeImmutable $moment): ?string
+    {
+        return $moment?->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
+    }
+}

@@ -1,0 +1,190 @@
+<?php
+
+namespace App\Modules\Matching\Presentation\Http;
+
+use App\Modules\Matching\Application\Data\ClusterDetail;
+use App\Modules\Matching\Application\Data\ClusterMemberView;
+use App\Modules\Matching\Application\Data\ListingEvaluationView;
+use App\Modules\Matching\Application\Data\PresetExplanation;
+use App\Modules\Matching\Application\Data\SalaryContextView;
+use App\Shared\Presentation\DisplayText;
+use DateTimeImmutable;
+use DateTimeZone;
+
+/**
+ * The cluster page props: one vacancy, its source links and what every preset
+ * decided about it. Source text is passed through as plain strings, never HTML,
+ * and an external link survives only when it is http or https.
+ */
+final class ClusterPresenter
+{
+    public function __construct(private readonly ReasonPresenter $reasons) {}
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function show(ClusterDetail $detail): array
+    {
+        $representative = $detail->representative();
+        $feed = $detail->feedItem;
+
+        return [
+            'cluster' => [
+                'id' => $detail->id,
+                'title' => $representative->title ?? $feed->title ?? '(No title)',
+                'employerName' => $representative->employerName ?? $feed->employerName ?? null,
+                'isClosed' => $detail->isClosed,
+                'firstSeenAt' => $this->time($detail->firstSeenAt),
+                'lastActiveAt' => $this->time($detail->lastActiveAt),
+            ],
+            'feed' => $feed === null ? null : [
+                'score' => $feed->score,
+                'presetId' => $feed->presetId,
+                'presetName' => $feed->presetName,
+                'workflowStatus' => $feed->workflowStatus,
+                'bestEvaluationId' => $feed->bestEvaluationId,
+            ],
+            'members' => array_map($this->member(...), $detail->members),
+            'explanations' => array_map($this->explanation(...), $detail->explanations),
+            'urls' => ['feed' => route('feed.index', absolute: false)],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function member(ClusterMemberView $member): array
+    {
+        $externalUrl = DisplayText::safeUrl($member->canonicalUrl);
+
+        return [
+            'listingId' => $member->listingId,
+            'isRepresentative' => $member->isRepresentative,
+            'isLive' => $member->isLive,
+            'lifecycleStatus' => $member->lifecycleStatus,
+            'sourceCode' => $member->sourceCode,
+            'sourceName' => $member->showSourceName ? $member->sourceName : 'Original listing',
+            'externalUrl' => $member->isLive ? $externalUrl : null,
+            'title' => $member->title,
+            'employerName' => $member->employerName,
+            'employerIsAgency' => $member->employerIsAgency,
+            'roleName' => $member->roleName,
+            'seniorityName' => $member->seniorityName,
+            'workMode' => $member->workMode,
+            'officeFrequency' => $member->officeFrequency,
+            'locations' => DisplayText::locations($member->locations),
+            'languages' => $member->languages,
+            'publishedAt' => $this->time($member->publishedAt),
+            'firstSeenAt' => $this->time($member->firstSeenAt),
+            'lastSeenAt' => $this->time($member->lastSeenAt),
+            'snapshotNumber' => $member->snapshotNumber,
+            'snapshotCount' => $member->snapshotCount,
+            'description' => $member->description,
+            'salaries' => array_map($this->salary(...), $member->salaries),
+            'skills' => array_map(static fn ($skill): array => ['name' => $skill->name, 'requirement' => $skill->requirement], $member->skills),
+            'urls' => ['listing' => route('listings.show', $member->listingId, absolute: false)],
+        ];
+    }
+
+    /**
+     * A salary with its context and every reason to doubt it.
+     *
+     * @return array<string, mixed>
+     */
+    private function salary(SalaryContextView $salary): array
+    {
+        $notes = [];
+
+        if (! $salary->isExplicit) {
+            $notes[] = 'Inferred by Sift from the listing, not stated as a figure by the source.';
+        }
+
+        if ($salary->taxBasis === 'unspecified') {
+            $notes[] = 'The tax basis is not stated, so this cannot be compared with net or gross figures.';
+        }
+
+        if ($salary->period === 'unknown') {
+            $notes[] = 'The pay period is not stated, so this cannot be compared with monthly or hourly figures.';
+        }
+
+        if ($salary->minMinor === null || $salary->maxMinor === null) {
+            $notes[] = 'Only one end of the range is published.';
+        }
+
+        return [
+            'contractLabel' => $salary->contractLabel,
+            'formatted' => DisplayText::salary($salary->minMinor, $salary->maxMinor, $salary->currency, $salary->period, $salary->taxBasis),
+            'isExplicit' => $salary->isExplicit,
+            'notes' => $notes,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function explanation(PresetExplanation $explanation): array
+    {
+        $status = match (true) {
+            $explanation->versionId === null => 'no_active_version',
+            $explanation->evaluations === [] => 'not_evaluated',
+            $explanation->isSelecting() => 'selected',
+            default => 'excluded',
+        };
+
+        return [
+            'presetId' => $explanation->presetId,
+            'presetName' => $explanation->presetName,
+            'priority' => $explanation->priority,
+            'enabled' => $explanation->enabled,
+            'versionNumber' => $explanation->versionNumber,
+            'eligibilityThreshold' => $explanation->eligibilityThreshold,
+            'notificationThreshold' => $explanation->notificationThreshold,
+            'status' => $status,
+            'evaluations' => array_map($this->evaluation(...), $explanation->evaluations),
+            'urls' => ['preset' => route('presets.show', $explanation->presetId, absolute: false)],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function evaluation(ListingEvaluationView $view): array
+    {
+        $evaluation = $view->evaluation;
+        $componentPoints = array_sum(array_map(static fn (array $component): int => $component['points'], $evaluation->components));
+        $adjustmentPoints = array_sum(array_map(static fn (array $adjustment): int => (int) ($adjustment['points'] ?? 0), $evaluation->adjustments));
+
+        return [
+            'id' => $evaluation->id,
+            'listingId' => $evaluation->listingId,
+            'sourceName' => $view->sourceName,
+            'isRepresentative' => $view->isRepresentative,
+            'decidedFeed' => $view->decidedFeed,
+            'eligible' => $evaluation->eligible,
+            'score' => $evaluation->score,
+            'evaluatedAt' => $this->time($evaluation->evaluatedAt),
+            'matcherVersion' => $evaluation->matcherVersion,
+            'rankingVersion' => $evaluation->rankingVersion,
+            'dictionaryVersion' => $evaluation->dictionaryVersion,
+            'components' => array_map(fn (array $component): array => [
+                'component' => $component['component'],
+                'label' => $this->reasons->label($component['component']),
+                'points' => $component['points'],
+                'maxPoints' => $component['maxPoints'],
+            ], $evaluation->components),
+            'adjustments' => array_map(fn (array $adjustment): array => [
+                'code' => (string) ($adjustment['reason'] ?? ''),
+                'label' => $this->reasons->label((string) ($adjustment['reason'] ?? '')),
+                'points' => (int) ($adjustment['points'] ?? 0),
+            ], $evaluation->adjustments),
+            'componentPoints' => $componentPoints,
+            'adjustmentPoints' => $adjustmentPoints,
+            'reasons' => array_map($this->reasons->reason(...), $evaluation->reasons),
+        ];
+    }
+
+    private function time(?DateTimeImmutable $moment): ?string
+    {
+        return $moment?->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
+    }
+}
