@@ -2,7 +2,7 @@ source: pracuj_pl
 name: Pracuj.pl
 base_url: https://www.pracuj.pl
 status: REVIEWING
-acquisition_method: sitemap_discovery
+acquisition_method: public_list_pages_deferred
 effective_from: 2026-12-11
 effective_to: null
 
@@ -44,14 +44,17 @@ forbidden_paths:
   - /kompendium-hr/
   - /e-pracodawcy/
   - /e-praktyki/
+  - /aplikowanie/
+  - /aplikuj/
 
 robots_signals:
   content_signal:
-    search: 'yes'
-    ai_train: 'no'
+    search: yes
+    ai_train: no
     use: reference
   ai_input: not_published
   named_ai_crawlers_disallowed: true
+  rights_reservation: EU Directive 2019/790 Article 4
 
 rate:
   requests_per_minute: 2
@@ -72,21 +75,19 @@ attribution:
   show_source_name: true
 
 robots_reviewed_at: 2026-12-11
-terms_reviewed_at: null
+terms_reviewed_at: 2026-12-11
 next_review_at: 2027-03-11
-reviewer: null
+reviewer: owner
 
 notes: |
-  Evidence: robots.txt only, read 2026-12-11. Terms of service were not retrieved or
-  reviewed. The owner must read the current terms in a browser.
-  robots.txt mirrors the:protocol: a Cloudflare managed block with Content-Signal
-  search=yes, ai-train=no, use=reference and Allow /. No ai-input signal is published, so
-  third-party AI use stays false pending a separate owner decision. Descriptions stay off.
-  The research notes recorded "several" /kompendium-hr/, /e-pracodawcy/ and /e-praktyki/
-  asset paths without their exact values. The three prefixes are listed whole, which is
-  stricter than robots.txt, until the exact rules are re-read.
-  Sitemaps seen: https://www.pracuj.pl/SiteMaps/CurrentOffers/SiteMapIndexJobOffers.xml and
-  several SearchedOffers indexes (not listed as candidates: the SearchedOffers paths were
-  not recorded exactly).
-  allowed_paths is a candidate and has no effect while status is REVIEWING (zero requests).
-  Large general market with content, database-right and personal-data risk.
+  Owner attestation recorded 2026-12-11; status intentionally stays REVIEWING with
+  automated_access=false and no adapter implemented.
+  Research findings: public list page https://www.pracuj.pl/praca/php;kw answered
+  HTTP 200 without a challenge through Cloudflare and embeds __NEXT_DATA__ with
+  groupedOffers/offers; robots.txt publishes Content-Signal: search=yes,
+  ai-train=no, use=reference with an EU Directive 2019/790 Article 4 reservation
+  and an extensive named AI-crawler blocklist; offer sitemaps exist under
+  /SiteMaps/CurrentOffers/SiteMapIndexJobOffers.xml; no official public API was
+  found. Any Cloudflare challenge or HTTP 403 must stop the source immediately
+  with no evasion. Adapter work stays deferred until the owner confirms a
+  metadata-only scope.

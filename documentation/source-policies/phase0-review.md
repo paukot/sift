@@ -71,3 +71,24 @@ Fallback order: the:protocol (clean robots, but `use=reference` limits storage t
 - **Decision & status:** Moved from `REVIEWING` to `RESTRICTED` (`acquisition_method: public_list_pages`), with `terms_reviewed_at: 2026-12-11` and `reviewer: owner` (owner attestation for personal use; `robots.txt` re-verified 2026-12-15 with all 11 `Disallow` rules intact).
 - **Channel & bounds:** SSR public skill list pages (`/companies/jobs/s/skills,PHP`, `skills,Laravel`, `skills,TypeScript`, `skills,Playwright`, `skills,JavaScript`) parsed inline from `<script id="__NEXT_DATA__">` `props.pageProps.jobs` only (ignoring `__APOLLO_STATE__`, `/feeds`, `/sitemap.xml.gz`, `/withSalary,true`, `/salaryBrackets`, and `/account`). No detail fetches (`requiresDetailFetch: false`), 2 rpm, concurrency 1, Mon-Fri 08:00-18:00 `Europe/Warsaw`, list-scoped thresholds (`stale_after: 3`, `removed_after: 6`).
 - **Data minimization:** `published_at`, `store_raw_body`, `store_description`, `display_description_locally`, and `third_party_ai` stay off; hidden or absent salaries stay `NULL`. Source stays `enabled: false` in seeders until enabled by the owner.
+
+### the:protocol (`the_protocol`)
+
+- **Decision & status:** Moved from `REVIEWING` to `RESTRICTED` (`acquisition_method: sitemap_then_public_page`), with `terms_reviewed_at: 2026-12-11` and `reviewer: owner` (owner attestation respecting `Content-Signal: search=yes, ai-train=no, use=reference` and EU Directive 2019/790 Article 4 TDM reservation).
+- **Channel & bounds:** Walks `/sitemaps/CurrentOffers/sitemap_index.xml` on `theprotocol.it` into sitemap parts on `static.theprotocol.it` (~5,900 offer URLs `/szczegoly/praca/{slug},oferta,{guid}` without `lastmod`), scopes offers via keyword match on the slug, and fetches light public detail pages (`max_fetches_per_run: 40`, `recheck_after_days: 3`, `4 MiB` sitemap cap, 2 rpm, concurrency 1, Mon-Fri 08:00-18:00 `Europe/Warsaw`) reading required JSON-LD `JobPosting` and optional `__NEXT_DATA__` `props.pageProps.offer`.
+- **Data minimization:** `store_raw_body`, `store_description`, `display_description_locally`, and `third_party_ai` stay `false`; only normalized metadata and `description_hash` digests are retained. Source stays `enabled: false`.
+
+### Pracuj.pl (`pracuj_pl`)
+
+- **Decision & status:** Remains `REVIEWING`, `enabled: false`, `automated_access: false`, `acquisition_method: public_list_pages_deferred` with `terms_reviewed_at: 2026-12-11` and `reviewer: owner`. No adapter implemented in Phase 2.
+- **Findings & deferral:** `/praca/php;kw` answered HTTP 200 through Cloudflare embedding `__NEXT_DATA__` (`groupedOffers`/`offers`), and sitemaps exist under `/SiteMaps/CurrentOffers/SiteMapIndexJobOffers.xml`, while `robots.txt` declares `use=reference`, Article 4 TDM reservation, and an extensive named AI-crawler blocklist. Any challenge/403 must stop collection with no evasion; adapter work stays deferred until owner confirms a metadata-only scope.
+
+### Phase 2 summary matrix
+
+| Board | Method found | Policy status | Adapter implemented | Notes |
+|---|---|---|---|---|
+| `just_join_it` | Sitemap index + parts (307 to `public.justjoin.com`) + public `/job-offer/*` | `RESTRICTED` (disabled) | `JustJoinItAdapter` | Two-stage; `recheck_after_days=3`, no description prose |
+| `no_fluff_jobs` | SSR public list cards `/pl/{slug}` (`?page=*`), inline DOM | `RESTRICTED` (disabled) | `NoFluffJobsAdapter` | Inline-only; `published_at` denied, `stale=3` / `removed=6` |
+| `bulldogjob` | SSR skill pages `/companies/jobs/s/skills,{Skill}` (`__NEXT_DATA__`) | `RESTRICTED` (disabled) | `BulldogjobAdapter` | Inline-only; `published_at` denied, `stale=3` / `removed=6` |
+| `the_protocol` | Sitemap index + `static.theprotocol.it` parts + `/szczegoly/praca/*` | `RESTRICTED` (disabled) | `TheProtocolAdapter` | Two-stage JSON-LD + optional `__NEXT_DATA__`, `use=reference` |
+| `pracuj_pl` | Public list SSR `__NEXT_DATA__` / sitemaps (deferred) | `REVIEWING` (disabled) | None | Deferred pending explicit metadata-only scope confirmation |

@@ -115,41 +115,28 @@ The application wraps every call in a policy-enforcing client. Adapters never re
 
 ### 4.1 Schedule
 
-The Laravel scheduler dispatches one `PollSource` job per enabled source. The job obtains a Redis lock, loads the effective policy from PostgreSQL, and opens an ingestion run.
-
-Recommended initial intervals, subject to policy:
-
-- high-value/fast source: 5–10 minutes;
-- normal source: 15 minutes;
-- expensive/browser source: 30–60 minutes;
-- recheck active details: staggered by age and source behavior;
-- policy/robots review: daily detector plus quarterly human review.
-
-The schedule must include jitter so all sources do not start simultaneously.
+The Laravel scheduler invokes `sources:schedule` every minute (`schedule:work` / lerd `schedule` worker) to dispatch `PollSource` jobs on the `poll` queue for enabled, approved/restricted sources whose deterministic jittered interval and `PollingWindow` (`Mon-Fri 08:00-18:00 Europe/Warsaw` for real boards) are due.
 
 ### 4.2 Discovery
 
-The adapter reads only the permitted discovery channel. It persists a durable cursor after a page/batch is committed. Discovery produces stable references and never assumes list order means publication time.
+Each adapter reads only policy-allowlisted hosts and paths through `PolicyEnforcingHttpClient`. After each page commits inside a PostgreSQL transaction, the optimistic-locked `source_cursors` row (`version` compare-and-swap) persists the opaque cursor position and tallies so retries resume rather than restarting.
 
 ### 4.3 Fetch
 
-References are dispatched as bounded detail jobs. Per-source Redis rate limiting and concurrency gates apply before network access. A database run record remains authoritative.
+Adapters with `requiresDetailFetch = false` (`no_fluff_jobs`, `bulldogjob`) normalize inline during discovery. Two-stage adapters (`just_join_it`, `the_protocol`) record durable `ingestion_fetch_tasks` (`pending`, `activated_at` bounded by `max_fetches_per_run`, staggered `not_before` rate waits, and `recheck_after_days`) and dispatch bounded `FetchListing` jobs on the `fetch` queue; stale or stranded tasks are recovered by `ingestion:dispatch-pending-fetches` and `ingestion:finalize-stuck-runs`.
 
 ### 4.4 Store and normalize
 
-1. Validate response type and access status.
-2. Hash and optionally retain the raw artifact according to policy.
-3. Parse into a source DTO.
-4. Normalize with explicit dictionary and normalizer versions.
-5. Validate required identity and provenance.
-6. Upsert source identity inside a transaction.
-7. Create a full snapshot only if the normalized content hash changed.
-8. Always create a lightweight observation for a successful check.
-9. Dispatch post-commit deduplication, matching, AI, and analytics events.
+1. Validate HTTP status, MIME content type, response size, and redirects per hop; trip the circuit breaker on `AccessBlocked` (`401`/`403`/`429`/challenge).
+2. Hash descriptions to normalized SHA-256 (`description_hash`) and skip `RawSourceRecord` storage when `raw_body_days` is `0`.
+3. Map raw adapter payloads into `ListingCandidate`, quarantining invalid candidates into `quarantined_records` without aborting valid siblings.
+4. Normalize via versioned `Taxonomy` dictionaries (`Role`, `Seniority`, `WorkMode`, `Contract`, `Technology`, `Language`, normalized locations/cities) and upserted `employers`.
+5. Write an immutable `listing_snapshots` row (with `hash_version` and `canonical_content`) only when the normalized business content hash changes, plus field-level `listing_change_events`.
+6. Record idempotent `listing_observations` (`discovery` / `detail` per run, listing, kind).
 
 ### 4.5 Missing and removed listings
 
-An absent list entry is weak evidence. The source-specific lifecycle policy defines how many **successful** runs must omit a listing before it becomes stale or removed. Failed, blocked, or partial runs never increase the missing counter.
+`LifecycleThresholdsResolver` applies defaults (`stale_after: 2`, `removed_after: 4`) or per-source overrides (`3` / `6` for list-crawled `no_fluff_jobs` and `bulldogjob`). Only **complete, non-truncated, successful** runs advance `missing_run_count` and transition listings `active -> stale -> removed`; returning listings reactivate cleanly with `missing_run_count = 0`. See [ADR-0004](../adr/0004-ingestion-pipeline.md).
 
 ## 5. Queue topology
 

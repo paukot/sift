@@ -62,6 +62,7 @@ Create one default tenant and user in the MVP. All private records still carry o
 - `base_url`
 - `enabled`
 - current health and policy status
+- circuit breaker state (`circuit_state`: `closed`/`open`/`half_open`, `circuit_opened_at`, `circuit_reason`, `circuit_cooldown_seconds`)
 - timestamps
 
 ### `source_policies`
@@ -72,6 +73,7 @@ Immutable effective-dated versions:
 - status and acquisition method
 - automation/raw/description/AI permissions
 - allowed/forbidden path rules
+- `polling_window` (optional `jsonb`: timezone, weekdays, local `start`/`end`)
 - requests per minute and max concurrency
 - raw and normalized retention
 - attribution requirements
@@ -118,6 +120,21 @@ Working set of one run: the external ids its discovery saw (primary key run + ex
 - deletion timestamp
 
 Create this row only when policy allows raw retention.
+
+### `ingestion_fetch_tasks` (Phase 2)
+
+Durable detail-fetch work items for two-stage adapters (`just_join_it`, `the_protocol`), keyed with at most one open (`pending`/`running`) task per `(source_id, external_id)`:
+
+- `id`, `ingestion_run_id`, `source_id`, `external_id`, `url`, `hints` (`jsonb`)
+- `state` (`pending`, `running`, `done`, `failed`, `skipped`), `attempts`
+- `activated_at`, `not_before`, `started_at`, `finished_at`, `last_error_code`
+
+### `quarantined_records` (Phase 2)
+
+Stores rejected candidates (`InvalidDomainData`) and isolated parse failures for owner review or discard without aborting the run:
+
+- `id`, `ingestion_run_id`, `source_id`, `external_id`, `canonical_url`
+- `failure_category`, `reason_code`, `message`, `raw_payload` (`jsonb`, scrubbed), `status`, `discarded_at`
 
 ## 5. Canonical listing history
 

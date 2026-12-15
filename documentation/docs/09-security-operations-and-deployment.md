@@ -230,4 +230,28 @@ For enabled, healthy, HTTP-acquired sources:
 
 These objectives exclude source-side publication delay, blocked collection, quiet hours, and digest scheduling.
 
+## 13. Single-laptop Tailscale deployment
+
+Sift runs natively as a private single-owner application on one laptop exposed only to the owner's tailnet over HTTPS.
+
+### Prerequisites and environment values
+
+Before starting services outside `local` development:
+
+- Set `APP_ENV=production` so secure cookies become default and `OwnerSeeder` rejects empty or development passwords.
+- Set `OWNER_PASSWORD` to a strong secret and `APP_URL=https://<machine>.<tailnet>.ts.net`.
+- Keep `TRUSTED_PROXIES=127.0.0.1,::1` (loopback proxies only; never `*`) so `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Port`, and `X-Forwarded-Proto` from local reverse proxies resolve `Request::ip()`, HTTPS scheme detection, and `throttle:login` (`5` attempts per `email|ip` per minute) accurately without allowing arbitrary client spoofing.
+- Keep `SESSION_LIFETIME=10080` (7 days), `SESSION_SECURE_COOKIE=true`, `SESSION_SAME_SITE=lax`, and HTTP-only cookies enabled.
+
+### Running workers, scheduler, and Tailscale Serve
+
+- **Workers & scheduler (lerd or CLI):** Run the queue supervisor (`php artisan horizon`, managed in lerd as the `horizon` worker) and the scheduler (`php artisan schedule:work`, managed in lerd as the `schedule` worker) so `sources:schedule`, `ingestion:dispatch-pending-fetches`, `ingestion:finalize-stuck-runs`, and `ingestion:prune-raw` run automatically.
+- **Tailnet-only HTTPS (`tailscale serve`):** Expose only the local HTTP port to your tailnet (`tailscale serve --bg 80` or `tailscale serve https / http://127.0.0.1:<port>` — run `tailscale serve --help` on the laptop to confirm exact syntax, as CLI flags changed across Tailscale releases). **Never enable Tailscale Funnel** or public port forwarding.
+
+### Operating sources and laptop-sleep behavior
+
+- **Backup & restore:** Snapshot PostgreSQL before schema or data changes (`pg_dump` / `lerd` `db` `snapshot` and `restore`); never commit `.env` or dumps to the repository.
+- **Enabling a real board:** After deployment, publish policy changes idempotently (`php artisan sources:publish-policy --all`), sync taxonomy (`php artisan taxonomy:sync`), and run a dry-run probe (`php artisan sources:probe <code>`) before flipping a board on in `/operations/sources`. All real boards seed `enabled=false` and `RESTRICTED` (except `pracuj_pl`, which stays `REVIEWING` with no adapter).
+- **Working hours and laptop sleep:** Boards run strictly inside `Mon-Fri 08:00-18:00 Europe/Warsaw`. Outside that window, probes, manual runs, queued fetches, and scheduled polls refuse cleanly with zero outbound requests. When the laptop sleeps through scheduled intervals or working hours, missed windows are not back-filled; polling resumes normally in the next open window, and listing `stale`/`removed` progression only advances on complete, unobstructed runs.
+
 External technical guidance was rephrased for compliance with licensing restrictions.

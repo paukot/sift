@@ -32,6 +32,19 @@ return Application::configure(basePath: dirname(__DIR__))
         SyncTaxonomyCommand::class,
     ])
     ->withMiddleware(function (Middleware $middleware): void {
+        $rawProxies = (string) env('TRUSTED_PROXIES', '127.0.0.1,::1');
+        $trustedProxies = array_values(array_filter(
+            array_map(trim(...), explode(',', $rawProxies)),
+            static fn (string $proxy): bool => $proxy !== '' && $proxy !== '*',
+        ));
+
+        $middleware->trustProxies(
+            at: $trustedProxies !== [] ? $trustedProxies : ['127.0.0.1', '::1'],
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_HOST
+                | Request::HEADER_X_FORWARDED_PORT
+                | Request::HEADER_X_FORWARDED_PROTO,
+        );
         $middleware->prepend(AssignCorrelationId::class);
         $middleware->web(append: [
             HandleInertiaRequests::class,

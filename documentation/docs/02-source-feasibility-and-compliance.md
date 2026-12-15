@@ -31,6 +31,14 @@ Never use login automation, private credentials, CAPTCHA solving, proxy rotation
 | Bulldogjob | [`robots.txt`](https://bulldogjob.pl/robots.txt) lists a sitemap but disallows `/feeds` and several account/search routes. | Do not use `/feeds`. Review terms and sitemap/public listing routes; use low-rate HTTP only if allowed. | No confirmed public developer API; feed path is explicitly disallowed. |
 | Pracuj.pl | [`robots.txt`](https://www.pracuj.pl/robots.txt) currently mirrors the:protocol content signals: `search=yes`, `ai-train=no`, `use=reference`. | Begin with links and short factual metadata only after terms review. Keep full descriptions and Gemini off by default. | Large general market, content/database rights, personal-data risk, and AI-use restrictions. |
 
+### Phase 2 acquisition findings per board
+
+- **Just Join IT (`just_join_it`):** Approved `RESTRICTED` (`sitemap_then_public_page`, disabled by default). Sitemap index redirects 307 to `public.justjoin.com`, followed by public `/job-offer/*` pages for new and stale (`recheck_after_days: 3`) in-scope categories (`php`, `javascript`, `testing`), keeping descriptions, raw bodies, and third-party AI disabled.
+- **No Fluff Jobs (`no_fluff_jobs`):** Approved `RESTRICTED` (`public_list_pages`, disabled by default). Confirmed public list slugs (`/pl/php`, `/pl/laravel`, `/pl/typescript`, `/pl/playwright`, `/pl/testing`, `/pl/javascript` with `?page=*`) yield inline HTML cards without touching `/api/` or `/posting/`; recommendations and `published_at` stay excluded, with list thresholds `3` / `6`.
+- **Bulldogjob (`bulldogjob`):** Approved `RESTRICTED` (`public_list_pages`, disabled by default). Public skill list pages (`/companies/jobs/s/skills,{Skill}`) embed complete listing cards inside `<script id="__NEXT_DATA__">` (`props.pageProps.jobs`); `__APOLLO_STATE__`, `/feeds`, and salary-filter routes are never touched, with list thresholds `3` / `6`.
+- **the:protocol (`the_protocol`):** Approved `RESTRICTED` (`sitemap_then_public_page`, disabled by default). Walks `/sitemaps/CurrentOffers/sitemap_index.xml` into `static.theprotocol.it` offer sitemaps filtered by slug keywords before light `/szczegoly/praca/*` public detail fetches (JSON-LD `JobPosting` + optional `__NEXT_DATA__`), honoring `use=reference` and Article 4 with zero description/AI storage.
+- **Pracuj.pl (`pracuj_pl`):** Remains `REVIEWING` (`public_list_pages_deferred`, `enabled: false`, `automated_access: false`). `/praca/php;kw` returned HTTP 200 with `__NEXT_DATA__` (`groupedOffers`/`offers`) and sitemaps exist, while `robots.txt` declares `use=reference` and blocks named AI crawlers; adapter implementation is deferred pending explicit metadata-only scope clearance.
+
 ### Interpretation limits
 
 - “Allow” in `robots.txt` does not waive terms, copyright, or database rights.

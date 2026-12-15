@@ -73,6 +73,8 @@ A fake source can run through scheduler and queue, and the operations UI shows a
 
 Repeated fixture/live-approved ingestion is idempotent. Unchanged listings create observations only; changed listings create snapshots; failed runs cannot mark listings removed.
 
+**Phase 2 outcome (completed):** Exit gate satisfied and verified by `tests/Feature/Phase2ExitGateTest.php` and [ADR-0004](../adr/0004-ingestion-pipeline.md). Four real boards (`just_join_it`, `no_fluff_jobs`, `bulldogjob`, `the_protocol`) have full tested adapters under `RESTRICTED` metadata-only policies (all shipped `enabled: false` until owner activation), while `pracuj_pl` remains documented under `REVIEWING` (`public_list_pages_deferred`, no adapter). Tailscale reverse-proxy trust (`TRUSTED_PROXIES`), session defaults, and private operations UI routes are in place.
+
 ## 6. Phase 3: matching and personal feed
 
 **Duration:** 1–2 weeks.

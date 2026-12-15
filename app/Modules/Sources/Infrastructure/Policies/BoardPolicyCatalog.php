@@ -74,25 +74,57 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
             $this->justJoinIt(),
             $this->theProtocol(),
             $this->bulldogjob(),
-            $this->board(
-                code: 'pracuj_pl',
-                name: 'Pracuj.pl',
-                baseUrl: 'https://www.pracuj.pl',
-                acquisitionMethod: 'sitemap_discovery',
+            $this->pracujPl(),
+        ];
+    }
+
+    /**
+     * Deferred policy for Pracuj.pl: owner reviewed terms and robots.txt,
+     * keeping REVIEWING status, automated_access=false, and disabled=true
+     * without an adapter until a metadata-only scope is confirmed.
+     */
+    private function pracujPl(): SourceDefinition
+    {
+        return new SourceDefinition(
+            code: 'pracuj_pl',
+            name: 'Pracuj.pl',
+            baseUrl: 'https://www.pracuj.pl',
+            enabled: false,
+            initialEffectiveFrom: new DateTimeImmutable(self::EFFECTIVE_FROM),
+            terms: new SourcePolicyTerms(
+                status: SourcePolicyStatus::Reviewing,
+                acquisitionMethod: 'public_list_pages_deferred',
+                permissions: new SourcePermissions(
+                    automatedAccess: false,
+                    metadata: array_fill_keys(self::METADATA_FIELDS, MetadataPermission::PendingReview),
+                ),
                 allowedHosts: ['www.pracuj.pl'],
                 allowedPaths: [new AllowedPath('www.pracuj.pl', '/SiteMaps/CurrentOffers/*')],
                 forbiddenPaths: [
                     '/_styles/', '/_scripts/', '/_images/', '/_images-app/', '/templates/', '/_includes/', '/_files/',
                     '/L/', '/l/', '/konto/', '/mpimages/', '/oferty-loga-firm/', '/kompendium-hr/', '/e-pracodawcy/',
-                    '/e-praktyki/',
+                    '/e-praktyki/', '/aplikowanie/', '/aplikuj/',
                 ],
                 robotsSignals: [
                     'content_signal' => ['search' => 'yes', 'ai_train' => 'no', 'use' => 'reference'],
                     'ai_input' => 'not_published',
                     'named_ai_crawlers_disallowed' => true,
+                    'rights_reservation' => 'EU Directive 2019/790 Article 4',
                 ],
+                requestsPerMinute: 2,
+                maxConcurrency: 1,
+                rawBodyRetentionDays: 0,
+                normalizedHistoryRetentionDays: 730,
+                linkBackRequired: true,
+                showSourceName: true,
+                robotsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
+                termsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
+                nextReviewAt: new DateTimeImmutable(self::NEXT_REVIEW_AT),
+                reviewer: 'owner',
+                decisionNotes: 'Owner attestation recorded 2026-12-11; status intentionally stays REVIEWING with automated_access=false and no adapter implemented. Research findings: public list page https://www.pracuj.pl/praca/php;kw answered HTTP 200 without a challenge through Cloudflare and embeds __NEXT_DATA__ with groupedOffers/offers; robots.txt publishes Content-Signal: search=yes, ai-train=no, use=reference with an EU Directive 2019/790 Article 4 reservation and an extensive named AI-crawler blocklist; offer sitemaps exist under /SiteMaps/CurrentOffers/SiteMapIndexJobOffers.xml; no official public API was found. Any Cloudflare challenge or HTTP 403 must stop the source immediately with no evasion. Adapter work stays deferred until the owner confirms a metadata-only scope.',
+                pollingWindow: PollingWindow::workingHours(),
             ),
-        ];
+        );
     }
 
     /**
@@ -298,58 +330,6 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
                 nextReviewAt: new DateTimeImmutable(self::NEXT_REVIEW_AT),
                 reviewer: 'owner',
                 decisionNotes: 'Owner reviewed and accepted the terms for personal use (owner attestation; /terms-and-privacy-policies is robots-disallowed and was not read by tooling). No official public API found; /api/ is never used. Sitemap discovery (/sitemaps/active-jobs.xml -> parts) yields URL, lastmod, and slug hints only, so public offer pages (/job-offer/*) are fetched lightly inside Mon-Fri 08:00-18:00 Europe/Warsaw at 2 rpm, concurrency 1, for new and stale in-scope offers only. Descriptions, raw bodies, and third-party AI stay disabled.',
-                pollingWindow: PollingWindow::workingHours(),
-            ),
-        );
-    }
-
-    /**
-     * A board still under review: no automated access, nothing approved, a
-     * conservative 2 requests per minute with one connection, and raw bodies
-     * not kept.
-     *
-     * @param  list<string>  $allowedHosts
-     * @param  list<AllowedPath>  $allowedPaths
-     * @param  list<string>  $forbiddenPaths
-     * @param  array<string, mixed>  $robotsSignals
-     */
-    private function board(
-        string $code,
-        string $name,
-        string $baseUrl,
-        string $acquisitionMethod,
-        array $allowedHosts,
-        array $allowedPaths,
-        array $forbiddenPaths,
-        array $robotsSignals,
-    ): SourceDefinition {
-        return new SourceDefinition(
-            code: $code,
-            name: $name,
-            baseUrl: $baseUrl,
-            enabled: false,
-            initialEffectiveFrom: new DateTimeImmutable(self::EFFECTIVE_FROM),
-            terms: new SourcePolicyTerms(
-                status: SourcePolicyStatus::Reviewing,
-                acquisitionMethod: $acquisitionMethod,
-                permissions: new SourcePermissions(
-                    metadata: array_fill_keys(self::METADATA_FIELDS, MetadataPermission::PendingReview),
-                ),
-                allowedHosts: $allowedHosts,
-                allowedPaths: $allowedPaths,
-                forbiddenPaths: $forbiddenPaths,
-                robotsSignals: $robotsSignals,
-                requestsPerMinute: 2,
-                maxConcurrency: 1,
-                rawBodyRetentionDays: 0,
-                normalizedHistoryRetentionDays: 730,
-                linkBackRequired: true,
-                showSourceName: true,
-                robotsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
-                termsReviewedAt: null,
-                nextReviewAt: new DateTimeImmutable(self::NEXT_REVIEW_AT),
-                reviewer: null,
-                decisionNotes: 'Phase 0 research draft, see documentation/source-policies/'.$code.'.yaml. Evidence: robots.txt only, read 2026-12-11. Terms not reviewed by the owner.',
                 pollingWindow: PollingWindow::workingHours(),
             ),
         );

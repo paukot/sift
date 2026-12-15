@@ -68,7 +68,9 @@ class SourceSeederTest extends TestCase
             $this->assertSame(1, $policy->version, $code);
             $this->assertSame(SourcePolicyStatus::Reviewing, $policy->terms->status, $code);
             $this->assertFalse($policy->terms->permissions->automatedAccess, $code);
-            $this->assertNull($policy->terms->termsReviewedAt, $code);
+            $this->assertSame('owner', $policy->terms->reviewer, $code);
+            $this->assertNotNull($policy->terms->termsReviewedAt, $code);
+            $this->assertSame('public_list_pages_deferred', $policy->terms->acquisitionMethod, $code);
             $this->assertFalse($policy->terms->permissions->storeDescription, $code);
             $this->assertFalse($policy->terms->permissions->thirdPartyAi, $code);
             $this->assertSame(0, $policy->terms->rawBodyRetentionDays, $code);
