@@ -59,7 +59,7 @@ class SourceSeederTest extends TestCase
 
         $this->assertSame(6, Source::query()->count());
 
-        foreach (['no_fluff_jobs', 'the_protocol', 'bulldogjob', 'pracuj_pl'] as $code) {
+        foreach (['the_protocol', 'bulldogjob', 'pracuj_pl'] as $code) {
             $source = Source::query()->where('code', $code)->firstOrFail();
             $policy = $this->policyOf($code);
 
@@ -78,21 +78,23 @@ class SourceSeederTest extends TestCase
             $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $policy->terms->pollingWindow?->describe(), $code);
         }
 
-        $justJoinSource = Source::query()->where('code', 'just_join_it')->firstOrFail();
-        $justJoinPolicy = $this->policyOf('just_join_it');
-        $this->assertFalse($justJoinSource->enabled);
-        $this->assertSame(SourcePolicyStatus::Restricted, $justJoinSource->policy_status);
-        $this->assertSame(SourcePolicyStatus::Restricted, $justJoinPolicy->terms->status);
-        $this->assertTrue($justJoinPolicy->terms->permissions->automatedAccess);
-        $this->assertSame('owner', $justJoinPolicy->terms->reviewer);
-        $this->assertNotNull($justJoinPolicy->terms->termsReviewedAt);
-        $this->assertFalse($justJoinPolicy->terms->permissions->storeDescription);
-        $this->assertFalse($justJoinPolicy->terms->permissions->thirdPartyAi);
-        $this->assertSame(0, $justJoinPolicy->terms->rawBodyRetentionDays);
-        $this->assertSame(2, $justJoinPolicy->terms->requestsPerMinute);
-        $this->assertSame(1, $justJoinPolicy->terms->maxConcurrency);
-        $this->assertTrue($justJoinPolicy->terms->permissions->allowsMetadata('title'));
-        $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $justJoinPolicy->terms->pollingWindow?->describe());
+        foreach (['just_join_it', 'no_fluff_jobs'] as $restrictedCode) {
+            $restrictedSource = Source::query()->where('code', $restrictedCode)->firstOrFail();
+            $restrictedPolicy = $this->policyOf($restrictedCode);
+            $this->assertFalse($restrictedSource->enabled, $restrictedCode);
+            $this->assertSame(SourcePolicyStatus::Restricted, $restrictedSource->policy_status, $restrictedCode);
+            $this->assertSame(SourcePolicyStatus::Restricted, $restrictedPolicy->terms->status, $restrictedCode);
+            $this->assertTrue($restrictedPolicy->terms->permissions->automatedAccess, $restrictedCode);
+            $this->assertSame('owner', $restrictedPolicy->terms->reviewer, $restrictedCode);
+            $this->assertNotNull($restrictedPolicy->terms->termsReviewedAt, $restrictedCode);
+            $this->assertFalse($restrictedPolicy->terms->permissions->storeDescription, $restrictedCode);
+            $this->assertFalse($restrictedPolicy->terms->permissions->thirdPartyAi, $restrictedCode);
+            $this->assertSame(0, $restrictedPolicy->terms->rawBodyRetentionDays, $restrictedCode);
+            $this->assertSame(2, $restrictedPolicy->terms->requestsPerMinute, $restrictedCode);
+            $this->assertSame(1, $restrictedPolicy->terms->maxConcurrency, $restrictedCode);
+            $this->assertTrue($restrictedPolicy->terms->permissions->allowsMetadata('title'), $restrictedCode);
+            $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $restrictedPolicy->terms->pollingWindow?->describe(), $restrictedCode);
+        }
 
         $fake = Source::query()->where('code', 'fake_source')->firstOrFail();
 
@@ -107,9 +109,9 @@ class SourceSeederTest extends TestCase
         $this->seed(SourceSeeder::class);
 
         $noFluff = $this->policyOf('no_fluff_jobs')->terms;
-        $this->assertSame([], $noFluff->allowedPaths);
+        $this->assertSame('/pl/php', $noFluff->allowedPaths[0]->path);
         $this->assertContains('/api/', $noFluff->forbiddenPaths);
-        $this->assertSame('manual_url_capture', $noFluff->acquisitionMethod);
+        $this->assertSame('public_list_pages', $noFluff->acquisitionMethod);
 
         $justJoin = $this->policyOf('just_join_it')->terms;
         $this->assertSame(['justjoin.it', 'public.justjoin.com'], $justJoin->allowedHosts);
@@ -156,7 +158,9 @@ class SourceSeederTest extends TestCase
                 $client->get($url);
                 $this->fail('The request to '.$url.' should have been denied.');
             } catch (PolicyBlocked $failure) {
-                $expected = $code === 'just_join_it' ? DenialReason::SourceDisabled : DenialReason::StatusNotApproved;
+                $expected = in_array($code, ['just_join_it', 'no_fluff_jobs'], true)
+                    ? DenialReason::SourceDisabled
+                    : DenialReason::StatusNotApproved;
                 $this->assertSame($expected, $failure->reason, $url);
             }
         }

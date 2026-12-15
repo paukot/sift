@@ -84,7 +84,9 @@ class PublishSourcePolicyCommandTest extends TestCase
             $this->assertNotNull($policy);
             $this->assertSame(2, $policy->version);
             $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $policy->terms->pollingWindow?->describe());
-            $expectedStatus = $code === 'just_join_it' ? SourcePolicyStatus::Restricted : SourcePolicyStatus::Reviewing;
+            $expectedStatus = in_array($code, ['just_join_it', 'no_fluff_jobs'], true)
+                ? SourcePolicyStatus::Restricted
+                : SourcePolicyStatus::Reviewing;
             $this->assertSame($expectedStatus, $policy->terms->status);
         }
 

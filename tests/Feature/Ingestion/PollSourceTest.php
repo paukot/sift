@@ -337,7 +337,7 @@ class PollSourceTest extends TestCase
      */
     public static function unapprovedBoards(): array
     {
-        $boards = ['no_fluff_jobs', 'the_protocol', 'bulldogjob', 'pracuj_pl'];
+        $boards = ['the_protocol', 'bulldogjob', 'pracuj_pl'];
 
         return array_combine($boards, array_map(fn (string $code): array => [$code], $boards));
     }

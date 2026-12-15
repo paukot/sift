@@ -105,7 +105,7 @@ class Phase1ExitGateTest extends TestCase
 
         $this->assertSame(
             [
-                'no_fluff_jobs' => IngestionRunStatus::Blocked,
+                'no_fluff_jobs' => IngestionRunStatus::Cancelled,
                 'just_join_it' => IngestionRunStatus::Cancelled,
                 'the_protocol' => IngestionRunStatus::Blocked,
                 'bulldogjob' => IngestionRunStatus::Blocked,
@@ -123,8 +123,9 @@ class Phase1ExitGateTest extends TestCase
                 foreach (self::REAL_BOARDS as $code) {
                     $page->where('sources', function ($sources) use ($code): bool {
                         $row = $this->rowOf($sources, $code);
-                        $expectedStatus = $code === 'just_join_it' ? 'RESTRICTED' : 'REVIEWING';
-                        $expectedRunStatus = $code === 'just_join_it' ? 'cancelled' : 'blocked';
+                        $isRestricted = in_array($code, ['just_join_it', 'no_fluff_jobs'], true);
+                        $expectedStatus = $isRestricted ? 'RESTRICTED' : 'REVIEWING';
+                        $expectedRunStatus = $isRestricted ? 'cancelled' : 'blocked';
 
                         return $row['enabled'] === false
                             && $row['state'] === 'disabled'

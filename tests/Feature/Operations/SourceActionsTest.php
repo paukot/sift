@@ -35,16 +35,16 @@ class SourceActionsTest extends TestCase
     public function test_enabling_a_board_under_review_is_rejected_with_the_policy_status(): void
     {
         $response = $this->from(route('operations.sources.index'))
-            ->patch(route('operations.sources.enabled.update', 'no_fluff_jobs'), ['enabled' => true]);
+            ->patch(route('operations.sources.enabled.update', 'the_protocol'), ['enabled' => true]);
 
         $response->assertRedirect(route('operations.sources.index'))->assertSessionHas('error')->assertSessionHasNoErrors();
         $this->assertStringContainsString('REVIEWING', session('error'));
-        $this->assertFalse($this->source('no_fluff_jobs')->enabled);
+        $this->assertFalse($this->source('the_protocol')->enabled);
     }
 
     public function test_every_unapproved_real_board_refuses_to_be_enabled(): void
     {
-        foreach (['no_fluff_jobs', 'the_protocol', 'bulldogjob', 'pracuj_pl'] as $code) {
+        foreach (['the_protocol', 'bulldogjob', 'pracuj_pl'] as $code) {
             $this->patch(route('operations.sources.enabled.update', $code), ['enabled' => true])
                 ->assertSessionHas('error');
 
@@ -54,17 +54,19 @@ class SourceActionsTest extends TestCase
 
     public function test_restricted_just_join_it_can_be_enabled_and_disabled(): void
     {
-        $this->patch(route('operations.sources.enabled.update', 'just_join_it'), ['enabled' => true])
-            ->assertSessionHas('success')
-            ->assertSessionHasNoErrors();
+        foreach (['just_join_it', 'no_fluff_jobs'] as $code) {
+            $this->patch(route('operations.sources.enabled.update', $code), ['enabled' => true])
+                ->assertSessionHas('success')
+                ->assertSessionHasNoErrors();
 
-        $this->assertTrue($this->source('just_join_it')->enabled);
+            $this->assertTrue($this->source($code)->enabled, $code);
 
-        $this->patch(route('operations.sources.enabled.update', 'just_join_it'), ['enabled' => false])
-            ->assertSessionHas('success')
-            ->assertSessionHasNoErrors();
+            $this->patch(route('operations.sources.enabled.update', $code), ['enabled' => false])
+                ->assertSessionHas('success')
+                ->assertSessionHasNoErrors();
 
-        $this->assertFalse($this->source('just_join_it')->enabled);
+            $this->assertFalse($this->source($code)->enabled, $code);
+        }
     }
 
     public function test_disabling_a_source_works_and_the_next_poll_is_cancelled_without_any_acquisition(): void

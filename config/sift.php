@@ -61,6 +61,7 @@ return [
         'intervals' => [
             'fake_source' => (int) env('SIFT_FAKE_SOURCE_INTERVAL_MINUTES', 1),
             'just_join_it' => (int) env('SIFT_JUST_JOIN_IT_INTERVAL_MINUTES', 240),
+            'no_fluff_jobs' => (int) env('SIFT_NO_FLUFF_JOBS_INTERVAL_MINUTES', 120),
         ],
     ],
 
@@ -156,6 +157,13 @@ return [
             'recheck_after_days' => (int) env('SIFT_JUST_JOIN_IT_RECHECK_DAYS', 3),
             'max_parts_per_run' => (int) env('SIFT_JUST_JOIN_IT_MAX_PARTS', 10),
         ],
+        'no_fluff_jobs' => [
+            'lists' => array_values(array_filter(array_map(
+                static fn (string $slug): string => strtolower(trim($slug)),
+                explode(',', (string) env('SIFT_NO_FLUFF_JOBS_LISTS', 'php,laravel,typescript,playwright,testing')),
+            ), static fn (string $slug): bool => $slug !== '')),
+            'pages_per_list' => (int) env('SIFT_NO_FLUFF_JOBS_PAGES_PER_LIST', 3),
+        ],
     ],
 
     /*
@@ -175,7 +183,12 @@ return [
     'lifecycle' => [
         'stale_after' => (int) env('SIFT_LIFECYCLE_STALE_AFTER', 2),
         'removed_after' => (int) env('SIFT_LIFECYCLE_REMOVED_AFTER', 4),
-        'sources' => [],
+        'sources' => [
+            'no_fluff_jobs' => [
+                'stale_after' => (int) env('SIFT_NO_FLUFF_JOBS_STALE_AFTER', 3),
+                'removed_after' => (int) env('SIFT_NO_FLUFF_JOBS_REMOVED_AFTER', 6),
+            ],
+        ],
     ],
 
     /*

@@ -14,6 +14,8 @@ use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeSourceAdapter;
 use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeSourceAdapterFactory;
 use App\Modules\Sources\Infrastructure\Adapters\JustJoinIt\JustJoinItAdapter;
 use App\Modules\Sources\Infrastructure\Adapters\JustJoinIt\JustJoinItAdapterFactory;
+use App\Modules\Sources\Infrastructure\Adapters\NoFluffJobs\NoFluffJobsAdapter;
+use App\Modules\Sources\Infrastructure\Adapters\NoFluffJobs\NoFluffJobsAdapterFactory;
 use App\Modules\Sources\Infrastructure\Http\PolicyEnforcingHttpClientFactory;
 use App\Modules\Sources\Infrastructure\Persistence\EloquentSourceCatalog;
 use App\Modules\Sources\Infrastructure\Persistence\EloquentSourcePolicyRepository;
@@ -71,6 +73,7 @@ final class SourcesServiceProvider extends ServiceProvider
     {
         $factories = [
             JustJoinItAdapter::SOURCE_CODE => $app->make(JustJoinItAdapterFactory::class),
+            NoFluffJobsAdapter::SOURCE_CODE => $app->make(NoFluffJobsAdapterFactory::class),
         ];
 
         if ($app->environment(['local', 'testing'])) {

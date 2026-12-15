@@ -89,7 +89,7 @@ class SourceScheduleTest extends TestCase
 
         $dispatched = $this->dispatchedSourceCodes();
         sort($dispatched);
-        $this->assertSame(['fake_source', 'just_join_it'], $dispatched);
+        $this->assertSame(['fake_source', 'just_join_it', 'no_fluff_jobs'], $dispatched);
     }
 
     public function test_a_disabled_source_is_not_dispatched(): void
@@ -454,7 +454,7 @@ class SourceScheduleTest extends TestCase
     {
         Http::fake();
 
-        $this->command('sources:poll', ['code' => 'no_fluff_jobs', '--now' => true])
+        $this->command('sources:poll', ['code' => 'pracuj_pl', '--now' => true])
             ->expectsOutputToContain('blocked')
             ->assertFailed();
 

@@ -1,30 +1,54 @@
 source: no_fluff_jobs
 name: No Fluff Jobs
 base_url: https://nofluffjobs.com
-status: REVIEWING
-acquisition_method: manual_url_capture
+status: RESTRICTED
+acquisition_method: public_list_pages
 effective_from: 2026-12-11
 effective_to: null
 
 permissions:
-  automated_access: false
+  automated_access: true
   store_raw_body: false
   store_description: false
   display_description_locally: false
   third_party_ai: false
   store_metadata:
-    url: pending_review
-    title: pending_review
-    employer: pending_review
-    location: pending_review
-    salary: pending_review
-    technologies: pending_review
-    published_at: pending_review
+    url: allowed
+    title: allowed
+    employer: allowed
+    location: allowed
+    salary: allowed
+    technologies: allowed
+    published_at: denied
 
 allowed_hosts:
   - nofluffjobs.com
 
-allowed_paths: []
+allowed_paths:
+  - host: nofluffjobs.com
+    path: /pl/php
+  - host: nofluffjobs.com
+    path: '/pl/php?page=*'
+  - host: nofluffjobs.com
+    path: /pl/laravel
+  - host: nofluffjobs.com
+    path: '/pl/laravel?page=*'
+  - host: nofluffjobs.com
+    path: /pl/typescript
+  - host: nofluffjobs.com
+    path: '/pl/typescript?page=*'
+  - host: nofluffjobs.com
+    path: /pl/playwright
+  - host: nofluffjobs.com
+    path: '/pl/playwright?page=*'
+  - host: nofluffjobs.com
+    path: /pl/testing
+  - host: nofluffjobs.com
+    path: '/pl/testing?page=*'
+  - host: nofluffjobs.com
+    path: /pl/javascript
+  - host: nofluffjobs.com
+    path: '/pl/javascript?page=*'
 
 forbidden_paths:
   - /pdf/
@@ -62,19 +86,27 @@ attribution:
   show_source_name: true
 
 robots_reviewed_at: 2026-12-11
-terms_reviewed_at: null
+terms_reviewed_at: 2026-12-11
 next_review_at: 2027-03-11
-reviewer: null
+reviewer: owner
 
 notes: |
-  Evidence: robots.txt only, read 2026-12-11. Terms of service not reviewed (the regulations
-  page returned no readable matching text). The owner must read the terms in a browser.
-  robots.txt declares no sitemap and no content signals. The /api/ prefix is disallowed and
-  must never be used.
-  The locale variants (/hu/, /ua/, /cz/, /sk/, /nl/, /ua-ru/) of the /posting/ rule were
-  recorded as "also variants" in the research notes, so their exact form (assumed
-  /<locale>/posting/) must be re-checked against robots.txt before any adapter is built.
-  Unknown: which public path serves job detail pages and whether the /posting/ or
-  */job/job/* rules cover it. A human must confirm this by browsing the site.
-  Acquisition stays manual_url_capture (or user-controlled email alerts) until the owner
-  decides otherwise. allowed_paths is empty on purpose.
+  Owner reviewed and accepted the terms for personal use (owner attestation).
+  robots.txt re-read on 2026-12-15 confirms the 13 Disallow rules (/pdf/, /not-found*,
+  */job/job/*, /api/, /posting/, /pl/posting/, /hu/posting/, /ua/posting/, /cz/posting/,
+  /sk/posting/, /nl/posting/, /ua-ru/posting/, /signal) remain unchanged, with no sitemap
+  or content signals published.
+
+  Acquisition findings:
+  - No sitemap and no official public API exist; /api/ and /posting/* remain disallowed.
+  - All six technology/category slugs (/pl/php, /pl/laravel, /pl/typescript, /pl/playwright,
+    /pl/testing, /pl/javascript) were confirmed live as HTTP 200 SSR pages returning 20
+    cards on page 1. Only these confirmed slugs plus cumulative `?page=*` are allowlisted;
+    `?criteria=*` query filters and `/pl/job/*` detail pages are intentionally excluded.
+  - List cards provide title, company, contract, salary range (or hidden salary text),
+    category + technology chips, and location/work mode inline; `published_at` is absent on
+    cards (`denied`) and embedded `serverApp-state` transfer JSON is never parsed.
+  - Recommendations after heading "Mogą Cię też zainteresować" are excluded.
+  - Policy keeps rate at 2 rpm, concurrency 1, Mon-Fri 08:00-18:00 Europe/Warsaw, with
+    store_raw_body, store_description, display_description_locally, and third_party_ai off.
+  - Source stays disabled (`enabled: false`) in the seeder until enabled by the owner.

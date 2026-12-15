@@ -64,16 +64,16 @@ class SourceHealthPagesTest extends TestCase
                 foreach (self::REAL_BOARDS as $code) {
                     $page->where('sources', function ($sources) use ($code): bool {
                         $row = $this->rowOf($sources, $code);
-                        $expectedStatus = $code === 'just_join_it' ? 'RESTRICTED' : 'REVIEWING';
-                        $expectedEnableAllowed = $code === 'just_join_it';
+                        $isRestricted = in_array($code, ['just_join_it', 'no_fluff_jobs'], true);
+                        $expectedStatus = $isRestricted ? 'RESTRICTED' : 'REVIEWING';
 
                         return $row['enabled'] === false
                             && $row['state'] === 'disabled'
                             && $row['policy']['status'] === $expectedStatus
                             && $row['policy']['version'] === 1
                             && $row['lastAttemptedRun'] === null
-                            && $row['enable']['allowed'] === $expectedEnableAllowed
-                            && ($expectedEnableAllowed || str_contains((string) $row['enable']['reason'], 'REVIEWING'))
+                            && $row['enable']['allowed'] === $isRestricted
+                            && ($isRestricted || str_contains((string) $row['enable']['reason'], 'REVIEWING'))
                             && $row['run']['allowed'] === false
                             && $row['urls']['enabled'] === "/operations/sources/{$code}/enabled";
                     });
@@ -144,13 +144,13 @@ class SourceHealthPagesTest extends TestCase
     public function test_an_enabled_board_under_review_is_blocked_with_zero_requests(): void
     {
         $this->signInAsOwner();
-        Source::query()->where('code', 'no_fluff_jobs')->update(['enabled' => true]);
-        $this->runOf('no_fluff_jobs', IngestionRunStatus::Blocked, '2026-12-11 12:00:01', ['requests_count' => 0]);
+        Source::query()->where('code', 'pracuj_pl')->update(['enabled' => true]);
+        $this->runOf('pracuj_pl', IngestionRunStatus::Blocked, '2026-12-11 12:00:01', ['requests_count' => 0]);
 
         $this->get(route('operations.sources.index'))
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->where('sources', function ($sources): bool {
-                    $row = $this->rowOf($sources, 'no_fluff_jobs');
+                    $row = $this->rowOf($sources, 'pracuj_pl');
 
                     return $row['state'] === 'blocked'
                         && $row['lastAttemptedRun']['status'] === 'blocked'

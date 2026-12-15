@@ -92,6 +92,11 @@ class LifecycleThresholdsTest extends TestCase
 
         $this->assertSame(2, $config['lifecycle']['stale_after']);
         $this->assertSame(4, $config['lifecycle']['removed_after']);
-        $this->assertSame([], $config['lifecycle']['sources']);
+        $this->assertSame([
+            'no_fluff_jobs' => [
+                'stale_after' => 3,
+                'removed_after' => 6,
+            ],
+        ], $config['lifecycle']['sources']);
     }
 }

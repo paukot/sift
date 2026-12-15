@@ -70,19 +70,7 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
     private function boards(): array
     {
         return [
-            $this->board(
-                code: 'no_fluff_jobs',
-                name: 'No Fluff Jobs',
-                baseUrl: 'https://nofluffjobs.com',
-                acquisitionMethod: 'manual_url_capture',
-                allowedHosts: ['nofluffjobs.com'],
-                allowedPaths: [],
-                forbiddenPaths: [
-                    '/pdf/', '/not-found*', '*/job/job/*', '/api/', '/posting/', '/pl/posting/', '/hu/posting/',
-                    '/ua/posting/', '/cz/posting/', '/sk/posting/', '/nl/posting/', '/ua-ru/posting/', '/signal',
-                ],
-                robotsSignals: [],
-            ),
+            $this->noFluffJobs(),
             $this->justJoinIt(),
             $this->board(
                 code: 'the_protocol',
@@ -134,6 +122,64 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
                 ],
             ),
         ];
+    }
+
+    /**
+     * Approved restricted metadata policy for No Fluff Jobs, reading public
+     * list pages inline (no detail-page fetches, no transfer-state JSON, no /api/).
+     */
+    private function noFluffJobs(): SourceDefinition
+    {
+        $metadata = array_fill_keys(self::METADATA_FIELDS, MetadataPermission::Allowed);
+        $metadata['published_at'] = MetadataPermission::Denied;
+
+        return new SourceDefinition(
+            code: 'no_fluff_jobs',
+            name: 'No Fluff Jobs',
+            baseUrl: 'https://nofluffjobs.com',
+            enabled: false,
+            initialEffectiveFrom: new DateTimeImmutable(self::EFFECTIVE_FROM),
+            terms: new SourcePolicyTerms(
+                status: SourcePolicyStatus::Restricted,
+                acquisitionMethod: 'public_list_pages',
+                permissions: new SourcePermissions(
+                    automatedAccess: true,
+                    metadata: $metadata,
+                ),
+                allowedHosts: ['nofluffjobs.com'],
+                allowedPaths: [
+                    new AllowedPath('nofluffjobs.com', '/pl/php'),
+                    new AllowedPath('nofluffjobs.com', '/pl/php?page=*'),
+                    new AllowedPath('nofluffjobs.com', '/pl/laravel'),
+                    new AllowedPath('nofluffjobs.com', '/pl/laravel?page=*'),
+                    new AllowedPath('nofluffjobs.com', '/pl/typescript'),
+                    new AllowedPath('nofluffjobs.com', '/pl/typescript?page=*'),
+                    new AllowedPath('nofluffjobs.com', '/pl/playwright'),
+                    new AllowedPath('nofluffjobs.com', '/pl/playwright?page=*'),
+                    new AllowedPath('nofluffjobs.com', '/pl/testing'),
+                    new AllowedPath('nofluffjobs.com', '/pl/testing?page=*'),
+                    new AllowedPath('nofluffjobs.com', '/pl/javascript'),
+                    new AllowedPath('nofluffjobs.com', '/pl/javascript?page=*'),
+                ],
+                forbiddenPaths: [
+                    '/pdf/', '/not-found*', '*/job/job/*', '/api/', '/posting/', '/pl/posting/', '/hu/posting/',
+                    '/ua/posting/', '/cz/posting/', '/sk/posting/', '/nl/posting/', '/ua-ru/posting/', '/signal',
+                ],
+                robotsSignals: [],
+                requestsPerMinute: 2,
+                maxConcurrency: 1,
+                rawBodyRetentionDays: 0,
+                normalizedHistoryRetentionDays: 730,
+                linkBackRequired: true,
+                showSourceName: true,
+                robotsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
+                termsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
+                nextReviewAt: new DateTimeImmutable(self::NEXT_REVIEW_AT),
+                reviewer: 'owner',
+                decisionNotes: 'Owner reviewed and accepted the terms for personal use (owner attestation). No sitemap or official public API exists; /api/ and /posting/ are disallowed in robots.txt and never used. Server-rendered public list pages for confirmed slugs (/pl/php, /pl/laravel, /pl/typescript, /pl/playwright, /pl/testing, /pl/javascript with ?page=*) carry inline result cards (excluding recommendations and ignoring embedded serverApp-state JSON), so /pl/job/* detail pages are intentionally not allowlisted and published_at stays disabled. Raw bodies, descriptions, and third-party AI stay off.',
+                pollingWindow: PollingWindow::workingHours(),
+            ),
+        );
     }
 
     /**
