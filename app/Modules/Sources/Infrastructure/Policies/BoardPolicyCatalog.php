@@ -72,24 +72,7 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
         return [
             $this->noFluffJobs(),
             $this->justJoinIt(),
-            $this->board(
-                code: 'the_protocol',
-                name: 'the:protocol',
-                baseUrl: 'https://theprotocol.it',
-                acquisitionMethod: 'sitemap_discovery',
-                allowedHosts: ['theprotocol.it'],
-                allowedPaths: [
-                    new AllowedPath('theprotocol.it', '/sitemap_index.xml'),
-                    new AllowedPath('theprotocol.it', '/sitemaps/CurrentOffers/*'),
-                ],
-                forbiddenPaths: ['/_next/'],
-                robotsSignals: [
-                    'content_signal' => ['search' => 'yes', 'ai_train' => 'no', 'use' => 'reference'],
-                    'ai_input' => 'not_published',
-                    'named_ai_crawlers_disallowed' => true,
-                    'rights_reservation' => 'EU Directive 2019/790 Article 4',
-                ],
-            ),
+            $this->theProtocol(),
             $this->bulldogjob(),
             $this->board(
                 code: 'pracuj_pl',
@@ -110,6 +93,57 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
                 ],
             ),
         ];
+    }
+
+    /**
+     * Approved restricted metadata policy for the:protocol (`use=reference`,
+     * EU Directive 2019/790 Article 4 respected; owner attestation) reading
+     * CurrentOffers sitemaps and light public offer pages while remaining
+     * disabled until explicitly enabled by the owner.
+     */
+    private function theProtocol(): SourceDefinition
+    {
+        return new SourceDefinition(
+            code: 'the_protocol',
+            name: 'the:protocol',
+            baseUrl: 'https://theprotocol.it',
+            enabled: false,
+            initialEffectiveFrom: new DateTimeImmutable(self::EFFECTIVE_FROM),
+            terms: new SourcePolicyTerms(
+                status: SourcePolicyStatus::Restricted,
+                acquisitionMethod: 'sitemap_then_public_page',
+                permissions: new SourcePermissions(
+                    automatedAccess: true,
+                    metadata: array_fill_keys(self::METADATA_FIELDS, MetadataPermission::Allowed),
+                ),
+                allowedHosts: ['theprotocol.it', 'static.theprotocol.it'],
+                allowedPaths: [
+                    new AllowedPath('theprotocol.it', '/sitemap_index.xml'),
+                    new AllowedPath('theprotocol.it', '/sitemaps/CurrentOffers/*'),
+                    new AllowedPath('theprotocol.it', '/szczegoly/praca/*'),
+                    new AllowedPath('static.theprotocol.it', '/sitemaps/CurrentOffers/*'),
+                ],
+                forbiddenPaths: ['/_next/'],
+                robotsSignals: [
+                    'content_signal' => ['search' => 'yes', 'ai_train' => 'no', 'use' => 'reference'],
+                    'ai_input' => 'not_published',
+                    'named_ai_crawlers_disallowed' => true,
+                    'rights_reservation' => 'EU Directive 2019/790 Article 4',
+                ],
+                requestsPerMinute: 2,
+                maxConcurrency: 1,
+                rawBodyRetentionDays: 0,
+                normalizedHistoryRetentionDays: 730,
+                linkBackRequired: true,
+                showSourceName: true,
+                robotsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
+                termsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
+                nextReviewAt: new DateTimeImmutable(self::NEXT_REVIEW_AT),
+                reviewer: 'owner',
+                decisionNotes: 'Owner reviewed and accepted the terms for personal use (owner attestation). robots.txt declares Content-Signal: search=yes, ai-train=no, use=reference and reserves EU Directive 2019/790 Article 4 TDM rights, so raw bodies, description storage (store_description: false), and third-party AI (third_party_ai: false) remain strictly off. Sitemap discovery walks /sitemaps/CurrentOffers/sitemap_index.xml -> static.theprotocol.it sitemap parts (~5,900 offer URLs without lastmod), keyword-filtered by slug before light public offer-page fetches (/szczegoly/praca/*) at 2 rpm, concurrency 1 inside Mon-Fri 08:00-18:00 Europe/Warsaw.',
+                pollingWindow: PollingWindow::workingHours(),
+            ),
+        );
     }
 
     /**

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Modules\Sources\Infrastructure\Adapters\JustJoinIt;
+namespace App\Modules\Sources\Infrastructure\Parsing;
 
 /**
  * Validated entries of one sitemap index or urlset along with dropped invalid/off-host counts.

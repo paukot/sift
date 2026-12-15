@@ -89,7 +89,7 @@ class SourceScheduleTest extends TestCase
 
         $dispatched = $this->dispatchedSourceCodes();
         sort($dispatched);
-        $this->assertSame(['bulldogjob', 'fake_source', 'just_join_it', 'no_fluff_jobs'], $dispatched);
+        $this->assertSame(['bulldogjob', 'fake_source', 'just_join_it', 'no_fluff_jobs', 'the_protocol'], $dispatched);
     }
 
     public function test_a_disabled_source_is_not_dispatched(): void

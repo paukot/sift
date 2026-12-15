@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Modules\Sources\Infrastructure\Adapters\JustJoinIt;
+namespace App\Modules\Sources\Infrastructure\Parsing;
 
 use App\Modules\Sources\Domain\Failure\ParseChanged;
 use XMLReader;

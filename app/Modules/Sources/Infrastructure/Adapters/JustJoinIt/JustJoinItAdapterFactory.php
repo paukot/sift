@@ -5,6 +5,7 @@ namespace App\Modules\Sources\Infrastructure\Adapters\JustJoinIt;
 use App\Modules\Sources\Application\Contracts\SourceAdapter;
 use App\Modules\Sources\Application\Contracts\SourceAdapterFactory;
 use App\Modules\Sources\Application\Contracts\SourceHttpClient;
+use App\Modules\Sources\Infrastructure\Parsing\SitemapParser;
 use App\Shared\Clock\Clock;
 use Illuminate\Contracts\Config\Repository;
 

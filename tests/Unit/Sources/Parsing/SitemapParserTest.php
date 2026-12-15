@@ -1,9 +1,9 @@
 <?php
 
-namespace Tests\Unit\Sources\JustJoinIt;
+namespace Tests\Unit\Sources\Parsing;
 
 use App\Modules\Sources\Domain\Failure\ParseChanged;
-use App\Modules\Sources\Infrastructure\Adapters\JustJoinIt\SitemapParser;
+use App\Modules\Sources\Infrastructure\Parsing\SitemapParser;
 use PHPUnit\Framework\TestCase;
 
 class SitemapParserTest extends TestCase

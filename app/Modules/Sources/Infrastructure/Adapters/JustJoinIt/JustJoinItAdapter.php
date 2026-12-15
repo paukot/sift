@@ -17,6 +17,8 @@ use App\Modules\Sources\Domain\Failure\ParseChanged;
 use App\Modules\Sources\Domain\ListingUnavailable;
 use App\Modules\Sources\Domain\RequestTarget;
 use App\Modules\Sources\Domain\SourcePolicy;
+use App\Modules\Sources\Infrastructure\Parsing\SitemapEntry;
+use App\Modules\Sources\Infrastructure\Parsing\SitemapParser;
 use App\Shared\Clock\Clock;
 
 /**

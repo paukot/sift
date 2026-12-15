@@ -1,9 +1,9 @@
 <?php
 
-namespace App\Modules\Sources\Infrastructure\Adapters\JustJoinIt;
+namespace App\Modules\Sources\Infrastructure\Parsing;
 
 /**
- * One `<sitemap>` or `<url>` entry parsed from a Just Join IT sitemap XML document.
+ * One `<sitemap>` or `<url>` entry parsed from a sitemap XML document.
  */
 final readonly class SitemapEntry
 {

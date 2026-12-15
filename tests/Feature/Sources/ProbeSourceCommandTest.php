@@ -78,7 +78,7 @@ class ProbeSourceCommandTest extends TestCase
             ->expectsOutputToContain('source_disabled')
             ->assertFailed();
 
-        $this->command('sources:probe', ['source' => 'the_protocol'])
+        $this->command('sources:probe', ['source' => 'pracuj_pl'])
             ->expectsOutputToContain('status_not_approved')
             ->assertFailed();
 

@@ -59,7 +59,7 @@ class SourceSeederTest extends TestCase
 
         $this->assertSame(6, Source::query()->count());
 
-        foreach (['the_protocol', 'pracuj_pl'] as $code) {
+        foreach (['pracuj_pl'] as $code) {
             $source = Source::query()->where('code', $code)->firstOrFail();
             $policy = $this->policyOf($code);
 
@@ -78,7 +78,7 @@ class SourceSeederTest extends TestCase
             $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $policy->terms->pollingWindow?->describe(), $code);
         }
 
-        foreach (['just_join_it', 'no_fluff_jobs', 'bulldogjob'] as $restrictedCode) {
+        foreach (['just_join_it', 'no_fluff_jobs', 'bulldogjob', 'the_protocol'] as $restrictedCode) {
             $restrictedSource = Source::query()->where('code', $restrictedCode)->firstOrFail();
             $restrictedPolicy = $this->policyOf($restrictedCode);
             $this->assertFalse($restrictedSource->enabled, $restrictedCode);
@@ -158,7 +158,7 @@ class SourceSeederTest extends TestCase
                 $client->get($url);
                 $this->fail('The request to '.$url.' should have been denied.');
             } catch (PolicyBlocked $failure) {
-                $expected = in_array($code, ['just_join_it', 'no_fluff_jobs', 'bulldogjob'], true)
+                $expected = in_array($code, ['just_join_it', 'no_fluff_jobs', 'bulldogjob', 'the_protocol'], true)
                     ? DenialReason::SourceDisabled
                     : DenialReason::StatusNotApproved;
                 $this->assertSame($expected, $failure->reason, $url);

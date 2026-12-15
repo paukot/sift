@@ -61,6 +61,7 @@ return [
         'intervals' => [
             'fake_source' => (int) env('SIFT_FAKE_SOURCE_INTERVAL_MINUTES', 1),
             'just_join_it' => (int) env('SIFT_JUST_JOIN_IT_INTERVAL_MINUTES', 240),
+            'the_protocol' => (int) env('SIFT_THE_PROTOCOL_INTERVAL_MINUTES', 240),
             'no_fluff_jobs' => (int) env('SIFT_NO_FLUFF_JOBS_INTERVAL_MINUTES', 120),
             'bulldogjob' => (int) env('SIFT_BULLDOGJOB_INTERVAL_MINUTES', 120),
         ],
@@ -170,6 +171,15 @@ return [
                 static fn (string $skill): string => trim($skill),
                 explode(',', (string) env('SIFT_BULLDOGJOB_LISTS', 'PHP,Laravel,TypeScript,Playwright')),
             ), static fn (string $skill): bool => $skill !== '')),
+        ],
+        'the_protocol' => [
+            'slug_keywords' => array_values(array_filter(array_map(
+                static fn (string $keyword): string => strtolower(trim($keyword)),
+                explode(',', (string) env('SIFT_THE_PROTOCOL_SLUG_KEYWORDS', 'php,laravel,symfony,typescript,javascript,playwright,qa,test,tester')),
+            ), static fn (string $keyword): bool => $keyword !== '')),
+            'max_fetches_per_run' => (int) env('SIFT_THE_PROTOCOL_MAX_FETCHES', 40),
+            'recheck_after_days' => (int) env('SIFT_THE_PROTOCOL_RECHECK_DAYS', 3),
+            'max_parts_per_run' => (int) env('SIFT_THE_PROTOCOL_MAX_PARTS', 10),
         ],
     ],
 
