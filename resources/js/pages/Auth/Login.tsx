@@ -6,7 +6,7 @@ const focusRing =
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600';
 
 export default function Login(_props: LoginPageProps) {
-    const { appName, urls } = usePage().props;
+    const { appName, nav } = usePage().props;
     const { data, setData, post, processing, errors } = useForm({
         email: '',
         password: '',
@@ -15,7 +15,7 @@ export default function Login(_props: LoginPageProps) {
 
     const submit = (event: FormEvent<HTMLFormElement>): void => {
         event.preventDefault();
-        post(urls.login);
+        post(nav.login);
     };
 
     return (

@@ -17,7 +17,8 @@ export type FlashMessages = {
 /**
  * Paths of the main navigation, built by the server from named routes.
  */
-export type SharedUrls = {
+/** The main navigation. Its key is `nav`, not `urls`, because pages keep their own `urls` and a page prop replaces a shared prop of the same name. */
+export type SharedNav = {
     dashboard: string;
     sources: string;
     feed: string;
@@ -31,7 +32,7 @@ export type SharedUrls = {
 
 export type SharedProps = {
     appName: string;
-    urls: SharedUrls;
+    nav: SharedNav;
     auth: {
         user: AuthUser | null;
     };

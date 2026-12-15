@@ -113,13 +113,13 @@ function DiscardDialog({
 }
 
 export default function QuarantineIndex({ selectedSource, totalOpen, sources, records }: QuarantineIndexPageProps) {
-    const { auth, urls } = usePage().props;
+    const { auth, nav } = usePage().props;
     const timezone = auth.user?.timezone ?? 'UTC';
     const [discardTarget, setDiscardTarget] = useState<QuarantineRecordItem | null>(null);
 
     const handleSourceChange = (sourceCode: string) => {
         const query = sourceCode === '' ? {} : { source: sourceCode };
-        router.get(urls.quarantine, query, { preserveState: true, preserveScroll: true, replace: true });
+        router.get(nav.quarantine, query, { preserveState: true, preserveScroll: true, replace: true });
     };
 
     return (

@@ -30,7 +30,7 @@ function NavLink({ href, activeWhen, children }: NavLinkProps) {
 }
 
 export default function AppLayout({ children }: AppLayoutProps) {
-    const { appName, auth, urls } = usePage().props;
+    const { appName, auth, nav } = usePage().props;
 
     return (
         <div className="flex min-h-screen flex-col">
@@ -43,37 +43,37 @@ export default function AppLayout({ children }: AppLayoutProps) {
 
             <header className="border-b border-slate-200 bg-white">
                 <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-                    <Link href={urls.dashboard} className={`text-lg font-semibold ${focusRing}`}>
+                    <Link href={nav.dashboard} className={`text-lg font-semibold ${focusRing}`}>
                         {appName}
                     </Link>
 
                     <nav aria-label="Main" className="flex items-center gap-4 text-sm">
-                        <NavLink href={urls.dashboard} activeWhen={(path) => path === urls.dashboard}>
+                        <NavLink href={nav.dashboard} activeWhen={(path) => path === nav.dashboard}>
                             Dashboard
                         </NavLink>
                         <NavLink
-                            href={urls.feed}
-                            activeWhen={(path) => path.startsWith(urls.feed) || path.startsWith('/clusters')}
+                            href={nav.feed}
+                            activeWhen={(path) => path.startsWith(nav.feed) || path.startsWith('/clusters')}
                         >
                             Feed
                         </NavLink>
-                        <NavLink href={urls.sources} activeWhen={(path) => path.startsWith(urls.sources)}>
+                        <NavLink href={nav.sources} activeWhen={(path) => path.startsWith(nav.sources)}>
                             Sources health
                         </NavLink>
-                        <NavLink href={urls.listings} activeWhen={(path) => path.startsWith(urls.listings)}>
+                        <NavLink href={nav.listings} activeWhen={(path) => path.startsWith(nav.listings)}>
                             Listings
                         </NavLink>
-                        <NavLink href={urls.presets} activeWhen={(path) => path.startsWith(urls.presets)}>
+                        <NavLink href={nav.presets} activeWhen={(path) => path.startsWith(nav.presets)}>
                             Presets
                         </NavLink>
-                        <NavLink href={urls.quarantine} activeWhen={(path) => path.startsWith(urls.quarantine)}>
+                        <NavLink href={nav.quarantine} activeWhen={(path) => path.startsWith(nav.quarantine)}>
                             Quarantine
                         </NavLink>
                         {auth.user !== null && (
                             <>
                                 <span className="text-slate-600">{auth.user.name}</span>
                                 <Link
-                                    href={urls.logout}
+                                    href={nav.logout}
                                     method="post"
                                     as="button"
                                     className={`rounded-md px-2 py-1 hover:bg-slate-100 ${focusRing}`}

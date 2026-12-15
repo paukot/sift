@@ -74,7 +74,7 @@ function ListingTableRow({ listing }: { listing: ListingSummaryRow }) {
 }
 
 export default function ListingsIndex({ filters, listings, options }: ListingsIndexPageProps) {
-    const { auth, urls } = usePage().props;
+    const { auth, nav } = usePage().props;
     const timezone = auth.user?.timezone ?? 'UTC';
 
     const [formFilters, setFormFilters] = useState(filters);
@@ -88,7 +88,7 @@ export default function ListingsIndex({ filters, listings, options }: ListingsIn
             }
         }
 
-        router.get(urls.listings, query, {
+        router.get(nav.listings, query, {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -110,7 +110,7 @@ export default function ListingsIndex({ filters, listings, options }: ListingsIn
             has_salary: '',
         };
         setFormFilters(cleared);
-        router.get(urls.listings, {}, { preserveState: true, preserveScroll: true, replace: true });
+        router.get(nav.listings, {}, { preserveState: true, preserveScroll: true, replace: true });
     };
 
     const hasActiveFilters = Object.values(filters).some((value) => value !== '');

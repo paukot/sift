@@ -241,7 +241,7 @@ function ErrorsSection({ errors }: { errors: RunError[] }) {
 }
 
 export default function SourcesShow({ source, policy, runs, recentErrors }: SourcesShowPageProps) {
-    const { urls } = usePage().props;
+    const { nav } = usePage().props;
     const [confirmingReset, setConfirmingReset] = useState(false);
     const [resetting, setResetting] = useState(false);
 
@@ -267,7 +267,7 @@ export default function SourcesShow({ source, policy, runs, recentErrors }: Sour
             <Head title={source.name} />
 
             <p className="text-sm">
-                <Link href={urls.sources} className={`text-indigo-700 underline ${focusRing}`}>
+                <Link href={nav.sources} className={`text-indigo-700 underline ${focusRing}`}>
                     Back to sources health
                 </Link>
             </p>

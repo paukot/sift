@@ -24,7 +24,7 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
 }
 
 export default function ListingShow({ listing }: ListingDetailPageProps) {
-    const { urls } = usePage().props;
+    const { nav } = usePage().props;
     const current = listing.currentSnapshot;
     const pageTitle = current?.title ?? `Listing ${listing.externalId}`;
 
@@ -33,7 +33,7 @@ export default function ListingShow({ listing }: ListingDetailPageProps) {
             <Head title={pageTitle} />
 
             <p className="text-sm">
-                <Link href={urls.listings} className={`text-indigo-700 underline ${focusRing}`}>
+                <Link href={nav.listings} className={`text-indigo-700 underline ${focusRing}`}>
                     Back to listings
                 </Link>
             </p>

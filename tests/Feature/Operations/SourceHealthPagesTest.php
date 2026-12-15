@@ -218,7 +218,7 @@ class SourceHealthPagesTest extends TestCase
 
         $this->get(route('operations.sources.index'))
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('urls', [
+                ->where('nav', [
                     'dashboard' => '/',
                     'sources' => '/operations/sources',
                     'feed' => '/feed',

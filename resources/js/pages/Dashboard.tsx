@@ -4,7 +4,7 @@ import type { DashboardPageProps } from '@/contracts/pages';
 import { focusRing } from '@/lib/ui';
 
 export default function Dashboard({ counts, listingCounts, openQuarantineCount }: DashboardPageProps) {
-    const { urls } = usePage().props;
+    const { nav } = usePage().props;
 
     return (
         <>
@@ -16,7 +16,7 @@ export default function Dashboard({ counts, listingCounts, openQuarantineCount }
                     <h2 id="source-health-heading" className="text-lg font-semibold">
                         Source health
                     </h2>
-                    <Link href={urls.sources} className={`text-sm font-medium text-indigo-700 underline ${focusRing}`}>
+                    <Link href={nav.sources} className={`text-sm font-medium text-indigo-700 underline ${focusRing}`}>
                         Open sources health
                     </Link>
                 </div>
@@ -36,10 +36,10 @@ export default function Dashboard({ counts, listingCounts, openQuarantineCount }
                         Tracked listings and quarantine
                     </h2>
                     <div className="flex flex-wrap gap-4 text-sm">
-                        <Link href={urls.listings} className={`font-medium text-indigo-700 underline ${focusRing}`}>
+                        <Link href={nav.listings} className={`font-medium text-indigo-700 underline ${focusRing}`}>
                             Browse listings
                         </Link>
-                        <Link href={urls.quarantine} className={`font-medium text-indigo-700 underline ${focusRing}`}>
+                        <Link href={nav.quarantine} className={`font-medium text-indigo-700 underline ${focusRing}`}>
                             Review quarantine
                         </Link>
                     </div>
@@ -65,7 +65,7 @@ export default function Dashboard({ counts, listingCounts, openQuarantineCount }
                     <div className="rounded-lg border border-slate-200 bg-white p-4">
                         <dt className="text-xs font-medium uppercase tracking-wide text-slate-600">Open quarantine</dt>
                         <dd className="mt-2 text-2xl font-semibold">
-                            <Link href={urls.quarantine} className={`text-indigo-700 underline ${focusRing}`}>
+                            <Link href={nav.quarantine} className={`text-indigo-700 underline ${focusRing}`}>
                                 {openQuarantineCount}
                             </Link>
                         </dd>

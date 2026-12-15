@@ -44,7 +44,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'appName' => config('app.name'),
-            'urls' => [
+            'nav' => [
                 'dashboard' => route('dashboard', absolute: false),
                 'sources' => route('operations.sources.index', absolute: false),
                 'feed' => route('feed.index', absolute: false),
