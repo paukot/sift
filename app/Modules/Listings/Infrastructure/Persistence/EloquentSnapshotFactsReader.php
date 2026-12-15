@@ -6,11 +6,14 @@ use App\Modules\Listings\Application\Contracts\SnapshotFactsReader;
 use App\Modules\Listings\Application\Data\SnapshotFacts;
 use App\Modules\Listings\Application\Data\SnapshotSalaryFact;
 use App\Modules\Listings\Application\Data\SnapshotTermFact;
+use App\Modules\Listings\Domain\ChangeMateriality;
 use App\Modules\Listings\Domain\LifecycleStatus;
+use App\Modules\Listings\Infrastructure\Models\ListingChangeEvent;
 use App\Modules\Listings\Infrastructure\Models\ListingSnapshot;
 use App\Modules\Listings\Infrastructure\Models\SalaryRange;
 use App\Modules\Listings\Infrastructure\Models\SnapshotTerm;
 use App\Modules\Listings\Infrastructure\Models\SourceListing;
+use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 
 final class EloquentSnapshotFactsReader implements SnapshotFactsReader
@@ -60,6 +63,7 @@ final class EloquentSnapshotFactsReader implements SnapshotFactsReader
             sourceId: $listing->source_id,
             sourceCode: $sourceCode,
             isCurrent: $listing->current_snapshot_id === $snapshot->id,
+            lifecycleStatus: $listing->lifecycle_status,
             contentHash: $snapshot->content_hash,
             hashVersion: $snapshot->hash_version,
             dictionaryVersion: $snapshot->dictionary_version,
@@ -74,9 +78,46 @@ final class EloquentSnapshotFactsReader implements SnapshotFactsReader
             employerIsAgency: $snapshot->employer?->is_agency,
             publishedAt: ($snapshot->published_at ?? $listing->published_at)?->toDateTimeImmutable(),
             firstSeenAt: $listing->first_seen_at->toDateTimeImmutable(),
+            lastSeenAt: $listing->last_seen_at->toDateTimeImmutable(),
+            lastMaterialChangeAt: $this->lastMaterialChange($listing->id),
             salaries: $salaries,
             terms: $terms,
         );
+    }
+
+    public function currentForListings(array $listingIds): array
+    {
+        if ($listingIds === []) {
+            return [];
+        }
+
+        $currentIds = SourceListing::query()
+            ->whereIn('id', $listingIds)
+            ->whereNotNull('current_snapshot_id')
+            ->orderBy('id')
+            ->pluck('current_snapshot_id', 'id');
+
+        $facts = [];
+
+        foreach ($currentIds as $listingId => $snapshotId) {
+            $found = $this->find((string) $snapshotId);
+
+            if ($found !== null) {
+                $facts[(string) $listingId] = $found;
+            }
+        }
+
+        return $facts;
+    }
+
+    private function lastMaterialChange(string $listingId): ?DateTimeImmutable
+    {
+        $latest = ListingChangeEvent::query()
+            ->where('source_listing_id', $listingId)
+            ->where('materiality', ChangeMateriality::Material->value)
+            ->max('detected_at');
+
+        return $latest === null ? null : new DateTimeImmutable((string) $latest);
     }
 
     public function currentSnapshotIdChunks(int $size): iterable

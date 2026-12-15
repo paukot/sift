@@ -18,4 +18,13 @@ interface EvaluationRepository
      * @return bool true when a row was written, false when it already existed
      */
     public function insertIfAbsent(NewEvaluation $evaluation): bool;
+
+    /**
+     * Points every evaluation of the listing at the cluster. The cluster
+     * pointer is the one part of an evaluation that may change: it says which
+     * vacancy the listing belongs to now, not what the evaluation found.
+     *
+     * @return int the number of evaluations that were updated
+     */
+    public function assignCluster(string $listingId, string $clusterId): int;
 }

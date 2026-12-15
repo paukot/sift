@@ -3,6 +3,8 @@
 namespace Tests\Feature\Matching;
 
 use App\Models\User;
+use App\Modules\Deduplication\Application\AssignListingToCluster;
+use App\Modules\Deduplication\Infrastructure\Models\JobClusterRecord;
 use App\Modules\Listings\Application\Contracts\SnapshotFactsReader;
 use App\Modules\Listings\Application\Data\ObservedLocation;
 use App\Modules\Listings\Application\Data\ObservedSalary;
@@ -449,7 +451,7 @@ class EvaluationPipelineTest extends TestCase
             $this->assertStringContainsString('immutable', $exception->getMessage());
         }
 
-        $this->assertSame(1, MatchEvaluationRecord::query()->whereKey($row->id)->update(['cluster_id' => (string) Str::uuid()]));
+        $this->assertSame(1, MatchEvaluationRecord::query()->whereKey($row->id)->update(['cluster_id' => JobClusterRecord::factory()->create()->id]));
     }
 
     public function test_evaluations_cannot_be_deleted(): void
@@ -470,5 +472,32 @@ class EvaluationPipelineTest extends TestCase
         $this->expectException(QueryException::class);
 
         MatchEvaluationRecord::factory()->create(['input_hash' => $existing->input_hash]);
+    }
+
+    public function test_an_evaluation_made_before_the_cluster_exists_follows_the_listing_into_it(): void
+    {
+        $this->activePreset();
+        $snapshotId = $this->snapshotOf();
+        app(EvaluateSnapshots::class)([$snapshotId], null, $this->at);
+        $row = MatchEvaluationRecord::query()->firstOrFail();
+        $this->assertNull($row->cluster_id);
+
+        $assignment = app(AssignListingToCluster::class)($row->source_listing_id);
+
+        $this->assertNotNull($assignment);
+        $this->assertSame($assignment->clusterId, $row->refresh()->cluster_id);
+    }
+
+    public function test_an_evaluation_made_after_the_cluster_exists_carries_it(): void
+    {
+        $this->activePreset();
+        $snapshotId = $this->snapshotOf();
+        $listingId = SourceListing::query()->firstOrFail()->id;
+        $assignment = app(AssignListingToCluster::class)($listingId);
+        $this->assertNotNull($assignment);
+
+        app(EvaluateSnapshots::class)([$snapshotId], null, $this->at);
+
+        $this->assertSame($assignment->clusterId, MatchEvaluationRecord::query()->firstOrFail()->cluster_id);
     }
 }

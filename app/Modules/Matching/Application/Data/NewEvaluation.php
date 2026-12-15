@@ -15,6 +15,7 @@ final readonly class NewEvaluation
         public string $id,
         public string $sourceListingId,
         public string $snapshotId,
+        public ?string $clusterId,
         public string $presetVersionId,
         public DateTimeImmutable $evaluatedAt,
         public EvaluationResult $result,

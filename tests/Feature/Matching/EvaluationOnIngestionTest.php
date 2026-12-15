@@ -3,6 +3,7 @@
 namespace Tests\Feature\Matching;
 
 use App\Models\User;
+use App\Modules\Deduplication\Infrastructure\Models\JobClusterMemberRecord;
 use App\Modules\Listings\Domain\ListingWorkMode;
 use App\Modules\Matching\Application\ActivatePresetVersion;
 use App\Modules\Matching\Application\CreatePreset;
@@ -94,5 +95,28 @@ class EvaluationOnIngestionTest extends TestCase
         $preset = $this->activate();
 
         $this->assertSame(2, MatchEvaluationRecord::query()->where('preset_version_id', $preset->id)->count());
+    }
+
+    public function test_an_evaluation_points_at_the_cluster_of_its_listing(): void
+    {
+        $this->activate();
+
+        $this->record($this->newRun());
+
+        $clusterId = JobClusterMemberRecord::query()->firstOrFail()->cluster_id;
+        $this->assertSame($clusterId, MatchEvaluationRecord::query()->firstOrFail()->cluster_id);
+    }
+
+    public function test_a_later_evaluation_of_a_clustered_listing_gets_the_cluster_at_once(): void
+    {
+        $this->activate();
+        $this->record($this->newRun());
+        $clusterId = JobClusterMemberRecord::query()->firstOrFail()->cluster_id;
+
+        $this->clock->travelTo('2026-12-12 12:00:00');
+        $this->record($this->newRun(), ['workMode' => ListingWorkMode::Remote], observedAt: '2026-12-12 12:00:00');
+
+        $this->assertSame(2, MatchEvaluationRecord::query()->count());
+        $this->assertSame([$clusterId], MatchEvaluationRecord::query()->pluck('cluster_id')->unique()->values()->all());
     }
 }

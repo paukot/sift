@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Deduplication\Infrastructure\DeduplicationServiceProvider;
 use App\Modules\Ingestion\Infrastructure\IngestionServiceProvider;
 use App\Modules\Listings\Infrastructure\ListingsServiceProvider;
 use App\Modules\Matching\Infrastructure\MatchingServiceProvider;
@@ -18,6 +19,7 @@ return [
     IngestionServiceProvider::class,
     ListingsServiceProvider::class,
     TaxonomyServiceProvider::class,
+    DeduplicationServiceProvider::class,
     MatchingServiceProvider::class,
     SummariesServiceProvider::class,
     NotificationsServiceProvider::class,

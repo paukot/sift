@@ -2,6 +2,7 @@
 
 namespace App\Modules\Listings\Application\Data;
 
+use App\Modules\Listings\Domain\LifecycleStatus;
 use App\Modules\Listings\Domain\ListingWorkMode;
 use DateTimeImmutable;
 
@@ -9,7 +10,9 @@ use DateTimeImmutable;
  * What a consumer such as matching reads about one snapshot of a listing: the
  * stored values and the taxonomy term IDS, never codes. Listings does not
  * import Taxonomy, so the consumer resolves the ids itself. `isCurrent` says
- * whether the snapshot is still the one its listing points at.
+ * whether the snapshot is still the one its listing points at. `lifecycleStatus`
+ * and `lastSeenAt` belong to the listing, `lastMaterialChangeAt` is the latest
+ * detected material field change (null when none was ever detected).
  */
 final readonly class SnapshotFacts
 {
@@ -25,6 +28,7 @@ final readonly class SnapshotFacts
         public string $sourceId,
         public string $sourceCode,
         public bool $isCurrent,
+        public LifecycleStatus $lifecycleStatus,
         public string $contentHash,
         public string $hashVersion,
         public string $dictionaryVersion,
@@ -39,6 +43,8 @@ final readonly class SnapshotFacts
         public ?bool $employerIsAgency,
         public ?DateTimeImmutable $publishedAt,
         public DateTimeImmutable $firstSeenAt,
+        public DateTimeImmutable $lastSeenAt,
+        public ?DateTimeImmutable $lastMaterialChangeAt,
         public array $salaries,
         public array $terms,
     ) {}

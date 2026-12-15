@@ -214,6 +214,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Deduplication
+    |--------------------------------------------------------------------------
+    |
+    | `source_priority` ranks sources when a vacancy appears on several of them
+    | and every other representative rule ties (docs/06, section 8). It maps a
+    | source code to a number, lower first; a source that is not listed ranks
+    | after every listed one. Changing it takes effect the next time a cluster
+    | is refreshed.
+    |
+    */
+
+    'deduplication' => [
+        'source_priority' => [],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Fake external services
     |--------------------------------------------------------------------------
     |

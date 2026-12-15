@@ -23,6 +23,7 @@ final class EloquentEvaluationRepository implements EvaluationRepository
             'id' => $evaluation->id,
             'source_listing_id' => $evaluation->sourceListingId,
             'snapshot_id' => $evaluation->snapshotId,
+            'cluster_id' => $evaluation->clusterId,
             'preset_version_id' => $evaluation->presetVersionId,
             'evaluated_at' => $evaluation->evaluatedAt->format('Y-m-d H:i:sP'),
             'eligible' => $result->eligible,
@@ -41,6 +42,16 @@ final class EloquentEvaluationRepository implements EvaluationRepository
         ]);
 
         return $written > 0;
+    }
+
+    public function assignCluster(string $listingId, string $clusterId): int
+    {
+        return MatchEvaluationRecord::query()
+            ->where('source_listing_id', $listingId)
+            ->where(static function ($query) use ($clusterId): void {
+                $query->whereNull('cluster_id')->orWhere('cluster_id', '!=', $clusterId);
+            })
+            ->update(['cluster_id' => $clusterId]);
     }
 
     /**

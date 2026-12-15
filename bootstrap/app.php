@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Modules\Deduplication\Presentation\Console\BackfillClustersCommand;
 use App\Modules\Ingestion\Presentation\Console\DispatchPendingFetchesCommand;
 use App\Modules\Ingestion\Presentation\Console\FinalizeStuckRunsCommand;
 use App\Modules\Ingestion\Presentation\Console\PollSourceCommand;
@@ -32,8 +33,10 @@ return Application::configure(basePath: dirname(__DIR__))
         PublishSourcePolicyCommand::class,
         SyncTaxonomyCommand::class,
         InstallPresetTemplatesCommand::class,
+        BackfillClustersCommand::class,
     ])
     ->withEvents(discover: [
+        __DIR__.'/../app/Modules/Deduplication/Application/Listeners',
         __DIR__.'/../app/Modules/Matching/Application/Listeners',
     ])
     ->withMiddleware(function (Middleware $middleware): void {

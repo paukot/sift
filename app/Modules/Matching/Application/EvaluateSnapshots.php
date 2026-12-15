@@ -2,6 +2,7 @@
 
 namespace App\Modules\Matching\Application;
 
+use App\Modules\Deduplication\Application\Contracts\ClusterDirectory;
 use App\Modules\Listings\Application\Contracts\SnapshotFactsReader;
 use App\Modules\Matching\Application\Contracts\EvaluationRepository;
 use App\Modules\Matching\Application\Contracts\PresetRepository;
@@ -24,6 +25,8 @@ use Illuminate\Support\Str;
  * - Only an active version of an enabled preset is evaluated. A named version
  *   that is no longer active (a rollback happened since the job was queued) is
  *   skipped.
+ * - The evaluation points at its listing's cluster when it already has one;
+ *   otherwise the cluster pointer is filled in when the listing is clustered.
  * - The evaluation time is passed in, never read here, so a duplicate delivery
  *   computes the same input hash and writes nothing. History is never changed.
  */
@@ -33,6 +36,7 @@ final readonly class EvaluateSnapshots
         private SnapshotFactsReader $snapshots,
         private PresetRepository $presets,
         private EvaluationRepository $evaluations,
+        private ClusterDirectory $clusters,
         private BuildEvaluationInput $buildInput,
         private PresetEvaluator $evaluator,
         private Clock $clock,
@@ -87,6 +91,7 @@ final readonly class EvaluateSnapshots
         }
 
         $input = null;
+        $clusterId = null;
         $created = 0;
         $duplicates = 0;
 
@@ -116,6 +121,7 @@ final readonly class EvaluateSnapshots
                 id: (string) Str::uuid7(),
                 sourceListingId: $facts->listingId,
                 snapshotId: $facts->snapshotId,
+                clusterId: $clusterId ??= $this->clusters->clusterIdOfListing($facts->listingId),
                 presetVersionId: $version->id,
                 evaluatedAt: $evaluatedAt,
                 result: $this->evaluator->evaluate($version->configuration, $input, $evaluatedAt),

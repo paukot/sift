@@ -13,6 +13,15 @@ interface SnapshotFactsReader
     public function find(string $snapshotId): ?SnapshotFacts;
 
     /**
+     * The facts of the current snapshot of each given listing, keyed by listing
+     * id. A listing without a current snapshot is left out.
+     *
+     * @param  list<string>  $listingIds
+     * @return array<string, SnapshotFacts>
+     */
+    public function currentForListings(array $listingIds): array;
+
+    /**
      * The current snapshot ids of every listing that is not removed, in a
      * stable order, in chunks of at most `$size` ids, read lazily.
      *
