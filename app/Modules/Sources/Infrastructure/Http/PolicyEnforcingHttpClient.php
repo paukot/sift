@@ -16,6 +16,7 @@ use App\Modules\Sources\Domain\Failure\RetryableTransport;
 use App\Modules\Sources\Domain\Failure\SourceFailure;
 use App\Modules\Sources\Domain\SourcePolicy;
 use App\Shared\Clock\Clock;
+use App\Shared\Http\BoundedMemoryStream;
 use App\Shared\Http\ResponseGuard;
 use App\Shared\Http\ResponseLimits;
 use App\Shared\Http\ResponseRejectedException;
@@ -87,11 +88,11 @@ final class PolicyEnforcingHttpClient implements SourceHttpClient
 
             for ($redirects = 0; $redirects <= $this->limits->maxRedirects; $redirects++) {
                 $safeUrl = $this->authorize($policy, $method, $current);
-                $response = $this->dispatch($policy, $method, $safeUrl);
+                [$response, $streamedBody] = $this->dispatch($policy, $method, $safeUrl);
                 $location = $this->redirectLocation($response);
 
                 if ($location === null) {
-                    return $this->classify($response, $current);
+                    return $this->classify($response, $current, $streamedBody);
                 }
 
                 $current = $safeUrl->resolveReference($location);
@@ -128,9 +129,11 @@ final class PolicyEnforcingHttpClient implements SourceHttpClient
     }
 
     /**
+     * @return array{0: Response, 1: string|null}
+     *
      * @throws SourceFailure
      */
-    private function dispatch(SourcePolicy $policy, string $method, SafeUrl $safeUrl): Response
+    private function dispatch(SourcePolicy $policy, string $method, SafeUrl $safeUrl): array
     {
         $holdSeconds = ($this->limits->timeoutSeconds + $this->limits->connectTimeoutSeconds) * 2;
         $slot = $this->concurrency->acquire($policy, $holdSeconds);
@@ -140,6 +143,7 @@ final class PolicyEnforcingHttpClient implements SourceHttpClient
         }
 
         $startedAt = hrtime(true);
+        $sink = new BoundedMemoryStream($this->limits->maxBytes);
 
         try {
             $response = $this->http
@@ -147,8 +151,13 @@ final class PolicyEnforcingHttpClient implements SourceHttpClient
                 ->timeout($this->limits->timeoutSeconds)
                 ->connectTimeout($this->limits->connectTimeoutSeconds)
                 ->withoutRedirecting()
-                ->withOptions(['on_headers' => $this->checkHeaders(...)])
+                ->withOptions([
+                    'on_headers' => $this->checkHeaders(...),
+                    'sink' => $sink,
+                ])
                 ->send($method, $safeUrl->url);
+        } catch (ResponseRejectedException $rejection) {
+            throw new ResponseRejected($rejection->getMessage(), $this->sourceCode, $rejection->reason->value, $rejection);
         } catch (ConnectionException $exception) {
             throw new RetryableTransport('The connection to the source failed.', $this->sourceCode, 'connection_failed', $exception);
         } catch (TransferException $exception) {
@@ -171,7 +180,7 @@ final class PolicyEnforcingHttpClient implements SourceHttpClient
             'duration_ms' => (int) round((hrtime(true) - $startedAt) / 1_000_000),
         ]));
 
-        return $response;
+        return [$response, $sink->writtenBytes() > 0 ? $sink->contents() : null];
     }
 
     /**
@@ -217,11 +226,16 @@ final class PolicyEnforcingHttpClient implements SourceHttpClient
     /**
      * @throws SourceFailure
      */
-    private function classify(Response $response, string $finalUrl): SourceResponse
+    private function classify(Response $response, string $finalUrl, ?string $streamedBody): SourceResponse
     {
         $status = $response->status();
         $headers = $this->headersOf($response);
-        $body = $response->body();
+
+        try {
+            $body = $streamedBody ?? $this->responseGuard->readStreamWithinLimit($response->toPsrResponse()->getBody());
+        } catch (ResponseRejectedException $exception) {
+            throw new ResponseRejected($exception->getMessage(), $this->sourceCode, $exception->reason->value, $exception);
+        }
 
         if ($status === 401 || $status === 403 || $this->challengeDetector->isChallenge($status, $headers, $body)) {
             throw new AccessBlocked('The source refused access or served a challenge page.', $this->sourceCode, 'http_'.$status);

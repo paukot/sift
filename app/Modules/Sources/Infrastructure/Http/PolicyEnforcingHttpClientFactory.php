@@ -29,16 +29,25 @@ final readonly class PolicyEnforcingHttpClientFactory implements SourceHttpClien
         private LoggerInterface $logger,
     ) {}
 
-    public function forSource(string $sourceCode, array $logContext = []): SourceHttpClient
+    public function forSource(string $sourceCode, array $logContext = [], ?int $maxResponseBytes = null): SourceHttpClient
     {
+        $limits = $this->limits;
+        $responseGuard = $this->responseGuard;
+
+        if ($maxResponseBytes !== null) {
+            $hardCap = max(1, config()->integer('sift.http.hard_max_response_bytes', 10 * 1024 * 1024));
+            $limits = $this->limits->withMaxBytes(min($maxResponseBytes, $hardCap));
+            $responseGuard = new ResponseGuard($limits);
+        }
+
         return new PolicyEnforcingHttpClient(
             sourceCode: $sourceCode,
             effectivePolicy: $this->effectivePolicy,
             gate: $this->gate,
             concurrency: $this->concurrency,
             urlGuard: $this->urlGuard,
-            responseGuard: $this->responseGuard,
-            limits: $this->limits,
+            responseGuard: $responseGuard,
+            limits: $limits,
             challengeDetector: $this->challengeDetector,
             http: $this->http,
             clock: $this->clock,

@@ -20,6 +20,8 @@ final readonly class SourceCapabilities
      * @param  int  $recheckAfterDays  Days after which a tracked listing's detail page is fetched again
      *                                 even when nothing suggests a change. Defaults to a week; a hint
      *                                 such as lastmod alone is never a sufficient trigger.
+     * @param  int|null  $maxResponseBytes  Per-source response size cap in bytes (clamped to sift.http.hard_max_response_bytes);
+     *                                      null uses the default sift.http.max_response_bytes.
      */
     public function __construct(
         public string $adapterVersion,
@@ -36,6 +38,7 @@ final readonly class SourceCapabilities
         public ?int $maxDiscoveryPagesPerRun = null,
         public int $maxFetchesPerRun = 0,
         public int $recheckAfterDays = 7,
+        public ?int $maxResponseBytes = null,
     ) {
         if ($adapterVersion === '' || $acquisitionMethods === []) {
             throw new InvalidArgumentException('An adapter needs a version and at least one acquisition method.');
@@ -47,6 +50,10 @@ final readonly class SourceCapabilities
 
         if ($maxFetchesPerRun < 0 || $recheckAfterDays < 1) {
             throw new InvalidArgumentException('The fetch budget cannot be negative and the recheck interval must be at least one day.');
+        }
+
+        if ($maxResponseBytes !== null && $maxResponseBytes < 1) {
+            throw new InvalidArgumentException('The maximum response size must be positive.');
         }
     }
 }

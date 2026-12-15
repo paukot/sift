@@ -202,6 +202,7 @@ return [
         'connect_timeout_seconds' => (int) env('SIFT_HTTP_CONNECT_TIMEOUT', 5),
         'max_redirects' => (int) env('SIFT_HTTP_MAX_REDIRECTS', 3),
         'max_response_bytes' => (int) env('SIFT_HTTP_MAX_RESPONSE_BYTES', 2 * 1024 * 1024),
+        'hard_max_response_bytes' => (int) env('SIFT_HTTP_HARD_MAX_RESPONSE_BYTES', 10 * 1024 * 1024),
         'allowed_content_types' => [
             'text/html',
             'text/plain',

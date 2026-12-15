@@ -38,7 +38,15 @@ final readonly class SourceAdapterRegistry
         $factory = $this->factories[$sourceCode] ?? throw NoAdapterRegistered::forSource($sourceCode);
 
         $client = $this->clients->forSource($sourceCode, $logContext);
+        $adapter = $factory->make($counter === null ? $client : new CountingSourceHttpClient($client, $counter));
+        $maxResponseBytes = $adapter->capabilities()->maxResponseBytes;
 
-        return $factory->make($counter === null ? $client : new CountingSourceHttpClient($client, $counter));
+        if ($maxResponseBytes === null) {
+            return $adapter;
+        }
+
+        $boundedClient = $this->clients->forSource($sourceCode, $logContext, $maxResponseBytes);
+
+        return $factory->make($counter === null ? $boundedClient : new CountingSourceHttpClient($boundedClient, $counter));
     }
 }

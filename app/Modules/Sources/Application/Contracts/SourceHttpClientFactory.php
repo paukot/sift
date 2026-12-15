@@ -10,5 +10,5 @@ interface SourceHttpClientFactory
      *
      * @param  array<string, scalar|null>  $logContext  Run, correlation or job identifiers added to every log line.
      */
-    public function forSource(string $sourceCode, array $logContext = []): SourceHttpClient;
+    public function forSource(string $sourceCode, array $logContext = [], ?int $maxResponseBytes = null): SourceHttpClient;
 }

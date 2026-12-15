@@ -31,4 +31,15 @@ final readonly class ResponseLimits
             connectTimeoutSeconds: config()->integer('sift.http.connect_timeout_seconds'),
         );
     }
+
+    public function withMaxBytes(int $maxBytes): self
+    {
+        return new self(
+            maxBytes: $maxBytes,
+            allowedContentTypes: $this->allowedContentTypes,
+            maxRedirects: $this->maxRedirects,
+            timeoutSeconds: $this->timeoutSeconds,
+            connectTimeoutSeconds: $this->connectTimeoutSeconds,
+        );
+    }
 }

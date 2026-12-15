@@ -2,9 +2,11 @@
 
 namespace App\Shared\Http;
 
+use Psr\Http\Message\StreamInterface;
+
 /**
  * Enforces ResponseLimits on headers (before the body is read, when the client
- * supports it) and on the buffered body.
+ * supports it) and on streamed or buffered bodies.
  */
 final readonly class ResponseGuard
 {
@@ -38,5 +40,39 @@ final readonly class ResponseGuard
         if (strlen($body) > $this->limits->maxBytes) {
             throw new ResponseRejectedException(ResponseRejectionReason::TooLarge, 'The response body exceeds the limit.');
         }
+    }
+
+    /**
+     * Read a PSR-7 body stream in bounded chunks and abort as soon as the limit
+     * is crossed, without consuming trailing chunks.
+     *
+     * @throws ResponseRejectedException
+     */
+    public function readStreamWithinLimit(StreamInterface $stream): string
+    {
+        if ($stream->isSeekable()) {
+            $stream->rewind();
+        }
+
+        $buffer = '';
+        $total = 0;
+
+        while (! $stream->eof()) {
+            $chunk = $stream->read(8192);
+
+            if ($chunk === '') {
+                break;
+            }
+
+            $total += strlen($chunk);
+
+            if ($total > $this->limits->maxBytes) {
+                throw new ResponseRejectedException(ResponseRejectionReason::TooLarge, 'The response body exceeds the streaming size limit.');
+            }
+
+            $buffer .= $chunk;
+        }
+
+        return $buffer;
     }
 }
