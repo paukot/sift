@@ -44,7 +44,7 @@ class SourceActionsTest extends TestCase
 
     public function test_every_unapproved_real_board_refuses_to_be_enabled(): void
     {
-        foreach (['the_protocol', 'bulldogjob', 'pracuj_pl'] as $code) {
+        foreach (['the_protocol', 'pracuj_pl'] as $code) {
             $this->patch(route('operations.sources.enabled.update', $code), ['enabled' => true])
                 ->assertSessionHas('error');
 
@@ -54,7 +54,7 @@ class SourceActionsTest extends TestCase
 
     public function test_restricted_just_join_it_can_be_enabled_and_disabled(): void
     {
-        foreach (['just_join_it', 'no_fluff_jobs'] as $code) {
+        foreach (['just_join_it', 'no_fluff_jobs', 'bulldogjob'] as $code) {
             $this->patch(route('operations.sources.enabled.update', $code), ['enabled' => true])
                 ->assertSessionHas('success')
                 ->assertSessionHasNoErrors();

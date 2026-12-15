@@ -97,6 +97,10 @@ class LifecycleThresholdsTest extends TestCase
                 'stale_after' => 3,
                 'removed_after' => 6,
             ],
+            'bulldogjob' => [
+                'stale_after' => 3,
+                'removed_after' => 6,
+            ],
         ], $config['lifecycle']['sources']);
     }
 }

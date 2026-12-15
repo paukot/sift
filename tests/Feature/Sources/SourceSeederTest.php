@@ -59,7 +59,7 @@ class SourceSeederTest extends TestCase
 
         $this->assertSame(6, Source::query()->count());
 
-        foreach (['the_protocol', 'bulldogjob', 'pracuj_pl'] as $code) {
+        foreach (['the_protocol', 'pracuj_pl'] as $code) {
             $source = Source::query()->where('code', $code)->firstOrFail();
             $policy = $this->policyOf($code);
 
@@ -78,7 +78,7 @@ class SourceSeederTest extends TestCase
             $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $policy->terms->pollingWindow?->describe(), $code);
         }
 
-        foreach (['just_join_it', 'no_fluff_jobs'] as $restrictedCode) {
+        foreach (['just_join_it', 'no_fluff_jobs', 'bulldogjob'] as $restrictedCode) {
             $restrictedSource = Source::query()->where('code', $restrictedCode)->firstOrFail();
             $restrictedPolicy = $this->policyOf($restrictedCode);
             $this->assertFalse($restrictedSource->enabled, $restrictedCode);
@@ -127,7 +127,7 @@ class SourceSeederTest extends TestCase
         $this->assertSame('/SiteMaps/CurrentOffers/*', $pracuj->allowedPaths[0]->path);
         $this->assertSame('www.pracuj.pl', $pracuj->allowedHosts[0]);
 
-        $this->assertSame('/sitemap.xml.gz', $this->policyOf('bulldogjob')->terms->allowedPaths[0]->path);
+        $this->assertSame('/companies/jobs/s/skills,PHP', $this->policyOf('bulldogjob')->terms->allowedPaths[0]->path);
         $this->assertSame('2027-03-11', $pracuj->nextReviewAt?->format('Y-m-d'));
     }
 
@@ -158,7 +158,7 @@ class SourceSeederTest extends TestCase
                 $client->get($url);
                 $this->fail('The request to '.$url.' should have been denied.');
             } catch (PolicyBlocked $failure) {
-                $expected = in_array($code, ['just_join_it', 'no_fluff_jobs'], true)
+                $expected = in_array($code, ['just_join_it', 'no_fluff_jobs', 'bulldogjob'], true)
                     ? DenialReason::SourceDisabled
                     : DenialReason::StatusNotApproved;
                 $this->assertSame($expected, $failure->reason, $url);
@@ -230,11 +230,11 @@ class SourceSeederTest extends TestCase
         $this->assertFalse(Source::query()->where('code', 'fake_source')->exists());
 
         $reviewed = PolicyFixtures::terms(decisionNotes: 'owner approved');
-        $this->app->make(PublishSourcePolicyVersion::class)('bulldogjob', $reviewed);
+        $this->app->make(PublishSourcePolicyVersion::class)('pracuj_pl', $reviewed);
 
         $this->runSeederDirectly();
 
-        $policy = $this->policyOf('bulldogjob');
+        $policy = $this->policyOf('pracuj_pl');
         $this->assertSame(2, $policy->version);
         $this->assertTrue($policy->terms->equals($reviewed));
     }

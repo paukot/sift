@@ -1,32 +1,40 @@
 source: bulldogjob
 name: Bulldogjob
 base_url: https://bulldogjob.pl
-status: REVIEWING
-acquisition_method: sitemap_discovery
+status: RESTRICTED
+acquisition_method: public_list_pages
 effective_from: 2026-12-11
 effective_to: null
 
 permissions:
-  automated_access: false
+  automated_access: true
   store_raw_body: false
   store_description: false
   display_description_locally: false
   third_party_ai: false
   store_metadata:
-    url: pending_review
-    title: pending_review
-    employer: pending_review
-    location: pending_review
-    salary: pending_review
-    technologies: pending_review
-    published_at: pending_review
+    url: allowed
+    title: allowed
+    employer: allowed
+    location: allowed
+    salary: allowed
+    technologies: allowed
+    published_at: denied
 
 allowed_hosts:
   - bulldogjob.pl
 
 allowed_paths:
   - host: bulldogjob.pl
-    path: /sitemap.xml.gz
+    path: /companies/jobs/s/skills,PHP
+  - host: bulldogjob.pl
+    path: /companies/jobs/s/skills,Laravel
+  - host: bulldogjob.pl
+    path: /companies/jobs/s/skills,TypeScript
+  - host: bulldogjob.pl
+    path: /companies/jobs/s/skills,Playwright
+  - host: bulldogjob.pl
+    path: /companies/jobs/s/skills,JavaScript
 
 forbidden_paths:
   - /Pzit*
@@ -62,15 +70,28 @@ attribution:
   show_source_name: true
 
 robots_reviewed_at: 2026-12-11
-terms_reviewed_at: null
+terms_reviewed_at: 2026-12-11
 next_review_at: 2027-03-11
-reviewer: null
+reviewer: owner
 
 notes: |
-  Evidence: robots.txt only, read 2026-12-11. Terms of service not reviewed (the regulamin
-  page returned HTTP 404). The owner must find and read the current terms in a browser.
-  robots.txt declares one sitemap (https://bulldogjob.pl/sitemap.xml.gz) and no content
-  signals. /feeds is disallowed and must not be used as a feed. /withSalary,true and
-  /salaryBrackets are disallowed, which matters for salary data.
-  No public developer API was confirmed. allowed_paths is a candidate and has no effect
-  while status is REVIEWING (zero requests).
+  Owner reviewed and accepted the terms for personal use (owner attestation; the Regulamin
+  page returned HTTP 404 to tooling at Phase 0). robots.txt re-read on 2026-12-15 confirms
+  all 11 Disallow rules (/Pzit*, /auth, /page, /feeds, /authors, /withSalary,true,
+  /salaryBrackets, /account, /faq, /files, /index) remain unchanged with no content signals.
+
+  Acquisition findings:
+  - No official developer API exists; /feeds, /account, /withSalary,true, and /salaryBrackets
+    remain excluded, and the gzip sitemap (/sitemap.xml.gz) is intentionally unused.
+  - Confirmed all five skill list pages live via single requests 5s apart:
+    `/companies/jobs/s/skills,PHP` (12 jobs, totalCount 12), `skills,Laravel` (1, total 1),
+    `skills,TypeScript` (50, total 90), `skills,Playwright` (4, total 4), and
+    `skills,JavaScript` (50, total 71).
+  - Public SSR page state inside `<script id="__NEXT_DATA__">` (`props.pageProps.jobs`
+    only; duplicate `__APOLLO_STATE__` is ignored) carries id, position, company.name,
+    city, remote, environment.remotePossible, experienceLevel, employmentType, contract
+    flags, denominatedSalaryLong, and technologyTags inline, so no detail fetches are
+    performed. If `totalCount > perPage`, page 1 is read with a truncation warning.
+  - Policy keeps 2 rpm, concurrency 1, Mon-Fri 08:00-18:00 Europe/Warsaw, with
+    published_at denied and store_raw_body/store_description/third_party_ai off.
+  - Source stays disabled (`enabled: false`) until enabled by the owner in Operations.

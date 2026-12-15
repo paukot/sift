@@ -108,7 +108,7 @@ class Phase1ExitGateTest extends TestCase
                 'no_fluff_jobs' => IngestionRunStatus::Cancelled,
                 'just_join_it' => IngestionRunStatus::Cancelled,
                 'the_protocol' => IngestionRunStatus::Blocked,
-                'bulldogjob' => IngestionRunStatus::Blocked,
+                'bulldogjob' => IngestionRunStatus::Cancelled,
                 'pracuj_pl' => IngestionRunStatus::Blocked,
             ],
             collect(self::REAL_BOARDS)->mapWithKeys(fn (string $code): array => [$code => $statusesBySourceId[(string) ($idsByCode[$code] ?? '')] ?? null])->all(),
@@ -123,7 +123,7 @@ class Phase1ExitGateTest extends TestCase
                 foreach (self::REAL_BOARDS as $code) {
                     $page->where('sources', function ($sources) use ($code): bool {
                         $row = $this->rowOf($sources, $code);
-                        $isRestricted = in_array($code, ['just_join_it', 'no_fluff_jobs'], true);
+                        $isRestricted = in_array($code, ['just_join_it', 'no_fluff_jobs', 'bulldogjob'], true);
                         $expectedStatus = $isRestricted ? 'RESTRICTED' : 'REVIEWING';
                         $expectedRunStatus = $isRestricted ? 'cancelled' : 'blocked';
 

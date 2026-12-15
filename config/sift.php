@@ -62,6 +62,7 @@ return [
             'fake_source' => (int) env('SIFT_FAKE_SOURCE_INTERVAL_MINUTES', 1),
             'just_join_it' => (int) env('SIFT_JUST_JOIN_IT_INTERVAL_MINUTES', 240),
             'no_fluff_jobs' => (int) env('SIFT_NO_FLUFF_JOBS_INTERVAL_MINUTES', 120),
+            'bulldogjob' => (int) env('SIFT_BULLDOGJOB_INTERVAL_MINUTES', 120),
         ],
     ],
 
@@ -164,6 +165,12 @@ return [
             ), static fn (string $slug): bool => $slug !== '')),
             'pages_per_list' => (int) env('SIFT_NO_FLUFF_JOBS_PAGES_PER_LIST', 3),
         ],
+        'bulldogjob' => [
+            'lists' => array_values(array_filter(array_map(
+                static fn (string $skill): string => trim($skill),
+                explode(',', (string) env('SIFT_BULLDOGJOB_LISTS', 'PHP,Laravel,TypeScript,Playwright')),
+            ), static fn (string $skill): bool => $skill !== '')),
+        ],
     ],
 
     /*
@@ -187,6 +194,10 @@ return [
             'no_fluff_jobs' => [
                 'stale_after' => (int) env('SIFT_NO_FLUFF_JOBS_STALE_AFTER', 3),
                 'removed_after' => (int) env('SIFT_NO_FLUFF_JOBS_REMOVED_AFTER', 6),
+            ],
+            'bulldogjob' => [
+                'stale_after' => (int) env('SIFT_BULLDOGJOB_STALE_AFTER', 3),
+                'removed_after' => (int) env('SIFT_BULLDOGJOB_REMOVED_AFTER', 6),
             ],
         ],
     ],

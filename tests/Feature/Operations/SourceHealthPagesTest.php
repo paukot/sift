@@ -64,7 +64,7 @@ class SourceHealthPagesTest extends TestCase
                 foreach (self::REAL_BOARDS as $code) {
                     $page->where('sources', function ($sources) use ($code): bool {
                         $row = $this->rowOf($sources, $code);
-                        $isRestricted = in_array($code, ['just_join_it', 'no_fluff_jobs'], true);
+                        $isRestricted = in_array($code, ['just_join_it', 'no_fluff_jobs', 'bulldogjob'], true);
                         $expectedStatus = $isRestricted ? 'RESTRICTED' : 'REVIEWING';
 
                         return $row['enabled'] === false

@@ -34,7 +34,7 @@ class BoardPolicyCatalogTest extends TestCase
     {
         $catalog = new BoardPolicyCatalog(false);
 
-        foreach (['the_protocol', 'bulldogjob', 'pracuj_pl'] as $code) {
+        foreach (['the_protocol', 'pracuj_pl'] as $code) {
             $definition = $catalog->find($code);
 
             $this->assertNotNull($definition, $code);
@@ -46,7 +46,7 @@ class BoardPolicyCatalogTest extends TestCase
             $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $definition->terms->pollingWindow?->describe(), $code);
         }
 
-        foreach (['just_join_it', 'no_fluff_jobs'] as $restrictedCode) {
+        foreach (['just_join_it', 'no_fluff_jobs', 'bulldogjob'] as $restrictedCode) {
             $restricted = $catalog->find($restrictedCode);
             $this->assertNotNull($restricted, $restrictedCode);
             $this->assertFalse($restricted->enabled, $restrictedCode);

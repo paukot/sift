@@ -10,6 +10,8 @@ use App\Modules\Sources\Application\Contracts\SourcePolicyRepository;
 use App\Modules\Sources\Application\Contracts\SourceRepository;
 use App\Modules\Sources\Application\SourceAdapterRegistry;
 use App\Modules\Sources\Domain\CircuitBreakerConfig;
+use App\Modules\Sources\Infrastructure\Adapters\Bulldogjob\BulldogjobAdapter;
+use App\Modules\Sources\Infrastructure\Adapters\Bulldogjob\BulldogjobAdapterFactory;
 use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeSourceAdapter;
 use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeSourceAdapterFactory;
 use App\Modules\Sources\Infrastructure\Adapters\JustJoinIt\JustJoinItAdapter;
@@ -74,6 +76,7 @@ final class SourcesServiceProvider extends ServiceProvider
         $factories = [
             JustJoinItAdapter::SOURCE_CODE => $app->make(JustJoinItAdapterFactory::class),
             NoFluffJobsAdapter::SOURCE_CODE => $app->make(NoFluffJobsAdapterFactory::class),
+            BulldogjobAdapter::SOURCE_CODE => $app->make(BulldogjobAdapterFactory::class),
         ];
 
         if ($app->environment(['local', 'testing'])) {

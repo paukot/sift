@@ -90,19 +90,7 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
                     'rights_reservation' => 'EU Directive 2019/790 Article 4',
                 ],
             ),
-            $this->board(
-                code: 'bulldogjob',
-                name: 'Bulldogjob',
-                baseUrl: 'https://bulldogjob.pl',
-                acquisitionMethod: 'sitemap_discovery',
-                allowedHosts: ['bulldogjob.pl'],
-                allowedPaths: [new AllowedPath('bulldogjob.pl', '/sitemap.xml.gz')],
-                forbiddenPaths: [
-                    '/Pzit*', '/auth', '/page', '/feeds', '/authors', '/withSalary,true', '/salaryBrackets',
-                    '/account', '/faq', '/files', '/index',
-                ],
-                robotsSignals: [],
-            ),
+            $this->bulldogjob(),
             $this->board(
                 code: 'pracuj_pl',
                 name: 'Pracuj.pl',
@@ -122,6 +110,57 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
                 ],
             ),
         ];
+    }
+
+    /**
+     * Approved restricted metadata policy for Bulldogjob, reading confirmed
+     * public skill list pages inline from SSR `__NEXT_DATA__` (`pageProps.jobs`).
+     */
+    private function bulldogjob(): SourceDefinition
+    {
+        $metadata = array_fill_keys(self::METADATA_FIELDS, MetadataPermission::Allowed);
+        $metadata['published_at'] = MetadataPermission::Denied;
+
+        return new SourceDefinition(
+            code: 'bulldogjob',
+            name: 'Bulldogjob',
+            baseUrl: 'https://bulldogjob.pl',
+            enabled: false,
+            initialEffectiveFrom: new DateTimeImmutable(self::EFFECTIVE_FROM),
+            terms: new SourcePolicyTerms(
+                status: SourcePolicyStatus::Restricted,
+                acquisitionMethod: 'public_list_pages',
+                permissions: new SourcePermissions(
+                    automatedAccess: true,
+                    metadata: $metadata,
+                ),
+                allowedHosts: ['bulldogjob.pl'],
+                allowedPaths: [
+                    new AllowedPath('bulldogjob.pl', '/companies/jobs/s/skills,PHP'),
+                    new AllowedPath('bulldogjob.pl', '/companies/jobs/s/skills,Laravel'),
+                    new AllowedPath('bulldogjob.pl', '/companies/jobs/s/skills,TypeScript'),
+                    new AllowedPath('bulldogjob.pl', '/companies/jobs/s/skills,Playwright'),
+                    new AllowedPath('bulldogjob.pl', '/companies/jobs/s/skills,JavaScript'),
+                ],
+                forbiddenPaths: [
+                    '/Pzit*', '/auth', '/page', '/feeds', '/authors', '/withSalary,true', '/salaryBrackets',
+                    '/account', '/faq', '/files', '/index',
+                ],
+                robotsSignals: [],
+                requestsPerMinute: 2,
+                maxConcurrency: 1,
+                rawBodyRetentionDays: 0,
+                normalizedHistoryRetentionDays: 730,
+                linkBackRequired: true,
+                showSourceName: true,
+                robotsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
+                termsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
+                nextReviewAt: new DateTimeImmutable(self::NEXT_REVIEW_AT),
+                reviewer: 'owner',
+                decisionNotes: 'Owner reviewed and accepted the terms for personal use (owner attestation; Regulamin returned HTTP 404 to tooling at Phase 0). No official API exists; /feeds, /api/, /account, and salary-filter routes (/withSalary,true, /salaryBrackets) are never used, and the gzip sitemap (/sitemap.xml.gz) is intentionally unused. Reads public skill list pages (/companies/jobs/s/skills,{Skill}) inline from embedded Next.js SSR pageProps.jobs state (ignoring __APOLLO_STATE__); no detail-page fetches, published_at stays denied, and raw bodies, descriptions, and third-party AI stay off.',
+                pollingWindow: PollingWindow::workingHours(),
+            ),
+        );
     }
 
     /**
