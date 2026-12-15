@@ -608,6 +608,21 @@ class DiscoverSourceTest extends TestCase
         $this->assertSame(4, $this->runOf(self::FIRST_SLOT)->requests_count, 'The counter of an earlier attempt is the starting point of the next.');
     }
 
+    public function test_seen_set_is_cleared_when_discovery_is_blocked_after_committing_a_page(): void
+    {
+        $this->adapter($this->threePages(function (?string $position): void {
+            if ($position === 'p2') {
+                throw new AccessBlocked('Forbidden', 'fake_source', 'http_403');
+            }
+        }));
+
+        $this->runJob();
+
+        $run = $this->runOf(self::FIRST_SLOT);
+        $this->assertSame(IngestionRunStatus::Blocked, $run->status);
+        $this->assertSame(0, SeenListingRecord::query()->where('ingestion_run_id', $run->id)->count());
+    }
+
     private function detailCapabilities(): SourceCapabilities
     {
         return new SourceCapabilities(

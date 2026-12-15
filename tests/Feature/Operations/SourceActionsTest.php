@@ -2,11 +2,16 @@
 
 namespace Tests\Feature\Operations;
 
+use App\Modules\Ingestion\Application\Contracts\FetchTaskRepository;
+use App\Modules\Ingestion\Application\Data\NewFetchTask;
 use App\Modules\Ingestion\Application\RunSourcePoll;
+use App\Modules\Ingestion\Domain\FetchTaskState;
 use App\Modules\Ingestion\Domain\IngestionRunStatus;
 use App\Modules\Ingestion\Infrastructure\Jobs\PollSource;
+use App\Modules\Ingestion\Infrastructure\Models\FetchTaskRecord;
 use App\Modules\Ingestion\Infrastructure\Models\IngestionRunRecord;
 use App\Modules\Sources\Infrastructure\Models\Source;
+use App\Shared\Clock\Clock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -80,6 +85,36 @@ class SourceActionsTest extends TestCase
         $queued->handle($this->app->make(RunSourcePoll::class));
 
         $this->assertSame(IngestionRunStatus::Cancelled, IngestionRunRecord::query()->sole()->status);
+    }
+
+    public function test_disabling_a_source_cancels_its_active_fetch_tasks_and_finalises_the_fetching_run(): void
+    {
+        $run = $this->runOf('fake_source', IngestionRunStatus::Running, '2026-12-11 11:55:00+00');
+        $run->forceFill(['metrics' => ['phase' => 'fetching']])->save();
+
+        $tasks = $this->app->make(FetchTaskRepository::class);
+        $now = $this->app->make(Clock::class)->now()->toDateTimeImmutable();
+        $tasks->schedule(new NewFetchTask(
+            sourceId: $run->source_id,
+            runId: $run->id,
+            externalId: 'fake-001',
+            url: 'https://example.test/jobs/fake-001',
+            priority: 100,
+            maxAttempts: 3,
+        ), $now);
+        $entry = $tasks->backlog($run->source_id, 1)[0];
+        $tasks->activate($run->id, [$entry->id => $now], $now);
+
+        $this->patch(route('operations.sources.enabled.update', 'fake_source'), ['enabled' => false])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $task = FetchTaskRecord::query()->sole();
+        $this->assertSame(FetchTaskState::Skipped, $task->state);
+        $this->assertSame('cancelled', $task->last_error_code);
+
+        $run->refresh();
+        $this->assertSame(IngestionRunStatus::Cancelled, $run->status);
     }
 
     public function test_a_disabled_source_that_is_approved_can_be_enabled_again(): void

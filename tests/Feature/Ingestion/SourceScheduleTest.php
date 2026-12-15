@@ -302,6 +302,18 @@ class SourceScheduleTest extends TestCase
         $this->assertSame(['fake_source'], $this->dispatchedSourceCodes());
     }
 
+    public function test_a_source_with_an_open_fetching_run_is_not_polled_again_until_it_finishes(): void
+    {
+        Queue::fake();
+        $this->fakeSourceRun(IngestionRunStatus::Running, '2026-12-11 10:00:00+00', [
+            'metrics' => ['phase' => 'fetching'],
+        ]);
+
+        $this->command('sources:schedule')->assertSuccessful();
+
+        Queue::assertNothingPushed();
+    }
+
     public function test_a_failed_run_without_a_hint_does_not_hold_the_source(): void
     {
         Queue::fake();

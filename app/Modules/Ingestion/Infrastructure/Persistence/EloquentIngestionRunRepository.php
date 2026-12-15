@@ -99,7 +99,10 @@ final readonly class EloquentIngestionRunRepository implements IngestionRunRepos
             'updated_at' => $this->clock->now(),
         ]);
 
-        $unfinished()->whereNull('started_at')->update(['started_at' => $startedAt]);
+        $unfinished()->whereNull('started_at')->update([
+            'started_at' => $startedAt,
+            'updated_at' => $this->clock->now(),
+        ]);
     }
 
     public function markQueued(string $runId, RunCounts $counts): void
@@ -138,7 +141,7 @@ final readonly class EloquentIngestionRunRepository implements IngestionRunRepos
                 'occurred_at' => $error->occurredAt,
             ]);
 
-            IngestionRunRecord::query()->whereKey($error->runId)->increment('error_count');
+            IngestionRunRecord::query()->whereKey($error->runId)->increment('error_count', 1, ['updated_at' => $this->clock->now()]);
         });
     }
 
@@ -186,6 +189,15 @@ final readonly class EloquentIngestionRunRepository implements IngestionRunRepos
             ->get()
             ->map(fn (IngestionRunRecord $record): IngestionRun => $this->toDomain($record))
             ->all());
+    }
+
+    public function hasOpenFetchingRun(string $sourceId): bool
+    {
+        return IngestionRunRecord::query()
+            ->where('source_id', $sourceId)
+            ->whereIn('status', $this->unfinishedStatuses())
+            ->whereRaw("metrics->>'phase' = ?", ['fetching'])
+            ->exists();
     }
 
     public function hasSupersedingRun(IngestionRun $run): bool

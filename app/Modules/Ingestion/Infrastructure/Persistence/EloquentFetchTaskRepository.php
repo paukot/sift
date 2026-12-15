@@ -92,7 +92,9 @@ final class EloquentFetchTaskRepository implements FetchTaskRepository
             return;
         }
 
-        FetchTaskRecord::query()->whereKey($taskIds)->update(['dispatched_at' => $at]);
+        // Update via query builder directly so Eloquent does not advance updated_at
+        // when re-queuing tasks; updated_at tracks worker/task activity for stall detection.
+        DB::table('ingestion_fetch_tasks')->whereIn('id', $taskIds)->update(['dispatched_at' => $at]);
     }
 
     public function claim(string $taskId, DateTimeImmutable $now): ?FetchTask

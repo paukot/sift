@@ -998,6 +998,24 @@ class FetchPipelineTest extends TestCase
         $this->assertSame(3, $dispatch(CorrelationId::fromString(self::CORRELATION)), 'It is queued again once the redispatch interval passed.');
     }
 
+    public function test_redispatching_a_pending_task_does_not_reset_its_idle_clock(): void
+    {
+        $this->poll('slot-run-0001');
+        $this->forgetQueued();
+        Queue::fake();
+        $run = $this->runOf('slot-run-0001');
+        $tasks = $this->app->make(FetchTaskRepository::class);
+        $before = $tasks->lastActivityAt($run->id);
+
+        $this->clock->travelTo('2026-12-12 12:00:00');
+        $this->assertSame(3, $this->app->make(DispatchPendingFetches::class)(CorrelationId::fromString(self::CORRELATION)));
+        $this->assertEquals($before, $tasks->lastActivityAt($run->id), 'Re-queueing must not touch task updated_at.');
+
+        $this->clock->travelTo('2026-12-15 12:30:00');
+        $this->assertSame(1, $this->app->make(FinalizeStuckRuns::class)());
+        $this->assertSame(IngestionRunStatus::Failed, $this->runOf('slot-run-0001')->status);
+    }
+
     public function test_the_per_source_fetch_settings_are_documented_defaults_in_the_configuration(): void
     {
         $this->assertSame([], config('sift.sources'));

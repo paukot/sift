@@ -101,6 +101,13 @@ interface IngestionRunRepository
     public function fetchingRuns(): array;
 
     /**
+     * Whether the source still has an unfinished run waiting for its fetch
+     * tasks, so the scheduler does not start an overlapping run that would
+     * supersede it and suppress lifecycle evaluation.
+     */
+    public function hasOpenFetchingRun(string $sourceId): bool;
+
+    /**
      * Whether a later run of the same source is running or has already
      * finished with evidence (succeeded or partial). Lifecycle evidence of an
      * older run must not be applied after that.

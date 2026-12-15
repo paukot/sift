@@ -3,6 +3,7 @@
 namespace App\Modules\Ingestion\Application;
 
 use App\Modules\Ingestion\Application\Contracts\IngestionRunRepository;
+use App\Modules\Ingestion\Application\Contracts\SeenListingRegistry;
 use App\Modules\Ingestion\Domain\IngestionRunStatus;
 use App\Modules\Ingestion\Domain\RunCounts;
 use App\Shared\Clock\Clock;
@@ -16,6 +17,7 @@ final readonly class CompleteIngestionRun
 {
     public function __construct(
         private IngestionRunRepository $runs,
+        private SeenListingRegistry $seen,
         private Clock $clock,
     ) {}
 
@@ -31,6 +33,12 @@ final readonly class CompleteIngestionRun
             throw new InvalidArgumentException('A run can only be completed with a final status.');
         }
 
-        return $this->runs->finish($runId, $status, $counts, $metrics, $this->clock->now()->toDateTimeImmutable());
+        $finished = $this->runs->finish($runId, $status, $counts, $metrics, $this->clock->now()->toDateTimeImmutable());
+
+        if ($finished) {
+            $this->seen->clear($runId);
+        }
+
+        return $finished;
     }
 }

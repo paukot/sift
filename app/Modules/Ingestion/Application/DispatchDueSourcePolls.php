@@ -120,6 +120,10 @@ final readonly class DispatchDueSourcePolls
             return true;
         }
 
+        if ($this->runs->hasOpenFetchingRun($sourceId)) {
+            return true;
+        }
+
         $notBefore = $this->runs->retryNotBefore($sourceId);
 
         return $notBefore !== null && $notBefore > $now;
