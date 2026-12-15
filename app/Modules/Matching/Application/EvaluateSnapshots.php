@@ -27,6 +27,7 @@ use Illuminate\Support\Str;
  *   skipped.
  * - The evaluation points at its listing's cluster when it already has one;
  *   otherwise the cluster pointer is filled in when the listing is clustered.
+ * - New evaluations update the listing's cluster feed rows straight away.
  * - The evaluation time is passed in, never read here, so a duplicate delivery
  *   computes the same input hash and writes nothing. History is never changed.
  */
@@ -39,6 +40,7 @@ final readonly class EvaluateSnapshots
         private ClusterDirectory $clusters,
         private BuildEvaluationInput $buildInput,
         private PresetEvaluator $evaluator,
+        private ProjectFeed $project,
         private Clock $clock,
     ) {}
 
@@ -131,6 +133,10 @@ final readonly class EvaluateSnapshots
             ));
 
             $written ? $created++ : $duplicates++;
+        }
+
+        if ($created > 0 && $clusterId !== null) {
+            $this->project->forCluster($clusterId);
         }
 
         return new EvaluationOutcome($created, $duplicates, 0);

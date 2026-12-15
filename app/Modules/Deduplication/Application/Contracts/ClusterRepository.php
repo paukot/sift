@@ -38,6 +38,13 @@ interface ClusterRepository extends ClusterDirectory
     public function update(string $clusterId, string $representativeListingId, ClusterStatus $status, DateTimeImmutable $lastActiveAt, DateTimeImmutable $at): void;
 
     /**
+     * Every cluster id, in id order, in chunks of at most `$size`, read lazily.
+     *
+     * @return iterable<list<string>>
+     */
+    public function clusterIdChunks(int $size): iterable;
+
+    /**
      * Listings that have no current membership, in id order, in chunks of at
      * most `$size`, read lazily.
      *

@@ -99,6 +99,24 @@ final class EloquentClusterRepository implements ClusterRepository
         ]);
     }
 
+    public function clusterIdChunks(int $size): iterable
+    {
+        $chunk = [];
+
+        foreach (DB::table('job_clusters')->select('id')->lazyById($size, 'id') as $row) {
+            $chunk[] = (string) $row->id;
+
+            if (count($chunk) === $size) {
+                yield $chunk;
+                $chunk = [];
+            }
+        }
+
+        if ($chunk !== []) {
+            yield $chunk;
+        }
+    }
+
     public function unclusteredListingIdChunks(int $size): iterable
     {
         $query = DB::table('source_listings')

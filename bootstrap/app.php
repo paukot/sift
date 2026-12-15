@@ -8,6 +8,7 @@ use App\Modules\Ingestion\Presentation\Console\PollSourceCommand;
 use App\Modules\Ingestion\Presentation\Console\PruneRawArtifactsCommand;
 use App\Modules\Ingestion\Presentation\Console\ScheduleSourcePollsCommand;
 use App\Modules\Matching\Presentation\Console\InstallPresetTemplatesCommand;
+use App\Modules\Matching\Presentation\Console\RebuildFeedCommand;
 use App\Modules\Sources\Presentation\Console\ProbeSourceCommand;
 use App\Modules\Sources\Presentation\Console\PublishSourcePolicyCommand;
 use App\Modules\Taxonomy\Presentation\Console\SyncTaxonomyCommand;
@@ -34,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
         SyncTaxonomyCommand::class,
         InstallPresetTemplatesCommand::class,
         BackfillClustersCommand::class,
+        RebuildFeedCommand::class,
     ])
     ->withEvents(discover: [
         __DIR__.'/../app/Modules/Deduplication/Application/Listeners',

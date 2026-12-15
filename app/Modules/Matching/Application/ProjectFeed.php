@@ -1,0 +1,234 @@
+<?php
+
+namespace App\Modules\Matching\Application;
+
+use App\Modules\Deduplication\Application\Contracts\ClusterRepository;
+use App\Modules\Deduplication\Application\Data\ClusterSummary;
+use App\Modules\Listings\Application\Contracts\SnapshotFactsReader;
+use App\Modules\Listings\Application\Data\SnapshotFacts;
+use App\Modules\Matching\Application\Contracts\FeedMatchReader;
+use App\Modules\Matching\Application\Contracts\FeedProjectionRepository;
+use App\Modules\Matching\Application\Data\ClusterMatch;
+use App\Modules\Matching\Application\Data\NewFeedItem;
+use App\Modules\Matching\Domain\BestMatchSelector;
+use App\Modules\Matching\Domain\EvaluationInput;
+use App\Modules\Matching\Domain\InputSalary;
+use App\Modules\Matching\Domain\MatchingVersions;
+use App\Modules\Matching\Domain\PresetMatch;
+use App\Shared\Clock\Clock;
+use DateTimeImmutable;
+use Illuminate\Support\Str;
+
+/**
+ * Builds the personal feed read model (docs/04, section 8). For one cluster it
+ * finds, per user, the best eligible current match of that user's active
+ * presets and writes one row from it, or removes the user's row when no such
+ * match exists. The row's display columns come from the cluster's
+ * representative listing; the source count and source codes from its live
+ * members.
+ *
+ * Every row is a pure function of the stored evaluations, clusters and
+ * listings, so rebuilding is idempotent and a full rebuild equals what the
+ * incremental updates produced. Times are cut to whole seconds, the precision
+ * the feed orders by. The workflow status is never written here.
+ */
+final readonly class ProjectFeed
+{
+    public const CHUNK_SIZE = 200;
+
+    public function __construct(
+        private ClusterRepository $clusters,
+        private SnapshotFactsReader $snapshots,
+        private FeedMatchReader $matches,
+        private FeedProjectionRepository $feed,
+        private BuildEvaluationInput $buildInput,
+        private BestMatchSelector $selector,
+        private Clock $clock,
+    ) {}
+
+    /**
+     * Rebuilds the cluster's rows for every user.
+     *
+     * @return int the number of rows written
+     */
+    public function forCluster(string $clusterId): int
+    {
+        $cluster = $this->clusters->find($clusterId);
+
+        if ($cluster === null) {
+            $this->feed->deleteForClusterExcept($clusterId, []);
+
+            return 0;
+        }
+
+        $memberIds = $this->clusters->memberListingIds($clusterId);
+        $facts = $this->snapshots->currentForListings($memberIds);
+
+        $bestByUser = $this->bestByUser($this->matches->currentMatches($memberIds));
+
+        $representative = $facts[$cluster->representativeListingId] ?? ($facts === [] ? null : reset($facts));
+
+        if ($representative === null) {
+            $bestByUser = [];
+        }
+
+        $this->feed->deleteForClusterExcept($clusterId, array_keys($bestByUser));
+
+        if ($representative === null || $bestByUser === []) {
+            return 0;
+        }
+
+        $items = $this->items($cluster, $representative, $facts, $bestByUser);
+        $this->feed->upsert($items);
+
+        return count($items);
+    }
+
+    /**
+     * Rebuilds every cluster the preset has an evaluation or a row for, after
+     * its active version changed.
+     *
+     * @return int the number of rows written
+     */
+    public function forPreset(string $presetId): int
+    {
+        $written = 0;
+
+        foreach ($this->feed->clusterIdsOfPreset($presetId) as $clusterId) {
+            $written += $this->forCluster($clusterId);
+        }
+
+        return $written;
+    }
+
+    /**
+     * Rebuilds every cluster.
+     *
+     * @return int the number of rows written
+     */
+    public function rebuildAll(): int
+    {
+        $written = 0;
+
+        foreach ($this->clusters->clusterIdChunks(self::CHUNK_SIZE) as $chunk) {
+            foreach ($chunk as $clusterId) {
+                $written += $this->forCluster($clusterId);
+            }
+        }
+
+        return $written;
+    }
+
+    /**
+     * @param  list<ClusterMatch>  $matches
+     * @return array<string, PresetMatch> best match by user id
+     */
+    private function bestByUser(array $matches): array
+    {
+        $byUser = [];
+
+        foreach ($matches as $match) {
+            $byUser[$match->ownerUserId][] = $match->match;
+        }
+
+        $best = [];
+
+        foreach ($byUser as $userId => $userMatches) {
+            $selected = $this->selector->select($userMatches);
+
+            if ($selected !== null) {
+                $best[(string) $userId] = $selected;
+            }
+        }
+
+        ksort($best);
+
+        return $best;
+    }
+
+    /**
+     * @param  array<string, SnapshotFacts>  $facts
+     * @param  array<string, PresetMatch>  $bestByUser
+     * @return list<NewFeedItem>
+     */
+    private function items(ClusterSummary $cluster, SnapshotFacts $representative, array $facts, array $bestByUser): array
+    {
+        $input = ($this->buildInput)($representative);
+        $live = array_filter($facts, static fn (SnapshotFacts $snapshot): bool => $snapshot->lifecycleStatus->isLive());
+
+        $sourceCodes = array_values(array_unique(array_map(static fn (SnapshotFacts $snapshot): string => $snapshot->sourceCode, $live)));
+        sort($sourceCodes);
+
+        $materialChange = null;
+        $published = $representative->publishedAt;
+
+        foreach ($facts as $snapshot) {
+            if ($snapshot->lastMaterialChangeAt !== null && ($materialChange === null || $snapshot->lastMaterialChangeAt > $materialChange)) {
+                $materialChange = $snapshot->lastMaterialChangeAt;
+            }
+        }
+
+        $salary = $this->topSalary($input);
+        $technologies = array_values(array_unique(array_map(static fn ($term): string => $term->code, $input->terms)));
+        sort($technologies);
+
+        $projectedAt = $this->whole($this->clock->now()->toDateTimeImmutable());
+        $items = [];
+
+        foreach ($bestByUser as $userId => $best) {
+            $items[] = new NewFeedItem(
+                id: (string) Str::uuid7(),
+                userId: $userId,
+                clusterId: $cluster->id,
+                representativeListingId: $representative->listingId,
+                representativeSnapshotId: $representative->snapshotId,
+                bestEvaluationId: $best->evaluationId,
+                presetId: $best->presetId,
+                presetVersionId: $best->presetVersionId,
+                presetName: $best->presetName,
+                score: $best->score,
+                publishedAt: $published === null ? null : $this->whole($published),
+                firstSeenAt: $this->whole($cluster->firstSeenAt),
+                materialChangeAt: $materialChange === null ? null : $this->whole($materialChange),
+                clusterStatus: $cluster->status,
+                sourceCount: count($live),
+                sourceCodes: $sourceCodes,
+                title: $representative->title,
+                employerName: $representative->employerName,
+                roleCode: $input->roleCode,
+                seniorityCode: $input->seniorityCode,
+                workMode: $input->workMode,
+                hasSalary: $salary !== null,
+                salaryMaxMinor: $salary?->upperBoundMinor(),
+                salaryCurrency: $salary?->currency,
+                salaryPeriod: $salary?->period,
+                technologies: $technologies,
+                projectionVersion: MatchingVersions::FEED_PROJECTION,
+                projectedAt: $projectedAt,
+            );
+        }
+
+        return $items;
+    }
+
+    /**
+     * The salary with the highest upper bound, for display.
+     */
+    private function topSalary(EvaluationInput $input): ?InputSalary
+    {
+        $top = null;
+
+        foreach ($input->salaries as $salary) {
+            if ($top === null || $salary->upperBoundMinor() > $top->upperBoundMinor()) {
+                $top = $salary;
+            }
+        }
+
+        return $top;
+    }
+
+    private function whole(DateTimeImmutable $time): DateTimeImmutable
+    {
+        return $time->setTimestamp($time->getTimestamp());
+    }
+}

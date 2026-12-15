@@ -4,6 +4,9 @@ namespace App\Modules\Matching\Infrastructure;
 
 use App\Modules\Matching\Application\Contracts\EvaluationRepository;
 use App\Modules\Matching\Application\Contracts\EvaluationScheduler;
+use App\Modules\Matching\Application\Contracts\FeedMatchReader;
+use App\Modules\Matching\Application\Contracts\FeedProjectionRepository;
+use App\Modules\Matching\Application\Contracts\FeedReader;
 use App\Modules\Matching\Application\Contracts\PresetOwnerDirectory;
 use App\Modules\Matching\Application\Contracts\PresetRepository;
 use App\Modules\Matching\Application\Contracts\PresetTemplateSource;
@@ -11,6 +14,9 @@ use App\Modules\Matching\Infrastructure\Jobs\QueueEvaluationScheduler;
 use App\Modules\Matching\Infrastructure\Persistence\CodePresetTemplateSource;
 use App\Modules\Matching\Infrastructure\Persistence\DatabasePresetOwnerDirectory;
 use App\Modules\Matching\Infrastructure\Persistence\EloquentEvaluationRepository;
+use App\Modules\Matching\Infrastructure\Persistence\EloquentFeedMatchReader;
+use App\Modules\Matching\Infrastructure\Persistence\EloquentFeedProjectionRepository;
+use App\Modules\Matching\Infrastructure\Persistence\EloquentFeedReader;
 use App\Modules\Matching\Infrastructure\Persistence\EloquentPresetRepository;
 use Illuminate\Support\ServiceProvider;
 
@@ -26,6 +32,9 @@ final class MatchingServiceProvider extends ServiceProvider
         $this->app->bind(PresetTemplateSource::class, CodePresetTemplateSource::class);
         $this->app->bind(PresetOwnerDirectory::class, DatabasePresetOwnerDirectory::class);
         $this->app->bind(EvaluationRepository::class, EloquentEvaluationRepository::class);
+        $this->app->bind(FeedMatchReader::class, EloquentFeedMatchReader::class);
+        $this->app->bind(FeedProjectionRepository::class, EloquentFeedProjectionRepository::class);
+        $this->app->bind(FeedReader::class, EloquentFeedReader::class);
         $this->app->bind(EvaluationScheduler::class, QueueEvaluationScheduler::class);
     }
 }

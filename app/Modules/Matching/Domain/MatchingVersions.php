@@ -16,6 +16,9 @@ final class MatchingVersions
     /** The scoring formulas, bands, rounding and the stable ordering. */
     public const RANKING = 'ranking-1';
 
+    /** The shape and content rules of the cluster_feed_items projection. */
+    public const FEED_PROJECTION = 'feed-1';
+
     /**
      * The exchange-rate and conversion model used when comparing money. No
      * conversion is enabled: amounts are compared only in their own currency,
