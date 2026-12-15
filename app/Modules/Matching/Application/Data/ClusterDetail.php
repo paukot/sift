@@ -6,13 +6,14 @@ use DateTimeImmutable;
 
 /**
  * One vacancy: every source listing of the cluster and what each of the
- * user's presets decided about it.
+ * user's presets decided about it, with the user's own private workflow of it.
  */
 final readonly class ClusterDetail
 {
     /**
      * @param  list<ClusterMemberView>  $members  representative first, then live members, then removed ones
      * @param  list<PresetExplanation>  $explanations  by preset priority
+     * @param  array<string, mixed>  $workflow  the user's status, dates, moves, timeline, notes and tags, as plain values
      */
     public function __construct(
         public string $id,
@@ -22,6 +23,7 @@ final readonly class ClusterDetail
         public ?FeedItem $feedItem,
         public array $members,
         public array $explanations,
+        public array $workflow,
     ) {}
 
     public function representative(): ?ClusterMemberView

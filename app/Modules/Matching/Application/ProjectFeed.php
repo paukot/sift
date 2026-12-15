@@ -15,6 +15,8 @@ use App\Modules\Matching\Domain\EvaluationInput;
 use App\Modules\Matching\Domain\InputSalary;
 use App\Modules\Matching\Domain\MatchingVersions;
 use App\Modules\Matching\Domain\PresetMatch;
+use App\Modules\Workflow\Application\Contracts\JobStatusReader;
+use App\Modules\Workflow\Domain\JobStatus;
 use App\Shared\Clock\Clock;
 use DateTimeImmutable;
 use Illuminate\Support\Str;
@@ -30,7 +32,9 @@ use Illuminate\Support\Str;
  * Every row is a pure function of the stored evaluations, clusters and
  * listings, so rebuilding is idempotent and a full rebuild equals what the
  * incremental updates produced. Times are cut to whole seconds, the precision
- * the feed orders by. The workflow status is never written here.
+ * the feed orders by. A row that is created starts with the workflow status the
+ * user already set on the vacancy; a row that exists keeps its status, which
+ * only the workflow module changes.
  */
 final readonly class ProjectFeed
 {
@@ -43,6 +47,7 @@ final readonly class ProjectFeed
         private FeedProjectionRepository $feed,
         private BuildEvaluationInput $buildInput,
         private BestMatchSelector $selector,
+        private JobStatusReader $statuses,
         private Clock $clock,
     ) {}
 
@@ -173,6 +178,7 @@ final readonly class ProjectFeed
         sort($technologies);
 
         $projectedAt = $this->whole($this->clock->now()->toDateTimeImmutable());
+        $workflowStatuses = $this->statuses->statusesOfCluster($cluster->id);
         $items = [];
 
         foreach ($bestByUser as $userId => $best) {
@@ -191,6 +197,7 @@ final readonly class ProjectFeed
                 firstSeenAt: $this->whole($cluster->firstSeenAt),
                 materialChangeAt: $materialChange === null ? null : $this->whole($materialChange),
                 clusterStatus: $cluster->status,
+                workflowStatus: $workflowStatuses[$userId] ?? JobStatus::New->value,
                 sourceCount: count($live),
                 sourceCodes: $sourceCodes,
                 title: $representative->title,

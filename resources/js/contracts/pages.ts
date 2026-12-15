@@ -622,7 +622,7 @@ export type FeedIndexPageProps = {
     };
     items: FeedRow[];
     paging: { isFirstPage: boolean; firstUrl: string | null; nextUrl: string | null };
-    urls: { feed: string };
+    urls: { feed: string; bulk: string };
 };
 
 /**
@@ -720,5 +720,72 @@ export type ClusterShowPageProps = {
     } | null;
     members: ClusterMember[];
     explanations: PresetExplanationItem[];
-    urls: { feed: string };
+    workflow: ClusterWorkflow;
+    urls: { feed: string } & WorkflowUrls;
+};
+
+/**
+ * The private workflow of one vacancy (App\Modules\Workflow\Application\Data\JobWorkflowView::toArray).
+ */
+export type WorkflowMove = {
+    status: string;
+    label: string;
+};
+
+export type WorkflowEvent = {
+    id: string;
+    from: string;
+    fromLabel: string;
+    to: string;
+    toLabel: string;
+    origin: 'manual' | 'bulk' | 'restore';
+    reason: string | null;
+    occurredAt: string;
+};
+
+export type WorkflowNote = {
+    id: string;
+    body: string;
+    createdAt: string;
+};
+
+export type WorkflowTag = {
+    id: string;
+    name: string;
+};
+
+export type ClusterWorkflow = {
+    status: string;
+    statusLabel: string;
+    /** False for a vacancy the user has not done anything with: it reads as new and stores nothing. */
+    isTouched: boolean;
+    savedAt: string | null;
+    appliedAt: string | null;
+    dismissedAt: string | null;
+    archivedAt: string | null;
+    appliedListingId: string | null;
+    /** A Y-m-d date, not an instant. */
+    followUpOn: string | null;
+    nextAction: string | null;
+    /** The statuses the rules allow from here; empty for a dismissed or archived vacancy. */
+    moves: WorkflowMove[];
+    /** What a restore would return the vacancy to; null unless it is dismissed or archived. */
+    restoreTo: WorkflowMove | null;
+    /** Newest first. */
+    events: WorkflowEvent[];
+    /** Newest first. */
+    notes: WorkflowNote[];
+    tags: WorkflowTag[];
+    /** Every tag name the user has, for suggestions. */
+    knownTags: string[];
+};
+
+export type WorkflowUrls = {
+    status: string;
+    restore: string;
+    followUp: string;
+    /** Collection URL: notes are added by POST and removed with DELETE on `${notes}/${id}`. */
+    notes: string;
+    /** Collection URL: tags are added by POST and removed with DELETE on `${tags}/${id}`. */
+    tags: string;
 };

@@ -14,11 +14,16 @@ use App\Modules\Sources\Application\Data\SourceOverview;
 use App\Modules\Taxonomy\Application\Contracts\TaxonomyTermLookup;
 use App\Modules\Taxonomy\Application\Data\TermRef;
 use App\Modules\Taxonomy\Domain\TaxonomyType;
+use App\Modules\Workflow\Domain\JobStatus;
 
 /**
  * One page of the user's feed with the filter choices around it. The choices
  * for presets and statuses are the user's own, so a filter never offers a
  * value that cannot match.
+ *
+ * Dismissed and archived vacancies are out of the way: they are left out unless
+ * the filter names a status, which is how the user gets to them and restores
+ * them.
  */
 final readonly class BrowseFeed
 {
@@ -36,7 +41,7 @@ final readonly class BrowseFeed
     public function __invoke(string $userId, FeedCriteria $criteria, ?string $cursor, int $limit = FeedQuery::DEFAULT_LIMIT): FeedView
     {
         try {
-            $page = ($this->feed)($userId, $criteria, $cursor, $limit);
+            $page = ($this->feed)($userId, $criteria->workflowStatuses === [] ? $criteria->withoutWorkflowStatuses(JobStatus::hiddenByDefault()) : $criteria, $cursor, $limit);
         } catch (InvalidFeedCursor $invalid) {
             throw new FeedCursorRejected($invalid->getMessage(), previous: $invalid);
         }

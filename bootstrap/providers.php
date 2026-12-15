@@ -8,6 +8,7 @@ use App\Modules\Notifications\Infrastructure\NotificationsServiceProvider;
 use App\Modules\Sources\Infrastructure\SourcesServiceProvider;
 use App\Modules\Summaries\Infrastructure\SummariesServiceProvider;
 use App\Modules\Taxonomy\Infrastructure\TaxonomyServiceProvider;
+use App\Modules\Workflow\Infrastructure\WorkflowServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Providers\HorizonServiceProvider;
 use App\Shared\SharedServiceProvider;
@@ -21,6 +22,7 @@ return [
     TaxonomyServiceProvider::class,
     DeduplicationServiceProvider::class,
     MatchingServiceProvider::class,
+    WorkflowServiceProvider::class,
     SummariesServiceProvider::class,
     NotificationsServiceProvider::class,
     HorizonServiceProvider::class,

@@ -6,8 +6,10 @@ use App\Modules\Deduplication\Domain\ClusterStatus;
 use DateTimeImmutable;
 
 /**
- * One projected feed row. The workflow status is not part of it: the workflow
- * module owns that column and a projection never overwrites it.
+ * One projected feed row. The workflow status is only the starting value of a
+ * row that does not exist yet: the status the user has already set on the
+ * vacancy, or `new`. The workflow module owns that column, so an update of an
+ * existing row never touches it.
  */
 final readonly class NewFeedItem
 {
@@ -30,6 +32,7 @@ final readonly class NewFeedItem
         public DateTimeImmutable $firstSeenAt,
         public ?DateTimeImmutable $materialChangeAt,
         public ClusterStatus $clusterStatus,
+        public string $workflowStatus,
         public int $sourceCount,
         public array $sourceCodes,
         public string $title,

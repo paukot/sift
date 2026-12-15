@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import LocalTime from '@/components/LocalTime';
 import ReasonLine from '@/components/ReasonLine';
 import { LifecycleBadge } from '@/components/StatusBadges';
+import WorkflowPanel from '@/components/WorkflowPanel';
 import type {
     ClusterMember,
     ClusterShowPageProps,
@@ -273,7 +274,7 @@ function PresetSection({ explanation }: { explanation: PresetExplanationItem }) 
     );
 }
 
-export default function ClusterShow({ cluster, feed, members, explanations, urls }: ClusterShowPageProps) {
+export default function ClusterShow({ cluster, feed, members, explanations, workflow, urls }: ClusterShowPageProps) {
     return (
         <>
             <Head title={cluster.title} />
@@ -304,6 +305,12 @@ export default function ClusterShow({ cluster, feed, members, explanations, urls
                     </p>
                 )}
             </div>
+
+            <WorkflowPanel
+                workflow={workflow}
+                urls={urls}
+                sources={members.map((member) => ({ listingId: member.listingId, sourceName: member.sourceName, isLive: member.isLive }))}
+            />
 
             <h2 className="mt-8 text-lg font-semibold">Where it is listed</h2>
             <ul className="mt-3 flex flex-col gap-4">

@@ -46,7 +46,15 @@ final class ClusterPresenter
             ],
             'members' => array_map($this->member(...), $detail->members),
             'explanations' => array_map($this->explanation(...), $detail->explanations),
-            'urls' => ['feed' => route('feed.index', absolute: false)],
+            'workflow' => $detail->workflow,
+            'urls' => [
+                'feed' => route('feed.index', absolute: false),
+                'status' => route('workflow.status', $detail->id, absolute: false),
+                'restore' => route('workflow.restore', $detail->id, absolute: false),
+                'followUp' => route('workflow.follow-up', $detail->id, absolute: false),
+                'notes' => route('workflow.notes.store', $detail->id, absolute: false),
+                'tags' => route('workflow.tags.store', $detail->id, absolute: false),
+            ],
         ];
     }
 

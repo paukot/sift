@@ -21,6 +21,7 @@ use App\Modules\Matching\Application\Data\SkillView;
 use App\Modules\Matching\Application\Data\StoredEvaluation;
 use App\Modules\Sources\Application\Contracts\SourceCatalog;
 use App\Modules\Sources\Application\Data\SourceOverview;
+use App\Modules\Workflow\Application\ViewJobWorkflow;
 
 /**
  * Everything the cluster page shows: each source listing with its link, salary
@@ -29,7 +30,8 @@ use App\Modules\Sources\Application\Data\SourceOverview;
  *
  * The explanation reads stored evaluations of each listing's current snapshot
  * under the preset's active version. It never re-evaluates, so what is shown
- * is what the matcher decided and what the feed was built from.
+ * is what the matcher decided and what the feed was built from. The user's
+ * private workflow of the vacancy rides along for the page to manage.
  */
 final readonly class InspectCluster
 {
@@ -40,6 +42,7 @@ final readonly class InspectCluster
         private FeedReader $feed,
         private EvaluationReader $evaluations,
         private PresetRepository $presets,
+        private ViewJobWorkflow $workflow,
     ) {}
 
     /**
@@ -71,6 +74,7 @@ final readonly class InspectCluster
             feedItem: $feedItem,
             members: $members,
             explanations: $this->explanations($userId, $members, $feedItem?->bestEvaluationId),
+            workflow: ($this->workflow)($userId, $clusterId)->toArray(),
         );
     }
 

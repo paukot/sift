@@ -12,6 +12,7 @@ final readonly class FeedCriteria
      * @param  list<string>  $workflowStatuses  any of these statuses; empty means every status
      * @param  list<string>  $workModes  any of these work modes; empty means every mode
      * @param  list<string>  $seniorityCodes  any of these seniority codes; empty means every level
+     * @param  list<string>  $excludedWorkflowStatuses  none of these statuses; applied together with $workflowStatuses
      */
     public function __construct(
         public ?string $presetId = null,
@@ -23,5 +24,27 @@ final readonly class FeedCriteria
         public ?bool $hasSalary = null,
         public ?string $text = null,
         public bool $includeClosed = false,
+        public array $excludedWorkflowStatuses = [],
     ) {}
+
+    /**
+     * The same filters, leaving out the given workflow statuses.
+     *
+     * @param  list<string>  $statuses
+     */
+    public function withoutWorkflowStatuses(array $statuses): self
+    {
+        return new self(
+            $this->presetId,
+            $this->minScore,
+            $this->workflowStatuses,
+            $this->sourceCode,
+            $this->workModes,
+            $this->seniorityCodes,
+            $this->hasSalary,
+            $this->text,
+            $this->includeClosed,
+            $statuses,
+        );
+    }
 }

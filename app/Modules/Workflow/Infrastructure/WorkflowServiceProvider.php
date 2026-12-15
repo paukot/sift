@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Modules\Workflow\Infrastructure;
+
+use App\Modules\Workflow\Application\Contracts\JobNoteRepository;
+use App\Modules\Workflow\Application\Contracts\JobStateRepository;
+use App\Modules\Workflow\Application\Contracts\JobStatusReader;
+use App\Modules\Workflow\Application\Contracts\JobTagRepository;
+use App\Modules\Workflow\Infrastructure\Persistence\EloquentJobNoteRepository;
+use App\Modules\Workflow\Infrastructure\Persistence\EloquentJobStateRepository;
+use App\Modules\Workflow\Infrastructure\Persistence\EloquentJobTagRepository;
+use Illuminate\Support\ServiceProvider;
+
+/**
+ * Wires the Workflow application contracts to their Eloquent implementations.
+ * It carries no behaviour.
+ */
+final class WorkflowServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->bind(JobStateRepository::class, EloquentJobStateRepository::class);
+        $this->app->bind(JobStatusReader::class, EloquentJobStateRepository::class);
+        $this->app->bind(JobNoteRepository::class, EloquentJobNoteRepository::class);
+        $this->app->bind(JobTagRepository::class, EloquentJobTagRepository::class);
+    }
+}

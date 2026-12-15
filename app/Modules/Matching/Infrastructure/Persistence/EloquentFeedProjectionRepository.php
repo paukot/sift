@@ -12,7 +12,8 @@ final class EloquentFeedProjectionRepository implements FeedProjectionRepository
 {
     /**
      * Every column a rebuild may change. `id`, the user and cluster that
-     * identify the row, and workflow_status are deliberately absent.
+     * identify the row, and workflow_status are deliberately absent: the status
+     * is only the starting value of a new row.
      */
     private const UPDATED_COLUMNS = [
         'representative_listing_id', 'representative_snapshot_id', 'best_evaluation_id', 'preset_id',
@@ -80,6 +81,7 @@ final class EloquentFeedProjectionRepository implements FeedProjectionRepository
             'first_seen_at' => $this->time($item->firstSeenAt),
             'material_change_at' => $this->time($item->materialChangeAt),
             'cluster_status' => $item->clusterStatus->value,
+            'workflow_status' => $item->workflowStatus,
             'source_count' => $item->sourceCount,
             'source_codes' => json_encode($item->sourceCodes, JSON_THROW_ON_ERROR),
             'title' => $item->title,

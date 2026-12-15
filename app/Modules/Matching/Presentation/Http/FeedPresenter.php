@@ -68,7 +68,10 @@ final class FeedPresenter
                 'firstUrl' => $hasCursor ? route('feed.index', $query, absolute: false) : null,
                 'nextUrl' => $view->page->nextCursor === null ? null : route('feed.index', [...$query, 'cursor' => $view->page->nextCursor], absolute: false),
             ],
-            'urls' => ['feed' => route('feed.index', absolute: false)],
+            'urls' => [
+                'feed' => route('feed.index', absolute: false),
+                'bulk' => route('workflow.bulk', absolute: false),
+            ],
         ];
     }
 

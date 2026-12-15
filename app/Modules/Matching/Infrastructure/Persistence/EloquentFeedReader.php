@@ -87,6 +87,10 @@ final class EloquentFeedReader implements FeedReader
             $query->whereIn('workflow_status', $criteria->workflowStatuses);
         }
 
+        if ($criteria->excludedWorkflowStatuses !== []) {
+            $query->whereNotIn('workflow_status', $criteria->excludedWorkflowStatuses);
+        }
+
         if ($criteria->sourceCode !== null) {
             $query->whereRaw('source_codes @> ?::jsonb', [json_encode([$criteria->sourceCode], JSON_THROW_ON_ERROR)]);
         }

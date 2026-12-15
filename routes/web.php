@@ -15,6 +15,10 @@ use App\Modules\Operations\Presentation\Http\Controllers\SourceCircuitController
 use App\Modules\Operations\Presentation\Http\Controllers\SourceEnabledController;
 use App\Modules\Operations\Presentation\Http\Controllers\SourceHealthController;
 use App\Modules\Operations\Presentation\Http\Controllers\SourceRunController;
+use App\Modules\Workflow\Presentation\Http\Controllers\BulkJobController;
+use App\Modules\Workflow\Presentation\Http\Controllers\JobNoteController;
+use App\Modules\Workflow\Presentation\Http\Controllers\JobStateController;
+use App\Modules\Workflow\Presentation\Http\Controllers\JobTagController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function (): void {
@@ -39,6 +43,18 @@ Route::middleware('auth')->group(function (): void {
 
         Route::get('/feed', [FeedController::class, 'index'])->name('feed.index');
         Route::get('/clusters/{cluster}', [ClusterController::class, 'show'])->whereUuid('cluster')->name('clusters.show');
+
+        Route::post('/workflow/bulk', [BulkJobController::class, 'store'])->name('workflow.bulk');
+
+        Route::prefix('/clusters/{cluster}/workflow')->whereUuid(['cluster', 'note', 'tag'])->name('workflow.')->group(function (): void {
+            Route::post('/status', [JobStateController::class, 'transition'])->name('status');
+            Route::post('/restore', [JobStateController::class, 'restore'])->name('restore');
+            Route::put('/follow-up', [JobStateController::class, 'followUp'])->name('follow-up');
+            Route::post('/notes', [JobNoteController::class, 'store'])->name('notes.store');
+            Route::delete('/notes/{note}', [JobNoteController::class, 'destroy'])->name('notes.destroy');
+            Route::post('/tags', [JobTagController::class, 'store'])->name('tags.store');
+            Route::delete('/tags/{tag}', [JobTagController::class, 'destroy'])->name('tags.destroy');
+        });
 
         Route::prefix('presets')->name('presets.')->group(function (): void {
             Route::get('/', [PresetController::class, 'index'])->name('index');

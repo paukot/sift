@@ -8,6 +8,7 @@ use App\Modules\Matching\Application\Contracts\EvaluationScheduler;
 use App\Modules\Matching\Application\Contracts\FeedMatchReader;
 use App\Modules\Matching\Application\Contracts\FeedProjectionRepository;
 use App\Modules\Matching\Application\Contracts\FeedReader;
+use App\Modules\Matching\Application\Contracts\FeedWorkflowStatusWriter;
 use App\Modules\Matching\Application\Contracts\PresetOwnerDirectory;
 use App\Modules\Matching\Application\Contracts\PresetRepository;
 use App\Modules\Matching\Application\Contracts\PresetTemplateSource;
@@ -19,6 +20,7 @@ use App\Modules\Matching\Infrastructure\Persistence\EloquentEvaluationRepository
 use App\Modules\Matching\Infrastructure\Persistence\EloquentFeedMatchReader;
 use App\Modules\Matching\Infrastructure\Persistence\EloquentFeedProjectionRepository;
 use App\Modules\Matching\Infrastructure\Persistence\EloquentFeedReader;
+use App\Modules\Matching\Infrastructure\Persistence\EloquentFeedWorkflowStatusWriter;
 use App\Modules\Matching\Infrastructure\Persistence\EloquentPresetRepository;
 use Illuminate\Support\ServiceProvider;
 
@@ -38,6 +40,7 @@ final class MatchingServiceProvider extends ServiceProvider
         $this->app->bind(FeedMatchReader::class, EloquentFeedMatchReader::class);
         $this->app->bind(FeedProjectionRepository::class, EloquentFeedProjectionRepository::class);
         $this->app->bind(FeedReader::class, EloquentFeedReader::class);
+        $this->app->bind(FeedWorkflowStatusWriter::class, EloquentFeedWorkflowStatusWriter::class);
         $this->app->bind(EvaluationScheduler::class, QueueEvaluationScheduler::class);
     }
 }

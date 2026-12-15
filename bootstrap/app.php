@@ -12,6 +12,7 @@ use App\Modules\Matching\Presentation\Console\RebuildFeedCommand;
 use App\Modules\Sources\Presentation\Console\ProbeSourceCommand;
 use App\Modules\Sources\Presentation\Console\PublishSourcePolicyCommand;
 use App\Modules\Taxonomy\Presentation\Console\SyncTaxonomyCommand;
+use App\Modules\Workflow\Presentation\Console\ExportWorkflowCommand;
 use App\Shared\Observability\AssignCorrelationId;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -36,6 +37,7 @@ return Application::configure(basePath: dirname(__DIR__))
         InstallPresetTemplatesCommand::class,
         BackfillClustersCommand::class,
         RebuildFeedCommand::class,
+        ExportWorkflowCommand::class,
     ])
     ->withEvents(discover: [
         __DIR__.'/../app/Modules/Deduplication/Application/Listeners',

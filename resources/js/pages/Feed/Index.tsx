@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { type FormEvent, useId } from 'react';
+import { type FormEvent, useId, useState } from 'react';
 import LocalTime from '@/components/LocalTime';
 import type { FeedFilters, FeedIndexPageProps, FeedOption, FeedRow } from '@/contracts/pages';
 import { buttonPrimary, buttonSecondary, focusRing } from '@/lib/ui';
@@ -67,10 +67,17 @@ function Select({ label, name, value, options, emptyLabel }: { label: string; na
     );
 }
 
-function FeedCard({ item }: { item: FeedRow }) {
+function FeedCard({ item, selected, onToggle }: { item: FeedRow; selected: boolean; onToggle: () => void }) {
     return (
         <li className="rounded-lg border border-slate-200 bg-white p-4">
             <div className="flex items-start gap-4">
+                <input
+                    type="checkbox"
+                    checked={selected}
+                    onChange={onToggle}
+                    aria-label={`Select ${item.title}`}
+                    className={`mt-1 h-4 w-4 shrink-0 rounded border-slate-400 ${focusRing}`}
+                />
                 <div className="flex w-14 shrink-0 flex-col items-center rounded-md border border-slate-300 bg-slate-50 py-1.5">
                     <span className="text-xl font-semibold leading-tight text-slate-900">{item.score}</span>
                     <span className="text-[10px] uppercase tracking-wide text-slate-600">score</span>
@@ -133,6 +140,27 @@ export default function FeedIndex({ filters, options, items, paging, urls }: Fee
     const filtered = hasActiveFilters(filters);
     const searchId = useId();
     const scoreId = useId();
+    const [picked, setPicked] = useState<string[]>([]);
+    const [busy, setBusy] = useState(false);
+    const chosen = picked.filter((id) => items.some((item) => item.clusterId === id));
+    const allChosen = items.length > 0 && chosen.length === items.length;
+
+    const toggle = (clusterId: string) => {
+        setPicked(chosen.includes(clusterId) ? chosen.filter((id) => id !== clusterId) : [...chosen, clusterId]);
+    };
+
+    const act = (action: 'seen' | 'dismiss') => {
+        router.post(
+            urls.bulk,
+            { action, clusters: chosen },
+            {
+                preserveScroll: true,
+                onStart: () => setBusy(true),
+                onFinish: () => setBusy(false),
+                onSuccess: () => setPicked([]),
+            },
+        );
+    };
 
     const apply = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -170,6 +198,7 @@ export default function FeedIndex({ filters, options, items, paging, urls }: Fee
                 <p className="mt-1 text-sm text-slate-700">
                     One entry per vacancy, even when several sources list it. Best match first; open an entry to see where it is listed
                     and why it matched.
+                    {filters.status.length === 0 && ' Dismissed and archived vacancies are hidden; tick them under Status to see and restore them.'}
                 </p>
             </div>
 
@@ -244,11 +273,33 @@ export default function FeedIndex({ filters, options, items, paging, urls }: Fee
                     )}
                 </div>
             ) : (
-                <ul className="mt-6 flex flex-col gap-3" aria-label="Vacancies">
-                    {items.map((item) => (
-                        <FeedCard key={item.clusterId} item={item} />
-                    ))}
-                </ul>
+                <>
+                    <div role="group" aria-label="Bulk actions" className="mt-6 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-2">
+                        <label className="inline-flex items-center gap-1.5 text-sm">
+                            <input
+                                type="checkbox"
+                                checked={allChosen}
+                                onChange={() => setPicked(allChosen ? [] : items.map((item) => item.clusterId))}
+                                className={`h-4 w-4 rounded border-slate-400 ${focusRing}`}
+                            />
+                            Select all on this page
+                        </label>
+                        <span role="status" className="text-sm text-slate-700">
+                            {chosen.length} selected
+                        </span>
+                        <button type="button" disabled={chosen.length === 0 || busy} onClick={() => act('seen')} className={buttonSecondary}>
+                            Mark as seen
+                        </button>
+                        <button type="button" disabled={chosen.length === 0 || busy} onClick={() => act('dismiss')} className={buttonSecondary}>
+                            Dismiss
+                        </button>
+                    </div>
+                    <ul className="mt-3 flex flex-col gap-3" aria-label="Vacancies">
+                        {items.map((item) => (
+                            <FeedCard key={item.clusterId} item={item} selected={chosen.includes(item.clusterId)} onToggle={() => toggle(item.clusterId)} />
+                        ))}
+                    </ul>
+                </>
             )}
 
             {(paging.firstUrl !== null || paging.nextUrl !== null) && (
