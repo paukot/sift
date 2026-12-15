@@ -2,6 +2,7 @@
 
 use App\Modules\Ingestion\Infrastructure\IngestionServiceProvider;
 use App\Modules\Listings\Infrastructure\ListingsServiceProvider;
+use App\Modules\Matching\Infrastructure\MatchingServiceProvider;
 use App\Modules\Notifications\Infrastructure\NotificationsServiceProvider;
 use App\Modules\Sources\Infrastructure\SourcesServiceProvider;
 use App\Modules\Summaries\Infrastructure\SummariesServiceProvider;
@@ -17,6 +18,7 @@ return [
     IngestionServiceProvider::class,
     ListingsServiceProvider::class,
     TaxonomyServiceProvider::class,
+    MatchingServiceProvider::class,
     SummariesServiceProvider::class,
     NotificationsServiceProvider::class,
     HorizonServiceProvider::class,
