@@ -9,6 +9,7 @@ use App\Modules\Ingestion\Application\Data\FetchResult;
 use App\Modules\Ingestion\Application\Data\FetchTask;
 use App\Modules\Ingestion\Domain\FetchTaskOutcome;
 use App\Modules\Ingestion\Domain\FetchTaskState;
+use App\Modules\Ingestion\Domain\QuarantineStage;
 use App\Modules\Listings\Application\Data\ObservationContext;
 use App\Modules\Listings\Application\RecordListingUnavailable;
 use App\Modules\Listings\Domain\ListingIdentityConflict;
@@ -25,8 +26,11 @@ use App\Modules\Sources\Application\SourceAdapterRegistry;
 use App\Modules\Sources\Domain\DenialReason;
 use App\Modules\Sources\Domain\Failure\AccessBlocked;
 use App\Modules\Sources\Domain\Failure\FailureCategory;
+use App\Modules\Sources\Domain\Failure\InvalidDomainData;
+use App\Modules\Sources\Domain\Failure\ParseChanged;
 use App\Modules\Sources\Domain\Failure\PolicyBlocked;
 use App\Modules\Sources\Domain\Failure\RateLimited;
+use App\Modules\Sources\Domain\Failure\ResponseRejected;
 use App\Modules\Sources\Domain\Failure\SourceFailure;
 use App\Modules\Sources\Domain\ListingUnavailable;
 use App\Modules\Sources\Domain\SourcePolicy;
@@ -87,6 +91,7 @@ final readonly class FetchListingDetail
         private CommitListing $commit,
         private RecordListingUnavailable $recordUnavailable,
         private RecordIngestionError $recordError,
+        private QuarantineRecord $quarantine,
         private FinalizeIngestionRun $finalize,
         private LogContext $logContext,
         private Clock $clock,
@@ -152,6 +157,7 @@ final readonly class FetchListingDetail
             return $this->handleUnexpected($claimed, $error);
         } finally {
             $this->runs->incrementRequests($claimed->runId, $counter->count());
+            $this->runs->incrementMetrics($claimed->runId, ['bytes_downloaded' => $counter->bytes()]);
         }
     }
 
@@ -191,8 +197,10 @@ final readonly class FetchListingDetail
             $committed = ($this->commit)($source, $policy, $task->runId, $candidate, $acquired, ObservationKind::Detail);
         } catch (ListingUnavailable $unavailable) {
             return $this->completeUnavailable($task, $source, $unavailable);
-        } catch (ListingIdentityConflict) {
+        } catch (ListingIdentityConflict $conflict) {
             ($this->recordError)($task->runId, FailureCategory::InvalidDomainData->value, 'listing_identity_conflict', 'The canonical URL belongs to another listing of this source.', false, $task->externalId);
+            $this->quarantine->fromThrowable($source->id, $task->runId, QuarantineStage::Commit, $conflict, $task->externalId, $task->url);
+            $this->runs->incrementMetrics($task->runId, ['quarantined' => 1, 'invalid' => 1]);
 
             return $this->failTask($task, 'listing_identity_conflict');
         } catch (SourceFailure $failure) {
@@ -241,6 +249,19 @@ final readonly class FetchListingDetail
         }
 
         $this->recordError->fromFailure($task->runId, $failure, $task->externalId);
+
+        if ($failure instanceof ParseChanged || $failure instanceof InvalidDomainData || $failure instanceof ResponseRejected) {
+            $stage = match (true) {
+                $failure instanceof ParseChanged => QuarantineStage::Parse,
+                $failure instanceof ResponseRejected => QuarantineStage::Fetch,
+                default => QuarantineStage::Normalize,
+            };
+            $this->quarantine->fromThrowable($source->id, $task->runId, $stage, $failure, $task->externalId, $task->url);
+            $this->runs->incrementMetrics($task->runId, [
+                'quarantined' => 1,
+                $failure instanceof ParseChanged ? 'parse_failures' : 'invalid' => 1,
+            ]);
+        }
 
         if (! $failure->isRetryable()) {
             return $this->failTask($task, $failure->reasonCode ?? $failure->category()->value);

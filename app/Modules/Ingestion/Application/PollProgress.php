@@ -37,6 +37,8 @@ final class PollProgress
      */
     public int $requestsBefore = 0;
 
+    public int $bytesBefore = 0;
+
     public int $pages = 0;
 
     public int $discovered = 0;
@@ -46,6 +48,10 @@ final class PollProgress
     public int $normalized = 0;
 
     public int $invalid = 0;
+
+    public int $parseFailures = 0;
+
+    public int $quarantined = 0;
 
     public int $created = 0;
 
@@ -64,7 +70,7 @@ final class PollProgress
     public bool $startedFromInitial = true;
 
     private const COUNTERS = [
-        'pages', 'discovered', 'fetched', 'normalized', 'invalid', 'created', 'changed', 'unchanged', 'reactivated', 'skippedOutOfScope',
+        'pages', 'discovered', 'fetched', 'normalized', 'invalid', 'parseFailures', 'quarantined', 'created', 'changed', 'unchanged', 'reactivated', 'skippedOutOfScope',
     ];
 
     /**
@@ -152,19 +158,22 @@ final class PollProgress
     /**
      * @return array<string, scalar|null>
      */
-    public function metrics(int $durationMilliseconds): array
+    public function metrics(int $durationMilliseconds, int $bytesDownloaded = 0): array
     {
         return [
             'pages' => $this->pages,
             'fetched' => $this->fetched,
             'normalized' => $this->normalized,
             'invalid' => $this->invalid,
+            'parse_failures' => $this->parseFailures,
+            'quarantined' => $this->quarantined,
             'skipped_out_of_scope' => $this->skippedOutOfScope,
             'reactivated' => $this->reactivated,
             'truncated' => $this->truncated,
             'discovery_finished' => $this->finished,
             'discovery_complete' => $this->discoveryComplete(),
             'started_from_initial' => $this->startedFromInitial,
+            'bytes_downloaded' => $bytesDownloaded,
             'duration_ms' => $durationMilliseconds,
         ];
     }

@@ -10,6 +10,7 @@ use App\Modules\Listings\Infrastructure\Models\ListingChangeEvent;
 use App\Modules\Listings\Infrastructure\Models\ListingSnapshot;
 use App\Modules\Listings\Infrastructure\Models\SalaryRange;
 use App\Modules\Listings\Infrastructure\Models\SnapshotTerm;
+use App\Modules\Listings\Infrastructure\Models\SourceListing;
 use App\Shared\Clock\Clock;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
@@ -78,6 +79,7 @@ final readonly class EloquentSnapshotRepository implements SnapshotRepository
             'field_confidence' => $snapshot->fieldConfidence,
             'warnings' => $snapshot->warnings,
             'canonical_content' => $snapshot->canonicalContent,
+            'raw_record_id' => $snapshot->rawRecordId,
             'policy_version' => $snapshot->versions->policyVersion,
             'created_at' => $now,
             'updated_at' => $now,
@@ -111,6 +113,17 @@ final readonly class EloquentSnapshotRepository implements SnapshotRepository
             'created_at' => $now,
             'updated_at' => $now,
         ], $changes));
+    }
+
+    public function clearDescriptionsForSource(string $sourceId): int
+    {
+        return ListingSnapshot::query()
+            ->whereIn('source_listing_id', SourceListing::query()->select('id')->where('source_id', $sourceId))
+            ->whereNotNull('description')
+            ->update([
+                'description' => null,
+                'updated_at' => $this->clock->now(),
+            ]);
     }
 
     private function insertSalaries(string $snapshotId, NewSnapshot $snapshot, CarbonImmutable $now): void

@@ -11,6 +11,7 @@ use App\Modules\Ingestion\Application\Data\PollLimits;
 use App\Modules\Ingestion\Application\Data\PreparedListing;
 use App\Modules\Ingestion\Domain\DiscoveryCursorConflict;
 use App\Modules\Ingestion\Domain\IngestionRun;
+use App\Modules\Ingestion\Domain\QuarantineStage;
 use App\Modules\Listings\Application\Data\ObservationContext;
 use App\Modules\Listings\Application\Data\TrackedListing;
 use App\Modules\Listings\Application\FindTrackedListings;
@@ -26,6 +27,7 @@ use App\Modules\Sources\Application\Data\SourceCapabilities;
 use App\Modules\Sources\Application\Data\SourceIdentity;
 use App\Modules\Sources\Domain\Failure\FailureCategory;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
+use App\Modules\Sources\Domain\Failure\ParseChanged;
 use App\Modules\Sources\Domain\Failure\ResponseRejected;
 use App\Modules\Sources\Domain\Failure\SourceFailure;
 use App\Modules\Sources\Domain\SourcePolicy;
@@ -82,6 +84,7 @@ final readonly class DiscoverSource
         private DispatchesFetchTasks $fetchTasks,
         private ResolveFetchBudget $fetchBudget,
         private RecordIngestionError $recordError,
+        private QuarantineRecord $quarantine,
         private PollLimits $limits,
         private Clock $clock,
     ) {}
@@ -192,7 +195,7 @@ final readonly class DiscoverSource
             try {
                 $acquired = $adapter->fetch($reference, $policy);
                 $prepared[$index] = PreparedListing::ready($acquired, $adapter->normalize($acquired, $context));
-            } catch (InvalidDomainData|ResponseRejected $failure) {
+            } catch (InvalidDomainData|ParseChanged|ResponseRejected $failure) {
                 $prepared[$index] = PreparedListing::rejected($failure);
             }
         }
@@ -271,10 +274,30 @@ final readonly class DiscoverSource
         PollProgress $next,
     ): void {
         if ($prepared->failure !== null || $prepared->candidate === null || $prepared->acquired === null) {
-            $next->invalid++;
-
             if ($prepared->failure !== null) {
                 $this->recordError->fromFailure($run->id, $prepared->failure, $reference->externalId);
+                $stage = match (true) {
+                    $prepared->failure instanceof ParseChanged => QuarantineStage::Parse,
+                    $prepared->failure instanceof ResponseRejected => QuarantineStage::Fetch,
+                    default => QuarantineStage::Normalize,
+                };
+                $this->quarantine->fromThrowable(
+                    $source->id,
+                    $run->id,
+                    $stage,
+                    $prepared->failure,
+                    $reference->externalId,
+                    $reference->url,
+                );
+                $next->quarantined++;
+
+                if ($prepared->failure instanceof ParseChanged) {
+                    $next->parseFailures++;
+                } else {
+                    $next->invalid++;
+                }
+            } else {
+                $next->invalid++;
             }
 
             return;
@@ -282,8 +305,9 @@ final readonly class DiscoverSource
 
         try {
             $next->countCommitted(($this->commit)($source, $policy, $run->id, $prepared->candidate, $prepared->acquired));
-        } catch (ListingIdentityConflict) {
+        } catch (ListingIdentityConflict $conflict) {
             $next->invalid++;
+            $next->quarantined++;
             ($this->recordError)(
                 $run->id,
                 FailureCategory::InvalidDomainData->value,
@@ -292,9 +316,32 @@ final readonly class DiscoverSource
                 false,
                 $reference->externalId,
             );
-        } catch (InvalidDomainData $invalid) {
-            $next->invalid++;
+            $this->quarantine->fromThrowable(
+                $source->id,
+                $run->id,
+                QuarantineStage::Commit,
+                $conflict,
+                $reference->externalId,
+                $reference->url,
+            );
+        } catch (InvalidDomainData|ParseChanged $invalid) {
+            $next->quarantined++;
+
+            if ($invalid instanceof ParseChanged) {
+                $next->parseFailures++;
+            } else {
+                $next->invalid++;
+            }
+
             $this->recordError->fromFailure($run->id, $invalid, $reference->externalId);
+            $this->quarantine->fromThrowable(
+                $source->id,
+                $run->id,
+                $invalid instanceof ParseChanged ? QuarantineStage::Parse : QuarantineStage::Normalize,
+                $invalid,
+                $reference->externalId,
+                $reference->url,
+            );
         }
     }
 

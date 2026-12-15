@@ -4,6 +4,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Modules\Ingestion\Presentation\Console\DispatchPendingFetchesCommand;
 use App\Modules\Ingestion\Presentation\Console\FinalizeStuckRunsCommand;
 use App\Modules\Ingestion\Presentation\Console\PollSourceCommand;
+use App\Modules\Ingestion\Presentation\Console\PruneRawArtifactsCommand;
 use App\Modules\Ingestion\Presentation\Console\ScheduleSourcePollsCommand;
 use App\Modules\Sources\Presentation\Console\PublishSourcePolicyCommand;
 use App\Modules\Taxonomy\Presentation\Console\SyncTaxonomyCommand;
@@ -23,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         PollSourceCommand::class,
         DispatchPendingFetchesCommand::class,
         FinalizeStuckRunsCommand::class,
+        PruneRawArtifactsCommand::class,
         ScheduleSourcePollsCommand::class,
         PublishSourcePolicyCommand::class,
         SyncTaxonomyCommand::class,

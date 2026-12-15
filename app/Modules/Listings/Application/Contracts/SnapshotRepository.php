@@ -30,4 +30,10 @@ interface SnapshotRepository
      * @param  list<FieldChange>  $changes
      */
     public function recordChanges(string $listingId, string $oldSnapshotId, string $newSnapshotId, array $changes, DateTimeImmutable $detectedAt): void;
+
+    /**
+     * Clears stored description text on snapshots of a source (for example
+     * when a policy retracts description storage), preserving description_hash.
+     */
+    public function clearDescriptionsForSource(string $sourceId): int;
 }

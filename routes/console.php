@@ -24,3 +24,8 @@ Schedule::command('ingestion:finalize-stuck-runs')
     ->everyTenMinutes()
     ->withoutOverlapping(10)
     ->onOneServer();
+
+Schedule::command('ingestion:prune-raw')
+    ->daily()
+    ->withoutOverlapping(30)
+    ->onOneServer();

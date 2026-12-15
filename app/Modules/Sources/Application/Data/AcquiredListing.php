@@ -25,5 +25,6 @@ final readonly class AcquiredListing
         #[\SensitiveParameter]
         public ?string $rawBody = null,
         public ?int $httpStatus = null,
+        public ?string $contentType = null,
     ) {}
 }

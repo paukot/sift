@@ -141,6 +141,7 @@ final readonly class AssembleSnapshot
                 isExplicit: $salary->isExplicit,
             ), $listing->salaries),
             terms: $terms,
+            rawRecordId: $listing->rawRecordId,
         );
     }
 

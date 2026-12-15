@@ -30,6 +30,7 @@ final readonly class CountingSourceHttpClient implements SourceHttpClient
             throw $failure;
         }
 
+        $this->counter->addBytes(strlen($response->body));
         $this->counter->increment();
 
         return $response;

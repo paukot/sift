@@ -54,6 +54,7 @@ final readonly class ObservedListing
         public array $fieldConfidence = [],
         public array $warnings = [],
         public ?ContentProvenance $provenance = null,
+        public ?string $rawRecordId = null,
     ) {
         if (trim($sourceId) === '' || trim($externalId) === '' || trim($canonicalUrl) === '') {
             throw new InvalidArgumentException('An observed listing needs a source id, an external id and a canonical url.');

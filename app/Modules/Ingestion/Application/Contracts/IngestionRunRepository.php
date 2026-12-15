@@ -93,6 +93,13 @@ interface IngestionRunRepository
     public function incrementRequests(string $runId, int $by): void;
 
     /**
+     * Atomically add integer deltas to whitelisted counters in metrics jsonb.
+     *
+     * @param  array<string, int>  $deltas
+     */
+    public function incrementMetrics(string $runId, array $deltas): void;
+
+    /**
      * Unfinished runs whose discovery is over and that wait for their fetch
      * tasks (metrics.phase = fetching).
      *

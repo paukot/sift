@@ -47,5 +47,6 @@ final readonly class NewSnapshot
         public array $canonicalContent,
         public array $salaries,
         public array $terms,
+        public ?string $rawRecordId = null,
     ) {}
 }

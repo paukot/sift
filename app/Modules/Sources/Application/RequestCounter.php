@@ -12,6 +12,8 @@ final class RequestCounter
 {
     private int $count = 0;
 
+    private int $bytes = 0;
+
     private ?Closure $observer = null;
 
     /**
@@ -34,8 +36,18 @@ final class RequestCounter
         }
     }
 
+    public function addBytes(int $bytes): void
+    {
+        $this->bytes += max(0, $bytes);
+    }
+
     public function count(): int
     {
         return $this->count;
+    }
+
+    public function bytes(): int
+    {
+        return $this->bytes;
     }
 }

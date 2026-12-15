@@ -180,6 +180,34 @@ final readonly class EloquentIngestionRunRepository implements IngestionRunRepos
         IngestionRunRecord::query()->whereKey($runId)->increment('requests_count', $by, ['updated_at' => $this->clock->now()]);
     }
 
+    public function incrementMetrics(string $runId, array $deltas): void
+    {
+        $allowed = ['bytes_downloaded', 'parse_failures', 'invalid', 'quarantined'];
+        $clauses = [];
+        $bindings = [];
+
+        foreach ($deltas as $key => $delta) {
+            if ($delta === 0 || ! in_array($key, $allowed, true)) {
+                continue;
+            }
+
+            $clauses[] = "'{$key}', to_jsonb(COALESCE((metrics->>'{$key}')::bigint, 0) + ?::bigint)";
+            $bindings[] = $delta;
+        }
+
+        if ($clauses === []) {
+            return;
+        }
+
+        $bindings[] = $this->clock->now();
+        $bindings[] = $runId;
+
+        DB::update(
+            "UPDATE ingestion_runs SET metrics = COALESCE(metrics, '{}'::jsonb) || jsonb_build_object(".implode(', ', $clauses).'), updated_at = ? WHERE id = ?',
+            $bindings,
+        );
+    }
+
     public function fetchingRuns(): array
     {
         return array_values(IngestionRunRecord::query()

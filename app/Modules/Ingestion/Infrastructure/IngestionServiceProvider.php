@@ -9,6 +9,8 @@ use App\Modules\Ingestion\Application\Contracts\FetchTaskRepository;
 use App\Modules\Ingestion\Application\Contracts\IngestionRunReader;
 use App\Modules\Ingestion\Application\Contracts\IngestionRunRepository;
 use App\Modules\Ingestion\Application\Contracts\PollDispatcher;
+use App\Modules\Ingestion\Application\Contracts\QuarantinedRecordRepository;
+use App\Modules\Ingestion\Application\Contracts\RawArtifactStore;
 use App\Modules\Ingestion\Application\Contracts\SeenListingRegistry;
 use App\Modules\Ingestion\Application\Data\PollLimits;
 use App\Modules\Ingestion\Application\PlanFetchTasks;
@@ -19,6 +21,8 @@ use App\Modules\Ingestion\Infrastructure\Persistence\EloquentDiscoveryCursorRepo
 use App\Modules\Ingestion\Infrastructure\Persistence\EloquentFetchTaskRepository;
 use App\Modules\Ingestion\Infrastructure\Persistence\EloquentIngestionRunReader;
 use App\Modules\Ingestion\Infrastructure\Persistence\EloquentIngestionRunRepository;
+use App\Modules\Ingestion\Infrastructure\Persistence\EloquentQuarantinedRecordRepository;
+use App\Modules\Ingestion\Infrastructure\Persistence\EloquentRawArtifactStore;
 use App\Modules\Ingestion\Infrastructure\Persistence\EloquentSeenListingRegistry;
 use Illuminate\Support\ServiceProvider;
 
@@ -38,6 +42,8 @@ final class IngestionServiceProvider extends ServiceProvider
         $this->app->bind(DispatchesFetchTasks::class, PlanFetchTasks::class);
         $this->app->bind(FetchTaskRepository::class, EloquentFetchTaskRepository::class);
         $this->app->bind(FetchDispatcher::class, QueueFetchDispatcher::class);
+        $this->app->bind(QuarantinedRecordRepository::class, EloquentQuarantinedRecordRepository::class);
+        $this->app->bind(RawArtifactStore::class, EloquentRawArtifactStore::class);
 
         $this->app->bind(PollSchedule::class, function (): PollSchedule {
             /** @var array<string, int> $overrides */

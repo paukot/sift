@@ -2,7 +2,9 @@
 
 namespace App\Modules\Ingestion\Application;
 
+use App\Modules\Ingestion\Application\Contracts\QuarantinedRecordRepository;
 use App\Modules\Ingestion\Application\Data\CommittedListing;
+use App\Modules\Ingestion\Application\Data\RawArtifactInput;
 use App\Modules\Listings\Application\ContentHasher;
 use App\Modules\Listings\Application\Data\ContentProvenance;
 use App\Modules\Listings\Application\Data\ContentVersions;
@@ -55,6 +57,8 @@ final readonly class CommitListing
         private NormalizesListingFacets $facets,
         private RecordListingObservation $record,
         private ContentHasher $hasher,
+        private StoreRawArtifact $storeRaw,
+        private QuarantinedRecordRepository $quarantine,
         private Clock $clock,
     ) {}
 
@@ -80,15 +84,32 @@ final readonly class CommitListing
             locationTexts: $candidate->locationTexts,
         ));
 
+        $observedAt = $this->clock->now()->toDateTimeImmutable();
+        $rawRecordId = ($this->storeRaw)(new RawArtifactInput(
+            sourceId: $source->id,
+            sourceCode: $source->code,
+            runId: $runId,
+            externalId: $candidate->externalId,
+            url: $acquired->provenance->canonicalUrl,
+            rawBody: $acquired->rawBody,
+            httpStatus: $acquired->httpStatus,
+            contentType: $acquired->contentType,
+            retrievedAt: $acquired->provenance->acquiredAt,
+        ), $policy);
+
         $recorded = ($this->record)(
-            $this->observed($source, $policy, $candidate, $facets),
+            $this->observed($source, $policy, $candidate, $facets, $rawRecordId),
             new ObservationContext(
                 runId: $runId,
                 kind: $kind,
-                observedAt: $this->clock->now()->toDateTimeImmutable(),
+                observedAt: $observedAt,
                 httpStatus: $acquired->httpStatus,
             ),
         );
+
+        if (! $recorded->replayed) {
+            $this->quarantine->resolveForListing($source->id, $candidate->externalId, $runId, $observedAt);
+        }
 
         return new CommittedListing(
             listingId: $recorded->listingId,
@@ -99,7 +120,7 @@ final readonly class CommitListing
         );
     }
 
-    private function observed(SourceIdentity $source, SourcePolicy $policy, ListingCandidate $candidate, NormalizedFacets $facets): ObservedListing
+    private function observed(SourceIdentity $source, SourcePolicy $policy, ListingCandidate $candidate, NormalizedFacets $facets, ?string $rawRecordId): ObservedListing
     {
         $keepsDescription = $policy->terms->permissions->storeDescription;
         $description = $keepsDescription ? $candidate->description : null;
@@ -136,6 +157,7 @@ final readonly class CommitListing
             fieldConfidence: $facets->confidence,
             warnings: array_values(array_unique([...$facets->warningCodes(), ...$candidate->warnings])),
             provenance: new ContentProvenance($candidate->provenance->canonicalUrl, $candidate->provenance->acquiredAt),
+            rawRecordId: $rawRecordId,
         );
     }
 

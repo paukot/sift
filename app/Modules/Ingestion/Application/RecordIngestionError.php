@@ -6,6 +6,7 @@ use App\Modules\Ingestion\Application\Contracts\IngestionRunRepository;
 use App\Modules\Ingestion\Application\Data\NewIngestionError;
 use App\Modules\Sources\Domain\Failure\SourceFailure;
 use App\Shared\Clock\Clock;
+use App\Shared\Http\UrlSanitizer;
 use App\Shared\Observability\RedactSensitiveData;
 use Throwable;
 
@@ -64,7 +65,8 @@ final readonly class RecordIngestionError
 
     private function sanitize(string $message): string
     {
-        $clean = trim((string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $this->redactor->scrub($message)));
+        $scrubbed = UrlSanitizer::stripUrlsQueryStrings($this->redactor->scrub($message));
+        $clean = trim((string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $scrubbed));
 
         return mb_strlen($clean) > self::MAX_MESSAGE_LENGTH ? mb_substr($clean, 0, self::MAX_MESSAGE_LENGTH - 1).'…' : $clean;
     }

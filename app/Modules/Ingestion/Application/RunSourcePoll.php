@@ -9,6 +9,7 @@ use App\Modules\Ingestion\Application\Data\PollRequest;
 use App\Modules\Ingestion\Domain\DiscoveryCursorConflict;
 use App\Modules\Ingestion\Domain\IngestionRun;
 use App\Modules\Ingestion\Domain\IngestionRunStatus;
+use App\Modules\Ingestion\Domain\QuarantineStage;
 use App\Modules\Ingestion\Domain\RunCounts;
 use App\Modules\Ingestion\Domain\SourceNotPollable;
 use App\Modules\Sources\Application\Contracts\SourceRepository;
@@ -19,8 +20,11 @@ use App\Modules\Sources\Application\RequestCounter;
 use App\Modules\Sources\Application\SourceAdapterRegistry;
 use App\Modules\Sources\Domain\DenialReason;
 use App\Modules\Sources\Domain\Failure\AccessBlocked;
+use App\Modules\Sources\Domain\Failure\InvalidDomainData;
+use App\Modules\Sources\Domain\Failure\ParseChanged;
 use App\Modules\Sources\Domain\Failure\PolicyBlocked;
 use App\Modules\Sources\Domain\Failure\RateLimited;
+use App\Modules\Sources\Domain\Failure\ResponseRejected;
 use App\Modules\Sources\Domain\Failure\RetryableTransport;
 use App\Modules\Sources\Domain\Failure\SourceFailure;
 use App\Modules\Sources\Domain\SourceHealth;
@@ -69,6 +73,7 @@ final readonly class RunSourcePoll
         private StartIngestionRun $startRun,
         private CompleteIngestionRun $completeRun,
         private RecordIngestionError $recordError,
+        private QuarantineRecord $quarantine,
         private IngestionRunRepository $runs,
         private RecordSourceHealth $recordHealth,
         private DiscoverSource $discoverSource,
@@ -122,6 +127,7 @@ final readonly class RunSourcePoll
 
         $progress = new PollProgress;
         $progress->requestsBefore = $run->counts->requests;
+        $progress->bytesBefore = is_int($run->metrics['bytes_downloaded'] ?? null) ? $run->metrics['bytes_downloaded'] : 0;
         $counter = new RequestCounter;
         $counter->afterEachRequest(fn () => $this->runs->saveCounts($run->id, $this->countsOf($progress, $counter)));
         $adapter = $this->adapters->adapterFor($code, [], $counter);
@@ -160,7 +166,7 @@ final readonly class RunSourcePoll
     private function finishAcquired(IngestionRun $run, PollProgress $progress, RequestCounter $counter, int $durationMilliseconds): PollOutcome
     {
         $this->runs->saveCounts($run->id, $this->countsOf($progress, $counter));
-        $this->runs->mergeMetrics($run->id, $progress->metrics($durationMilliseconds) + (
+        $this->runs->mergeMetrics($run->id, $this->metricsOf($progress, $counter, $durationMilliseconds) + (
             $this->tasks->summaryOf($run->id)->total() > 0 ? ['phase' => FinalizeIngestionRun::PHASE_FETCHING] : []
         ));
 
@@ -190,10 +196,22 @@ final readonly class RunSourcePoll
         int $durationMilliseconds,
     ): PollOutcome {
         if ($failure instanceof PolicyBlocked && $failure->reason === DenialReason::OutsidePollingWindow) {
-            return $this->deferOutsidePollingWindow($run, $this->countsOf($progress, $counter), $progress->metrics($durationMilliseconds), $failure->getMessage());
+            return $this->deferOutsidePollingWindow($run, $this->countsOf($progress, $counter), $this->metricsOf($progress, $counter, $durationMilliseconds), $failure->getMessage());
         }
 
         $this->recordError->fromFailure($run->id, $failure);
+
+        if ($failure instanceof ParseChanged || $failure instanceof InvalidDomainData || $failure instanceof ResponseRejected) {
+            $stage = $failure instanceof ResponseRejected ? QuarantineStage::Fetch : QuarantineStage::Discover;
+            $this->quarantine->fromThrowable($run->sourceId, $run->id, $stage, $failure);
+            $progress->quarantined++;
+
+            if ($failure instanceof ParseChanged) {
+                $progress->parseFailures++;
+            } else {
+                $progress->invalid++;
+            }
+        }
 
         $logFields = [
             'failure_category' => $failure->category()->value,
@@ -313,7 +331,15 @@ final readonly class RunSourcePoll
 
     private function complete(IngestionRun $run, IngestionRunStatus $status, PollProgress $progress, RequestCounter $counter, int $durationMilliseconds): void
     {
-        ($this->completeRun)($run->id, $status, $this->countsOf($progress, $counter), $progress->metrics($durationMilliseconds));
+        ($this->completeRun)($run->id, $status, $this->countsOf($progress, $counter), $this->metricsOf($progress, $counter, $durationMilliseconds));
+    }
+
+    /**
+     * @return array<string, scalar|null>
+     */
+    private function metricsOf(PollProgress $progress, RequestCounter $counter, int $durationMilliseconds): array
+    {
+        return $progress->metrics($durationMilliseconds, $progress->bytesBefore + $counter->bytes());
     }
 
     private function elapsedMilliseconds(CarbonImmutable $startedAt): int
