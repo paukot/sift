@@ -51,8 +51,8 @@ class ListingFacetNormalizerTest extends TestCase
     public static function docsTechnologyExamples(): array
     {
         return [
-            'PHP 8' => ['PHP 8', 'php'],
-            'PHP8' => ['PHP8', 'php'],
+            'PHP 8' => ['PHP 8', 'php-8'],
+            'PHP8' => ['PHP8', 'php-8'],
             'Laravel Framework' => ['Laravel Framework', 'laravel'],
             'Playwright' => ['Playwright', 'playwright'],
             'Playwraith typo' => ['Playwraith', 'playwright'],
@@ -155,11 +155,40 @@ class ListingFacetNormalizerTest extends TestCase
         $this->assertSame([$expected], $this->normalize(technology: [$label])->technologyCodes());
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function core2Additions(): array
+    {
+        return [
+            'PHP 8.3' => ['PHP 8.3', 'php-8'],
+            'php 8.x' => ['php 8.x', 'php-8'],
+            'PHP 7 stays plain PHP' => ['PHP 7', 'php'],
+            'unit testing' => ['Unit testing', 'testing'],
+            'TDD' => ['TDD', 'testing'],
+            'automated tests' => ['Automated tests', 'testing'],
+            'testing in a technology field' => ['Testing', 'testing'],
+        ];
+    }
+
+    #[DataProvider('core2Additions')]
+    public function test_the_terms_added_in_core_2_resolve(string $label, string $expected): void
+    {
+        $this->assertSame([$expected], $this->normalize(technology: [$label])->technologyCodes());
+    }
+
+    public function test_testing_is_not_inferred_from_free_text_in_a_title(): void
+    {
+        $facets = $this->normalize(technology: [], title: 'Senior Developer, testing new ideas');
+
+        $this->assertNotContains('testing', $facets->technologyCodes());
+    }
+
     public function test_technologies_keep_first_appearance_order_without_duplicates(): void
     {
         $facets = $this->normalize(technology: ['Laravel', 'PHP 8', 'PHP8', 'Docker', 'TypeScript', 'TS']);
 
-        $this->assertSame(['laravel', 'php', 'docker', 'typescript'], $facets->technologyCodes());
+        $this->assertSame(['laravel', 'php-8', 'docker', 'typescript'], $facets->technologyCodes());
         $this->assertSame('PHP 8', $facets->technologies[1]->rawLabel);
     }
 
@@ -630,7 +659,7 @@ class ListingFacetNormalizerTest extends TestCase
     {
         $facets = $this->normalize();
 
-        $this->assertSame('core-1', $facets->dictionaryVersion);
+        $this->assertSame('core-2', $facets->dictionaryVersion);
         $this->assertSame(ListingFacetNormalizer::NORMALIZER_VERSION, $facets->normalizerVersion);
         $this->assertSame('facets-1', $facets->normalizerVersion);
     }

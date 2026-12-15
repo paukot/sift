@@ -17,5 +17,6 @@ class DatabaseSeeder extends Seeder
         $this->call(OwnerSeeder::class);
         $this->call(SourceSeeder::class);
         $this->call(TaxonomySeeder::class);
+        $this->call(PresetTemplateSeeder::class);
     }
 }

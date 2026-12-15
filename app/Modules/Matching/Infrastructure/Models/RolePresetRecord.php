@@ -20,13 +20,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $owner_user_id
  * @property string $name
  * @property string|null $description
+ * @property string|null $template_code
  * @property bool $enabled
  * @property int $priority
  * @property string|null $active_version_id
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
-#[Fillable(['tenant_id', 'owner_user_id', 'name', 'description', 'enabled', 'priority', 'active_version_id'])]
+#[Fillable(['tenant_id', 'owner_user_id', 'name', 'description', 'template_code', 'enabled', 'priority', 'active_version_id'])]
 #[UseFactory(RolePresetRecordFactory::class)]
 class RolePresetRecord extends Model
 {

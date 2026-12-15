@@ -29,6 +29,7 @@ final class EloquentPresetRepository implements PresetRepository
             'description' => $preset->description,
             'enabled' => true,
             'priority' => $preset->priority,
+            'template_code' => $preset->templateCode,
             'created_at' => $now,
             'updated_at' => $now,
         ]);
@@ -52,6 +53,13 @@ final class EloquentPresetRepository implements PresetRepository
     public function find(string $presetId): ?PresetSummary
     {
         $record = RolePresetRecord::query()->find($presetId);
+
+        return $record === null ? null : $this->summary($record);
+    }
+
+    public function findByTemplate(string $tenantId, string $templateCode): ?PresetSummary
+    {
+        $record = RolePresetRecord::query()->where('tenant_id', $tenantId)->where('template_code', $templateCode)->first();
 
         return $record === null ? null : $this->summary($record);
     }
@@ -127,6 +135,7 @@ final class EloquentPresetRepository implements PresetRepository
             enabled: $record->enabled,
             priority: $record->priority,
             activeVersionId: $record->active_version_id,
+            templateCode: $record->template_code,
         );
     }
 

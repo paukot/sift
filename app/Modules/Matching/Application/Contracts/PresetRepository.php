@@ -22,6 +22,11 @@ interface PresetRepository
     public function find(string $presetId): ?PresetSummary;
 
     /**
+     * The preset a tenant installed from the shipped template, if any.
+     */
+    public function findByTemplate(string $tenantId, string $templateCode): ?PresetSummary;
+
+    /**
      * Reads the preset and takes a row lock until the surrounding transaction
      * ends, serialising version numbering and activation per preset.
      */

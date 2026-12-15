@@ -14,5 +14,6 @@ final readonly class NewPreset
         public string $name,
         public ?string $description,
         public int $priority = 100,
+        public ?string $templateCode = null,
     ) {}
 }

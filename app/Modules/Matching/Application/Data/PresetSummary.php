@@ -16,5 +16,6 @@ final readonly class PresetSummary
         public bool $enabled,
         public int $priority,
         public ?string $activeVersionId,
+        public ?string $templateCode = null,
     ) {}
 }

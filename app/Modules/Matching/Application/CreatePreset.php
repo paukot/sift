@@ -32,7 +32,7 @@ final readonly class CreatePreset
      *
      * @throws InvalidPresetConfiguration
      */
-    public function __invoke(string $tenantId, string $ownerUserId, array $document, ?string $description = null, int $priority = 100): PresetVersion
+    public function __invoke(string $tenantId, string $ownerUserId, array $document, ?string $description = null, int $priority = 100, ?string $templateCode = null): PresetVersion
     {
         $configuration = $this->parser->parse($document);
         $this->termChecker->assertKnown($configuration);
@@ -41,8 +41,8 @@ final readonly class CreatePreset
         $presetId = (string) Str::uuid7();
         $versionId = (string) Str::uuid7();
 
-        DB::transaction(function () use ($tenantId, $ownerUserId, $configuration, $description, $priority, $presetId, $versionId, $now): void {
-            $this->presets->insertPreset(new NewPreset($presetId, $tenantId, $ownerUserId, $configuration->name, $description, $priority));
+        DB::transaction(function () use ($tenantId, $ownerUserId, $configuration, $description, $priority, $templateCode, $presetId, $versionId, $now): void {
+            $this->presets->insertPreset(new NewPreset($presetId, $tenantId, $ownerUserId, $configuration->name, $description, $priority, $templateCode));
             $this->presets->insertVersion(new NewPresetVersion(
                 id: $versionId,
                 presetId: $presetId,

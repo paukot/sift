@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Taxonomy dictionary "core-1": the single source of truth for canonical terms
+ * Taxonomy dictionary "core-2": the single source of truth for canonical terms
  * and the aliases that map Polish and English listing text to them
  * (docs/05, section 6). `php artisan taxonomy:sync` materialises it into the
  * taxonomy tables.
@@ -22,9 +22,17 @@
  * applied to free text such as a title.
  */
 
+/**
+ * core-2 (changes from core-1): adds `php-8` (child of `php`, takes over the
+ * "php 8" spellings so a listing can say which generation it needs) and
+ * `testing` (unit, integration and automated testing practices). A consumer
+ * that needs "PHP" must therefore accept `php-8` as covering `php`: coverage
+ * walks from a term up its parent chain.
+ */
+
 return [
     'bundle' => 'core',
-    'version' => 'core-1',
+    'version' => 'core-2',
     'terms' => [
         'seniority' => [
             'intern' => ['name' => 'Intern', 'meta' => ['rank' => 1], 'aliases' => [
@@ -251,7 +259,8 @@ return [
         ],
 
         'technology' => [
-            'php' => ['name' => 'PHP', 'aliases' => ['any' => ['php', 'php8', 'php 8', 'php7', 'php 7']]],
+            'php' => ['name' => 'PHP', 'aliases' => ['any' => ['php', 'php7', 'php 7']]],
+            'php-8' => ['name' => 'PHP 8', 'parent' => 'php', 'aliases' => ['any' => ['php8', 'php 8', 'php 8.0', 'php 8.1', 'php 8.2', 'php 8.3', 'php 8.4', 'php 8.5', 'php 8.x']]],
             'laravel' => ['name' => 'Laravel', 'parent' => 'php', 'aliases' => ['any' => ['laravel', 'laravel framework']]],
             'symfony' => ['name' => 'Symfony', 'parent' => 'php', 'aliases' => ['any' => ['symfony']]],
             'drupal' => ['name' => 'Drupal', 'parent' => 'php', 'aliases' => ['any' => ['drupal']]],
@@ -341,6 +350,7 @@ return [
             'nginx' => ['name' => 'Nginx', 'aliases' => ['any' => ['nginx']]],
             'graphql' => ['name' => 'GraphQL', 'aliases' => ['any' => ['graphql', 'graph ql']]],
             'rest-api' => ['name' => 'REST API', 'aliases' => ['any' => ['rest api', 'rest apis', 'restful', 'restful api', ['rest', 'context' => 'technology_field']]]],
+            'testing' => ['name' => 'Software testing', 'aliases' => ['any' => ['unit testing', 'unit tests', 'integration testing', 'integration tests', 'automated testing', 'automated tests', 'tdd', 'test driven development', ['testing', 'context' => 'technology_field']]]],
             'grpc' => ['name' => 'gRPC', 'aliases' => ['any' => ['grpc']]],
         ],
     ],
