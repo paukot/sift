@@ -3,6 +3,7 @@
 namespace App\Modules\Ingestion\Application\Contracts;
 
 use App\Modules\Ingestion\Application\Data\QuarantinedItem;
+use App\Modules\Ingestion\Application\Data\QuarantinedPage;
 use App\Modules\Ingestion\Application\Data\QuarantineEntry;
 use DateTimeImmutable;
 
@@ -27,6 +28,8 @@ interface QuarantinedRecordRepository
     public function discard(string $recordId, ?string $note, DateTimeImmutable $now): bool;
 
     public function find(string $recordId): ?QuarantinedItem;
+
+    public function openPage(?string $sourceId, int $page, int $perPage): QuarantinedPage;
 
     /**
      * Count of open quarantine rows per source id.

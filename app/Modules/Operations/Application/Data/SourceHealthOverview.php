@@ -10,5 +10,7 @@ final readonly class SourceHealthOverview
     public function __construct(
         public array $rows,
         public HealthCounts $counts,
+        public ?SourceListingCounts $listingCounts = null,
+        public int $openQuarantineCount = 0,
     ) {}
 }

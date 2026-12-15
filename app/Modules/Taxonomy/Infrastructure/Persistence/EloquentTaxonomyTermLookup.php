@@ -3,13 +3,14 @@
 namespace App\Modules\Taxonomy\Infrastructure\Persistence;
 
 use App\Modules\Taxonomy\Application\Contracts\TaxonomyTermLookup;
+use App\Modules\Taxonomy\Application\Data\TermRef;
 use App\Modules\Taxonomy\Domain\TaxonomyType;
 use App\Modules\Taxonomy\Infrastructure\Models\TaxonomyTermRecord;
 use App\Shared\Clock\Clock;
 use Carbon\CarbonImmutable;
 
 /**
- * Term ids by (type, code) from an in-memory map loaded once per process
+ * Term ids and references from an in-memory map loaded once per process
  * (about two hundred rows). A miss reloads the map at most once a minute, so a
  * worker that started before `taxonomy:sync` still finds new terms without a
  * query per unknown code. Term ids never change for a (type, code).
@@ -22,6 +23,16 @@ final class EloquentTaxonomyTermLookup implements TaxonomyTermLookup
      * @var array<string, string>|null term id by "type|code"
      */
     private ?array $ids = null;
+
+    /**
+     * @var array<string, TermRef>|null term reference by term id
+     */
+    private ?array $byId = null;
+
+    /**
+     * @var array<string, list<TermRef>>|null active term references by type value
+     */
+    private ?array $activeByType = null;
 
     private ?CarbonImmutable $loadedAt = null;
 
@@ -47,6 +58,63 @@ final class EloquentTaxonomyTermLookup implements TaxonomyTermLookup
         }
 
         return $found;
+    }
+
+    public function termsByIds(array $ids): array
+    {
+        $uniqueIds = array_values(array_unique(array_filter(
+            $ids,
+            static fn (string $id): bool => $id !== '',
+        )));
+
+        if ($uniqueIds === []) {
+            return [];
+        }
+
+        $this->ensureLoaded();
+        assert($this->byId !== null);
+
+        $missing = false;
+
+        foreach ($uniqueIds as $id) {
+            if (! isset($this->byId[$id])) {
+                $missing = true;
+                break;
+            }
+        }
+
+        if ($missing) {
+            $this->reloadAfterMiss();
+        }
+
+        $matched = [];
+
+        foreach ($uniqueIds as $id) {
+            if (isset($this->byId[$id])) {
+                $matched[$id] = $this->byId[$id];
+            }
+        }
+
+        return $matched;
+    }
+
+    public function termsOfType(TaxonomyType $type): array
+    {
+        $this->ensureLoaded();
+        assert($this->activeByType !== null);
+
+        if (($this->activeByType[$type->value] ?? []) === []) {
+            $this->reloadAfterMiss();
+        }
+
+        return $this->activeByType[$type->value] ?? [];
+    }
+
+    private function ensureLoaded(): void
+    {
+        if ($this->ids === null) {
+            $this->load();
+        }
     }
 
     /**
@@ -77,12 +145,28 @@ final class EloquentTaxonomyTermLookup implements TaxonomyTermLookup
     private function load(): array
     {
         $ids = [];
+        $byId = [];
+        $activeByType = [];
 
-        foreach (TaxonomyTermRecord::query()->get(['id', 'type', 'code']) as $term) {
+        $records = TaxonomyTermRecord::query()
+            ->orderBy('display_name')
+            ->orderBy('code')
+            ->get(['id', 'type', 'code', 'display_name', 'active']);
+
+        foreach ($records as $term) {
             $ids[$term->type->value.'|'.$term->code] = $term->id;
+
+            $ref = new TermRef($term->type, $term->code, $term->display_name);
+            $byId[$term->id] = $ref;
+
+            if ($term->active) {
+                $activeByType[$term->type->value][] = $ref;
+            }
         }
 
         $this->loadedAt = $this->clock->now();
+        $this->byId = $byId;
+        $this->activeByType = $activeByType;
 
         return $this->ids = $ids;
     }

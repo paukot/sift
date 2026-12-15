@@ -14,8 +14,12 @@ final class DashboardController
 {
     public function __invoke(SourceHealthOverviewQuery $overview, SourceHealthPresenter $presenter): Response
     {
+        $summary = $overview();
+
         return Inertia::render('Dashboard', [
-            'counts' => $presenter->counts($overview()->counts),
+            'counts' => $presenter->counts($summary->counts),
+            'listingCounts' => $presenter->listingCounts($summary->listingCounts),
+            'openQuarantineCount' => $summary->openQuarantineCount,
         ]);
     }
 }

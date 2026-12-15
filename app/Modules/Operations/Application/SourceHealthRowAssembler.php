@@ -10,6 +10,7 @@ use App\Modules\Operations\Application\Data\CircuitStatus;
 use App\Modules\Operations\Application\Data\IngestionRunSummary;
 use App\Modules\Operations\Application\Data\PollingWindowStatus;
 use App\Modules\Operations\Application\Data\SourceHealthRow;
+use App\Modules\Operations\Application\Data\SourceListingCounts;
 use App\Modules\Operations\Domain\LastRunOutcome;
 use App\Modules\Operations\Domain\PolicyReviewState;
 use App\Modules\Operations\Domain\SourceHealthEvaluator;
@@ -41,6 +42,7 @@ final readonly class SourceHealthRowAssembler
         SourceRunActivity $activity,
         ?SourceRunMetrics $runMetrics = null,
         int $openQuarantineCount = 0,
+        ?SourceListingCounts $listingCounts = null,
     ): SourceHealthRow {
         $finished = $activity->lastFinished;
         $now = $this->clock->now();
@@ -103,6 +105,7 @@ final readonly class SourceHealthRowAssembler
                 openQuarantineCount: $openQuarantineCount,
                 lastCompleteRunAt: $metrics->lastCompleteRunAt,
             ),
+            listingCounts: $listingCounts ?? SourceListingCounts::empty(),
         );
     }
 

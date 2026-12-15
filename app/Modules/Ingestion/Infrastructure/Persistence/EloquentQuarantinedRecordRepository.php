@@ -4,6 +4,7 @@ namespace App\Modules\Ingestion\Infrastructure\Persistence;
 
 use App\Modules\Ingestion\Application\Contracts\QuarantinedRecordRepository;
 use App\Modules\Ingestion\Application\Data\QuarantinedItem;
+use App\Modules\Ingestion\Application\Data\QuarantinedPage;
 use App\Modules\Ingestion\Application\Data\QuarantineEntry;
 use App\Modules\Ingestion\Domain\QuarantineStatus;
 use App\Modules\Ingestion\Infrastructure\Models\QuarantinedRecord;
@@ -82,6 +83,36 @@ final class EloquentQuarantinedRecordRepository implements QuarantinedRecordRepo
         $record = QuarantinedRecord::query()->find($recordId);
 
         return $record === null ? null : $this->toItem($record);
+    }
+
+    public function openPage(?string $sourceId, int $page, int $perPage): QuarantinedPage
+    {
+        $page = max(1, $page);
+        $perPage = max(1, $perPage);
+
+        $query = QuarantinedRecord::query()
+            ->where('status', QuarantineStatus::Open->value);
+
+        if ($sourceId !== null) {
+            $query->where('source_id', $sourceId);
+        }
+
+        $records = $query
+            ->orderByDesc('last_seen_at')
+            ->orderBy('id')
+            ->offset(($page - 1) * $perPage)
+            ->limit($perPage + 1)
+            ->get();
+
+        $hasMore = $records->count() > $perPage;
+        $slice = $records->take($perPage)->values();
+
+        return new QuarantinedPage(
+            items: array_values($slice->map($this->toItem(...))->all()),
+            page: $page,
+            perPage: $perPage,
+            hasMore: $hasMore,
+        );
     }
 
     public function openCountsBySource(array $sourceIds): array

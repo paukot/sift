@@ -3,6 +3,8 @@
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LogoutController;
 use App\Modules\Operations\Presentation\Http\Controllers\DashboardController;
+use App\Modules\Operations\Presentation\Http\Controllers\ListingController;
+use App\Modules\Operations\Presentation\Http\Controllers\QuarantineController;
 use App\Modules\Operations\Presentation\Http\Controllers\SourceCircuitController;
 use App\Modules\Operations\Presentation\Http\Controllers\SourceEnabledController;
 use App\Modules\Operations\Presentation\Http\Controllers\SourceHealthController;
@@ -22,8 +24,20 @@ Route::middleware('auth')->group(function (): void {
     Route::middleware('can:operate-sources')->group(function (): void {
         Route::get('/', DashboardController::class)->name('dashboard');
 
+        Route::prefix('listings')->name('listings.')->group(function (): void {
+            Route::get('/', [ListingController::class, 'index'])->name('index');
+            Route::get('/{listing}', [ListingController::class, 'show'])
+                ->whereUuid('listing')
+                ->name('show');
+        });
+
         Route::prefix('operations')->name('operations.')->group(function (): void {
             Route::get('/sources', [SourceHealthController::class, 'index'])->name('sources.index');
+
+            Route::get('/quarantine', [QuarantineController::class, 'index'])->name('quarantine.index');
+            Route::post('/quarantine/{record}/discard', [QuarantineController::class, 'discard'])
+                ->whereUuid('record')
+                ->name('quarantine.discard');
 
             Route::prefix('/sources/{sourceCode}')
                 ->where(['sourceCode' => '[a-z0-9_]{1,64}'])

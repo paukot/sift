@@ -20,6 +20,8 @@ export type FlashMessages = {
 export type SharedUrls = {
     dashboard: string;
     sources: string;
+    listings: string;
+    quarantine: string;
     logout: string;
     /** Where the login form posts its credentials. */
     login: string;
@@ -111,6 +113,13 @@ export type AdapterHealthMetrics = {
     lastCompleteRunAt: string | null;
 };
 
+export type ListingCounts = {
+    total: number;
+    active: number;
+    stale: number;
+    removed: number;
+};
+
 export type SourceRow = {
     code: string;
     name: string;
@@ -133,11 +142,14 @@ export type SourceRow = {
     pollingWindow: PollingWindowState | null;
     circuit: CircuitStatus | null;
     metrics: AdapterHealthMetrics | null;
+    listingCounts: ListingCounts;
     urls: {
         show: string;
         enabled: string;
         run: string;
         resetCircuit: string;
+        listings: string;
+        quarantine: string;
     };
 };
 
@@ -192,6 +204,8 @@ export type LoginPageProps = Record<string, never>;
 
 export type DashboardPageProps = {
     counts: HealthCounts;
+    listingCounts: ListingCounts;
+    openQuarantineCount: number;
 };
 
 export type SourcesIndexPageProps = {
@@ -204,4 +218,241 @@ export type SourcesShowPageProps = {
     policy: SourcePolicy | null;
     runs: RunPage;
     recentErrors: RunError[];
+};
+
+/**
+ * Listings inspection & quarantine inbox props.
+ */
+export type LifecycleStatus = 'active' | 'stale' | 'removed';
+
+export type WorkMode = 'remote' | 'hybrid' | 'onsite';
+
+export type ChangeMateriality = 'material' | 'minor';
+
+export type ObservationResult = 'present' | 'absent' | 'blocked' | 'malformed' | 'unavailable';
+
+export type FilterOption = {
+    value: string;
+    label: string;
+};
+
+export type ListingSalary = {
+    id: string;
+    contractLabel: string | null;
+    currency: string;
+    period: string;
+    taxBasis: string;
+    isExplicit: boolean;
+    formatted: string;
+};
+
+export type ListingSummaryRow = {
+    id: string;
+    sourceCode: string;
+    sourceName: string;
+    showSourceName: boolean;
+    linkBackRequired: boolean;
+    externalId: string;
+    canonicalUrl: string | null;
+    lifecycleStatus: LifecycleStatus;
+    title: string;
+    employerName: string | null;
+    workMode: WorkMode | null;
+    seniorityName: string | null;
+    locations: string[];
+    salaries: ListingSalary[];
+    snapshotCount: number;
+    firstSeenAt: string;
+    lastSeenAt: string;
+    missingRunCount: number;
+    urls: {
+        show: string;
+        source: string | null;
+    };
+};
+
+export type ListingsIndexPageProps = {
+    filters: {
+        source: string;
+        status: string;
+        q: string;
+        work_mode: string;
+        seniority: string;
+        has_salary: string;
+    };
+    listings: {
+        items: ListingSummaryRow[];
+        page: number;
+        perPage: number;
+        previousUrl: string | null;
+        nextUrl: string | null;
+    };
+    options: {
+        sources: FilterOption[];
+        seniorities: FilterOption[];
+        statuses: FilterOption[];
+        workModes: FilterOption[];
+        salaryPresence: FilterOption[];
+    };
+};
+
+export type SnapshotTermItem = {
+    termId: string;
+    code: string;
+    displayName: string;
+    relation: string;
+    requirement: string;
+    confidence: number;
+};
+
+export type SnapshotChangeItem = {
+    id: string;
+    fieldCode: string;
+    oldValue: string;
+    newValue: string;
+    materiality: ChangeMateriality;
+    detectedAt: string;
+};
+
+export type SnapshotHistoryEntry = {
+    id: string;
+    snapshotNumber: number;
+    observedAt: string;
+    validFrom: string;
+    validTo: string | null;
+    adapterVersion: string;
+    parserVersion: string;
+    normalizerVersion: string;
+    dictionaryVersion: string;
+    hashVersion: string;
+    policyVersion: number;
+    shortContentHash: string;
+    title: string;
+    isCurrent: boolean;
+    changes: SnapshotChangeItem[];
+};
+
+export type ListingObservationItem = {
+    id: string;
+    runId: string;
+    kind: string;
+    result: ObservationResult;
+    httpStatus: number | null;
+    availabilitySignal: string | null;
+    snapshotId: string | null;
+    shortContentHash: string | null;
+    observedAt: string;
+};
+
+export type ListingStatusEventItem = {
+    id: string;
+    fromStatus: LifecycleStatus | null;
+    toStatus: LifecycleStatus;
+    reasonCode: string;
+    runId: string | null;
+    occurredAt: string;
+};
+
+export type ListingDetailPageProps = {
+    listing: {
+        id: string;
+        externalId: string;
+        canonicalUrl: string | null;
+        rawUrl: string;
+        lifecycleStatus: LifecycleStatus;
+        missingRunCount: number;
+        firstSeenAt: string;
+        lastSeenAt: string;
+        lastCheckedAt: string | null;
+        lastDetailFetchedAt: string | null;
+        publishedAt: string | null;
+        expiresAt: string | null;
+        removedAt: string | null;
+        reactivatedAt: string | null;
+        source: {
+            code: string;
+            name: string;
+            showSourceName: boolean;
+            linkBackRequired: boolean;
+            urls: {
+                show: string;
+                listings: string;
+            };
+        };
+        employer: {
+            id: string;
+            canonicalName: string;
+            domain: string | null;
+            country: string | null;
+            isAgency: boolean | null;
+        } | null;
+        currentSnapshot: {
+            id: string;
+            snapshotNumber: number;
+            observedAt: string;
+            validFrom: string;
+            validTo: string | null;
+            title: string;
+            normalizedTitle: string;
+            description: string | null;
+            roleName: string | null;
+            seniorityName: string | null;
+            workMode: WorkMode | null;
+            officeFrequency: string | null;
+            locations: string[];
+            languages: string[];
+            warnings: string[];
+            adapterVersion: string;
+            parserVersion: string;
+            normalizerVersion: string;
+            dictionaryVersion: string;
+            hashVersion: string;
+            policyVersion: number;
+            contentHash: string;
+            shortContentHash: string;
+            salaryRanges: ListingSalary[];
+            termsByRelation: Record<string, SnapshotTermItem[]>;
+        } | null;
+        snapshots: SnapshotHistoryEntry[];
+        observations: ListingObservationItem[];
+        statusEvents: ListingStatusEventItem[];
+    };
+};
+
+export type QuarantineRecordItem = {
+    id: string;
+    sourceCode: string;
+    sourceName: string;
+    runId: string;
+    externalId: string | null;
+    url: string | null;
+    stage: string;
+    failureCategory: string;
+    reasonCode: string;
+    message: string;
+    context: Record<string, string>;
+    occurrences: number;
+    firstSeenAt: string;
+    lastSeenAt: string;
+    urls: {
+        source: string | null;
+        discard: string;
+    };
+};
+
+export type QuarantineIndexPageProps = {
+    selectedSource: string;
+    totalOpen: number;
+    sources: {
+        code: string;
+        name: string;
+        openCount: number;
+    }[];
+    records: {
+        items: QuarantineRecordItem[];
+        page: number;
+        perPage: number;
+        previousUrl: string | null;
+        nextUrl: string | null;
+    };
 };

@@ -34,5 +34,6 @@ final readonly class SourceHealthRow
         public ?PollingWindowStatus $pollingWindow = null,
         public ?CircuitStatus $circuit = null,
         public ?AdapterHealthMetrics $metrics = null,
+        public ?SourceListingCounts $listingCounts = null,
     ) {}
 }

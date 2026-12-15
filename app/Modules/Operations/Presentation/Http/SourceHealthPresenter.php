@@ -8,6 +8,7 @@ use App\Modules\Operations\Application\Data\PolicySummary;
 use App\Modules\Operations\Application\Data\RunErrorSummary;
 use App\Modules\Operations\Application\Data\SourceDetail;
 use App\Modules\Operations\Application\Data\SourceHealthRow;
+use App\Modules\Operations\Application\Data\SourceListingCounts;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -30,6 +31,21 @@ final class SourceHealthPresenter
             'blocked' => $counts->blocked,
             'disabled' => $counts->disabled,
             'neverRun' => $counts->neverRun,
+        ];
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public function listingCounts(?SourceListingCounts $counts): array
+    {
+        $resolved = $counts ?? SourceListingCounts::empty();
+
+        return [
+            'total' => $resolved->total,
+            'active' => $resolved->active,
+            'stale' => $resolved->stale,
+            'removed' => $resolved->removed,
         ];
     }
 
@@ -78,11 +94,14 @@ final class SourceHealthPresenter
                 'openQuarantineCount' => $row->metrics->openQuarantineCount,
                 'lastCompleteRunAt' => $this->time($row->metrics->lastCompleteRunAt),
             ],
+            'listingCounts' => $this->listingCounts($row->listingCounts),
             'urls' => [
                 'show' => route('operations.sources.show', $parameters, false),
                 'enabled' => route('operations.sources.enabled.update', $parameters, false),
                 'run' => route('operations.sources.runs.store', $parameters, false),
                 'resetCircuit' => route('operations.sources.circuit.reset', $parameters, false),
+                'listings' => route('listings.index', ['source' => $row->code], false),
+                'quarantine' => route('operations.quarantine.index', ['source' => $row->code], false),
             ],
         ];
     }

@@ -5,10 +5,14 @@ namespace App\Modules\Operations\Application;
 use App\Modules\Ingestion\Application\Contracts\IngestionRunReader;
 use App\Modules\Ingestion\Application\Contracts\QuarantinedRecordRepository;
 use App\Modules\Ingestion\Application\Data\RecordedError;
+use App\Modules\Ingestion\Application\Data\SourceRunOverview;
+use App\Modules\Listings\Application\Contracts\ListingReadRepository;
+use App\Modules\Listings\Application\Data\ListingStatusCounts;
 use App\Modules\Operations\Application\Data\IngestionRunSummary;
 use App\Modules\Operations\Application\Data\PolicySummary;
 use App\Modules\Operations\Application\Data\RunErrorSummary;
 use App\Modules\Operations\Application\Data\SourceDetail;
+use App\Modules\Operations\Application\Data\SourceListingCounts;
 use App\Modules\Sources\Application\Contracts\SourceCatalog;
 use App\Modules\Sources\Domain\AllowedPath;
 use App\Modules\Sources\Domain\SourcePolicy;
@@ -29,6 +33,7 @@ final readonly class SourceDetailQuery
         private SourceCatalog $catalog,
         private IngestionRunReader $runs,
         private QuarantinedRecordRepository $quarantine,
+        private ListingReadRepository $listings,
         private SourceHealthRowAssembler $assembler,
     ) {}
 
@@ -40,13 +45,21 @@ final readonly class SourceDetailQuery
         $source = $this->catalog->find($sourceCode) ?? throw SourceNotFound::withCode($sourceCode);
         $limit = max(1, min($limit, self::MAX_RUNS_PER_PAGE));
 
-        $activity = $this->runs->activityBySource([$source->id])[$source->id];
-        $metrics = $this->runs->metricsBySource([$source->id])[$source->id] ?? null;
+        $runOverview = $this->runs->overviewBySource([$source->id])[$source->id] ?? SourceRunOverview::empty();
         $quarantineCount = $this->quarantine->openCountsBySource([$source->id])[$source->id] ?? 0;
+        $listingCounts = SourceListingCounts::fromListings(
+            $this->listings->countsBySource([$source->id])[$source->id] ?? ListingStatusCounts::empty(),
+        );
         $page = $this->runs->runsOfSource($source->id, $limit, $cursor);
 
         return new SourceDetail(
-            source: $this->assembler->assemble($source, $activity, $metrics, $quarantineCount),
+            source: $this->assembler->assemble(
+                $source,
+                $runOverview->activity,
+                $runOverview->metrics,
+                $quarantineCount,
+                $listingCounts,
+            ),
             policy: $source->policy === null ? null : $this->summarize($source->policy),
             runs: array_map(IngestionRunSummary::fromRun(...), $page->runs),
             nextRunsCursor: $page->nextCursor,

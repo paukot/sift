@@ -35,6 +35,14 @@ function SourceTableRow({ source }: { source: SourceRow }) {
                     {source.name}
                 </Link>
                 <div className="text-xs text-slate-600">{source.code}</div>
+                <div className="mt-1 text-xs text-slate-700">
+                    <Link href={source.urls.listings} className={`text-indigo-700 underline ${focusRing}`}>
+                        {source.listingCounts.total} listings
+                    </Link>
+                    {source.listingCounts.total > 0 && (
+                        <span> ({source.listingCounts.active} active)</span>
+                    )}
+                </div>
             </th>
             <td className="px-4 py-3">
                 <HealthBadge state={source.state} />
@@ -47,7 +55,9 @@ function SourceTableRow({ source }: { source: SourceRow }) {
                 )}
                 {source.metrics !== null && source.metrics.openQuarantineCount > 0 && (
                     <p className="mt-1 text-xs text-amber-900">
-                        {source.metrics.openQuarantineCount} quarantined
+                        <Link href={source.urls.quarantine} className={`underline ${focusRing}`}>
+                            {source.metrics.openQuarantineCount} quarantined
+                        </Link>
                     </p>
                 )}
                 {source.pollingWindow !== null && (

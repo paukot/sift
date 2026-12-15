@@ -6,6 +6,7 @@ use App\Modules\Ingestion\Application\Data\RecordedError;
 use App\Modules\Ingestion\Application\Data\RunPage;
 use App\Modules\Ingestion\Application\Data\SourceRunActivity;
 use App\Modules\Ingestion\Application\Data\SourceRunMetrics;
+use App\Modules\Ingestion\Application\Data\SourceRunOverview;
 
 /**
  * Read-only queries over ingestion runs for other modules. Every method is
@@ -42,4 +43,12 @@ interface IngestionRunReader
      * @return array<string, SourceRunMetrics>
      */
     public function metricsBySource(array $sourceIds): array;
+
+    /**
+     * Combined activity and adapter health metrics per source in a single query.
+     *
+     * @param  list<string>  $sourceIds
+     * @return array<string, SourceRunOverview>
+     */
+    public function overviewBySource(array $sourceIds): array;
 }

@@ -4,17 +4,21 @@ namespace App\Modules\Operations\Application;
 
 use App\Modules\Ingestion\Application\Contracts\IngestionRunReader;
 use App\Modules\Ingestion\Application\Contracts\QuarantinedRecordRepository;
-use App\Modules\Ingestion\Application\Data\SourceRunActivity;
+use App\Modules\Ingestion\Application\Data\SourceRunOverview;
+use App\Modules\Listings\Application\Contracts\ListingReadRepository;
+use App\Modules\Listings\Application\Data\ListingStatusCounts;
 use App\Modules\Operations\Application\Data\HealthCounts;
 use App\Modules\Operations\Application\Data\SourceHealthOverview;
 use App\Modules\Operations\Application\Data\SourceHealthRow;
+use App\Modules\Operations\Application\Data\SourceListingCounts;
 use App\Modules\Operations\Domain\SourceHealthState;
 use App\Modules\Sources\Application\Contracts\SourceCatalog;
 use App\Modules\Sources\Application\Data\SourceOverview;
 
 /**
- * Query: every source with its health state. Bounded to a constant number of
- * queries however many sources, runs or quarantine entries exist.
+ * Query: every source with its health state, listing counts and open quarantine
+ * counts. Bounded to at most 5 queries however many sources, runs, listings or
+ * quarantine entries exist.
  */
 final readonly class SourceHealthOverviewQuery
 {
@@ -22,6 +26,7 @@ final readonly class SourceHealthOverviewQuery
         private SourceCatalog $catalog,
         private IngestionRunReader $runs,
         private QuarantinedRecordRepository $quarantine,
+        private ListingReadRepository $listings,
         private SourceHealthRowAssembler $assembler,
     ) {}
 
@@ -32,21 +37,48 @@ final readonly class SourceHealthOverviewQuery
             static fn (SourceOverview $source): string => $source->id,
             $sources,
         );
-        $activity = $this->runs->activityBySource($sourceIds);
-        $metrics = $this->runs->metricsBySource($sourceIds);
+        $overviews = $this->runs->overviewBySource($sourceIds);
         $quarantineCounts = $this->quarantine->openCountsBySource($sourceIds);
+        $listingCounts = $this->listings->countsBySource($sourceIds);
 
-        $rows = array_map(
-            fn (SourceOverview $source): SourceHealthRow => $this->assembler->assemble(
+        $rows = [];
+        $totalActive = 0;
+        $totalStale = 0;
+        $totalRemoved = 0;
+        $totalQuarantine = 0;
+
+        foreach ($sources as $source) {
+            $runOverview = $overviews[$source->id] ?? SourceRunOverview::empty();
+            $openQuarantine = $quarantineCounts[$source->id] ?? 0;
+            $sourceListingCounts = SourceListingCounts::fromListings(
+                $listingCounts[$source->id] ?? ListingStatusCounts::empty(),
+            );
+
+            $totalActive += $sourceListingCounts->active;
+            $totalStale += $sourceListingCounts->stale;
+            $totalRemoved += $sourceListingCounts->removed;
+            $totalQuarantine += $openQuarantine;
+
+            $rows[] = $this->assembler->assemble(
                 $source,
-                $activity[$source->id] ?? SourceRunActivity::none(),
-                $metrics[$source->id] ?? null,
-                $quarantineCounts[$source->id] ?? 0,
-            ),
-            $sources,
-        );
+                $runOverview->activity,
+                $runOverview->metrics,
+                $openQuarantine,
+                $sourceListingCounts,
+            );
+        }
 
-        return new SourceHealthOverview($rows, $this->count($rows));
+        return new SourceHealthOverview(
+            rows: $rows,
+            counts: $this->count($rows),
+            listingCounts: new SourceListingCounts(
+                total: $totalActive + $totalStale + $totalRemoved,
+                active: $totalActive,
+                stale: $totalStale,
+                removed: $totalRemoved,
+            ),
+            openQuarantineCount: $totalQuarantine,
+        );
     }
 
     /**

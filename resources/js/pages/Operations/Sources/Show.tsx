@@ -278,6 +278,14 @@ export default function SourcesShow({ source, policy, runs, recentErrors }: Sour
                     <p className="mt-1 text-sm text-slate-700">
                         Source code <span className="font-mono">{source.code}</span>, {source.baseUrl}
                     </p>
+                    <div className="mt-2 flex flex-wrap gap-4 text-sm">
+                        <Link href={source.urls.listings} className={`text-indigo-700 underline ${focusRing}`}>
+                            View listings ({source.listingCounts.total})
+                        </Link>
+                        <Link href={source.urls.quarantine} className={`text-indigo-700 underline ${focusRing}`}>
+                            Quarantine ({source.metrics?.openQuarantineCount ?? 0} open)
+                        </Link>
+                    </div>
                 </div>
                 <SourceActions source={source} />
             </div>
@@ -347,7 +355,11 @@ export default function SourcesShow({ source, policy, runs, recentErrors }: Sour
                                     : `${source.metrics.recentRunsSucceeded}/${source.metrics.recentRunsTotal} succeeded`}
                             </Fact>
                             <Fact term="Recent parse failures">{source.metrics.recentParseFailures}</Fact>
-                            <Fact term="Open quarantine">{source.metrics.openQuarantineCount}</Fact>
+                            <Fact term="Open quarantine">
+                                <Link href={source.urls.quarantine} className={`text-indigo-700 underline ${focusRing}`}>
+                                    {source.metrics.openQuarantineCount}
+                                </Link>
+                            </Fact>
                             <Fact term="Last complete run">
                                 <LocalTime value={source.metrics.lastCompleteRunAt} empty="Never" />
                             </Fact>
