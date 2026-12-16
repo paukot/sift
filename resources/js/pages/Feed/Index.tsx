@@ -1,9 +1,10 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowUp, ChevronRight, CircleMinus, Download, ListFilter, Rss, SearchX } from 'lucide-react';
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useEffect, useId, useState } from 'react';
 import EmptyState from '@/components/EmptyState';
 import BlockCompanyControl from '@/components/BlockCompanyControl';
 import BlockedBadge from '@/components/BlockedBadge';
+import FeedQuickActions from '@/components/FeedQuickActions';
 import LocalTime from '@/components/LocalTime';
 import { cn } from '@/lib/utils';
 import PageHeader from '@/components/PageHeader';
@@ -87,11 +88,18 @@ function scoreTone(score: number): string {
     return 'bg-muted text-muted-foreground ring-border';
 }
 
-function FeedCard({ item, selected, onToggle }: { item: FeedRow; selected: boolean; onToggle: () => void }) {
+const cardId = (clusterId: string) => `vacancy-${clusterId}`;
+
+type FeedCardProps = { item: FeedRow; today: string; selected: boolean; onToggle: () => void; onActed: () => void };
+
+function FeedCard({ item, today, selected, onToggle, onActed }: FeedCardProps) {
     return (
         <li
+            id={cardId(item.clusterId)}
+            tabIndex={-1}
+            aria-label={item.title}
             className={cn(
-                'rounded-xl border bg-card p-5 transition-colors hover:border-primary/25',
+                'rounded-xl border bg-card p-5 transition-colors outline-none hover:border-primary/25 focus-visible:ring-2 focus-visible:ring-ring',
                 selected && 'border-primary/40 bg-primary/5',
             )}
         >
@@ -116,6 +124,16 @@ function FeedCard({ item, selected, onToggle }: { item: FeedRow; selected: boole
                     </h2>
                     <p className="mt-0.5 text-sm text-muted-foreground">
                         {item.employerName ?? 'Employer unknown'}
+                        {item.isNew && (
+                            <span className="ml-2 rounded-full border border-success/30 bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
+                                New
+                            </span>
+                        )}
+                        {item.isChanged && !item.isNew && (
+                            <span className="ml-2 rounded-full border border-warning/30 bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning">
+                                Changed
+                            </span>
+                        )}
                         {item.block !== null && (
                             <span className="ml-2">
                                 <BlockedBadge />
@@ -167,6 +185,8 @@ function FeedCard({ item, selected, onToggle }: { item: FeedRow; selected: boole
                         )}
                     </p>
 
+                    <FeedQuickActions item={item} today={today} onDone={onActed} />
+
                     {item.employerId !== null && (
                         <div className="mt-2">
                             <BlockCompanyControl employerId={item.employerId} employerName={item.employerName} block={item.block} />
@@ -178,7 +198,7 @@ function FeedCard({ item, selected, onToggle }: { item: FeedRow; selected: boole
     );
 }
 
-export default function FeedIndex({ filters, options, items, paging, urls }: FeedIndexPageProps) {
+export default function FeedIndex({ filters, options, items, today, paging, urls }: FeedIndexPageProps) {
     const filtered = hasActiveFilters(filters);
     const searchId = useId();
     const scoreId = useId();
@@ -186,6 +206,22 @@ export default function FeedIndex({ filters, options, items, paging, urls }: Fee
     const [busy, setBusy] = useState(false);
     const chosen = picked.filter((id) => items.some((item) => item.clusterId === id));
     const allChosen = items.length > 0 && chosen.length === items.length;
+    const [acted, setActed] = useState<{ clusterId: string; position: number } | null>(null);
+
+    // After a quick action focus goes back to the card, or to the one that took its place when the action hid it.
+    useEffect(() => {
+        if (acted === null) {
+            return;
+        }
+
+        const next = items.find((item) => item.clusterId === acted.clusterId) ?? items[Math.min(acted.position, items.length - 1)];
+
+        if (next !== undefined) {
+            document.getElementById(cardId(next.clusterId))?.focus({ preventScroll: true });
+        }
+
+        setActed(null);
+    }, [acted, items]);
 
     const toggle = (clusterId: string) => {
         setPicked(chosen.includes(clusterId) ? chosen.filter((id) => id !== clusterId) : [...chosen, clusterId]);
@@ -364,8 +400,15 @@ export default function FeedIndex({ filters, options, items, paging, urls }: Fee
                         </button>
                     </div>
                     <ul className="mt-3 flex flex-col gap-3" aria-label="Vacancies">
-                        {items.map((item) => (
-                            <FeedCard key={item.clusterId} item={item} selected={chosen.includes(item.clusterId)} onToggle={() => toggle(item.clusterId)} />
+                        {items.map((item, position) => (
+                            <FeedCard
+                                key={item.clusterId}
+                                item={item}
+                                today={today}
+                                selected={chosen.includes(item.clusterId)}
+                                onToggle={() => toggle(item.clusterId)}
+                                onActed={() => setActed({ clusterId: item.clusterId, position })}
+                            />
                         ))}
                     </ul>
                 </>

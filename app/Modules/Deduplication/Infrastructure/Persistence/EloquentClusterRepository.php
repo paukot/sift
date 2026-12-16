@@ -143,6 +143,21 @@ final class EloquentClusterRepository implements ClusterRepository
         return array_values(array_map(static fn (mixed $id): string => (string) $id, $ids->all()));
     }
 
+    public function memberListingIdsByCluster(array $clusterIds): array
+    {
+        $members = [];
+
+        foreach (JobClusterMemberRecord::query()
+            ->whereIn('cluster_id', $clusterIds)
+            ->whereNull('removed_at')
+            ->orderBy('source_listing_id')
+            ->get(['cluster_id', 'source_listing_id']) as $record) {
+            $members[$record->cluster_id][] = $record->source_listing_id;
+        }
+
+        return $members;
+    }
+
     public function currentMembers(string $clusterId): array
     {
         $records = JobClusterMemberRecord::query()

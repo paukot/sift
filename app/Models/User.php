@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -24,6 +25,8 @@ use Illuminate\Notifications\Notifiable;
  * @property string $email
  * @property string $locale
  * @property string $timezone
+ * @property CarbonImmutable|null $feed_last_visited_at
+ * @property CarbonImmutable|null $feed_previous_visited_at
  */
 #[Fillable(['tenant_id', 'name', 'email', 'password', 'locale', 'timezone'])]
 #[Hidden(['password', 'remember_token'])]
@@ -41,6 +44,8 @@ class User extends Authenticatable
     {
         return [
             'password' => 'hashed',
+            'feed_last_visited_at' => 'immutable_datetime',
+            'feed_previous_visited_at' => 'immutable_datetime',
         ];
     }
 

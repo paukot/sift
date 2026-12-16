@@ -1,18 +1,14 @@
 import { router, useForm } from '@inertiajs/react';
 import { type FormEvent, useId, useState } from 'react';
+import ApplicationFields from '@/components/ApplicationFields';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import FieldError from '@/components/FieldError';
 import LocalTime from '@/components/LocalTime';
-import type { ClusterWorkflow, WorkflowEvent, WorkflowNote, WorkflowTag, WorkflowUrls } from '@/contracts/pages';
+import type { ApplicationSource, ClusterWorkflow, WorkflowEvent, WorkflowNote, WorkflowTag, WorkflowUrls } from '@/contracts/pages';
 import { buttonVariants } from '@/components/ui/button';
 
 const inputClasses = `mt-1 w-full field`;
 const labelClasses = 'block text-xs font-medium uppercase tracking-wide text-muted-foreground';
-
-export type ApplicationSource = {
-    listingId: string;
-    sourceName: string;
-    isLive: boolean;
-};
 
 const originLabels: Record<WorkflowEvent['origin'], string> = {
     manual: 'by you',
@@ -21,19 +17,9 @@ const originLabels: Record<WorkflowEvent['origin'], string> = {
     merge: 'on merge',
 };
 
-function FieldError({ message }: { message: string | undefined }) {
-    return message === undefined ? null : (
-        <p role="alert" className="mt-1 text-sm text-destructive">
-            {message}
-        </p>
-    );
-}
-
 function StatusForm({ workflow, urls, sources }: { workflow: ClusterWorkflow; urls: WorkflowUrls; sources: ApplicationSource[] }) {
     const statusId = useId();
     const reasonId = useId();
-    const dateId = useId();
-    const sourceId = useId();
     const { data, setData, post, processing, errors, reset } = useForm({
         status: '',
         reason: '',
@@ -81,41 +67,14 @@ function StatusForm({ workflow, urls, sources }: { workflow: ClusterWorkflow; ur
                 <FieldError message={errors.reason} />
             </div>
             {data.status === 'applied' && (
-                <>
-                    <div>
-                        <label htmlFor={dateId} className={labelClasses}>
-                            Date you applied (optional)
-                        </label>
-                        <input
-                            id={dateId}
-                            type="date"
-                            value={data.applied_on}
-                            onChange={(event) => setData('applied_on', event.target.value)}
-                            className={inputClasses}
-                        />
-                        <FieldError message={errors.applied_on} />
-                    </div>
-                    <div>
-                        <label htmlFor={sourceId} className={labelClasses}>
-                            Applied through (optional)
-                        </label>
-                        <select
-                            id={sourceId}
-                            value={data.applied_listing_id}
-                            onChange={(event) => setData('applied_listing_id', event.target.value)}
-                            className={inputClasses}
-                        >
-                            <option value="">Not recorded</option>
-                            {sources.map((source) => (
-                                <option key={source.listingId} value={source.listingId}>
-                                    {source.sourceName}
-                                    {source.isLive ? '' : ' (no longer listed)'}
-                                </option>
-                            ))}
-                        </select>
-                        <FieldError message={errors.applied_listing_id} />
-                    </div>
-                </>
+                <ApplicationFields
+                    appliedOn={data.applied_on}
+                    listingId={data.applied_listing_id}
+                    sources={sources}
+                    errors={errors}
+                    onAppliedOnChange={(value) => setData('applied_on', value)}
+                    onListingChange={(value) => setData('applied_listing_id', value)}
+                />
             )}
             <div className="md:col-span-2">
                 <button type="submit" disabled={processing || data.status === ''} className={buttonVariants()}>

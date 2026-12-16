@@ -617,6 +617,15 @@ export type PresetPreviewResult = {
  */
 export type FeedOption = { value: string; label: string };
 
+/** One board a vacancy is listed on, as a choice for where the user applied. */
+export type ApplicationSource = {
+    listingId: string;
+    sourceName: string;
+    isLive: boolean;
+};
+
+export type FeedQuickMove = 'saved' | 'shortlisted' | 'applied' | 'dismissed';
+
 export type FeedRow = {
     clusterId: string;
     title: string;
@@ -637,7 +646,16 @@ export type FeedRow = {
     publishedAt: string | null;
     firstSeenAt: string;
     materialChangeAt: string | null;
-    urls: { show: string };
+    /** First seen, or materially changed, since the visit before this one. */
+    isNew: boolean;
+    isChanged: boolean;
+    /** The quick moves allowed from the current status. */
+    moves: FeedQuickMove[];
+    boards: ApplicationSource[];
+    representativeListingId: string;
+    /** The representative listing on its board, while it is still listed. */
+    board: { url: string; name: string } | null;
+    urls: { show: string; status: string };
 };
 
 export type FeedFilters = {
@@ -664,6 +682,8 @@ export type FeedIndexPageProps = {
         salaryPresence: FeedOption[];
     };
     items: FeedRow[];
+    /** The server's date as YYYY-MM-DD, the latest an application can be dated. */
+    today: string;
     paging: { isFirstPage: boolean; firstUrl: string | null; nextUrl: string | null };
     urls: { feed: string; bulk: string; exportCsv: string; exportJson: string };
 };

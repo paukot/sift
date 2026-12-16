@@ -36,6 +36,7 @@ final readonly class BrowseFeed
         private SourceCatalog $sources,
         private TaxonomyTermLookup $terms,
         private BlockedEmployers $blocked,
+        private DescribeFeedActions $actions,
     ) {}
 
     /**
@@ -55,10 +56,13 @@ final readonly class BrowseFeed
             throw new FeedCursorRejected($invalid->getMessage(), previous: $invalid);
         }
 
+        $sources = $this->sources->all();
+
         return new FeedView(
             page: $page,
+            actions: ($this->actions)($page->items, $sources),
             presets: array_map(static fn (PresetSummary $preset): FilterOption => new FilterOption($preset->id, $preset->name), $this->presets->forOwner($userId)),
-            sources: array_map(static fn (SourceOverview $source): FilterOption => new FilterOption($source->code, $source->name), $this->sources->all()),
+            sources: array_map(static fn (SourceOverview $source): FilterOption => new FilterOption($source->code, $source->name), $sources),
             seniorities: array_map(static fn (TermRef $term): FilterOption => new FilterOption($term->code, $term->displayName), $this->terms->termsOfType(TaxonomyType::Seniority)),
             statuses: array_map(static fn (string $status): FilterOption => new FilterOption($status, ucfirst($status)), $this->reader->workflowStatusesInUse($userId)),
             blockIdsByEmployerId: $blockIds,

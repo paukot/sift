@@ -48,6 +48,7 @@ erDiagram
 - display name
 - locale
 - timezone
+- `feed_last_visited_at`, `feed_previous_visited_at` (nullable): the running feed visit and the one before it. A visit ends after 30 minutes without opening the feed; vacancies first seen or materially changed after the previous one are marked on the card
 - timestamps and soft-delete timestamp
 
 Create one default tenant and user in the MVP. All private records still carry ownership.

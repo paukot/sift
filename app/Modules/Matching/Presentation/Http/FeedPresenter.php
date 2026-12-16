@@ -2,10 +2,13 @@
 
 namespace App\Modules\Matching\Presentation\Http;
 
+use App\Modules\Matching\Application\Data\FeedBoard;
 use App\Modules\Matching\Application\Data\FeedCriteria;
 use App\Modules\Matching\Application\Data\FeedItem;
+use App\Modules\Matching\Application\Data\FeedRowActions;
 use App\Modules\Matching\Application\Data\FeedView;
 use App\Modules\Matching\Application\Data\FilterOption;
+use App\Shared\Clock\Clock;
 use App\Shared\Presentation\DisplayText;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -15,13 +18,15 @@ use DateTimeZone;
  * the published range with its currency and period, and every filter value is
  * echoed back so the form always shows what the URL asked for.
  */
-final class FeedPresenter
+final readonly class FeedPresenter
 {
+    public function __construct(private Clock $clock) {}
+
     /**
      * @param  array<string, mixed>  $query  the filters as they appear in the URL
      * @return array<string, mixed>
      */
-    public function index(FeedView $view, FeedCriteria $criteria, array $query, bool $hasCursor): array
+    public function index(FeedView $view, FeedCriteria $criteria, array $query, bool $hasCursor, ?DateTimeImmutable $seenUntil): array
     {
         $sourceNames = [];
 
@@ -63,7 +68,14 @@ final class FeedPresenter
                     ['value' => '0', 'label' => 'Salary not published'],
                 ],
             ],
-            'items' => array_map(fn (FeedItem $item): array => $this->item($item, $sourceNames, $seniorityNames, $view->blockIdsByEmployerId), $view->page->items),
+            'items' => array_map(
+                fn (FeedItem $item): array => $this->item($item, $sourceNames, $seniorityNames, $view->blockIdsByEmployerId)
+                    + $this->quickActions($item, $view->actions[$item->clusterId] ?? null)
+                    + $this->sinceLastVisit($item, $seenUntil),
+                $view->page->items,
+            ),
+            // The server's date, which is also what an application date is checked against.
+            'today' => $this->clock->now()->format('Y-m-d'),
             'paging' => [
                 'isFirstPage' => ! $hasCursor,
                 'firstUrl' => $hasCursor ? route('feed.index', $query, absolute: false) : null,
@@ -107,7 +119,42 @@ final class FeedPresenter
             'publishedAt' => $this->time($item->publishedAt),
             'firstSeenAt' => $this->time($item->firstSeenAt),
             'materialChangeAt' => $this->time($item->materialChangeAt),
-            'urls' => ['show' => route('clusters.show', $item->clusterId, absolute: false)],
+            'urls' => [
+                'show' => route('clusters.show', $item->clusterId, absolute: false),
+                'status' => route('workflow.status', $item->clusterId, absolute: false),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function quickActions(FeedItem $item, ?FeedRowActions $actions): array
+    {
+        return [
+            'moves' => $actions === null ? [] : $actions->moves,
+            'boards' => array_map(static fn (FeedBoard $board): array => [
+                'listingId' => $board->listingId,
+                'sourceName' => $board->sourceName,
+                'isLive' => $board->isLive,
+            ], $actions === null ? [] : $actions->boards),
+            'representativeListingId' => $item->representativeListingId,
+            'board' => $actions?->url === null || DisplayText::safeUrl($actions->url) === null
+                ? null
+                : ['url' => $actions->url, 'name' => $actions->boardName],
+        ];
+    }
+
+    /**
+     * Nothing is marked on a first visit: there is no earlier one to compare with.
+     *
+     * @return array{isNew: bool, isChanged: bool}
+     */
+    private function sinceLastVisit(FeedItem $item, ?DateTimeImmutable $since): array
+    {
+        return [
+            'isNew' => $since !== null && $item->firstSeenAt > $since,
+            'isChanged' => $since !== null && $item->materialChangeAt !== null && $item->materialChangeAt > $since,
         ];
     }
 

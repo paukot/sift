@@ -1,0 +1,158 @@
+import { router, useForm } from '@inertiajs/react';
+import { ExternalLink } from 'lucide-react';
+import { type FormEvent, type RefObject, useRef, useState } from 'react';
+import ApplicationFields from '@/components/ApplicationFields';
+import FieldError from '@/components/FieldError';
+import { buttonVariants } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import type { FeedQuickMove, FeedRow } from '@/contracts/pages';
+
+const actions: { status: FeedQuickMove; label: string; name: (title: string) => string }[] = [
+    { status: 'saved', label: 'Save', name: (title) => `Save ${title}` },
+    { status: 'shortlisted', label: 'Shortlist', name: (title) => `Shortlist ${title}` },
+    { status: 'applied', label: 'Applied', name: (title) => `Applied to ${title}` },
+    { status: 'dismissed', label: 'Dismiss', name: (title) => `Dismiss ${title}` },
+];
+
+function AppliedDialog({
+    item,
+    today,
+    open,
+    opener,
+    onClose,
+    onApplied,
+}: {
+    item: FeedRow;
+    today: string;
+    open: boolean;
+    opener: RefObject<HTMLButtonElement | null>;
+    onClose: () => void;
+    onApplied: () => void;
+}) {
+    const { data, setData, post, processing, errors, clearErrors } = useForm({
+        status: 'applied',
+        applied_on: today,
+        applied_listing_id: item.boards.some((board) => board.listingId === item.representativeListingId) ? item.representativeListingId : '',
+    });
+
+    const close = () => {
+        clearErrors();
+        onClose();
+    };
+
+    const submit = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        post(item.urls.status, {
+            preserveScroll: true,
+            onSuccess: () => {
+                close();
+                onApplied();
+            },
+        });
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={(next) => !next && close()}>
+            {/* Cancelling returns to the button. After saving it is gone, and the feed focuses the card. */}
+            <DialogContent
+                onCloseAutoFocus={(event) => {
+                    event.preventDefault();
+                    opener.current?.focus();
+                }}
+            >
+                <div>
+                    <DialogTitle>Record your application</DialogTitle>
+                    <DialogDescription className="mt-1">{item.title}</DialogDescription>
+                </div>
+                <form onSubmit={submit} className="grid gap-3">
+                    <ApplicationFields
+                        appliedOn={data.applied_on}
+                        listingId={data.applied_listing_id}
+                        sources={item.boards}
+                        errors={errors}
+                        max={today}
+                        onAppliedOnChange={(value) => setData('applied_on', value)}
+                        onListingChange={(value) => setData('applied_listing_id', value)}
+                    />
+                    <FieldError message={errors.status} />
+                    <div className="flex justify-end gap-2">
+                        <button type="button" onClick={close} className={buttonVariants({ variant: 'outline' })}>
+                            Cancel
+                        </button>
+                        <button type="submit" disabled={processing} className={buttonVariants()}>
+                            Mark as applied
+                        </button>
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+/**
+ * The status moves a vacancy allows, and its link on the board, without opening it. `onDone` is told after a move, so
+ * the feed can put focus back on the card: the button that was pressed may be gone by then.
+ */
+export default function FeedQuickActions({ item, today, onDone }: { item: FeedRow; today: string; onDone: () => void }) {
+    const [applying, setApplying] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const appliedButton = useRef<HTMLButtonElement>(null);
+
+    const move = (status: FeedQuickMove) => {
+        if (status === 'applied') {
+            setApplying(true);
+
+            return;
+        }
+
+        router.post(
+            item.urls.status,
+            { status },
+            {
+                preserveScroll: true,
+                onStart: () => setBusy(true),
+                onFinish: () => setBusy(false),
+                onSuccess: onDone,
+            },
+        );
+    };
+
+    return (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+            {actions
+                .filter((action) => item.moves.includes(action.status))
+                .map((action) => (
+                    <button
+                        key={action.status}
+                        ref={action.status === 'applied' ? appliedButton : undefined}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => move(action.status)}
+                        aria-label={action.name(item.title)}
+                        className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                    >
+                        {action.label}
+                    </button>
+                ))}
+            {item.board !== null && (
+                <a href={item.board.url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+                    <ExternalLink aria-hidden="true" />
+                    Open on board
+                    <span className="sr-only">
+                        : {item.title} on {item.board.name} (opens in a new tab)
+                    </span>
+                </a>
+            )}
+            {item.moves.includes('applied') && (
+                <AppliedDialog
+                    item={item}
+                    today={today}
+                    open={applying}
+                    opener={appliedButton}
+                    onClose={() => setApplying(false)}
+                    onApplied={onDone}
+                />
+            )}
+        </div>
+    );
+}
