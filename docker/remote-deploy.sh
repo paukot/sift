@@ -103,7 +103,9 @@ ensure_env() {
 
 backup() {
     app_running || die 'the app is not running, nothing to back up'
-    artisan backup:create
+    # A fresh container, so it reads .env as it is now: the running one keeps the
+    # values it started with, and a corrected key would never reach it.
+    "${COMPOSE[@]}" run --rm --no-deps -T -e AUTORUN_ENABLED=false app php artisan backup:create
 }
 
 # Only on an empty database: the seeder resets the admin password every time it runs.

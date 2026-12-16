@@ -70,6 +70,15 @@ final class BackupTest extends TestCase
         $this->assertDirectoryDoesNotExist($this->directory);
     }
 
+    public function test_preflight_refuses_a_backup_key_that_cannot_encrypt(): void
+    {
+        config(['sift.backup.key' => 'password']);
+
+        Artisan::call('ops:preflight');
+
+        $this->assertStringContainsString('SIFT_BACKUP_KEY to 32 bytes of base64', Artisan::output());
+    }
+
     public function test_preflight_refuses_a_development_configuration(): void
     {
         $this->assertSame(1, Artisan::call('ops:preflight'));
