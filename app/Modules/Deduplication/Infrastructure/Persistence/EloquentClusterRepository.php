@@ -151,6 +151,8 @@ final class EloquentClusterRepository implements ClusterRepository
             status: $record->status,
             firstSeenAt: $record->first_seen_at->toDateTimeImmutable(),
             lastActiveAt: $record->last_active_at->toDateTimeImmutable(),
+            mergedIntoClusterId: $record->merged_into_cluster_id,
+            mergedAt: $record->merged_at?->toDateTimeImmutable(),
         );
     }
 }

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -20,10 +21,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property ClusterStatus $status
  * @property CarbonImmutable $first_seen_at
  * @property CarbonImmutable $last_active_at
+ * @property string|null $merged_into_cluster_id
+ * @property CarbonImmutable|null $merged_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
-#[Fillable(['representative_listing_id', 'status', 'first_seen_at', 'last_active_at'])]
+#[Fillable(['representative_listing_id', 'status', 'first_seen_at', 'last_active_at', 'merged_into_cluster_id', 'merged_at'])]
 #[UseFactory(JobClusterRecordFactory::class)]
 class JobClusterRecord extends Model
 {
@@ -43,6 +46,7 @@ class JobClusterRecord extends Model
             'status' => ClusterStatus::class,
             'first_seen_at' => 'immutable_datetime',
             'last_active_at' => 'immutable_datetime',
+            'merged_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
@@ -54,5 +58,13 @@ class JobClusterRecord extends Model
     public function members(): HasMany
     {
         return $this->hasMany(JobClusterMemberRecord::class, 'cluster_id');
+    }
+
+    /**
+     * @return BelongsTo<self, $this>
+     */
+    public function mergedInto(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'merged_into_cluster_id');
     }
 }

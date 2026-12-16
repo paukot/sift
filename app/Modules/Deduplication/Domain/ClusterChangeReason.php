@@ -8,4 +8,6 @@ enum ClusterChangeReason: string
     case Representative = 'representative';
     case Status = 'status';
     case Activity = 'activity';
+    case Merged = 'merged';
+    case Split = 'split';
 }

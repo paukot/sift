@@ -13,5 +13,7 @@ final readonly class ClusterSummary
         public ClusterStatus $status,
         public DateTimeImmutable $firstSeenAt,
         public DateTimeImmutable $lastActiveAt,
+        public ?string $mergedIntoClusterId = null,
+        public ?DateTimeImmutable $mergedAt = null,
     ) {}
 }
