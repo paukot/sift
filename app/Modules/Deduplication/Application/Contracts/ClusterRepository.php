@@ -51,4 +51,9 @@ interface ClusterRepository extends ClusterDirectory
      * @return iterable<list<string>>
      */
     public function unclusteredListingIdChunks(int $size): iterable;
+
+    /**
+     * @return array{total: int, active: int, merged: int, multi_member: int}
+     */
+    public function clusterCounts(): array;
 }

@@ -143,6 +143,26 @@ final class EloquentClusterRepository implements ClusterRepository
         }
     }
 
+    public function clusterCounts(): array
+    {
+        $row = DB::table('job_clusters')
+            ->selectRaw('COUNT(*) AS total')
+            ->selectRaw("COUNT(*) FILTER (WHERE status = 'active') AS active")
+            ->selectRaw('COUNT(*) FILTER (WHERE merged_into_cluster_id IS NOT NULL) AS merged')
+            ->first();
+
+        $multiRow = DB::selectOne(
+            'SELECT COUNT(*)::int AS cnt FROM (SELECT 1 FROM job_cluster_members WHERE removed_at IS NULL GROUP BY cluster_id HAVING COUNT(*) > 1) AS multi'
+        );
+
+        return [
+            'total' => $row === null ? 0 : (int) $row->total,
+            'active' => $row === null ? 0 : (int) $row->active,
+            'merged' => $row === null ? 0 : (int) $row->merged,
+            'multi_member' => $multiRow === null ? 0 : (int) $multiRow->cnt,
+        ];
+    }
+
     private function summary(JobClusterRecord $record): ClusterSummary
     {
         return new ClusterSummary(

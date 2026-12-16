@@ -2,6 +2,8 @@
 
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Modules\Deduplication\Presentation\Console\BackfillClustersCommand;
+use App\Modules\Deduplication\Presentation\Console\DedupScanCommand;
+use App\Modules\Deduplication\Presentation\Console\DedupStatusCommand;
 use App\Modules\Ingestion\Presentation\Console\DispatchPendingFetchesCommand;
 use App\Modules\Ingestion\Presentation\Console\FinalizeStuckRunsCommand;
 use App\Modules\Ingestion\Presentation\Console\PollSourceCommand;
@@ -36,6 +38,8 @@ return Application::configure(basePath: dirname(__DIR__))
         SyncTaxonomyCommand::class,
         InstallPresetTemplatesCommand::class,
         BackfillClustersCommand::class,
+        DedupScanCommand::class,
+        DedupStatusCommand::class,
         RebuildFeedCommand::class,
         ExportWorkflowCommand::class,
     ])
