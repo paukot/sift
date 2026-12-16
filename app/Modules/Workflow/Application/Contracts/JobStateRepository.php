@@ -51,6 +51,19 @@ interface JobStateRepository
     public function allOfUser(string $userId): array;
 
     /**
+     * Vacancies with a follow-up date up to and including the given day, leaving
+     * out the dismissed and archived ones.
+     *
+     * @return list<JobState> earliest date first
+     */
+    public function followUpsUntil(string $userId, DateTimeImmutable $day): array;
+
+    /**
+     * @return array<string, int> number of vacancies by status value
+     */
+    public function countByStatus(string $userId): array;
+
+    /**
      * @param  list<JobStatus>  $statuses
      * @return list<JobState> in cluster id order
      */

@@ -1,8 +1,9 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { Activity, ArrowRight, BriefcaseBusiness, CircleCheck, CircleMinus, LayoutDashboard, ShieldAlert, TriangleAlert } from 'lucide-react';
+import { Activity, ArrowRight, BriefcaseBusiness, CircleCheck, CircleMinus, LayoutDashboard, Send, ShieldAlert, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import EmptyState from '@/components/EmptyState';
 import HealthSummary from '@/components/HealthSummary';
+import MySearchSection from '@/components/MySearchSection';
 import PageHeader from '@/components/PageHeader';
 import StatCard from '@/components/StatCard';
 import { Button } from '@/components/ui/button';
@@ -33,7 +34,7 @@ function Section({ id, title, description, actions, children }: SectionProps) {
     );
 }
 
-export default function Dashboard({ counts, listingCounts, openQuarantineCount, hidesBlocked }: DashboardPageProps) {
+export default function Dashboard({ mySearch, counts, listingCounts, openQuarantineCount, hidesBlocked }: DashboardPageProps) {
     const { nav } = usePage().props;
 
     return (
@@ -42,10 +43,26 @@ export default function Dashboard({ counts, listingCounts, openQuarantineCount, 
             <PageHeader
                 title="Dashboard"
                 icon={LayoutDashboard}
-                description="How the job boards are doing and what Sift is tracking right now."
+                description="Your search, how the job boards are doing and what Sift is tracking right now."
             />
 
             <div className="flex flex-col gap-10">
+                <Section
+                    id="my-search-heading"
+                    title="My search"
+                    description="What needs a follow-up, what is under way and what is new in your feed."
+                    actions={
+                        <Button variant="outline" size="sm" asChild>
+                            <Link href={nav.applications}>
+                                <Send aria-hidden="true" />
+                                Open applications
+                            </Link>
+                        </Button>
+                    }
+                >
+                    <MySearchSection search={mySearch} />
+                </Section>
+
                 <Section
                     id="source-health-heading"
                     title="Source health"

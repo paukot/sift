@@ -20,6 +20,11 @@ interface FeedReader
     public function after(string $userId, FeedCriteria $criteria, ?FeedCursor $cursor, int $limit): array;
 
     /**
+     * How many items of the user's feed match the criteria.
+     */
+    public function count(string $userId, FeedCriteria $criteria): int;
+
+    /**
      * How many open clusters of the user's feed each preset currently
      * represents, by preset id. A preset without a match is left out.
      *

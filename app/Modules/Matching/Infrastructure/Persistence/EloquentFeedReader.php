@@ -34,6 +34,15 @@ final class EloquentFeedReader implements FeedReader
         return array_values($records->map(fn (ClusterFeedItemRecord $record): FeedItem => $this->item($record))->all());
     }
 
+    public function count(string $userId, FeedCriteria $criteria): int
+    {
+        $query = ClusterFeedItemRecord::query()->where('user_id', $userId);
+
+        $this->filter($query, $criteria);
+
+        return $query->count();
+    }
+
     public function find(string $userId, string $clusterId): ?FeedItem
     {
         $record = ClusterFeedItemRecord::query()->where('user_id', $userId)->where('cluster_id', $clusterId)->first();

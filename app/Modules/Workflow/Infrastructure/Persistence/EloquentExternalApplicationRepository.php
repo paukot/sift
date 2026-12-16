@@ -8,6 +8,8 @@ use App\Modules\Workflow\Domain\ExternalApplicationDetails;
 use App\Modules\Workflow\Domain\JobStatus;
 use App\Modules\Workflow\Infrastructure\Models\ExternalApplicationRecord;
 use Carbon\CarbonImmutable;
+use DateTimeImmutable;
+use Illuminate\Support\Facades\DB;
 
 final class EloquentExternalApplicationRepository implements ExternalApplicationRepository
 {
@@ -27,6 +29,30 @@ final class EloquentExternalApplicationRepository implements ExternalApplication
             ->get()
             ->map(fn (ExternalApplicationRecord $record): ExternalApplication => $this->application($record))
             ->all());
+    }
+
+    public function followUpsUntil(string $userId, DateTimeImmutable $day): array
+    {
+        return array_values(ExternalApplicationRecord::query()
+            ->where('user_id', $userId)
+            ->whereNotNull('follow_up_on')
+            ->where('follow_up_on', '<=', $day->format('Y-m-d'))
+            ->orderBy('follow_up_on')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (ExternalApplicationRecord $record): ExternalApplication => $this->application($record))
+            ->all());
+    }
+
+    public function countByStatus(string $userId): array
+    {
+        $counts = [];
+
+        foreach (DB::table('user_external_applications')->where('user_id', $userId)->groupBy('status')->selectRaw('status, count(*) as total')->get() as $row) {
+            $counts[(string) $row->status] = (int) $row->total;
+        }
+
+        return $counts;
     }
 
     public function add(ExternalApplication $application): void

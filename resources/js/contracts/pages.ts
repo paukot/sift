@@ -214,7 +214,21 @@ export type RunPage = {
  */
 export type LoginPageProps = Record<string, never>;
 
+/** The user's own search (App\Modules\Operations\Presentation\Http\MySearchPresenter). Dates are YYYY-MM-DD. */
+export type MySearch = {
+    followUps: { title: string; company: string | null; dueOn: string; isOverdue: boolean; nextAction: string | null; url: string }[];
+    stages: { stage: string; label: string; count: number; url: string }[];
+    newMatches: {
+        /** False until the feed has been opened once. */
+        hasVisited: boolean;
+        count: number;
+        best: { title: string; company: string | null; score: number; url: string }[];
+        url: string;
+    };
+};
+
 export type DashboardPageProps = {
+    mySearch: MySearch;
     counts: HealthCounts;
     listingCounts: ListingCounts;
     openQuarantineCount: number;

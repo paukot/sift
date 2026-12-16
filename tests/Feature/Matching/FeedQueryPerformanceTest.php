@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Matching\Application\Data\FeedCriteria;
 use App\Modules\Matching\Application\FeedQuery;
 use App\Modules\Matching\Infrastructure\Models\ClusterFeedItemRecord;
+use DateTimeImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -117,6 +118,7 @@ class FeedQueryPerformanceTest extends TestCase
             new FeedCriteria(text: 'developer 42'),
             new FeedCriteria(technologies: ['php', 'laravel']),
             new FeedCriteria(cities: ['warszawa', 'krakow'], contractTypes: ['employment']),
+            new FeedCriteria(onlyNew: true, since: new DateTimeImmutable('@1797000000')),
         ];
         $timings = [];
 

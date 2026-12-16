@@ -26,6 +26,31 @@ final class EloquentJobStateRepository implements JobStateRepository, JobStatusR
         return $record === null ? null : $this->state($record);
     }
 
+    public function followUpsUntil(string $userId, DateTimeImmutable $day): array
+    {
+        return array_values(UserJobStateRecord::query()
+            ->where('user_id', $userId)
+            ->whereNotNull('follow_up_on')
+            ->where('follow_up_on', '<=', $day->format('Y-m-d'))
+            ->whereNotIn('status', JobStatus::hiddenByDefault())
+            ->orderBy('follow_up_on')
+            ->orderBy('cluster_id')
+            ->get()
+            ->map(fn (UserJobStateRecord $record): JobState => $this->state($record))
+            ->all());
+    }
+
+    public function countByStatus(string $userId): array
+    {
+        $counts = [];
+
+        foreach (DB::table('user_job_states')->where('user_id', $userId)->groupBy('status')->selectRaw('status, count(*) as total')->get() as $row) {
+            $counts[(string) $row->status] = (int) $row->total;
+        }
+
+        return $counts;
+    }
+
     public function inStatuses(string $userId, array $statuses): array
     {
         return array_values(UserJobStateRecord::query()
