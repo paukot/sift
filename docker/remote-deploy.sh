@@ -160,11 +160,12 @@ deploy() {
     info 'Restarting'
     "${COMPOSE[@]}" stop horizon scheduler
     start_stack
+    # Before seeding, so a weak ADMIN_PASSWORD never becomes a real account.
+    artisan ops:preflight
 
     seed_once
     artisan taxonomy:sync
     artisan sources:publish-policy --all
-    artisan ops:preflight
     smoke_test
     # Only replaced Sift images: a plain prune would also drop the build cache
     # (without buildx) and other projects' images.
