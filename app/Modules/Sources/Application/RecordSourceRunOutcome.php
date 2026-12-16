@@ -2,6 +2,8 @@
 
 namespace App\Modules\Sources\Application;
 
+use App\Modules\Notifications\Application\Contracts\SourceHealthNotificationEnqueuer;
+use App\Modules\Notifications\Application\Data\SourceHealthTrigger;
 use App\Modules\Sources\Application\Contracts\SourceRepository;
 use App\Modules\Sources\Domain\CircuitBreaker;
 use App\Modules\Sources\Domain\CircuitState;
@@ -22,6 +24,7 @@ final readonly class RecordSourceRunOutcome
         private RecordSourceHealth $recordHealth,
         private Clock $clock,
         private LoggerInterface $logger,
+        private ?SourceHealthNotificationEnqueuer $healthNotifications = null,
     ) {}
 
     public function __invoke(string $sourceCode, RunOutcomeSignal $signal): void
@@ -41,6 +44,17 @@ final readonly class RecordSourceRunOutcome
                 'reason' => $after->reason,
                 'cooldown_seconds' => $after->cooldownSeconds,
             ]);
+
+            if ($this->healthNotifications !== null) {
+                $this->healthNotifications->enqueueCircuitOpened(new SourceHealthTrigger(
+                    sourceCode: $sourceCode,
+                    circuitState: $after->state->value,
+                    reason: $after->reason ?? 'Sustained source failure',
+                    consecutiveFailures: max($after->consecutiveFailedRuns, $after->consecutiveParseFailureRuns, $after->consecutiveEmptyRuns, 1),
+                    cooldownSeconds: $after->cooldownSeconds,
+                    requiresManualReset: $after->requiresManualReset(),
+                ));
+            }
 
             return;
         }

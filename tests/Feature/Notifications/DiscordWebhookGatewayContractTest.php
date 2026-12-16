@@ -4,6 +4,7 @@ namespace Tests\Feature\Notifications;
 
 use App\Modules\Notifications\Application\Contracts\NotificationGateway;
 use App\Modules\Notifications\Infrastructure\Discord\DiscordErrorClassifier;
+use App\Modules\Notifications\Infrastructure\Discord\DiscordHttpClient;
 use App\Modules\Notifications\Infrastructure\Discord\DiscordPayloadFormatter;
 use App\Modules\Notifications\Infrastructure\Discord\DiscordWebhookGateway;
 use Illuminate\Http\Client\Request;
@@ -55,6 +56,7 @@ final class DiscordWebhookGatewayContractTest extends NotificationGatewayContrac
     {
         return $this->instance ??= new DiscordWebhookGateway(
             self::WEBHOOK_URL,
+            new DiscordHttpClient,
             new DiscordPayloadFormatter,
             new DiscordErrorClassifier,
         );

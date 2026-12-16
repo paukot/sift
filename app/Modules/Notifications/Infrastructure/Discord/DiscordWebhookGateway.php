@@ -5,10 +5,9 @@ namespace App\Modules\Notifications\Infrastructure\Discord;
 use App\Modules\Notifications\Application\Contracts\NotificationGateway;
 use App\Modules\Notifications\Application\Data\DeliveryReceipt;
 use App\Modules\Notifications\Application\Data\NotificationMessage;
+use App\Modules\Notifications\Domain\ChannelDeliveryFailed;
 use App\Modules\Notifications\Domain\DeliveryFailed;
 use App\Modules\Notifications\Domain\DiscordWebhookUrl;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\Http;
 
 /**
  * Webhook NotificationGateway adapter satisfying the NotificationGateway contract.
@@ -20,6 +19,7 @@ final class DiscordWebhookGateway implements NotificationGateway
 
     public function __construct(
         private readonly string $webhookUrl,
+        private readonly DiscordHttpClient $client,
         private readonly DiscordPayloadFormatter $formatter,
         private readonly DiscordErrorClassifier $classifier,
     ) {}
@@ -37,24 +37,25 @@ final class DiscordWebhookGateway implements NotificationGateway
         $timeout = max(1, config()->integer('sift.discord.timeout_seconds', 10));
 
         try {
-            $response = Http::timeout($timeout)
-                ->acceptJson()
-                ->asJson()
-                ->post(DiscordWebhookUrl::withWaitQuery($this->webhookUrl), $this->formatter->format($message));
-        } catch (ConnectionException) {
-            throw new DeliveryFailed('Network error while connecting to Discord webhook.', retryable: true);
+            $response = $this->client->postJson(
+                url: DiscordWebhookUrl::withWaitQuery($this->webhookUrl),
+                jsonPayload: $this->formatter->format($message),
+                timeoutSeconds: $timeout,
+                explicitSecrets: [$this->webhookUrl],
+            );
+        } catch (ChannelDeliveryFailed $failure) {
+            throw new DeliveryFailed($failure->getMessage(), $failure->retryable, $failure->retryAfterSeconds);
         }
 
-        if (! $response->successful()) {
+        if (! $response->successful) {
             $failure = $this->classifier->fromResponse($response, [$this->webhookUrl]);
 
             throw new DeliveryFailed($failure->getMessage(), $failure->retryable, $failure->retryAfterSeconds);
         }
 
-        $decoded = $response->json();
-        $messageId = is_array($decoded) && isset($decoded['id']) && is_string($decoded['id']) && $decoded['id'] !== ''
-            ? $decoded['id']
-            : 'discord-webhook-'.$response->status();
+        $messageId = isset($response->body['id']) && is_string($response->body['id']) && $response->body['id'] !== ''
+            ? $response->body['id']
+            : 'discord-webhook-'.$response->status;
 
         $this->sentMessageIds[$message->idempotencyKey] = $messageId;
 

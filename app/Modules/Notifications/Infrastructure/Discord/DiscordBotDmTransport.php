@@ -10,8 +10,6 @@ use App\Modules\Notifications\Application\Data\NotificationChannelRecord;
 use App\Modules\Notifications\Application\Data\NotificationMessage;
 use App\Modules\Notifications\Domain\ChannelDeliveryFailed;
 use App\Modules\Notifications\Domain\DeliveryErrorCode;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\Http;
 
 /**
  * Delivers direct messages through the configured Discord Bot token and DM channel API (docs/07, section 6).
@@ -20,6 +18,7 @@ final readonly class DiscordBotDmTransport implements ChannelDeliveryTransport
 {
     public function __construct(
         private NotificationChannelRepository $channels,
+        private DiscordHttpClient $client,
         private DiscordPayloadFormatter $formatter,
         private DiscordErrorClassifier $classifier,
     ) {}
@@ -52,35 +51,27 @@ final readonly class DiscordBotDmTransport implements ChannelDeliveryTransport
             $this->channels->saveDiscordDmChannelId($channel->id, $dmChannelId);
         }
 
-        try {
-            $response = Http::timeout($timeout)
-                ->withHeaders(['Authorization' => 'Bot '.$botToken])
-                ->acceptJson()
-                ->asJson()
-                ->post($apiBase.'/channels/'.$dmChannelId.'/messages', $this->formatter->format($message));
-        } catch (ConnectionException $exception) {
-            throw new ChannelDeliveryFailed(
-                message: 'Network error while sending Discord DM: '.$exception->getMessage(),
-                errorCode: DeliveryErrorCode::NetworkError,
-                retryable: true,
-                explicitSecrets: [$botToken],
-            );
-        }
+        $response = $this->client->postJson(
+            url: $apiBase.'/channels/'.$dmChannelId.'/messages',
+            jsonPayload: $this->formatter->format($message),
+            headers: ['Authorization' => 'Bot '.$botToken],
+            timeoutSeconds: $timeout,
+            explicitSecrets: [$botToken],
+        );
 
-        if (! $response->successful()) {
+        if (! $response->successful) {
             throw $this->classifier->fromResponse($response, [$botToken]);
         }
 
-        $decoded = $response->json();
-        $messageId = is_array($decoded) && isset($decoded['id']) && is_string($decoded['id']) && $decoded['id'] !== ''
-            ? $decoded['id']
-            : 'discord-dm-'.$response->status();
+        $messageId = isset($response->body['id']) && is_string($response->body['id']) && $response->body['id'] !== ''
+            ? $response->body['id']
+            : 'discord-dm-'.$response->status;
 
         return new DeliveryResult(
             receipt: new DeliveryReceipt($messageId),
-            httpStatus: $response->status(),
+            httpStatus: $response->status,
             responseMetadata: [
-                'http_status' => $response->status(),
+                'http_status' => $response->status,
                 'transport' => 'bot_dm',
             ],
         );
@@ -88,36 +79,26 @@ final readonly class DiscordBotDmTransport implements ChannelDeliveryTransport
 
     private function openDmChannel(string $apiBase, int $timeout, string $botToken, string $discordUserId): string
     {
-        try {
-            $response = Http::timeout($timeout)
-                ->withHeaders(['Authorization' => 'Bot '.$botToken])
-                ->acceptJson()
-                ->asJson()
-                ->post($apiBase.'/users/@me/channels', [
-                    'recipient_id' => $discordUserId,
-                ]);
-        } catch (ConnectionException $exception) {
-            throw new ChannelDeliveryFailed(
-                message: 'Network error while opening Discord DM channel: '.$exception->getMessage(),
-                errorCode: DeliveryErrorCode::NetworkError,
-                retryable: true,
-                explicitSecrets: [$botToken],
-            );
-        }
+        $response = $this->client->postJson(
+            url: $apiBase.'/users/@me/channels',
+            jsonPayload: ['recipient_id' => $discordUserId],
+            headers: ['Authorization' => 'Bot '.$botToken],
+            timeoutSeconds: $timeout,
+            explicitSecrets: [$botToken],
+        );
 
-        if (! $response->successful()) {
+        if (! $response->successful) {
             throw $this->classifier->fromResponse($response, [$botToken]);
         }
 
-        $decoded = $response->json();
-        $dmChannelId = is_array($decoded) ? ($decoded['id'] ?? null) : null;
+        $dmChannelId = $response->body['id'] ?? null;
 
         if (! is_string($dmChannelId) || trim($dmChannelId) === '') {
             throw new ChannelDeliveryFailed(
                 message: 'Discord DM channel response lacked a channel identifier.',
                 errorCode: DeliveryErrorCode::InvalidRecipient,
                 retryable: false,
-                httpStatus: $response->status(),
+                httpStatus: $response->status,
                 explicitSecrets: [$botToken],
             );
         }

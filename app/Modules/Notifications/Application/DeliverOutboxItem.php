@@ -4,14 +4,20 @@ namespace App\Modules\Notifications\Application;
 
 use App\Modules\Notifications\Application\Contracts\ChannelDeliveryTransport;
 use App\Modules\Notifications\Application\Contracts\NotificationChannelRepository;
+use App\Modules\Notifications\Application\Contracts\NotificationJobDispatcher;
 use App\Modules\Notifications\Application\Contracts\NotificationOutboxRepository;
 use App\Modules\Notifications\Application\Data\DeliveryAttemptRecord;
 use App\Modules\Notifications\Application\Data\NewDeliveryAttempt;
+use App\Modules\Notifications\Application\Data\NewOutboxItem;
 use App\Modules\Notifications\Application\Data\NotificationChannelRecord;
 use App\Modules\Notifications\Application\Data\OutboxItemRecord;
 use App\Modules\Notifications\Domain\AttemptResult;
 use App\Modules\Notifications\Domain\ChannelDeliveryFailed;
+use App\Modules\Notifications\Domain\ChannelType;
 use App\Modules\Notifications\Domain\DeliveryErrorCode;
+use App\Modules\Notifications\Domain\IdempotencyKey;
+use App\Modules\Notifications\Domain\NotificationEventType;
+use App\Modules\Notifications\Domain\OutboxStatus;
 use App\Modules\Notifications\Domain\RetryBackoff;
 use App\Shared\Clock\Clock;
 use DateTimeImmutable;
@@ -19,7 +25,7 @@ use Illuminate\Support\Str;
 
 /**
  * Claims one due outbox item, delivers it through the configured transport,
- * and records sanitized attempt metadata and retry/permanent outcomes.
+ * and records sanitized attempt metadata, retry/permanent outcomes, and explicit DM fallback.
  */
 final readonly class DeliverOutboxItem
 {
@@ -29,6 +35,7 @@ final readonly class DeliverOutboxItem
         private OutboxMessageBuilder $messageBuilder,
         private ChannelDeliveryTransport $transport,
         private Clock $clock,
+        private ?NotificationJobDispatcher $dispatcher = null,
     ) {}
 
     /**
@@ -152,6 +159,7 @@ final readonly class DeliverOutboxItem
 
         if ($channel !== null) {
             $this->channels->recordFailure($channel->id, $code, $message, $finishedAt);
+            $this->enqueueExplicitFallback($item, $channel, $finishedAt);
         }
 
         return $this->outbox->recordAttempt(new NewDeliveryAttempt(
@@ -167,5 +175,48 @@ final readonly class DeliverOutboxItem
             sanitizedError: $message,
             responseMetadata: $responseMetadata,
         ));
+    }
+
+    /**
+     * Reroute a permanently failed DM notification ONLY when the user explicitly
+     * configured an enabled, verified Discord webhook fallback channel (docs/07, section 10).
+     */
+    private function enqueueExplicitFallback(
+        OutboxItemRecord $item,
+        NotificationChannelRecord $channel,
+        DateTimeImmutable $now,
+    ): void {
+        if ($channel->type !== ChannelType::DiscordDm || $channel->fallbackChannelId === null) {
+            return;
+        }
+
+        if ($item->eventType === NotificationEventType::Test || str_contains($item->idempotencyKey, ':fb:')) {
+            return;
+        }
+
+        $fallback = $this->channels->findForUser($item->userId, $channel->fallbackChannelId);
+        if ($fallback === null || $fallback->type !== ChannelType::DiscordWebhook || ! $fallback->enabled || ! $fallback->isVerified()) {
+            return;
+        }
+
+        $fallbackOutbox = $this->outbox->insertIfAbsent(new NewOutboxItem(
+            id: (string) Str::uuid7(),
+            userId: $item->userId,
+            channelId: $fallback->id,
+            ruleId: $item->ruleId,
+            clusterId: $item->clusterId,
+            presetVersionId: $item->presetVersionId,
+            sourceCode: $item->sourceCode,
+            eventType: $item->eventType,
+            eventVersion: $item->eventVersion,
+            idempotencyKey: IdempotencyKey::forFallback($item->idempotencyKey, $fallback->id),
+            status: OutboxStatus::Pending,
+            payload: $item->payload,
+            notBefore: $now,
+        ));
+
+        if ($fallbackOutbox !== null && $this->dispatcher !== null) {
+            $this->dispatcher->dispatch($fallbackOutbox->id);
+        }
     }
 }

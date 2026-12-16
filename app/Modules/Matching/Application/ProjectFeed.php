@@ -6,6 +6,7 @@ use App\Modules\Deduplication\Application\Contracts\ClusterRepository;
 use App\Modules\Deduplication\Application\Data\ClusterSummary;
 use App\Modules\Listings\Application\Contracts\SnapshotFactsReader;
 use App\Modules\Listings\Application\Data\SnapshotFacts;
+use App\Modules\Matching\Application\Contracts\EvaluationReader;
 use App\Modules\Matching\Application\Contracts\FeedMatchReader;
 use App\Modules\Matching\Application\Contracts\FeedProjectionRepository;
 use App\Modules\Matching\Application\Data\ClusterMatch;
@@ -14,11 +15,15 @@ use App\Modules\Matching\Domain\BestMatchSelector;
 use App\Modules\Matching\Domain\EvaluationInput;
 use App\Modules\Matching\Domain\InputSalary;
 use App\Modules\Matching\Domain\MatchingVersions;
+use App\Modules\Matching\Domain\MatchReasonSummarizer;
 use App\Modules\Matching\Domain\PresetMatch;
+use App\Modules\Notifications\Application\Contracts\MatchNotificationEnqueuer;
+use App\Modules\Notifications\Application\Data\MatchNotificationTrigger;
 use App\Modules\Workflow\Application\Contracts\JobStatusReader;
 use App\Modules\Workflow\Domain\JobStatus;
 use App\Shared\Clock\Clock;
 use DateTimeImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -49,6 +54,8 @@ final readonly class ProjectFeed
         private BestMatchSelector $selector,
         private JobStatusReader $statuses,
         private Clock $clock,
+        private ?EvaluationReader $evaluations = null,
+        private ?MatchNotificationEnqueuer $matchNotifications = null,
     ) {}
 
     /**
@@ -84,7 +91,37 @@ final readonly class ProjectFeed
         }
 
         $items = $this->items($cluster, $representative, $facts, $bestByUser);
-        $this->feed->upsert($items);
+
+        DB::transaction(function () use ($items, $bestByUser, $memberIds, $facts, $cluster): void {
+            $this->feed->upsert($items);
+
+            if ($this->matchNotifications === null) {
+                return;
+            }
+
+            $reasonsByEvaluationId = [];
+            if ($this->evaluations !== null) {
+                foreach ($this->evaluations->currentForListings($memberIds) as $stored) {
+                    $reasonsByEvaluationId[$stored->id] = MatchReasonSummarizer::summarizeRawReasons($stored->reasons);
+                }
+            }
+
+            foreach ($bestByUser as $userId => $best) {
+                $winningSnapshot = $facts[$best->listingId] ?? null;
+
+                $this->matchNotifications->enqueueForMatch(new MatchNotificationTrigger(
+                    userId: $userId,
+                    clusterId: $cluster->id,
+                    presetId: $best->presetId,
+                    presetVersionId: $best->presetVersionId,
+                    presetName: $best->presetName,
+                    score: $best->score,
+                    reasons: $reasonsByEvaluationId[$best->evaluationId] ?? [],
+                    hasMaterialChange: $winningSnapshot?->lastMaterialChangeAt !== null,
+                    changeEventVersion: $winningSnapshot !== null ? 'snap:'.$winningSnapshot->snapshotId : '1',
+                ));
+            }
+        });
 
         return count($items);
     }

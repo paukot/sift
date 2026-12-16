@@ -4,7 +4,6 @@ namespace App\Modules\Notifications\Infrastructure\Discord;
 
 use App\Modules\Notifications\Domain\ChannelDeliveryFailed;
 use App\Modules\Notifications\Domain\DeliveryErrorCode;
-use Illuminate\Http\Client\Response;
 
 /**
  * Maps Discord HTTP and JSON error responses to retryable or permanent ChannelDeliveryFailed exceptions.
@@ -14,11 +13,10 @@ final class DiscordErrorClassifier
     /**
      * @param  list<string>  $explicitSecrets
      */
-    public function fromResponse(Response $response, array $explicitSecrets = []): ChannelDeliveryFailed
+    public function fromResponse(DiscordHttpResponse $response, array $explicitSecrets = []): ChannelDeliveryFailed
     {
-        $status = $response->status();
-        $decoded = $response->json();
-        $body = is_array($decoded) ? $decoded : [];
+        $status = $response->status;
+        $body = $response->body;
 
         $discordCode = isset($body['code']) && is_int($body['code']) ? $body['code'] : null;
         $retryAfter = $this->retryAfterSeconds($response, $body);
@@ -109,20 +107,18 @@ final class DiscordErrorClassifier
     /**
      * @param  array<array-key, mixed>  $body
      */
-    private function retryAfterSeconds(Response $response, array $body): ?int
+    private function retryAfterSeconds(DiscordHttpResponse $response, array $body): ?int
     {
         if (isset($body['retry_after']) && is_numeric($body['retry_after'])) {
             return max(1, (int) ceil((float) $body['retry_after']));
         }
 
-        $header = $response->header('Retry-After');
-        if ($header !== '' && is_numeric($header)) {
-            return max(1, (int) ceil((float) $header));
+        if ($response->retryAfterHeader !== null && is_numeric($response->retryAfterHeader)) {
+            return max(1, (int) ceil((float) $response->retryAfterHeader));
         }
 
-        $rateLimitHeader = $response->header('X-RateLimit-Reset-After');
-        if ($rateLimitHeader !== '' && is_numeric($rateLimitHeader)) {
-            return max(1, (int) ceil((float) $rateLimitHeader));
+        if ($response->rateLimitResetAfterHeader !== null && is_numeric($response->rateLimitResetAfterHeader)) {
+            return max(1, (int) ceil((float) $response->rateLimitResetAfterHeader));
         }
 
         return null;

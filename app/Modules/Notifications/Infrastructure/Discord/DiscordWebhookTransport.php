@@ -11,8 +11,6 @@ use App\Modules\Notifications\Application\Data\NotificationMessage;
 use App\Modules\Notifications\Domain\ChannelDeliveryFailed;
 use App\Modules\Notifications\Domain\DeliveryErrorCode;
 use App\Modules\Notifications\Domain\DiscordWebhookUrl;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\Http;
 
 /**
  * Posts formatted notifications to a private Discord channel webhook (`?wait=true`).
@@ -21,6 +19,7 @@ final readonly class DiscordWebhookTransport implements ChannelDeliveryTransport
 {
     public function __construct(
         private NotificationChannelRepository $channels,
+        private DiscordHttpClient $client,
         private DiscordPayloadFormatter $formatter,
         private DiscordErrorClassifier $classifier,
     ) {}
@@ -38,35 +37,26 @@ final readonly class DiscordWebhookTransport implements ChannelDeliveryTransport
         }
 
         $timeout = max(1, config()->integer('sift.discord.timeout_seconds', 10));
+        $response = $this->client->postJson(
+            url: DiscordWebhookUrl::withWaitQuery($webhookUrl),
+            jsonPayload: $this->formatter->format($message),
+            timeoutSeconds: $timeout,
+            explicitSecrets: [$webhookUrl],
+        );
 
-        try {
-            $response = Http::timeout($timeout)
-                ->acceptJson()
-                ->asJson()
-                ->post(DiscordWebhookUrl::withWaitQuery($webhookUrl), $this->formatter->format($message));
-        } catch (ConnectionException $exception) {
-            throw new ChannelDeliveryFailed(
-                message: 'Network error while connecting to Discord webhook: '.$exception->getMessage(),
-                errorCode: DeliveryErrorCode::NetworkError,
-                retryable: true,
-                explicitSecrets: [$webhookUrl],
-            );
-        }
-
-        if (! $response->successful()) {
+        if (! $response->successful) {
             throw $this->classifier->fromResponse($response, [$webhookUrl]);
         }
 
-        $decoded = $response->json();
-        $messageId = is_array($decoded) && isset($decoded['id']) && is_string($decoded['id']) && $decoded['id'] !== ''
-            ? $decoded['id']
-            : 'discord-webhook-'.$response->status();
+        $messageId = isset($response->body['id']) && is_string($response->body['id']) && $response->body['id'] !== ''
+            ? $response->body['id']
+            : 'discord-webhook-'.$response->status;
 
         return new DeliveryResult(
             receipt: new DeliveryReceipt($messageId),
-            httpStatus: $response->status(),
+            httpStatus: $response->status,
             responseMetadata: [
-                'http_status' => $response->status(),
+                'http_status' => $response->status,
                 'transport' => 'webhook',
             ],
         );

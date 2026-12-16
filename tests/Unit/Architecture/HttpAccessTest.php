@@ -16,6 +16,8 @@ class HttpAccessTest extends TestCase
     private const ALLOWED_FILES = [
         'Modules/Sources/Infrastructure/Http/PolicyEnforcingHttpClient.php',
         'Modules/Sources/Infrastructure/Http/PolicyEnforcingHttpClientFactory.php',
+        // Sole HTTPS + Discord-host-allowlisted client for outbound notifications.
+        'Modules/Notifications/Infrastructure/Discord/DiscordHttpClient.php',
     ];
 
     private const RAW_HTTP_PATTERN = '/Facades\\\\Http\b|Illuminate\\\\Http\\\\Client|GuzzleHttp\\\\(Client|Handler)|\bcurl_(init|exec)\b|\b(file_get_contents|fopen)\(\s*[\'"]https?:|\bHttp::/';

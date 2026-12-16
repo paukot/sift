@@ -29,3 +29,13 @@ Schedule::command('ingestion:prune-raw')
     ->daily()
     ->withoutOverlapping(30)
     ->onOneServer();
+
+Schedule::command('notifications:dispatch')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer();
+
+Schedule::command('notifications:digest')
+    ->hourly()
+    ->withoutOverlapping(15)
+    ->onOneServer();

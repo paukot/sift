@@ -5,6 +5,7 @@ namespace Tests\Feature\Notifications;
 use App\Modules\Notifications\Application\Contracts\NotificationGateway;
 use App\Modules\Notifications\Infrastructure\Discord\DiscordBotDmGateway;
 use App\Modules\Notifications\Infrastructure\Discord\DiscordErrorClassifier;
+use App\Modules\Notifications\Infrastructure\Discord\DiscordHttpClient;
 use App\Modules\Notifications\Infrastructure\Discord\DiscordPayloadFormatter;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -57,6 +58,7 @@ final class DiscordBotDmGatewayContractTest extends NotificationGatewayContractT
         return $this->instance ??= new DiscordBotDmGateway(
             self::BOT_TOKEN,
             '987654321098765432',
+            new DiscordHttpClient,
             new DiscordPayloadFormatter,
             new DiscordErrorClassifier,
         );
