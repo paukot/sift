@@ -42,8 +42,19 @@ env_value() {
     grep -E "^$1=" .env 2>/dev/null | tail -1 | cut -d= -f2- || true
 }
 
-set_env() {
-    sed -i "s|^$1=.*|$1=$2|" .env
+# Sets KEY in .env only while it is empty or missing: fill_env KEY VALUE
+fill_env() {
+    [[ -z $(env_value "$1") ]] || return 0
+    if grep -q "^$1=" .env; then
+        sed -i "s|^$1=.*|$1=$2|" .env
+    else
+        printf '\n%s=%s\n' "$1" "$2" >>.env
+    fi
+    info "Set $1 in .env"
+}
+
+has_database() {
+    docker volume inspect "${COMPOSE_PROJECT_NAME:-sift}_postgres_data" >/dev/null 2>&1
 }
 
 artisan() {
@@ -59,25 +70,35 @@ app_running() {
     [[ -n $("${COMPOSE[@]}" ps --status running -q app 2>/dev/null) ]]
 }
 
-# Creates .env once, with fresh secrets. An existing one is never rewritten.
+# Until there is a database, creates .env and fills whatever secrets are empty, so
+# a half-made file does not block the first deploy. After that it is never touched:
+# new secrets would not match the stored data.
 ensure_env() {
     local app_url=$1
-    [[ ! -f .env ]] || return 0
-    [[ -n $app_url ]] || die 'first deploy: set DEPLOY_APP_URL to the https:// address you will open'
+
+    if has_database; then
+        [[ -n $(env_value DB_PASSWORD) ]] \
+            || die 'the database exists but .env has no DB_PASSWORD: restore the .env it was created with'
+        return 0
+    fi
+
+    [[ -n $app_url || -n $(env_value APP_URL) ]] \
+        || die 'first deploy: set DEPLOY_APP_URL to the https:// address you will open'
     command -v openssl >/dev/null 2>&1 || die 'openssl is required'
 
-    info 'Creating .env with a fresh APP_KEY, passwords and backup key'
-    (
-        umask 077
-        cp .env.docker.example .env.new
-    )
-    mv .env.new .env
+    if [[ ! -f .env ]]; then
+        info 'Creating .env'
+        (
+            umask 077
+            cp .env.docker.example .env
+        )
+    fi
     chmod 600 .env
-    set_env APP_KEY "base64:$(openssl rand -base64 32)"
-    set_env APP_URL "$app_url"
-    set_env DB_PASSWORD "$(openssl rand -hex 24)"
-    set_env ADMIN_PASSWORD "$(openssl rand -hex 12)"
-    set_env SIFT_BACKUP_KEY "$(openssl rand -base64 32)"
+    fill_env APP_KEY "base64:$(openssl rand -base64 32)"
+    fill_env APP_URL "$app_url"
+    fill_env DB_PASSWORD "$(openssl rand -hex 24)"
+    fill_env ADMIN_PASSWORD "$(openssl rand -hex 12)"
+    fill_env SIFT_BACKUP_KEY "$(openssl rand -base64 32)"
 }
 
 backup() {
