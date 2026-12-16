@@ -52,11 +52,21 @@ final readonly class FeedPresenter
                 'q' => $criteria->text ?? '',
                 'closed' => $criteria->includeClosed,
                 'showBlocked' => $criteria->showBlocked,
+                'technology' => $criteria->technologies,
+                'city' => $criteria->cities,
+                'contract' => $criteria->contractTypes,
+                'employer' => $criteria->employerId ?? '',
+                'employerName' => $view->employerName,
+                'onlyNew' => $criteria->onlyNew,
+                'onlyChanged' => $criteria->onlyChanged,
             ],
             'options' => [
                 'presets' => array_map($this->option(...), $view->presets),
                 'sources' => array_map($this->option(...), $view->sources),
                 'seniorities' => array_map($this->option(...), $view->seniorities),
+                'technologies' => array_map($this->option(...), $view->technologies),
+                'cities' => array_map($this->option(...), $view->cities),
+                'contractTypes' => array_map($this->option(...), $view->contractTypes),
                 'statuses' => array_map($this->option(...), $view->statuses),
                 'workModes' => [
                     ['value' => 'remote', 'label' => 'Remote'],
@@ -69,7 +79,7 @@ final readonly class FeedPresenter
                 ],
             ],
             'items' => array_map(
-                fn (FeedItem $item): array => $this->item($item, $sourceNames, $seniorityNames, $view->blockIdsByEmployerId)
+                fn (FeedItem $item): array => $this->item($item, $sourceNames, $seniorityNames, $view->blockIdsByEmployerId, $query)
                     + $this->quickActions($item, $view->actions[$item->clusterId] ?? null)
                     + $this->sinceLastVisit($item, $seenUntil),
                 $view->page->items,
@@ -83,6 +93,7 @@ final readonly class FeedPresenter
             ],
             'urls' => [
                 'feed' => route('feed.index', absolute: false),
+                'withoutEmployer' => route('feed.index', array_diff_key($query, ['employer' => true]), absolute: false),
                 'bulk' => route('workflow.bulk', absolute: false),
                 'exportCsv' => route('feed.export', [...$query, 'format' => 'csv'], absolute: false),
                 'exportJson' => route('feed.export', [...$query, 'format' => 'json'], absolute: false),
@@ -94,9 +105,10 @@ final readonly class FeedPresenter
      * @param  array<string, string>  $sourceNames
      * @param  array<string, string>  $seniorityNames
      * @param  array<string, string>  $blockIds
+     * @param  array<string, mixed>  $query
      * @return array<string, mixed>
      */
-    private function item(FeedItem $item, array $sourceNames, array $seniorityNames, array $blockIds): array
+    private function item(FeedItem $item, array $sourceNames, array $seniorityNames, array $blockIds, array $query): array
     {
         $blockId = $item->employerId === null ? null : ($blockIds[$item->employerId] ?? null);
 
@@ -122,6 +134,8 @@ final readonly class FeedPresenter
             'urls' => [
                 'show' => route('clusters.show', $item->clusterId, absolute: false),
                 'status' => route('workflow.status', $item->clusterId, absolute: false),
+                // The same filters, narrowed to this employer.
+                'employer' => $item->employerId === null ? null : route('feed.index', [...$query, 'employer' => $item->employerId], absolute: false),
             ],
         ];
     }

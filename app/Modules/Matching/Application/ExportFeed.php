@@ -3,6 +3,7 @@
 namespace App\Modules\Matching\Application;
 
 use App\Modules\Matching\Application\Contracts\FeedLinkReader;
+use App\Modules\Matching\Application\Contracts\FeedVisits;
 use App\Modules\Matching\Application\Data\FeedCriteria;
 use App\Modules\Matching\Application\Data\FeedItem;
 use App\Modules\Sources\Application\Contracts\SourceCatalog;
@@ -47,6 +48,7 @@ final readonly class ExportFeed
         private FeedLinkReader $links,
         private SourceCatalog $sources,
         private BlockedEmployers $blocked,
+        private FeedVisits $visits,
     ) {}
 
     /**
@@ -57,6 +59,9 @@ final readonly class ExportFeed
         if ($criteria->workflowStatuses === []) {
             $criteria = $criteria->withoutWorkflowStatuses(JobStatus::hiddenByDefault());
         }
+
+        // A download measures "new" and "changed" from the same visit as the page it was asked for on.
+        $criteria = $criteria->since($this->visits->find($userId)->previousVisitedAt);
 
         if (! $criteria->showBlocked) {
             $criteria = $criteria->excludingEmployers(array_keys($this->blocked->blockIdsByEmployerId($userId)));

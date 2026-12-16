@@ -39,4 +39,17 @@ interface FeedReader
      * @return list<string> sorted
      */
     public function workflowStatusesInUse(string $userId): array;
+
+    /**
+     * The values the user's open vacancies list most often, most frequent first.
+     *
+     * @param  'technologies'|'cities'|'contract_types'  $column
+     * @return list<string>
+     */
+    public function topValues(string $userId, string $column, int $limit): array;
+
+    /**
+     * The name of an employer as the user's feed shows it, when it is there.
+     */
+    public function employerName(string $userId, string $employerId): ?string;
 }

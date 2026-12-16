@@ -38,6 +38,15 @@ final class FeedIndexRequest extends FormRequest
             'q' => ['nullable', 'string', 'max:100'],
             'closed' => ['nullable', Rule::in(['1'])],
             'show_blocked' => ['nullable', Rule::in(['1'])],
+            'technology' => ['nullable', 'array', 'max:20'],
+            'technology.*' => ['string', 'regex:/^[a-z0-9][a-z0-9._+#-]{0,63}$/'],
+            'city' => ['nullable', 'array', 'max:20'],
+            'city.*' => ['string', 'max:100'],
+            'contract' => ['nullable', 'array', 'max:10'],
+            'contract.*' => ['string', 'regex:/^[a-z0-9][a-z0-9._-]{0,63}$/'],
+            'employer' => ['nullable', 'uuid'],
+            'new' => ['nullable', Rule::in(['1'])],
+            'changed' => ['nullable', Rule::in(['1'])],
             'cursor' => ['nullable', 'string', 'max:500'],
         ];
     }
@@ -57,6 +66,12 @@ final class FeedIndexRequest extends FormRequest
             text: $text === '' ? null : $text,
             includeClosed: $this->string('closed')->toString() === '1',
             showBlocked: $this->string('show_blocked')->toString() === '1',
+            technologies: $this->list('technology'),
+            cities: $this->list('city'),
+            contractTypes: $this->list('contract'),
+            employerId: $this->filled('employer') ? $this->string('employer')->toString() : null,
+            onlyNew: $this->string('new')->toString() === '1',
+            onlyChanged: $this->string('changed')->toString() === '1',
         );
     }
 

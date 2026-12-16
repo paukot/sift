@@ -31,8 +31,9 @@ use Illuminate\Support\Str;
  * finds, per user, the best eligible current match of that user's active
  * presets and writes one row from it, or removes the user's row when no such
  * match exists. The row's display columns come from the cluster's
- * representative listing; the source count and source codes from its live
- * members.
+ * representative listing; the source count, source codes, cities and contract
+ * types from its live members, so a filter finds a vacancy by anything any of
+ * its boards says.
  *
  * Every row is a pure function of the stored evaluations, clusters and
  * listings, so rebuilding is idempotent and a full rebuild equals what the
@@ -211,6 +212,8 @@ final readonly class ProjectFeed
         }
 
         $salary = $this->topSalary($input);
+        $cities = $this->cities($live === [] ? [$representative] : $live);
+        $contractTypes = $this->contractTypes($representative, $input, $live);
         $technologies = array_values(array_unique(array_map(static fn ($term): string => $term->code, $input->terms)));
         sort($technologies);
 
@@ -247,6 +250,8 @@ final readonly class ProjectFeed
                 salaryCurrency: $salary?->currency,
                 salaryPeriod: $salary?->period,
                 technologies: $technologies,
+                cities: $cities,
+                contractTypes: $contractTypes,
                 projectionVersion: MatchingVersions::FEED_PROJECTION,
                 projectedAt: $projectedAt,
                 employerId: $representative->employerId,
@@ -270,6 +275,49 @@ final readonly class ProjectFeed
         }
 
         return $top;
+    }
+
+    /**
+     * @param  array<SnapshotFacts>  $snapshots
+     * @return list<string> the city codes named by any of the snapshots, sorted
+     */
+    private function cities(array $snapshots): array
+    {
+        $cities = [];
+
+        foreach ($snapshots as $snapshot) {
+            foreach ($snapshot->locations as $location) {
+                $city = $location['city'] ?? null;
+
+                if (is_string($city) && $city !== '') {
+                    $cities[$city] = $city;
+                }
+            }
+        }
+
+        sort($cities);
+
+        return $cities;
+    }
+
+    /**
+     * @param  array<SnapshotFacts>  $live
+     * @return list<string> the contract type codes offered by any live member, sorted
+     */
+    private function contractTypes(SnapshotFacts $representative, EvaluationInput $input, array $live): array
+    {
+        $codes = $input->contractCodes;
+
+        foreach ($live as $snapshot) {
+            if ($snapshot->snapshotId !== $representative->snapshotId) {
+                $codes = [...$codes, ...($this->buildInput)($snapshot)->contractCodes];
+            }
+        }
+
+        $codes = array_values(array_unique($codes));
+        sort($codes);
+
+        return $codes;
     }
 
     private function whole(DateTimeImmutable $time): DateTimeImmutable

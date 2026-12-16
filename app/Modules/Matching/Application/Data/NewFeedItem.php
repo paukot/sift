@@ -16,6 +16,8 @@ final readonly class NewFeedItem
     /**
      * @param  list<string>  $sourceCodes
      * @param  list<string>  $technologies
+     * @param  list<string>  $cities  city codes of the places the vacancy is listed in
+     * @param  list<string>  $contractTypes  contract type codes the vacancy offers
      */
     public function __construct(
         public string $id,
@@ -48,5 +50,7 @@ final readonly class NewFeedItem
         public string $projectionVersion,
         public DateTimeImmutable $projectedAt,
         public ?string $employerId = null,
+        public array $cities = [],
+        public array $contractTypes = [],
     ) {}
 }

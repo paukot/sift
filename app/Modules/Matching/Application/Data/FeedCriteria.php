@@ -2,6 +2,8 @@
 
 namespace App\Modules\Matching\Application\Data;
 
+use DateTimeImmutable;
+
 /**
  * The feed filters. Every filter is optional and they combine with AND. By
  * default a closed cluster (every source listing removed) is left out.
@@ -15,6 +17,12 @@ final readonly class FeedCriteria
      * @param  list<string>  $excludedWorkflowStatuses  none of these statuses; applied together with $workflowStatuses
      * @param  bool  $showBlocked  keep the companies the user has blocked
      * @param  list<string>  $excludedEmployerIds  none of these employers
+     * @param  list<string>  $technologies  every one of these technology codes
+     * @param  list<string>  $cities  any of these city codes
+     * @param  list<string>  $contractTypes  any of these contract type codes
+     * @param  bool  $onlyNew  first seen after $since
+     * @param  bool  $onlyChanged  materially changed after $since
+     * @param  DateTimeImmutable|null  $since  the visit before this one; nothing is new or changed without it
      */
     public function __construct(
         public ?string $presetId = null,
@@ -29,6 +37,13 @@ final readonly class FeedCriteria
         public array $excludedWorkflowStatuses = [],
         public bool $showBlocked = false,
         public array $excludedEmployerIds = [],
+        public array $technologies = [],
+        public array $cities = [],
+        public array $contractTypes = [],
+        public ?string $employerId = null,
+        public bool $onlyNew = false,
+        public bool $onlyChanged = false,
+        public ?DateTimeImmutable $since = null,
     ) {}
 
     /**
@@ -38,20 +53,7 @@ final readonly class FeedCriteria
      */
     public function withoutWorkflowStatuses(array $statuses): self
     {
-        return new self(
-            $this->presetId,
-            $this->minScore,
-            $this->workflowStatuses,
-            $this->sourceCode,
-            $this->workModes,
-            $this->seniorityCodes,
-            $this->hasSalary,
-            $this->text,
-            $this->includeClosed,
-            $statuses,
-            $this->showBlocked,
-            $this->excludedEmployerIds,
-        );
+        return $this->with(['excludedWorkflowStatuses' => $statuses]);
     }
 
     /**
@@ -61,19 +63,22 @@ final readonly class FeedCriteria
      */
     public function excludingEmployers(array $employerIds): self
     {
-        return new self(
-            $this->presetId,
-            $this->minScore,
-            $this->workflowStatuses,
-            $this->sourceCode,
-            $this->workModes,
-            $this->seniorityCodes,
-            $this->hasSalary,
-            $this->text,
-            $this->includeClosed,
-            $this->excludedWorkflowStatuses,
-            $this->showBlocked,
-            $employerIds,
-        );
+        return $this->with(['excludedEmployerIds' => $employerIds]);
+    }
+
+    /**
+     * The same filters, with "new" and "changed" measured from the given moment.
+     */
+    public function since(?DateTimeImmutable $moment): self
+    {
+        return $this->with(['since' => $moment]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes  by constructor parameter name
+     */
+    private function with(array $changes): self
+    {
+        return new self(...[...get_object_vars($this), ...$changes]);
     }
 }

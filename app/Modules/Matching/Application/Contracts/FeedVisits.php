@@ -9,6 +9,8 @@ use App\Modules\Matching\Domain\FeedVisit;
  */
 interface FeedVisits
 {
+    public function find(string $userId): FeedVisit;
+
     /**
      * The stored visit times, holding the row until the surrounding transaction ends.
      */

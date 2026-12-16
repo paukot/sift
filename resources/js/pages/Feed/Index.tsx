@@ -25,7 +25,13 @@ function hasActiveFilters(filters: FeedFilters): boolean {
         filters.salary !== '' ||
         filters.q !== '' ||
         filters.closed ||
-        filters.showBlocked
+        filters.showBlocked ||
+        filters.technology.length > 0 ||
+        filters.city.length > 0 ||
+        filters.contract.length > 0 ||
+        filters.employer !== '' ||
+        filters.onlyNew ||
+        filters.onlyChanged
     );
 }
 
@@ -123,7 +129,14 @@ function FeedCard({ item, today, selected, onToggle, onActed }: FeedCardProps) {
                         </Link>
                     </h2>
                     <p className="mt-0.5 text-sm text-muted-foreground">
-                        {item.employerName ?? 'Employer unknown'}
+                        {item.urls.employer !== null && item.employerName !== null ? (
+                            <Link href={item.urls.employer} className="rounded-sm transition-colors hover:text-primary hover:underline">
+                                {item.employerName}
+                                <span className="sr-only">: show only this employer</span>
+                            </Link>
+                        ) : (
+                            (item.employerName ?? 'Employer unknown')
+                        )}
                         {item.isNew && (
                             <span className="ml-2 rounded-full border border-success/30 bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
                                 New
@@ -245,7 +258,7 @@ export default function FeedIndex({ filters, options, items, today, paging, urls
         const form = new FormData(event.currentTarget);
         const query: Record<string, string | string[]> = {};
 
-        for (const name of ['preset', 'source', 'salary', 'q', 'min_score']) {
+        for (const name of ['preset', 'source', 'salary', 'q', 'min_score', 'employer']) {
             const value = String(form.get(name) ?? '').trim();
 
             if (value !== '') {
@@ -253,7 +266,7 @@ export default function FeedIndex({ filters, options, items, today, paging, urls
             }
         }
 
-        for (const name of ['status', 'work_mode', 'seniority']) {
+        for (const name of ['status', 'work_mode', 'seniority', 'technology', 'city', 'contract']) {
             const values = form.getAll(name).map(String);
 
             if (values.length > 0) {
@@ -261,12 +274,10 @@ export default function FeedIndex({ filters, options, items, today, paging, urls
             }
         }
 
-        if (form.get('closed') === '1') {
-            query.closed = '1';
-        }
-
-        if (form.get('show_blocked') === '1') {
-            query.show_blocked = '1';
+        for (const name of ['closed', 'show_blocked', 'new', 'changed']) {
+            if (form.get(name) === '1') {
+                query[name] = '1';
+            }
         }
 
         router.get(urls.feed, query, { preserveScroll: false });
@@ -335,7 +346,30 @@ export default function FeedIndex({ filters, options, items, today, paging, urls
 
                 <CheckGroup legend="Work mode" name="work_mode" options={options.workModes} selected={filters.workMode} />
                 <CheckGroup legend="Seniority" name="seniority" options={options.seniorities} selected={filters.seniority} />
+                <CheckGroup legend="Technology (all of)" name="technology" options={options.technologies} selected={filters.technology} />
+                <CheckGroup legend="City (any of)" name="city" options={options.cities} selected={filters.city} />
+                <CheckGroup legend="Contract (any of)" name="contract" options={options.contractTypes} selected={filters.contract} />
                 <CheckGroup legend="Status" name="status" options={options.statuses} selected={filters.status} />
+
+                {filters.employer !== '' && (
+                    <p className="flex flex-wrap items-center gap-2 text-sm">
+                        <input type="hidden" name="employer" value={filters.employer} />
+                        Only {filters.employerName ?? 'one employer'}
+                        <Link href={urls.withoutEmployer} className="link">
+                            Show every employer
+                        </Link>
+                    </p>
+                )}
+
+                <label className="inline-flex items-center gap-1.5 text-sm">
+                    <input type="checkbox" name="new" value="1" defaultChecked={filters.onlyNew} className="size-4 rounded accent-primary" />
+                    Only new since your last visit
+                </label>
+
+                <label className="inline-flex items-center gap-1.5 text-sm">
+                    <input type="checkbox" name="changed" value="1" defaultChecked={filters.onlyChanged} className="size-4 rounded accent-primary" />
+                    Only changed since your last visit
+                </label>
 
                 <label className="inline-flex items-center gap-1.5 text-sm">
                     <input type="checkbox" name="closed" value="1" defaultChecked={filters.closed} className="size-4 rounded accent-primary" />

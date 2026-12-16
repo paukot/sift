@@ -15,6 +15,10 @@ final readonly class FeedView
      * @param  list<FilterOption>  $statuses
      * @param  array<string, string>  $blockIdsByEmployerId
      * @param  array<string, FeedRowActions>  $actions  by cluster id
+     * @param  list<FilterOption>  $technologies
+     * @param  list<FilterOption>  $cities
+     * @param  list<FilterOption>  $contractTypes
+     * @param  string|null  $employerName  of the employer the filter names
      */
     public function __construct(
         public FeedPage $page,
@@ -24,5 +28,9 @@ final readonly class FeedView
         public array $statuses,
         public array $blockIdsByEmployerId = [],
         public array $actions = [],
+        public array $technologies = [],
+        public array $cities = [],
+        public array $contractTypes = [],
+        public ?string $employerName = null,
     ) {}
 }

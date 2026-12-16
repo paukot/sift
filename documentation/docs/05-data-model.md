@@ -363,7 +363,7 @@ Read projection:
 - current workflow status
 - source count
 - material-change timestamp
-- denormalized filter/sort columns
+- denormalized filter/sort columns, including technology, city and contract type lists (`jsonb`, GIN). City and contract cover every live member; technologies are those of the representative listing. After the projection version changes, `php artisan feed:rebuild` fills existing rows
 - projection version and update time
 
 ## 9. Private workflow

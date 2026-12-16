@@ -43,6 +43,7 @@ class FeedQueryPerformanceTest extends TestCase
         $modes = ['remote', 'hybrid', 'onsite'];
         $levels = ['junior', 'mid', 'senior'];
         $sources = ['just_join_it', 'no_fluff_jobs', 'bulldogjob', 'the_protocol'];
+        $cities = ['warszawa', 'krakow', 'wroclaw', 'gdansk'];
 
         for ($offset = 0; $offset < self::ROWS; $offset += self::CHUNK) {
             $clusters = [];
@@ -89,7 +90,9 @@ class FeedQueryPerformanceTest extends TestCase
                     'salary_max_minor' => null,
                     'salary_currency' => null,
                     'salary_period' => null,
-                    'technologies' => '[]',
+                    'technologies' => json_encode(mt_rand(0, 1) === 1 ? ['php', 'laravel'] : ['java']),
+                    'cities' => json_encode([$cities[mt_rand(0, 3)]]),
+                    'contract_types' => json_encode(mt_rand(0, 2) === 0 ? ['employment'] : ['b2b']),
                     'projection_version' => 'feed-1',
                     'projected_at' => '2026-12-15 12:00:00+00',
                 ];
@@ -112,6 +115,8 @@ class FeedQueryPerformanceTest extends TestCase
             new FeedCriteria(sourceCode: 'the_protocol', hasSalary: true),
             new FeedCriteria(workflowStatuses: ['new'], minScore: 70, workModes: ['remote']),
             new FeedCriteria(text: 'developer 42'),
+            new FeedCriteria(technologies: ['php', 'laravel']),
+            new FeedCriteria(cities: ['warszawa', 'krakow'], contractTypes: ['employment']),
         ];
         $timings = [];
 

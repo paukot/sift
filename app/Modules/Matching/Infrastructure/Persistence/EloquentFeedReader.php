@@ -7,7 +7,9 @@ use App\Modules\Matching\Application\Data\FeedCriteria;
 use App\Modules\Matching\Application\Data\FeedItem;
 use App\Modules\Matching\Domain\FeedCursor;
 use App\Modules\Matching\Infrastructure\Models\ClusterFeedItemRecord;
+use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 final class EloquentFeedReader implements FeedReader
 {
@@ -48,6 +50,34 @@ final class EloquentFeedReader implements FeedReader
             ->pluck('workflow_status')
             ->map(static fn (mixed $status): string => (string) $status)
             ->all());
+    }
+
+    public function topValues(string $userId, string $column, int $limit): array
+    {
+        $column = match ($column) {
+            'technologies' => 'technologies',
+            'cities' => 'cities',
+            'contract_types' => 'contract_types',
+        };
+
+        $rows = DB::select(
+            "SELECT facet.value
+             FROM cluster_feed_items, jsonb_array_elements_text({$column}) AS facet(value)
+             WHERE user_id = ? AND cluster_status = 'active'
+             GROUP BY facet.value
+             ORDER BY count(*) DESC, facet.value
+             LIMIT ?",
+            [$userId, $limit],
+        );
+
+        return array_values(array_map(static fn (object $row): string => (string) ((array) $row)['value'], $rows));
+    }
+
+    public function employerName(string $userId, string $employerId): ?string
+    {
+        $name = ClusterFeedItemRecord::query()->where('user_id', $userId)->where('employer_id', $employerId)->value('employer_name');
+
+        return is_string($name) ? $name : null;
     }
 
     public function matchCountsByPreset(string $userId): array
@@ -114,6 +144,25 @@ final class EloquentFeedReader implements FeedReader
             $query->where('has_salary', $criteria->hasSalary);
         }
 
+        if ($criteria->employerId !== null) {
+            $query->where('employer_id', $criteria->employerId);
+        }
+
+        if ($criteria->technologies !== []) {
+            $query->whereRaw('technologies @> ?::jsonb', [json_encode($criteria->technologies, JSON_THROW_ON_ERROR)]);
+        }
+
+        $this->whereListsAny($query, 'cities', $criteria->cities);
+        $this->whereListsAny($query, 'contract_types', $criteria->contractTypes);
+
+        if ($criteria->onlyNew) {
+            $this->whereSince($query, 'first_seen_at', $criteria->since);
+        }
+
+        if ($criteria->onlyChanged) {
+            $this->whereSince($query, 'material_change_at', $criteria->since);
+        }
+
         foreach ($this->words($criteria->text) as $word) {
             $pattern = '%'.addcslashes($word, '\\%_').'%';
 
@@ -121,6 +170,41 @@ final class EloquentFeedReader implements FeedReader
                 $inner->where('title', 'ILIKE', $pattern)->orWhere('employer_name', 'ILIKE', $pattern);
             });
         }
+    }
+
+    /**
+     * Rows whose list holds at least one of the values. Written as one
+     * containment per value so the GIN index serves it.
+     *
+     * @param  Builder<ClusterFeedItemRecord>  $query
+     * @param  'cities'|'contract_types'  $column
+     * @param  list<string>  $values
+     */
+    private function whereListsAny(Builder $query, string $column, array $values): void
+    {
+        if ($values === []) {
+            return;
+        }
+
+        $query->where(static function (Builder $any) use ($column, $values): void {
+            foreach ($values as $value) {
+                $any->orWhereRaw($column.' @> ?::jsonb', [json_encode([$value], JSON_THROW_ON_ERROR)]);
+            }
+        });
+    }
+
+    /**
+     * @param  Builder<ClusterFeedItemRecord>  $query
+     */
+    private function whereSince(Builder $query, string $column, ?DateTimeImmutable $since): void
+    {
+        if ($since === null) {
+            $query->whereRaw('false');
+
+            return;
+        }
+
+        $query->where($column, '>', $since->format('Y-m-d H:i:sP'));
     }
 
     /**

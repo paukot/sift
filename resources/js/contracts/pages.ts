@@ -655,7 +655,7 @@ export type FeedRow = {
     representativeListingId: string;
     /** The representative listing on its board, while it is still listed. */
     board: { url: string; name: string } | null;
-    urls: { show: string; status: string };
+    urls: { show: string; status: string; employer: string | null };
 };
 
 export type FeedFilters = {
@@ -669,6 +669,13 @@ export type FeedFilters = {
     q: string;
     closed: boolean;
     showBlocked: boolean;
+    technology: string[];
+    city: string[];
+    contract: string[];
+    employer: string;
+    employerName: string | null;
+    onlyNew: boolean;
+    onlyChanged: boolean;
 };
 
 export type FeedIndexPageProps = {
@@ -677,6 +684,9 @@ export type FeedIndexPageProps = {
         presets: FeedOption[];
         sources: FeedOption[];
         seniorities: FeedOption[];
+        technologies: FeedOption[];
+        cities: FeedOption[];
+        contractTypes: FeedOption[];
         statuses: FeedOption[];
         workModes: FeedOption[];
         salaryPresence: FeedOption[];
@@ -685,7 +695,7 @@ export type FeedIndexPageProps = {
     /** The server's date as YYYY-MM-DD, the latest an application can be dated. */
     today: string;
     paging: { isFirstPage: boolean; firstUrl: string | null; nextUrl: string | null };
-    urls: { feed: string; bulk: string; exportCsv: string; exportJson: string };
+    urls: { feed: string; withoutEmployer: string; bulk: string; exportCsv: string; exportJson: string };
 };
 
 /**

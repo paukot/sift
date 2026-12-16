@@ -11,14 +11,14 @@ use Illuminate\Support\Facades\DB;
 
 final class DatabaseFeedVisits implements FeedVisits
 {
+    public function find(string $userId): FeedVisit
+    {
+        return $this->visit($this->row($userId));
+    }
+
     public function lock(string $userId): FeedVisit
     {
-        $row = $this->row($userId)->lockForUpdate()->first(['feed_last_visited_at', 'feed_previous_visited_at']);
-
-        return new FeedVisit(
-            $this->moment($row->feed_last_visited_at ?? null),
-            $this->moment($row->feed_previous_visited_at ?? null),
-        );
+        return $this->visit($this->row($userId)->lockForUpdate());
     }
 
     public function save(string $userId, FeedVisit $visit): void
@@ -32,6 +32,16 @@ final class DatabaseFeedVisits implements FeedVisits
     private function row(string $userId): Builder
     {
         return DB::table('users')->where('id', $userId);
+    }
+
+    private function visit(Builder $query): FeedVisit
+    {
+        $row = $query->first(['feed_last_visited_at', 'feed_previous_visited_at']);
+
+        return new FeedVisit(
+            $this->moment($row->feed_last_visited_at ?? null),
+            $this->moment($row->feed_previous_visited_at ?? null),
+        );
     }
 
     private function moment(mixed $stored): ?DateTimeImmutable
