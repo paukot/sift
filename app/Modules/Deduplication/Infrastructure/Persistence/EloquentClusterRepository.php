@@ -336,6 +336,26 @@ final class EloquentClusterRepository implements ClusterRepository
         }
     }
 
+    public function clusterIdsOfListings(array $listingIds): array
+    {
+        if ($listingIds === []) {
+            return [];
+        }
+
+        $rows = JobClusterMemberRecord::query()
+            ->whereIn('source_listing_id', $listingIds)
+            ->whereNull('removed_at')
+            ->get(['source_listing_id', 'cluster_id']);
+
+        $map = [];
+
+        foreach ($rows as $row) {
+            $map[(string) $row->source_listing_id] = (string) $row->cluster_id;
+        }
+
+        return $map;
+    }
+
     public function clusterCounts(): array
     {
         $row = DB::table('job_clusters')

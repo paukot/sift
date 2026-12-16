@@ -2,6 +2,7 @@
 
 namespace App\Modules\Deduplication\Application\Contracts;
 
+use App\Modules\Deduplication\Application\Data\CandidateCursorPage;
 use App\Modules\Deduplication\Application\Data\DedupCandidate;
 use App\Modules\Deduplication\Application\Data\NewDedupCandidate;
 use App\Modules\Deduplication\Domain\CandidateUserDecision;
@@ -26,6 +27,11 @@ interface DedupCandidateRepository
      * @return list<DedupCandidate>
      */
     public function openReviewCandidatesForListing(string $listingId): array;
+
+    /**
+     * Keyset-paginated open review candidates ordered by score descending, id ascending.
+     */
+    public function openReviewPage(?string $cursor = null, int $limit = 25): CandidateCursorPage;
 
     /**
      * @return array{open_review: int, automatic: int, decided_same: int, decided_different: int, skipped: int}

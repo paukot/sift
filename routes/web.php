@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LogoutController;
+use App\Modules\Deduplication\Presentation\Http\Controllers\ClusterSplitController;
+use App\Modules\Deduplication\Presentation\Http\Controllers\DuplicateCandidateController;
 use App\Modules\Matching\Presentation\Http\Controllers\ClusterController;
 use App\Modules\Matching\Presentation\Http\Controllers\FeedController;
 use App\Modules\Matching\Presentation\Http\Controllers\PresetActivationController;
@@ -43,6 +45,17 @@ Route::middleware('auth')->group(function (): void {
 
         Route::get('/feed', [FeedController::class, 'index'])->name('feed.index');
         Route::get('/clusters/{cluster}', [ClusterController::class, 'show'])->whereUuid('cluster')->name('clusters.show');
+        Route::post('/clusters/{cluster}/split', [ClusterSplitController::class, 'store'])->whereUuid('cluster')->name('clusters.split');
+
+        Route::prefix('duplicates')->name('duplicates.')->group(function (): void {
+            Route::get('/', [DuplicateCandidateController::class, 'index'])->name('index');
+            Route::prefix('/{candidate}')->whereUuid('candidate')->group(function (): void {
+                Route::get('/', [DuplicateCandidateController::class, 'show'])->name('show');
+                Route::post('/same', [DuplicateCandidateController::class, 'same'])->name('same');
+                Route::post('/different', [DuplicateCandidateController::class, 'different'])->name('different');
+                Route::post('/skip', [DuplicateCandidateController::class, 'skip'])->name('skip');
+            });
+        });
 
         Route::post('/workflow/bulk', [BulkJobController::class, 'store'])->name('workflow.bulk');
 

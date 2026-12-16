@@ -105,6 +105,12 @@ interface ClusterRepository extends ClusterDirectory
     public function unclusteredListingIdChunks(int $size): iterable;
 
     /**
+     * @param  list<string>  $listingIds
+     * @return array<string, string> cluster id keyed by listing id for current memberships
+     */
+    public function clusterIdsOfListings(array $listingIds): array;
+
+    /**
      * @return array{total: int, active: int, merged: int, multi_member: int}
      */
     public function clusterCounts(): array;

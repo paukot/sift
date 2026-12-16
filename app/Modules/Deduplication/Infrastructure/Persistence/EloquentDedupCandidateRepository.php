@@ -3,8 +3,11 @@
 namespace App\Modules\Deduplication\Infrastructure\Persistence;
 
 use App\Modules\Deduplication\Application\Contracts\DedupCandidateRepository;
+use App\Modules\Deduplication\Application\Data\CandidateCursorPage;
+use App\Modules\Deduplication\Application\Data\CandidateQueueRecord;
 use App\Modules\Deduplication\Application\Data\DedupCandidate;
 use App\Modules\Deduplication\Application\Data\NewDedupCandidate;
+use App\Modules\Deduplication\Application\DeduplicationRejected;
 use App\Modules\Deduplication\Domain\CandidateDecision;
 use App\Modules\Deduplication\Domain\CandidateUserDecision;
 use App\Modules\Deduplication\Domain\ListingPair;
@@ -94,6 +97,102 @@ final class EloquentDedupCandidateRepository implements DedupCandidateRepository
         }
 
         return $results;
+    }
+
+    public function openReviewPage(?string $cursor = null, int $limit = 25): CandidateCursorPage
+    {
+        $limit = max(1, min($limit, 100));
+        $position = $this->decodeCursor($cursor);
+
+        $base = DedupCandidateRecord::query()
+            ->where('proposed_decision', CandidateDecision::Review->value)
+            ->whereNull('user_decision')
+            ->whereNotExists(static function ($override): void {
+                $override->selectRaw('1')
+                    ->from('dedup_overrides')
+                    ->whereColumn('dedup_overrides.left_listing_id', 'dedup_candidates.left_listing_id')
+                    ->whereColumn('dedup_overrides.right_listing_id', 'dedup_candidates.right_listing_id')
+                    ->where('dedup_overrides.kind', 'different')
+                    ->whereNull('dedup_overrides.superseded_at');
+            });
+
+        $openCount = (clone $base)->count();
+
+        if ($position !== null) {
+            [$cursorScore, $cursorId] = $position;
+            $base->where(static function ($query) use ($cursorScore, $cursorId): void {
+                $query->where('score', '<', $cursorScore)
+                    ->orWhere(static function ($tie) use ($cursorScore, $cursorId): void {
+                        $tie->where('score', $cursorScore)
+                            ->where('id', '>', $cursorId);
+                    });
+            });
+        }
+
+        $records = $base
+            ->orderByDesc('score')
+            ->orderBy('id')
+            ->limit($limit + 1)
+            ->get();
+
+        $hasMore = $records->count() > $limit;
+        $items = [];
+
+        foreach ($records->take($limit) as $record) {
+            $evidence = $record->evidence;
+            $items[] = new CandidateQueueRecord(
+                id: $record->id,
+                leftListingId: $record->left_listing_id,
+                rightListingId: $record->right_listing_id,
+                score: $record->score,
+                proposedDecision: $record->proposed_decision,
+                ruleVersion: $record->rule_version,
+                agencyCapped: (bool) ($evidence['agencyCapped'] ?? false),
+                employerCompatibility: is_string($evidence['employerCompatibility'] ?? null) ? $evidence['employerCompatibility'] : 'unknown',
+                createdAt: $record->created_at->toDateTimeImmutable(),
+            );
+        }
+
+        $nextCursor = null;
+
+        if ($hasMore && $items !== []) {
+            $last = $items[array_key_last($items)];
+            $nextCursor = $this->encodeCursor($last->score, $last->id);
+        }
+
+        return new CandidateCursorPage($items, $nextCursor, $openCount);
+    }
+
+    /**
+     * @return array{0: int, 1: string}|null
+     */
+    private function decodeCursor(?string $cursor): ?array
+    {
+        if ($cursor === null || $cursor === '') {
+            return null;
+        }
+
+        $padded = str_replace(['-', '_'], ['+', '/'], $cursor);
+        $decoded = base64_decode($padded, true);
+
+        if ($decoded === false) {
+            throw new DeduplicationRejected('The candidate page cursor is invalid.');
+        }
+
+        $payload = json_decode($decoded, true);
+
+        if (! is_array($payload) || ! is_int($payload['score'] ?? null) || ! is_string($payload['id'] ?? null) || $payload['id'] === '') {
+            throw new DeduplicationRejected('The candidate page cursor is invalid.');
+        }
+
+        return [$payload['score'], $payload['id']];
+    }
+
+    private function encodeCursor(int $score, string $id): string
+    {
+        $json = json_encode(['score' => $score, 'id' => $id], JSON_THROW_ON_ERROR);
+
+        return rtrim(strtr(base64_encode($json), '+/', '-_'), '=');
     }
 
     public function counts(): array

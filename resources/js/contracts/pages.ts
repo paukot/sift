@@ -22,6 +22,7 @@ export type SharedNav = {
     dashboard: string;
     sources: string;
     feed: string;
+    duplicates: string;
     listings: string;
     presets: string;
     quarantine: string;
@@ -725,7 +726,7 @@ export type ClusterShowPageProps = {
     members: ClusterMember[];
     explanations: PresetExplanationItem[];
     workflow: ClusterWorkflow;
-    urls: { feed: string } & WorkflowUrls;
+    urls: { feed: string; split: string } & WorkflowUrls;
 };
 
 /**
@@ -792,4 +793,107 @@ export type WorkflowUrls = {
     notes: string;
     /** Collection URL: tags are added by POST and removed with DELETE on `${tags}/${id}`. */
     tags: string;
+};
+
+/**
+ * Deduplication review queue & comparison (App\Modules\Deduplication\Presentation\Http\DuplicatesPresenter).
+ */
+export type DuplicateSide = {
+    listingId: string;
+    clusterId: string | null;
+    title: string;
+    employerName: string | null;
+    employerIsAgency: boolean | null;
+    sourceCode: string;
+    sourceName: string;
+    externalUrl: string | null;
+    lifecycleStatus: LifecycleStatus;
+    isLive: boolean;
+    workMode: WorkMode | null;
+    locations: string[];
+    salaries: { formatted: string; contractLabel: string | null; isExplicit: boolean }[];
+    publishedAt: string | null;
+    firstSeenAt: string;
+    workflowStatus: string;
+    noteCount: number;
+    tagCount: number;
+    followUpOn: string | null;
+    urls: {
+        listing: string;
+        cluster: string | null;
+    };
+};
+
+export type DuplicateQueueItem = {
+    id: string;
+    score: number;
+    ruleVersion: string;
+    agencyCapped: boolean;
+    employerCompatibility: string;
+    createdAt: string;
+    left: DuplicateSide;
+    right: DuplicateSide;
+    urls: {
+        compare: string;
+    };
+};
+
+export type DuplicatesIndexPageProps = {
+    openCount: number;
+    items: DuplicateQueueItem[];
+    paging: {
+        isFirstPage: boolean;
+        firstUrl: string | null;
+        nextUrl: string | null;
+    };
+    urls: {
+        index: string;
+        feed: string;
+    };
+};
+
+export type DuplicateSignalItem = {
+    code: string;
+    label: string;
+    score: number;
+    maxScore: number;
+    unknown: boolean;
+    status: string;
+    summary: string;
+};
+
+export type DuplicatesComparePageProps = {
+    candidate: {
+        id: string;
+        score: number;
+        proposedDecision: string;
+        ruleVersion: string;
+        userDecision: string | null;
+        agencyCapped: boolean;
+        employerCompatibility: string;
+        employerCompatible: boolean;
+        canMerge: boolean;
+        staleReason: string | null;
+        createdAt: string;
+    };
+    left: DuplicateSide;
+    right: DuplicateSide;
+    signals: DuplicateSignalItem[];
+    workflowPreview: {
+        survivorSide: 'left' | 'right' | null;
+        survivorClusterId: string | null;
+        absorbedClusterId: string | null;
+        resultingStatus: string;
+        combinedNoteCount: number;
+        combinedTagCount: number;
+        tagCapExceeded: boolean;
+        earliestFollowUpOn: string | null;
+        summary: string;
+    };
+    urls: {
+        index: string;
+        same: string;
+        different: string;
+        skip: string;
+    };
 };

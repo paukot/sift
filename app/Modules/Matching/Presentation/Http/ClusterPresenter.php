@@ -49,6 +49,7 @@ final class ClusterPresenter
             'workflow' => $detail->workflow,
             'urls' => [
                 'feed' => route('feed.index', absolute: false),
+                'split' => route('clusters.split', $detail->id, absolute: false),
                 'status' => route('workflow.status', $detail->id, absolute: false),
                 'restore' => route('workflow.restore', $detail->id, absolute: false),
                 'followUp' => route('workflow.follow-up', $detail->id, absolute: false),

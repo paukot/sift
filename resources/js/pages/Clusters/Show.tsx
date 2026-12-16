@@ -1,4 +1,5 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import LocalTime from '@/components/LocalTime';
 import ReasonLine from '@/components/ReasonLine';
 import { LifecycleBadge } from '@/components/StatusBadges';
@@ -10,7 +11,7 @@ import type {
     ExplanationStatus,
     PresetExplanationItem,
 } from '@/contracts/pages';
-import { focusRing } from '@/lib/ui';
+import { buttonPrimary, buttonSecondary, focusRing } from '@/lib/ui';
 
 const statusBadges: Record<ExplanationStatus, { label: string; symbol: string; classes: string }> = {
     selected: { label: 'Selects this vacancy', symbol: '✓', classes: 'border-green-300 bg-green-50 text-green-900' },
@@ -35,7 +36,7 @@ const decisionLabels: Record<string, string> = {
     manual: 'Manual decision',
 };
 
-function MemberCard({ member }: { member: ClusterMember }) {
+function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMember; canSplit: boolean; onRequestSplit: (member: ClusterMember) => void }) {
     const present = (text: string | null, fallback = 'not stated') => text ?? fallback;
 
     return (
@@ -70,6 +71,11 @@ function MemberCard({ member }: { member: ClusterMember }) {
                         Snapshot history
                         <span className="sr-only"> of the listing on {member.sourceName}</span>
                     </Link>
+                    {canSplit && (
+                        <button type="button" onClick={() => onRequestSplit(member)} className={buttonSecondary}>
+                            Split this listing out
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -285,7 +291,105 @@ function PresetSection({ explanation }: { explanation: PresetExplanationItem }) 
     );
 }
 
+function SplitMemberDialog({
+    member,
+    splitUrl,
+    onClose,
+}: {
+    member: ClusterMember | null;
+    splitUrl: string;
+    onClose: () => void;
+}) {
+    const dialogRef = useRef<HTMLDialogElement>(null);
+    const titleId = useId();
+    const reasonId = useId();
+    const [reason, setReason] = useState('');
+    const [processing, setProcessing] = useState(false);
+
+    useEffect(() => {
+        const dialog = dialogRef.current;
+
+        if (dialog === null) {
+            return;
+        }
+
+        if (member !== null && !dialog.open) {
+            setReason('');
+            dialog.showModal();
+        }
+
+        if (member === null && dialog.open) {
+            dialog.close();
+        }
+    }, [member]);
+
+    const submit = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+
+        if (member === null) {
+            return;
+        }
+
+        router.post(
+            splitUrl,
+            { listing_id: member.listingId, reason, confirm: true },
+            {
+                preserveScroll: true,
+                onStart: () => setProcessing(true),
+                onFinish: () => setProcessing(false),
+                onSuccess: () => onClose(),
+            },
+        );
+    };
+
+    return (
+        <dialog
+            ref={dialogRef}
+            aria-labelledby={titleId}
+            onClose={onClose}
+            className="m-auto w-full max-w-md rounded-lg border border-slate-300 bg-white p-6 shadow-xl backdrop:bg-slate-900/40"
+        >
+            <h2 id={titleId} className="text-lg font-semibold">
+                Split this listing out?
+            </h2>
+            <p className="mt-2 text-sm text-slate-700">
+                {member !== null
+                    ? `${member.sourceName} (${member.title ?? 'listing'}) will become its own vacancy and be marked permanently different from the remaining listings so automation will not re-merge it. Your notes, tags and workflow status stay on this vacancy.`
+                    : ''}
+            </p>
+            <form onSubmit={submit} className="mt-4 flex flex-col gap-4">
+                <div>
+                    <label htmlFor={reasonId} className="block text-xs font-medium uppercase tracking-wide text-slate-700">
+                        Reason
+                    </label>
+                    <input
+                        id={reasonId}
+                        type="text"
+                        required
+                        minLength={3}
+                        maxLength={500}
+                        value={reason}
+                        onChange={(event) => setReason(event.target.value)}
+                        placeholder="e.g. Different role or team"
+                        className={`mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm ${focusRing}`}
+                    />
+                </div>
+                <div className="flex justify-end gap-3">
+                    <button type="button" autoFocus onClick={onClose} className={buttonSecondary}>
+                        Cancel
+                    </button>
+                    <button type="submit" disabled={processing || reason.trim().length < 3} className={buttonPrimary}>
+                        {processing ? 'Splitting...' : 'Split listing out'}
+                    </button>
+                </div>
+            </form>
+        </dialog>
+    );
+}
+
 export default function ClusterShow({ cluster, feed, members, explanations, workflow, urls }: ClusterShowPageProps) {
+    const [splitTarget, setSplitTarget] = useState<ClusterMember | null>(null);
+
     return (
         <>
             <Head title={cluster.title} />
@@ -326,9 +430,11 @@ export default function ClusterShow({ cluster, feed, members, explanations, work
             <h2 className="mt-8 text-lg font-semibold">Where it is listed</h2>
             <ul className="mt-3 flex flex-col gap-4">
                 {members.map((member) => (
-                    <MemberCard key={member.listingId} member={member} />
+                    <MemberCard key={member.listingId} member={member} canSplit={members.length > 1} onRequestSplit={setSplitTarget} />
                 ))}
             </ul>
+
+            <SplitMemberDialog member={splitTarget} splitUrl={urls.split} onClose={() => setSplitTarget(null)} />
 
             <h2 className="mt-8 text-lg font-semibold">Why it matches, or does not</h2>
             <p className="mt-1 text-sm text-slate-700">

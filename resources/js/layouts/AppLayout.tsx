@@ -42,12 +42,12 @@ export default function AppLayout({ children }: AppLayoutProps) {
             </a>
 
             <header className="border-b border-slate-200 bg-white">
-                <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+                <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3">
                     <Link href={nav.dashboard} className={`text-lg font-semibold ${focusRing}`}>
                         {appName}
                     </Link>
 
-                    <nav aria-label="Main" className="flex items-center gap-4 text-sm">
+                    <nav aria-label="Main" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                         <NavLink href={nav.dashboard} activeWhen={(path) => path === nav.dashboard}>
                             Dashboard
                         </NavLink>
@@ -56,6 +56,9 @@ export default function AppLayout({ children }: AppLayoutProps) {
                             activeWhen={(path) => path.startsWith(nav.feed) || path.startsWith('/clusters')}
                         >
                             Feed
+                        </NavLink>
+                        <NavLink href={nav.duplicates} activeWhen={(path) => path.startsWith(nav.duplicates)}>
+                            Duplicates
                         </NavLink>
                         <NavLink href={nav.sources} activeWhen={(path) => path.startsWith(nav.sources)}>
                             Sources health

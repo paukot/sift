@@ -25,6 +25,7 @@ class SharedNavigationTest extends TestCase
         'dashboard' => '/',
         'sources' => '/operations/sources',
         'feed' => '/feed',
+        'duplicates' => '/duplicates',
         'listings' => '/listings',
         'presets' => '/presets',
         'quarantine' => '/operations/quarantine',
@@ -55,6 +56,7 @@ class SharedNavigationTest extends TestCase
         return [
             'dashboard' => route('dashboard'),
             'feed' => route('feed.index'),
+            'duplicates' => route('duplicates.index'),
             'vacancy' => route('clusters.show', $cluster),
             'presets' => route('presets.index'),
             'new preset' => route('presets.create'),
