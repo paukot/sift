@@ -232,7 +232,7 @@ These objectives exclude source-side publication delay, blocked collection, quie
 
 ## 13. Single-laptop Tailscale deployment
 
-Sift runs natively as a private single-owner application on one laptop exposed only to the owner's tailnet over HTTPS.
+Sift runs natively as a private application on one laptop, exposed only to the owner's tailnet over HTTPS. It has the owner's account and any member accounts the owner created ([ADR-0012](../adr/0012-multiple-personal-accounts.md)); nobody can sign up.
 
 ### Prerequisites and environment values
 
@@ -246,7 +246,7 @@ Before starting services outside `local` development:
 ### Running workers, scheduler, and Tailscale Serve
 
 - **Workers & scheduler (lerd or CLI):** Run the queue supervisor (`php artisan horizon`, managed in lerd as the `horizon` worker) and the scheduler (`php artisan schedule:work`, managed in lerd as the `schedule` worker) so `sources:schedule`, `ingestion:dispatch-pending-fetches`, `ingestion:finalize-stuck-runs`, and `ingestion:prune-raw` run automatically.
-- **Tailnet-only HTTPS (`tailscale serve`):** Expose only the local HTTP port to your tailnet (`tailscale serve --bg 80` or `tailscale serve https / http://127.0.0.1:<port>` — run `tailscale serve --help` on the laptop to confirm exact syntax, as CLI flags changed across Tailscale releases). **Never enable Tailscale Funnel** or public port forwarding.
+- **Tailnet-only HTTPS (`tailscale serve`):** follow [runbook 12](../runbooks.md#12-reach-sift-over-tailscale-and-let-a-friend-in). lerd's web server answers only the site's own names, so pointing `tailscale serve` straight at port 80 returns 404. **Never enable Tailscale Funnel** or public port forwarding.
 
 ### Operating sources and laptop-sleep behavior
 

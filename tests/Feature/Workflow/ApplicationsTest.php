@@ -168,15 +168,16 @@ class ApplicationsTest extends TestCase
         $this->assertSame('applied', $record->refresh()->status);
     }
 
-    public function test_guests_and_other_accounts_cannot_use_the_page(): void
+    public function test_guests_cannot_use_the_page_and_a_member_sees_only_their_own(): void
     {
         $this->app['auth']->forgetGuards();
         $this->get(route('applications.index'))->assertRedirect(route('login'));
 
-        $this->actingAs(User::factory()->create(['email' => 'intruder@sift.test']));
-        $this->get(route('applications.index'))->assertForbidden();
-        $this->post(route('applications.store'), $this->entry())->assertForbidden();
-        $this->assertDatabaseCount('user_external_applications', 0);
+        $this->actingAs($this->owner);
+        $this->post(route('applications.store'), $this->entry());
+        $this->actingAs(User::factory()->create(['email' => 'member@sift.test']));
+
+        $this->assertSame([], $this->rows());
     }
 
     public function test_an_entry_that_is_not_valid_is_refused(): void

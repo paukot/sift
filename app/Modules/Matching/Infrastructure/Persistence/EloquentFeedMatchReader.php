@@ -32,6 +32,7 @@ final class EloquentFeedMatchReader implements FeedMatchReader
             ) e
             JOIN role_preset_versions v ON v.id = e.preset_version_id
             JOIN role_presets p ON p.id = v.preset_id AND p.active_version_id = v.id AND p.enabled AND p.archived_at IS NULL
+            JOIN users u ON u.id = p.owner_user_id AND u.deleted_at IS NULL
             JOIN source_listings l ON l.id = e.source_listing_id AND l.current_snapshot_id = e.snapshot_id
             WHERE e.eligible
             ORDER BY e.id

@@ -19,14 +19,19 @@ final class DashboardController
     public function __invoke(Request $request, SourceHealthOverviewQuery $overview, SourceHealthPresenter $presenter, MySearchQuery $mySearch, MySearchPresenter $mySearchPresenter): Response
     {
         $userId = (string) $request->user()?->getKey();
-        $summary = $overview($userId);
+        $props = ['mySearch' => $mySearchPresenter->present($mySearch($userId))];
 
-        return Inertia::render('Dashboard', [
-            'mySearch' => $mySearchPresenter->present($mySearch($userId)),
-            'counts' => $presenter->counts($summary->counts),
-            'listingCounts' => $presenter->listingCounts($summary->listingCounts),
-            'openQuarantineCount' => $summary->openQuarantineCount,
-            'hidesBlocked' => $summary->hidesBlocked,
-        ]);
+        // Sources and collected listings are the owner's to watch.
+        if ($request->user()?->can('operate-sources') === true) {
+            $summary = $overview($userId);
+            $props += [
+                'counts' => $presenter->counts($summary->counts),
+                'listingCounts' => $presenter->listingCounts($summary->listingCounts),
+                'openQuarantineCount' => $summary->openQuarantineCount,
+                'hidesBlocked' => $summary->hidesBlocked,
+            ];
+        }
+
+        return Inertia::render('Dashboard', $props);
     }
 }

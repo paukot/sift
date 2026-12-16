@@ -13,7 +13,7 @@ import type { BlockedCompaniesPageProps } from '@/contracts/pages';
 const SUGGESTION_DELAY_MS = 250;
 
 export default function BlockedCompanies({ companies, suggestions, settingsUrl }: BlockedCompaniesPageProps) {
-    const { nav } = usePage().props;
+    const { nav, auth } = usePage().props;
     const nameId = useId();
     const reasonId = useId();
     const listId = useId();
@@ -48,7 +48,7 @@ export default function BlockedCompanies({ companies, suggestions, settingsUrl }
     return (
         <>
             <Head title="Blocked companies" />
-            <BackLink href={settingsUrl}>Back to settings</BackLink>
+            <BackLink href={settingsUrl}>{auth.user?.isOwner === true ? 'Back to settings' : 'Back to account'}</BackLink>
             <PageHeader
                 title="Blocked companies"
                 icon={Ban}

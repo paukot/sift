@@ -44,7 +44,7 @@ class QuarantinePagesTest extends TestCase
         $this->post(route('operations.quarantine.discard', $record->id), ['note' => 'Ignore'])->assertRedirect(route('login'));
 
         config(['sift.owner.email' => self::OWNER_EMAIL]);
-        $this->actingAs(User::factory()->owner()->create(['email' => 'intruder@sift.test']));
+        $this->actingAs(User::factory()->create(['email' => 'intruder@sift.test']));
 
         $this->get(route('operations.quarantine.index'))->assertForbidden();
         $this->post(route('operations.quarantine.discard', $record->id), ['note' => 'Ignore'])->assertForbidden();

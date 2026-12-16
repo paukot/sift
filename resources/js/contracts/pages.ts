@@ -5,8 +5,10 @@ export type AuthUser = {
     id: string;
     name: string;
     email: string;
-    /** IANA timezone name of the owner, used to show times. */
+    /** IANA timezone name of the user, used to show times. */
     timezone: string;
+    /** Whether this account also operates the sources and global settings. */
+    isOwner: boolean;
 };
 
 export type FlashMessages = {
@@ -36,6 +38,9 @@ export type SharedNav = {
     login: string;
     /** The blocked companies page; a block is posted to the same address. */
     blockedCompanies: string;
+    /** The owner's accounts page. */
+    people: string;
+    account: string;
 };
 
 export type SharedProps = {
@@ -227,13 +232,37 @@ export type MySearch = {
     };
 };
 
+/** The source and listing figures are sent to the owner only. */
 export type DashboardPageProps = {
     mySearch: MySearch;
-    counts: HealthCounts;
-    listingCounts: ListingCounts;
-    openQuarantineCount: number;
+    counts?: HealthCounts;
+    listingCounts?: ListingCounts;
+    openQuarantineCount?: number;
     /** True when blocked companies' listings are left out of the listing counts. */
-    hidesBlocked: boolean;
+    hidesBlocked?: boolean;
+};
+
+export type AccountPageProps = {
+    account: { name: string; email: string; timezone: string };
+    timezones: string[];
+    urls: { update: string; password: string };
+};
+
+export type PersonRow = {
+    id: string;
+    name: string;
+    email: string;
+    isOwner: boolean;
+    isDeactivated: boolean;
+    /** Null for the owner and for deactivated accounts, which cannot be changed here. */
+    urls: { password: string; destroy: string } | null;
+};
+
+export type PeoplePageProps = {
+    people: PersonRow[];
+    /** A generated password, shown once after creating or resetting an account. */
+    oneTimePassword: { email: string; password: string } | null;
+    urls: { store: string };
 };
 
 export type SourcesIndexPageProps = {

@@ -90,7 +90,7 @@ class FeedAndClusterPagesTest extends TestCase
         return JobClusterRecord::query()->firstOrFail()->id;
     }
 
-    public function test_guests_and_non_owners_cannot_see_the_feed_or_a_cluster(): void
+    public function test_guests_cannot_see_the_feed_and_a_members_feed_holds_only_their_own_matches(): void
     {
         $this->activate();
         $this->listing('offer-1');
@@ -101,10 +101,9 @@ class FeedAndClusterPagesTest extends TestCase
             $this->get($url)->assertRedirect(route('login'));
         }
 
-        $this->actingAs(User::factory()->create(['email' => 'intruder@sift.test']));
-        foreach ($routes as $url) {
-            $this->get($url)->assertForbidden();
-        }
+        $this->actingAs(User::factory()->create(['email' => 'member@sift.test']));
+        $this->get(route('feed.index'))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->has('items', 0));
+        $this->get(route('clusters.show', $this->clusterId()))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('feed', null));
     }
 
     public function test_the_feed_lists_a_vacancy_once_with_its_score_salary_and_link_to_the_detail(): void

@@ -4,24 +4,21 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdateTimezoneRequest;
 use App\Models\User;
-use App\Modules\Settings\Application\FollowOwnerTimezone;
+use App\Models\UserAccounts;
 use Illuminate\Http\RedirectResponse;
 
 /**
- * Saves the timezone the owner reads times in. The collection window moves
- * with it while the two were the same, so "08:00" keeps meaning the owner's 08:00.
+ * Saves the timezone the user reads times in. The collection window moves with
+ * the owner's while the two were the same, so "08:00" keeps meaning the
+ * owner's 08:00.
  */
 class TimezoneController extends Controller
 {
-    public function __invoke(UpdateTimezoneRequest $request, FollowOwnerTimezone $followOwnerTimezone): RedirectResponse
+    public function __invoke(UpdateTimezoneRequest $request, UserAccounts $accounts): RedirectResponse
     {
         /** @var User $user */
         $user = $request->user();
-        $previous = $user->timezone;
-        $timezone = $request->string('timezone')->toString();
-
-        $user->update(['timezone' => $timezone]);
-        $windowMoved = $followOwnerTimezone($previous, $timezone);
+        $windowMoved = $accounts->changeTimezone($user, $request->string('timezone')->toString());
 
         return back()->with('success', $windowMoved
             ? 'Timezone saved. The collection window moved with it.'

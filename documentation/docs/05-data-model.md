@@ -43,15 +43,16 @@ erDiagram
 ### `users`
 
 - `id` UUID
-- `tenant_id`
+- `tenant_id`: each account has its own tenant of mode `personal` (the first owner's keeps `single_owner`)
 - local identity/email
+- `role`: `owner` or `member`, check constraint, default `member` ([ADR-0012](../adr/0012-multiple-personal-accounts.md))
 - display name
 - locale
 - timezone
 - `feed_last_visited_at`, `feed_previous_visited_at` (nullable): the running feed visit and the one before it. A visit ends after 30 minutes without opening the feed; vacancies first seen or materially changed after the previous one are marked on the card
 - timestamps and soft-delete timestamp
 
-Create one default tenant and user in the MVP. All private records still carry ownership.
+`OwnerSeeder` creates the first tenant and the owner; further accounts are members the owner creates. All private records carry ownership. A deactivated member is soft deleted and keeps their rows.
 
 ## 4. Sources and policy
 

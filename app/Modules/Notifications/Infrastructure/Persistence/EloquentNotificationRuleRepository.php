@@ -10,6 +10,8 @@ use App\Modules\Notifications\Domain\DeliveryMode;
 use App\Modules\Notifications\Domain\NotificationEventType;
 use App\Modules\Notifications\Infrastructure\Models\NotificationRuleModel;
 use App\Shared\Clock\Clock;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 
 final readonly class EloquentNotificationRuleRepository implements NotificationRuleRepository
 {
@@ -73,6 +75,7 @@ final readonly class EloquentNotificationRuleRepository implements NotificationR
                 ->where('user_id', $userId)
                 ->where('role_preset_id', $rolePresetId)
                 ->where('enabled', true)
+                ->whereNotIn('user_id', $this->deactivatedUsers())
                 ->orderBy('created_at')
                 ->orderBy('id')
                 ->get()
@@ -87,6 +90,8 @@ final readonly class EloquentNotificationRuleRepository implements NotificationR
             NotificationRuleModel::query()
                 ->whereNull('role_preset_id')
                 ->where('enabled', true)
+                // Source health is the owner's concern only.
+                ->whereIn('user_id', DB::table('users')->where('role', 'owner')->whereNull('deleted_at')->select('id'))
                 ->orderBy('created_at')
                 ->orderBy('id')
                 ->get()
@@ -102,6 +107,7 @@ final readonly class EloquentNotificationRuleRepository implements NotificationR
             NotificationRuleModel::query()
                 ->where('delivery_mode', $mode->value)
                 ->where('enabled', true)
+                ->whereNotIn('user_id', $this->deactivatedUsers())
                 ->orderBy('created_at')
                 ->orderBy('id')
                 ->get()
@@ -174,5 +180,10 @@ final readonly class EloquentNotificationRuleRepository implements NotificationR
             createdAt: $model->created_at->toDateTimeImmutable(),
             updatedAt: $model->updated_at->toDateTimeImmutable(),
         );
+    }
+
+    private function deactivatedUsers(): Builder
+    {
+        return DB::table('users')->whereNotNull('deleted_at')->select('id');
     }
 }

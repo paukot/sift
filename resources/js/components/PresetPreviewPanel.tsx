@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { TriangleAlert } from 'lucide-react';
 import LocalTime from '@/components/LocalTime';
 import ReasonLine from '@/components/ReasonLine';
@@ -15,6 +15,8 @@ function Stat({ label, value, detail }: { label: string; value: number | string;
 }
 
 function Sample({ sample }: { sample: PreviewSampleItem }) {
+    const isOwner = usePage().props.auth.user?.isOwner === true;
+
     return (
         <li className="rounded-xl border bg-card">
             <details>
@@ -35,9 +37,11 @@ function Sample({ sample }: { sample: PreviewSampleItem }) {
                     </ul>
                     <p className="mt-3 text-xs text-muted-foreground">
                         First seen <LocalTime value={sample.firstSeenAt} />.{' '}
-                        <Link href={sample.listingUrl} className="link">
-                            Open the listing
-                        </Link>
+                        {isOwner && (
+                            <Link href={sample.listingUrl} className="link">
+                                Open the listing
+                            </Link>
+                        )}
                     </p>
                 </div>
             </details>

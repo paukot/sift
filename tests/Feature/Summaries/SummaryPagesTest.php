@@ -104,7 +104,7 @@ class SummaryPagesTest extends TestCase
         $this->put(route('summaries.settings.update'), ['enabled' => 'sometimes'])->assertSessionHasErrors('enabled');
     }
 
-    public function test_guests_are_redirected_and_other_users_are_refused(): void
+    public function test_guests_are_redirected_and_a_member_has_their_own_switch(): void
     {
         $listing = $this->describedListing();
         auth()->logout();
@@ -112,10 +112,11 @@ class SummaryPagesTest extends TestCase
         $this->get(route('summaries.index'))->assertRedirect(route('login'));
         $this->post(route('summaries.generate', $listing->listingId))->assertRedirect(route('login'));
 
-        $this->actingAs(User::factory()->create());
-        $this->get(route('summaries.index'))->assertForbidden();
-        $this->post(route('summaries.generate', $listing->listingId))->assertForbidden();
-        $this->put(route('summaries.settings.update'), ['enabled' => false])->assertForbidden();
+        $member = User::factory()->create();
+        $this->actingAs($member);
+        $this->get(route('summaries.index'))->assertOk();
+        $this->put(route('summaries.settings.update'), ['enabled' => false])->assertSessionHas('success');
+        $this->assertDatabaseHas('ai_settings', ['user_id' => $member->id, 'enabled' => false]);
         $this->assertSame([], $this->fakeProvider()->requestedHashes());
     }
 

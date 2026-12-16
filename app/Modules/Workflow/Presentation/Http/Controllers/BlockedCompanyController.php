@@ -30,7 +30,7 @@ final class BlockedCompanyController
                 'unblockUrl' => route('settings.blocked-companies.destroy', $block->id, absolute: false),
             ], $view->blocks),
             'suggestions' => $view->suggestions,
-            'settingsUrl' => route('settings.index', absolute: false),
+            'settingsUrl' => route($request->user()?->can('operate-sources') === true ? 'settings.index' : 'account.show', absolute: false),
         ]);
     }
 

@@ -82,7 +82,7 @@ class PresetPagesTest extends TestCase
         return User::factory()->create(['email' => 'intruder@sift.test']);
     }
 
-    public function test_guests_and_non_owners_cannot_use_any_preset_page_or_action(): void
+    public function test_guests_cannot_use_presets_and_a_member_cannot_reach_the_owners(): void
     {
         $version = $this->presetOf($this->owner);
         $routes = [
@@ -108,9 +108,12 @@ class PresetPagesTest extends TestCase
         }
 
         $this->actingAs($this->intruder());
-        foreach ($routes as [$method, $url]) {
-            $this->{$method}($url)->assertForbidden();
-        }
+        $this->get(route('presets.show', $version->presetId))->assertNotFound();
+        $this->get(route('presets.versions.create', $version->presetId))->assertNotFound();
+        $this->post(route('presets.versions.preview', [$version->presetId, $version->id]))->assertNotFound();
+        $this->post(route('presets.versions.activate', [$version->presetId, $version->id]), ['confirm' => true])->assertNotFound();
+        $this->post(route('presets.duplicate', $version->presetId))->assertNotFound();
+        $this->delete(route('presets.destroy', $version->presetId))->assertNotFound();
 
         $preset = RolePresetRecord::query()->sole();
         $this->assertNull($preset->active_version_id);

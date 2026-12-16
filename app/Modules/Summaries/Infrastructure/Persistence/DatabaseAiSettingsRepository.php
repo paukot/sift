@@ -17,7 +17,11 @@ final readonly class DatabaseAiSettingsRepository implements AiSettingsRepositor
 
     public function isEnabledForAnyUser(): bool
     {
-        return DB::table('ai_settings')->where('enabled', true)->exists();
+        return DB::table('ai_settings')
+            ->join('users', 'users.id', '=', 'ai_settings.user_id')
+            ->whereNull('users.deleted_at')
+            ->where('enabled', true)
+            ->exists();
     }
 
     public function setEnabled(string $userId, bool $enabled): void

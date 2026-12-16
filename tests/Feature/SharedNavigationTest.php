@@ -35,6 +35,8 @@ class SharedNavigationTest extends TestCase
         'quarantine' => '/operations/quarantine',
         'settings' => '/settings',
         'blockedCompanies' => '/settings/blocked-companies',
+        'people' => '/people',
+        'account' => '/account',
         'logout' => '/logout',
         'login' => '/login',
     ];

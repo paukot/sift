@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\CreateUserCommand;
 use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Modules\Analytics\Presentation\Console\BuildAnalyticsCommand;
@@ -41,6 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withCommands([
+        CreateUserCommand::class,
         PollSourceCommand::class,
         DispatchPendingFetchesCommand::class,
         FinalizeStuckRunsCommand::class,

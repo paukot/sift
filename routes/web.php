@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\PeopleController;
 use App\Http\Controllers\TimezoneController;
 use App\Modules\Analytics\Presentation\Http\Controllers\AnalyticsController;
 use App\Modules\Analytics\Presentation\Http\Controllers\AnalyticsExportController;
@@ -51,15 +53,9 @@ Route::middleware('guest')->group(function (): void {
 Route::middleware('auth')->group(function (): void {
     Route::post('/logout', LogoutController::class)->name('logout');
 
-    Route::middleware('can:operate-sources')->group(function (): void {
+    // Every account: its own search over the shared market data.
+    Route::middleware('can:use-sift')->group(function (): void {
         Route::get('/', DashboardController::class)->name('dashboard');
-
-        Route::prefix('listings')->name('listings.')->group(function (): void {
-            Route::get('/', [ListingController::class, 'index'])->name('index');
-            Route::get('/{listing}', [ListingController::class, 'show'])
-                ->whereUuid('listing')
-                ->name('show');
-        });
 
         Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
         Route::get('/analytics/export', AnalyticsExportController::class)->name('analytics.export');
@@ -67,18 +63,6 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/feed', [FeedController::class, 'index'])->name('feed.index');
         Route::get('/feed/export', FeedExportController::class)->name('feed.export');
         Route::get('/clusters/{cluster}', [ClusterController::class, 'show'])->whereUuid('cluster')->name('clusters.show');
-        Route::post('/clusters/{cluster}/split', [ClusterSplitController::class, 'store'])->whereUuid('cluster')->name('clusters.split');
-
-        Route::prefix('duplicates')->name('duplicates.')->group(function (): void {
-            Route::get('/', [DuplicateCandidateController::class, 'index'])->name('index');
-            Route::prefix('/{candidate}')->whereUuid('candidate')->group(function (): void {
-                Route::get('/', [DuplicateCandidateController::class, 'show'])->name('show');
-                Route::post('/same', [DuplicateCandidateController::class, 'same'])->name('same');
-                Route::post('/different', [DuplicateCandidateController::class, 'different'])->name('different');
-                Route::post('/skip', [DuplicateCandidateController::class, 'skip'])->name('skip');
-            });
-        });
-
         Route::post('/workflow/bulk', [BulkJobController::class, 'store'])->name('workflow.bulk');
 
         Route::prefix('applications')->name('applications.')->group(function (): void {
@@ -154,16 +138,56 @@ Route::middleware('auth')->group(function (): void {
         });
 
         Route::prefix('settings')->name('settings.')->group(function (): void {
-            Route::get('/', [SettingsController::class, 'index'])->name('index');
             Route::put('/timezone', TimezoneController::class)->name('timezone');
-            Route::put('/{group}', [SettingsController::class, 'update'])
-                ->whereIn('group', ['collection', 'ai', 'discord'])
-                ->name('update');
 
             Route::prefix('blocked-companies')->name('blocked-companies.')->group(function (): void {
                 Route::get('/', [BlockedCompanyController::class, 'index'])->name('index');
                 Route::post('/', [BlockedCompanyController::class, 'store'])->name('store');
                 Route::delete('/{block}', [BlockedCompanyController::class, 'destroy'])->whereUuid('block')->name('destroy');
+            });
+        });
+
+        Route::prefix('account')->name('account.')->group(function (): void {
+            Route::get('/', [AccountController::class, 'show'])->name('show');
+            Route::put('/', [AccountController::class, 'update'])->name('update');
+            Route::put('/password', [AccountController::class, 'password'])->middleware('throttle:6,1')->name('password');
+        });
+    });
+
+    // The owner alone: sources, collected listings, duplicates, global settings and accounts.
+    Route::middleware('can:operate-sources')->group(function (): void {
+        Route::prefix('listings')->name('listings.')->group(function (): void {
+            Route::get('/', [ListingController::class, 'index'])->name('index');
+            Route::get('/{listing}', [ListingController::class, 'show'])
+                ->whereUuid('listing')
+                ->name('show');
+        });
+
+        Route::post('/clusters/{cluster}/split', [ClusterSplitController::class, 'store'])->whereUuid('cluster')->name('clusters.split');
+
+        Route::prefix('duplicates')->name('duplicates.')->group(function (): void {
+            Route::get('/', [DuplicateCandidateController::class, 'index'])->name('index');
+            Route::prefix('/{candidate}')->whereUuid('candidate')->group(function (): void {
+                Route::get('/', [DuplicateCandidateController::class, 'show'])->name('show');
+                Route::post('/same', [DuplicateCandidateController::class, 'same'])->name('same');
+                Route::post('/different', [DuplicateCandidateController::class, 'different'])->name('different');
+                Route::post('/skip', [DuplicateCandidateController::class, 'skip'])->name('skip');
+            });
+        });
+
+        Route::prefix('settings')->name('settings.')->group(function (): void {
+            Route::get('/', [SettingsController::class, 'index'])->name('index');
+            Route::put('/{group}', [SettingsController::class, 'update'])
+                ->whereIn('group', ['collection', 'ai', 'discord'])
+                ->name('update');
+        });
+
+        Route::prefix('people')->name('people.')->group(function (): void {
+            Route::get('/', [PeopleController::class, 'index'])->name('index');
+            Route::post('/', [PeopleController::class, 'store'])->name('store');
+            Route::prefix('/{user}')->whereUuid('user')->group(function (): void {
+                Route::post('/password', [PeopleController::class, 'resetPassword'])->name('password');
+                Route::delete('/', [PeopleController::class, 'destroy'])->name('destroy');
             });
         });
 

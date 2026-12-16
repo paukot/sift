@@ -13,7 +13,7 @@ final class ActivatePresetVersionRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('operate-sources') === true;
+        return $this->user()?->can('use-sift') === true;
     }
 
     /**

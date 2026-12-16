@@ -25,7 +25,10 @@ abstract class RuleFormRequest extends FormRequest
             'channel_id' => ['required', 'uuid'],
             'role_preset_id' => ['nullable', 'uuid'],
             'event_types' => ['required', 'array', 'min:1'],
-            'event_types.*' => ['required', 'string', Rule::in(NotificationInputChoices::eventTypes())],
+            // Source health alerts are about operating the sources, so only the owner can ask for them.
+            'event_types.*' => ['required', 'string', Rule::in($this->user()?->can('operate-sources') === true
+                ? NotificationInputChoices::eventTypes()
+                : array_values(array_diff(NotificationInputChoices::eventTypes(), NotificationInputChoices::OPERATOR_EVENT_TYPES)))],
             'min_score' => ['required', 'integer', 'min:0', 'max:100'],
             'delivery_mode' => ['required', 'string', Rule::in(NotificationInputChoices::deliveryModes())],
             'digest_hour' => ['required', 'integer', 'min:0', 'max:23'],

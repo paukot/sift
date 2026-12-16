@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { ChevronsUpDown, Funnel, LogOut, Settings } from 'lucide-react';
+import { ChevronsUpDown, CircleUser, Funnel, LogOut, Settings } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
     DropdownMenu,
@@ -76,11 +76,19 @@ function UserMenu() {
                         <DropdownMenuSeparator />
                         <DropdownMenuGroup>
                             <DropdownMenuItem asChild>
-                                <Link href={nav.settings}>
-                                    <Settings aria-hidden="true" />
-                                    Settings
+                                <Link href={nav.account}>
+                                    <CircleUser aria-hidden="true" />
+                                    Account
                                 </Link>
                             </DropdownMenuItem>
+                            {user.isOwner && (
+                                <DropdownMenuItem asChild>
+                                    <Link href={nav.settings}>
+                                        <Settings aria-hidden="true" />
+                                        Settings
+                                    </Link>
+                                </DropdownMenuItem>
+                            )}
                             <DropdownMenuItem asChild>
                                 <Link href={nav.logout} method="post" as="button" className="w-full">
                                     <LogOut aria-hidden="true" />
@@ -100,7 +108,7 @@ function UserMenu() {
  * to an icon rail, with each link's name in a tooltip.
  */
 export default function AppSidebar() {
-    const { appName, nav } = usePage().props;
+    const { appName, nav, auth } = usePage().props;
     const path = useCurrentPath();
     const { isMobile, setOpenMobile } = useSidebar();
 
@@ -132,7 +140,7 @@ export default function AppSidebar() {
 
             <SidebarContent>
                 <nav aria-label="Main" className="contents">
-                    {navigationGroups(nav).map((group) => (
+                    {navigationGroups(nav, auth.user?.isOwner === true).map((group) => (
                         <SidebarGroup key={group.label}>
                             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
                             <SidebarGroupContent>

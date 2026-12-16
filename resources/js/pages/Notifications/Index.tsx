@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { Bell, FlaskConical, MessageSquare } from 'lucide-react';
 import EmptyState from '@/components/EmptyState';
@@ -359,6 +359,7 @@ export default function NotificationsIndex({
     urls,
 }: NotificationsIndexPageProps) {
     const [ruleKind, setRuleKind] = useState<'match' | 'source_health'>('match');
+    const isOwner = usePage().props.auth.user?.isOwner === true;
 
     const channelForm = useForm<{
         type: NotificationChannelType;
@@ -603,7 +604,7 @@ export default function NotificationsIndex({
                                     className="mt-1 block w-full field"
                                 >
                                     <option value="match">Job match alerts</option>
-                                    <option value="source_health">Source health warnings</option>
+                                    {isOwner && <option value="source_health">Source health warnings</option>}
                                 </select>
                             </label>
 

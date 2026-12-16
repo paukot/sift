@@ -95,7 +95,10 @@ final class EloquentPresetRepository implements PresetRepository
     public function activeVersions(): array
     {
         $versions = RolePresetVersionRecord::query()
-            ->whereIn('id', RolePresetRecord::query()->where('enabled', true)->whereNull('archived_at')->whereNotNull('active_version_id')->select('active_version_id'))
+            ->whereIn('id', RolePresetRecord::query()->where('enabled', true)->whereNull('archived_at')->whereNotNull('active_version_id')
+                // A deactivated account's presets match nothing.
+                ->whereNotIn('owner_user_id', DB::table('users')->whereNotNull('deleted_at')->select('id'))
+                ->select('active_version_id'))
             ->orderBy('preset_id')
             ->get();
 

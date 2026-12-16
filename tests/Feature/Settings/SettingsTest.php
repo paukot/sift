@@ -279,12 +279,17 @@ class SettingsTest extends TestCase
         $this->assertSame('Asia/Tokyo', config('sift.collection.window.timezone'), 'A window set apart on purpose stays.');
     }
 
-    public function test_an_unknown_timezone_is_refused_and_only_the_owner_may_set_it(): void
+    public function test_an_unknown_timezone_is_refused_and_a_members_timezone_leaves_the_window_alone(): void
     {
         $this->put(route('settings.timezone'), ['timezone' => 'Mars/Olympus'])->assertSessionHasErrors('timezone');
 
-        $this->actingAs(User::factory()->create());
-        $this->put(route('settings.timezone'), ['timezone' => 'Europe/Lisbon'])->assertForbidden();
+        $window = config('sift.collection.window.timezone');
+        $member = User::factory()->create(['timezone' => $window]);
+        $this->actingAs($member);
+        $this->put(route('settings.timezone'), ['timezone' => 'Europe/Lisbon'])->assertSessionHasNoErrors();
+
+        $this->assertSame('Europe/Lisbon', $member->refresh()->timezone);
+        $this->assertSame($window, config('sift.collection.window.timezone'));
     }
 
     public function test_a_new_bulldogjob_skill_is_allowed_as_the_adapter_will_spell_it(): void

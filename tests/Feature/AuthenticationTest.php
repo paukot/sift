@@ -127,6 +127,7 @@ class AuthenticationTest extends TestCase
                     'name' => $owner->name,
                     'email' => self::OWNER_EMAIL,
                     'timezone' => $owner->timezone,
+                    'isOwner' => true,
                 ])
                 ->where('flash.success', null)
                 ->where('flash.error', null)

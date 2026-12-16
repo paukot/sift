@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Tenant;
 use App\Models\TenantMode;
 use App\Models\User;
+use App\Models\UserRole;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -43,6 +44,8 @@ class OwnerSeeder extends Seeder
                     'timezone' => config()->string('sift.owner.timezone'),
                 ],
             );
+
+            $owner->forceFill(['role' => UserRole::Owner])->save();
 
             if ($owner->trashed()) {
                 $owner->restore();

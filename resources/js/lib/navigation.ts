@@ -4,6 +4,7 @@ import {
     Bell,
     BriefcaseBusiness,
     ChartColumn,
+    CircleUser,
     Copy,
     LayoutDashboard,
     type LucideIcon,
@@ -13,6 +14,7 @@ import {
     ShieldAlert,
     SlidersHorizontal,
     Sparkles,
+    Users,
 } from 'lucide-react';
 import type { SharedNav } from '@/contracts/pages';
 
@@ -20,6 +22,8 @@ export type NavItem = {
     title: string;
     href: string;
     icon: LucideIcon;
+    /** Left out for members, whom the server refuses these pages. */
+    ownerOnly?: boolean;
     /** Whether a path (without its query string) belongs to this item. */
     matches: (path: string) => boolean;
 };
@@ -34,7 +38,13 @@ const startsWith = (prefix: string) => (path: string) => path === prefix || path
 /**
  * The main navigation in sidebar order. Feed also owns the cluster pages, which open from it.
  */
-export function navigationGroups(nav: SharedNav): NavGroup[] {
+export function navigationGroups(nav: SharedNav, isOwner: boolean): NavGroup[] {
+    return allGroups(nav)
+        .map((group) => ({ ...group, items: group.items.filter((item) => isOwner || item.ownerOnly !== true) }))
+        .filter((group) => group.items.length > 0);
+}
+
+function allGroups(nav: SharedNav): NavGroup[] {
     const feed = startsWith(nav.feed);
     const clusters = startsWith('/clusters');
 
@@ -51,16 +61,16 @@ export function navigationGroups(nav: SharedNav): NavGroup[] {
         {
             label: 'Data',
             items: [
-                { title: 'Listings', href: nav.listings, icon: BriefcaseBusiness, matches: startsWith(nav.listings) },
-                { title: 'Duplicates', href: nav.duplicates, icon: Copy, matches: startsWith(nav.duplicates) },
+                { title: 'Listings', ownerOnly: true, href: nav.listings, icon: BriefcaseBusiness, matches: startsWith(nav.listings) },
+                { title: 'Duplicates', ownerOnly: true, href: nav.duplicates, icon: Copy, matches: startsWith(nav.duplicates) },
                 { title: 'Presets', href: nav.presets, icon: SlidersHorizontal, matches: startsWith(nav.presets) },
             ],
         },
         {
             label: 'Operations',
             items: [
-                { title: 'Sources health', href: nav.sources, icon: Activity, matches: startsWith(nav.sources) },
-                { title: 'Quarantine', href: nav.quarantine, icon: ShieldAlert, matches: startsWith(nav.quarantine) },
+                { title: 'Sources health', ownerOnly: true, href: nav.sources, icon: Activity, matches: startsWith(nav.sources) },
+                { title: 'Quarantine', ownerOnly: true, href: nav.quarantine, icon: ShieldAlert, matches: startsWith(nav.quarantine) },
             ],
         },
         {
@@ -72,7 +82,18 @@ export function navigationGroups(nav: SharedNav): NavGroup[] {
         },
         {
             label: 'System',
-            items: [{ title: 'Settings', href: nav.settings, icon: Settings, matches: startsWith(nav.settings) }],
+            items: [
+                {
+                    title: 'Settings',
+                    ownerOnly: true,
+                    href: nav.settings,
+                    icon: Settings,
+                    // People has an entry of its own although it lives under settings.
+                    matches: (path) => startsWith(nav.settings)(path) && !startsWith(nav.people)(path),
+                },
+                { title: 'People', ownerOnly: true, href: nav.people, icon: Users, matches: startsWith(nav.people) },
+                { title: 'Account', href: nav.account, icon: CircleUser, matches: startsWith(nav.account) },
+            ],
         },
     ];
 }
@@ -86,10 +107,10 @@ export function useCurrentPath(): string {
 
 /** The group and item the current page belongs to, for the top bar's breadcrumb. */
 export function useActiveNavigation(): { group: NavGroup; item: NavItem } | null {
-    const { nav } = usePage().props;
+    const { nav, auth } = usePage().props;
     const path = useCurrentPath();
 
-    for (const group of navigationGroups(nav)) {
+    for (const group of navigationGroups(nav, auth.user?.isOwner === true)) {
         const item = group.items.find((candidate) => candidate.matches(path));
 
         if (item !== undefined) {

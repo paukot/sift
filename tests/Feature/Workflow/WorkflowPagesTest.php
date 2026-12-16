@@ -100,7 +100,7 @@ class WorkflowPagesTest extends TestCase
         return $titles;
     }
 
-    public function test_guests_and_non_owners_cannot_change_a_workflow(): void
+    public function test_guests_cannot_change_a_workflow_and_a_member_changes_only_their_own(): void
     {
         $this->activate();
         [, $clusterId] = $this->vacancy();
@@ -118,13 +118,14 @@ class WorkflowPagesTest extends TestCase
             $this->{$method}($url, $data)->assertRedirect(route('login'));
         }
 
-        $this->actingAs(User::factory()->create(['email' => 'intruder@sift.test']));
+        $member = User::factory()->create(['email' => 'member@sift.test']);
+        $this->actingAs($member);
         foreach ($requests as [$method, $url, $data]) {
-            $this->{$method}($url, $data)->assertForbidden();
+            $this->{$method}($url, $data);
         }
 
-        $this->assertSame(0, UserJobStateRecord::query()->count());
-        $this->assertSame(0, UserJobNoteRecord::query()->count());
+        $this->assertSame([$member->id], UserJobStateRecord::query()->distinct()->pluck('user_id')->all());
+        $this->assertSame([$member->id], UserJobNoteRecord::query()->distinct()->pluck('user_id')->all());
     }
 
     public function test_the_vacancy_page_offers_the_workflow_of_an_untouched_vacancy(): void

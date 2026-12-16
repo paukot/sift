@@ -31,7 +31,7 @@ class CircuitAndMetricsTest extends TestCase
             ->assertRedirect(route('login'));
 
         config(['sift.owner.email' => self::OWNER_EMAIL]);
-        $this->actingAs(User::factory()->owner()->create(['email' => 'not-owner@sift.test']));
+        $this->actingAs(User::factory()->create(['email' => 'not-owner@sift.test']));
 
         $this->post(route('operations.sources.circuit.reset', 'fake_source'))
             ->assertForbidden();

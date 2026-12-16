@@ -53,7 +53,7 @@ class ListingInspectionPagesTest extends TestCase
         $this->get(route('listings.show', $listing->id))->assertRedirect(route('login'));
 
         config(['sift.owner.email' => self::OWNER_EMAIL]);
-        $this->actingAs(User::factory()->owner()->create(['email' => 'intruder@sift.test']));
+        $this->actingAs(User::factory()->create(['email' => 'intruder@sift.test']));
 
         $this->get(route('listings.index'))->assertForbidden();
         $this->get(route('listings.show', $listing->id))->assertForbidden();

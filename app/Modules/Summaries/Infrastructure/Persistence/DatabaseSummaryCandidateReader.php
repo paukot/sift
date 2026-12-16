@@ -24,6 +24,9 @@ final class DatabaseSummaryCandidateReader implements SummaryCandidateReader
             ->join('ai_settings as setting', static function ($join): void {
                 $join->on('setting.user_id', '=', 'feed.user_id')->where('setting.enabled', true);
             })
+            ->join('users', static function ($join): void {
+                $join->on('users.id', '=', 'feed.user_id')->whereNull('users.deleted_at');
+            })
             ->join('job_cluster_members as member', static function ($join): void {
                 $join->on('member.cluster_id', '=', 'feed.cluster_id')->whereNull('member.removed_at');
             })

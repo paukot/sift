@@ -11,6 +11,9 @@ use App\Modules\Notifications\Domain\NotificationEventType;
  */
 final class NotificationInputChoices
 {
+    /** Events about operating Sift, which only the owner may subscribe to. */
+    public const OPERATOR_EVENT_TYPES = ['source_health'];
+
     /**
      * @return list<string>
      */

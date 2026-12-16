@@ -189,15 +189,15 @@ class BlockedCompaniesTest extends TestCase
         $this->assertSame([], $this->props(route('settings.blocked-companies.index'))['companies']);
     }
 
-    public function test_guests_and_non_owners_cannot_manage_blocks(): void
+    public function test_guests_cannot_manage_blocks_and_a_members_blocks_are_their_own(): void
     {
-        $this->actingAs(User::factory()->owner()->create(['email' => 'intruder@sift.test']));
-        $this->get(route('settings.blocked-companies.index'))->assertForbidden();
-        $this->post(route('settings.blocked-companies.store'), ['name' => 'Globex'])->assertForbidden();
+        $member = User::factory()->create(['email' => 'member@sift.test']);
+        $this->actingAs($member);
+        $this->post(route('settings.blocked-companies.store'), ['name' => 'Globex']);
+        $this->assertSame([$member->id], EmployerBlockRecord::query()->pluck('user_id')->all());
 
         auth()->logout();
         $this->get(route('settings.blocked-companies.index'))->assertRedirect(route('login'));
-        $this->assertSame(0, EmployerBlockRecord::query()->count());
     }
 
     private function listAllThree(): void

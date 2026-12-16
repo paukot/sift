@@ -34,16 +34,17 @@ final class NotificationsPagesTest extends TestCase
         $this->owner = User::factory()->owner()->create(['email' => 'owner@sift.test']);
     }
 
-    public function test_guests_and_non_owners_are_blocked_from_notifications_routes(): void
+    public function test_guests_are_blocked_and_a_member_starts_with_nothing(): void
     {
         $this->get(route('notifications.index'))->assertRedirect(route('login'));
         $this->post(route('notifications.channels.store'), [])->assertRedirect(route('login'));
 
-        $nonOwner = User::factory()->create(['email' => 'other@sift.test']);
-        $this->actingAs($nonOwner);
+        $this->actingAs(User::factory()->create(['email' => 'member@sift.test']));
 
-        $this->get(route('notifications.index'))->assertForbidden();
-        $this->post(route('notifications.channels.store'), [])->assertForbidden();
+        $this->get(route('notifications.index'))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('channels', 0)
+            ->has('rules', 0)
+        );
     }
 
     public function test_notifications_page_never_exposes_secrets_and_supports_channel_rule_and_retry_flows(): void

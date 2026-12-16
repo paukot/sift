@@ -48,4 +48,4 @@ The owner decided that, because Sift is for personal use, the compliance gating 
 
 ## Revisit when
 
-Sift is used by anyone other than its owner, or is run as a service: the restrictive review of ADR-0003 then applies again.
+Sift is used by anyone other than its owner, or is run as a service: the restrictive review of ADR-0003 then applies again. ([ADR-0012](0012-multiple-personal-accounts.md) adds a second personal account; the owner keeps sole control of collection.)

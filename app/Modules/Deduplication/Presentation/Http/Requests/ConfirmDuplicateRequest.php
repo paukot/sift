@@ -8,7 +8,7 @@ final class ConfirmDuplicateRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return $this->user()?->can('operate-sources') === true;
     }
 
     /**

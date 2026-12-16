@@ -128,3 +128,62 @@ The old database is left as it was. Drop it only when the restored one is confir
 1. Read the failing step's output.
 2. Code only (no migration ran): check out the previous commit, `composer install --no-dev`, `npm ci`, `npm run build`, `php artisan optimize`, `php artisan horizon:terminate`, `php artisan up`.
 3. A migration ran and failed or damaged data: check out the previous commit, then restore the pre-deploy backup (runbook 10). Prefer that over `migrate:rollback`, which drops columns and their data.
+
+## 12. Reach Sift over Tailscale and let a friend in
+
+Run these yourself; this section was written from the lerd and Tailscale documentation and has not been executed. The only traffic meant to reach Sift is HTTPS from your tailnet. **Never use `tailscale funnel`** or forward a port on your router.
+
+### a. Environment
+
+In `.env` of the site that will be served:
+
+```
+APP_ENV=production
+APP_URL=https://<machine>.<tailnet>.ts.net
+TRUSTED_PROXIES=127.0.0.1,::1
+SESSION_SECURE_COOKIE=true
+```
+
+Then `php artisan config:clear` and `php artisan ops:preflight`. It refuses a non-HTTPS URL and insecure cookies.
+
+### b. A local port that answers as Sift
+
+lerd's web server routes by host name and answers 404 to the `ts.net` name, so Tailscale needs a port that always reaches this site. `lerd lan:share` (run in the project) provides one and prints it.
+
+That port listens on **every network interface**, not only on Tailscale: people on the same Wi-Fi can reach it over plain HTTP. Block it in your firewall for every interface except loopback. `lerd lan:unshare` removes it.
+
+Check it before going on; expect `200`:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-Proto: https' -H 'X-Forwarded-Host: <machine>.<tailnet>.ts.net' http://127.0.0.1:<port>/login
+```
+
+### c. Serve it over HTTPS
+
+```bash
+tailscale serve --bg --https=443 http://127.0.0.1:<port>
+```
+
+`tailscale serve status` shows what is served (`tailscale serve --help` if your version differs). Open `https://<machine>.<tailnet>.ts.net`, sign in, and check that links stay on that name and that the styles load. Links that point at a LAN address come from the rewriting `lan:share` does; stop and fix that before inviting anyone.
+
+### d. Let the friend reach only that port
+
+1. In the Tailscale admin console, open **Machines**, then **Share** on this machine, and send the friend the invite. They need their own Tailscale account.
+2. In **Access controls**, give people you shared with port 443 only:
+
+```json
+"grants": [
+  { "src": ["autogroup:member"], "dst": ["*"], "ip": ["*"] },
+  { "src": ["autogroup:shared"], "dst": ["*"], "ip": ["tcp:443"] }
+]
+```
+
+A rule whose `src` is `*` also covers shared users: remove or narrow it, including the default allow-all rule, or the second line restricts nothing.
+
+### e. Their account
+
+On **Settings → People** add them and send the one-time password over a channel you trust, or run `php artisan users:create <email> --name="<name>" --member`. They change it on **Account**. To take access away: **Deactivate** on the same page, and remove the share in the admin console.
+
+### f. Afterwards
+
+Ask the friend to open the address. Then update the two HTTPS and isolation rows under Deferred in `documentation/release-report.md`.

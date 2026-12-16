@@ -48,11 +48,16 @@ class SourceHealthPagesTest extends TestCase
     public function test_a_signed_in_user_who_is_not_the_owner_is_forbidden(): void
     {
         config(['sift.owner.email' => self::OWNER_EMAIL]);
-        $this->actingAs(User::factory()->owner()->create(['email' => 'someone@sift.test']));
+        $this->actingAs(User::factory()->create(['email' => 'someone@sift.test']));
 
         $this->get(route('operations.sources.index'))->assertForbidden();
         $this->get(route('operations.sources.show', 'fake_source'))->assertForbidden();
-        $this->get(route('dashboard'))->assertForbidden();
+        $this->get(route('dashboard'))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('mySearch')
+            ->missing('counts')
+            ->missing('listingCounts')
+            ->missing('openQuarantineCount')
+        );
     }
 
     public function test_the_index_lists_every_seeded_source_and_the_real_boards_are_disabled_and_cannot_be_enabled_or_run(): void
@@ -237,6 +242,8 @@ class SourceHealthPagesTest extends TestCase
                     'quarantine' => '/operations/quarantine',
                     'settings' => '/settings',
                     'blockedCompanies' => '/settings/blocked-companies',
+                    'people' => '/people',
+                    'account' => '/account',
                     'logout' => '/logout',
                     'login' => '/login',
                 ])

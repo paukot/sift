@@ -69,8 +69,8 @@ Approved on 2026-12-16. None of these is verified: each stays open until the wor
 
 | Item | Why | What would verify it |
 |---|---|---|
-| 9: a network-accessible deployment requires HTTPS | No deployment was made. `ops:preflight` refuses a non-HTTPS URL or insecure cookie, and HSTS is sent over HTTPS. | Deploy, run `composer deploy`, check the certificate and preflight. |
-| 9: cross-user isolation before multi-user release | Single owner. Records carry ownership and several pages are tested against another user, but not all. | An authorization suite before a second account. |
+| 9: a network-accessible deployment requires HTTPS | No deployment was made. `ops:preflight` refuses a non-HTTPS URL or insecure cookie, and HSTS is sent over HTTPS. | The owner runs [runbook 12](runbooks.md#12-reach-sift-over-tailscale-and-let-a-friend-in) and checks the certificate and preflight. |
+| 9: cross-user isolation before multi-user release | **Verified** after release (ADR-0012): `CrossUserIsolationTest` covers every route, `AccountsTest` the account lifecycle. | Done. |
 | 11: a new listing reaches the feed within 10 minutes of its poll | Not measured; needs a live source. Detail-fetch boards at 2 requests a minute take longer than 10 minutes for more than about 20 new offers in one run. | Enable a board and compare poll and feed times. |
 | 11: an alert is enqueued within one minute of the match | Event driven on the queue, but not timed. | Time it on a live run. |
 

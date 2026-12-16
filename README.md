@@ -1,6 +1,6 @@
 # Sift
 
-Sift is a single-owner, self-hosted job-search intelligence application designed to run locally (with `lerd`) or on a personal machine behind Tailscale.
+Sift is a personal, self-hosted job-search intelligence application (the owner's account, plus members the owner creates) designed to run locally (with `lerd`) or on a personal machine behind Tailscale.
 
 It replaces manual tab-checking across Polish and remote tech job boards with policy-gated ingestion, deterministic search presets, cross-source vacancy deduplication, and a private application workflow.
 

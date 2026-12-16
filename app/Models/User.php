@@ -14,7 +14,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 /**
- * Framework identity model that authenticates the single owner (docs/05, section 3).
+ * Framework identity model that authenticates the owner and members (docs/05, section 3).
  *
  * It lives in app/Models next to Tenant because authentication is an application
  * concern shared by all modules. Modules reference users only by UUID.
@@ -23,6 +23,7 @@ use Illuminate\Notifications\Notifiable;
  * @property string $tenant_id
  * @property string $name
  * @property string $email
+ * @property UserRole|null $role null only on a model saved without one and not reloaded
  * @property string $locale
  * @property string $timezone
  * @property CarbonImmutable|null $feed_last_visited_at
@@ -44,20 +45,15 @@ class User extends Authenticatable
     {
         return [
             'password' => 'hashed',
+            'role' => UserRole::class,
             'feed_last_visited_at' => 'immutable_datetime',
             'feed_previous_visited_at' => 'immutable_datetime',
         ];
     }
 
-    /**
-     * True for the configured owner account (case-insensitive email match).
-     * Sift runs as a single-owner application, so this is the one role.
-     */
     public function isOwner(): bool
     {
-        $ownerEmail = strtolower((string) config('sift.owner.email'));
-
-        return $ownerEmail !== '' && strtolower($this->email) === $ownerEmail;
+        return $this->role === UserRole::Owner;
     }
 
     /**

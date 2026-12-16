@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import AiSummaryPanel from '@/components/AiSummaryPanel';
 import LocalTime from '@/components/LocalTime';
@@ -47,6 +47,7 @@ const decisionLabels: Record<string, string> = {
 
 function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMember; canSplit: boolean; onRequestSplit: (member: ClusterMember) => void }) {
     const present = (text: string | null, fallback = 'not stated') => text ?? fallback;
+    const isOwner = usePage().props.auth.user?.isOwner === true;
 
     return (
         <li className="rounded-xl border bg-card p-5">
@@ -76,11 +77,13 @@ function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMembe
                     ) : (
                         <span className="text-muted-foreground">{member.isLive ? 'No link available' : 'No longer listed by this source'}</span>
                     )}
-                    <Link href={member.urls.listing} className="link">
-                        Snapshot history
-                        <span className="sr-only"> of the listing on {member.sourceName}</span>
-                    </Link>
-                    {canSplit && (
+                    {isOwner && (
+                        <Link href={member.urls.listing} className="link">
+                            Snapshot history
+                            <span className="sr-only"> of the listing on {member.sourceName}</span>
+                        </Link>
+                    )}
+                    {isOwner && canSplit && (
                         <button type="button" onClick={() => onRequestSplit(member)} className={buttonVariants({ variant: 'outline' })}>
                             Split this listing out
                         </button>

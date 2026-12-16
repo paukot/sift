@@ -44,7 +44,7 @@ The initial user is the owner. The domain model still separates shared market da
 - LinkedIn ingestion.
 - CAPTCHA solving, proxy rotation, login automation, or anti-bot evasion.
 - Reusing undocumented private APIs when the site disallows that path.
-- Public signup, teams, or role-based access control.
+- Public signup or teams. (A second personal account with a fixed member role was added after the MVP, [ADR-0012](../adr/0012-multiple-personal-accounts.md).)
 - Native mobile applications.
 - AI deciding eligibility, score, duplicate identity, or salary facts.
 - Predictive “chance of getting hired” models.

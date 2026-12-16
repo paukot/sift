@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Tenant;
 use App\Models\User;
+use App\Models\UserRole;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -30,6 +31,7 @@ class UserFactory extends Factory
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'password' => static::$password ??= Hash::make('password'),
+            'role' => UserRole::Member,
             'locale' => 'en',
             'timezone' => 'UTC',
             'remember_token' => Str::random(10),
@@ -44,6 +46,7 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes): array => [
             'tenant_id' => $tenant ?? Tenant::factory(),
             'name' => 'Owner',
+            'role' => UserRole::Owner,
         ]);
     }
 }
