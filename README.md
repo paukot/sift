@@ -1,58 +1,141 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Sift
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Sift is a single-owner, self-hosted job-search intelligence application designed to run locally (with `lerd`) or on a personal machine behind Tailscale.
 
-## About Laravel
+It replaces manual tab-checking across Polish and remote tech job boards with policy-gated ingestion, deterministic search presets, cross-source vacancy deduplication, and a private application workflow.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## What Sift Does
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- **Policy-gated source ingestion:** Every board has a versioned, inspectable policy (`documentation/source-policies/*.yaml` and `BoardPolicyCatalog`), enforced before every HTTP request (`PolicyGate`, `PolicyEnforcingHttpClient`), rate/concurrency limits, working-hours polling windows, circuit breakers, and an immediate kill switch.
+- **Supported boards:**
+  - `just_join_it` — Just Join IT (official active-jobs sitemap + public offer pages)
+  - `no_fluff_jobs` — No Fluff Jobs (public list pages, inline cards)
+  - `bulldogjob` — Bulldogjob (public skill list pages, inline `__NEXT_DATA__`)
+  - `the_protocol` — the:protocol (`CurrentOffers` sitemap + keyword-filtered public offer pages)
+  - `pracuj_pl` — Pracuj.pl (public keyword list pages, inline `__NEXT_DATA__` `groupedOffers`)
+  - `fake_source` — fixture-only local/testing source (excluded in production)
+  All five real boards ship **disabled by default** (`enabled=false`) until explicitly switched on in `/operations/sources`.
+- **Canonical normalization & taxonomy:** Parses listings into normalized titles, employers, locations, work modes, seniorities, contracts, technologies, and minor-unit salaries without storing raw HTML bodies or descriptions when policies disallow them.
+- **Deterministic matching & ranked feed (`/feed`):** Versioned search presets (`/presets`) with hard gates, weighted scoring, match explanations, and fast projected feed reads (`cluster_feed_items`).
+- **Cross-source deduplication (`/duplicates`):** Bounded blocking keys (`listing_blocking_keys`) and conservative pure integer similarity scoring (`similarity-1`) collapse confirmed cross-board copies into one vacancy row while never deleting listings, snapshots, evaluations, or immutable workflow history. Multi-member clusters can be reviewed (`Same` / `Different` / `Skip`) or split (`/clusters/{cluster}`).
+- **Private job workflow & Operations UI:** Track statuses (`New`, `Shortlisted`, `Applied`, etc.), notes, tags, follow-up dates, quarantine records (`/operations/quarantine`), and source health (`/operations/sources`).
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Stack
 
-## Learning Laravel
+- **Backend:** PHP 8.5, Laravel 13, Laravel Horizon, PostgreSQL, Redis
+- **Frontend:** Inertia.js, React 19, TypeScript, Tailwind CSS v4, Vite 8
+- **Architecture:** Modular monolith under `app/Modules/` (`Sources`, `Ingestion`, `Listings`, `Taxonomy`, `Deduplication`, `Matching`, `Workflow`, `Operations`, plus Phase 5–7 stubs `Notifications`, `Summaries`, `Analytics`), verified with PHPStan level 8 and Deptrac.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Requirements
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- **With `lerd` (recommended local workflow):** `lerd` managing PHP 8.5, Node 26, PostgreSQL (`lerd-postgres`), Redis (`lerd-redis`), and nginx (as configured in `.lerd.yaml`).
+- **Without `lerd`:** PHP 8.3+ (8.5 recommended) with PostgreSQL and Redis extensions, Composer, Node 22+ / npm, PostgreSQL, and Redis.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+## Local Setup
 
-## Agentic Development
+1. **Install dependencies**
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+   ```bash
+   composer install
+   npm install --ignore-scripts
+   ```
+
+2. **Configure environment**
+
+   ```bash
+   cp .env.example .env
+   lerd php artisan key:generate   # or: php artisan key:generate
+   ```
+
+   Adjust `DB_*`, `REDIS_*`, `APP_URL`, and per-source variables (`SIFT_*`) in `.env` as needed. `.env.example` defaults to `DB_HOST=lerd-postgres`, `DB_DATABASE=sift`, `REDIS_HOST=lerd-redis`, and `QUEUE_CONNECTION=redis`.
+
+3. **Migrate and seed**
+
+   ```bash
+   lerd php artisan migrate
+   lerd php artisan db:seed
+   ```
+
+   `DatabaseSeeder` runs `OwnerSeeder`, `SourceSeeder`, `TaxonomySeeder`, and `PresetTemplateSeeder` idempotently.
+
+   - In `local` and `testing`, when `OWNER_PASSWORD` is empty, `OwnerSeeder` defaults to `owner@sift.test` / `password`.
+   - Outside `local` and `testing`, `OWNER_PASSWORD` **must** be set in `.env` or seeding throws.
+
+4. **Build or watch frontend assets**
+
+   ```bash
+   npm run build
+   # or during active frontend work:
+   npm run dev
+   ```
+
+5. **Run workers & scheduler**
+
+   ```bash
+   lerd php artisan horizon
+   lerd php artisan schedule:work
+   ```
+
+   With `lerd`, workers (`horizon`, `vite`, `schedule`) can also be started through lerd's project worker setup.
+
+## Operating Sources & Common Commands
 
 ```bash
-composer require laravel/boost --dev
+# Publish policy updates from BoardPolicyCatalog into source_policies (idempotent)
+lerd php artisan sources:publish-policy --all
 
-php artisan boost:install
+# Sync the canonical taxonomy dictionary
+lerd php artisan taxonomy:sync
+
+# Dry-run discovery and normalization checks without writing listings (requires enabled + permitted source)
+lerd php artisan sources:probe fake_source --limit=5
+
+# Trigger an immediate manual poll (or omit --now to queue on Horizon)
+lerd php artisan sources:poll fake_source --now
+
+# Deduplication & feed maintenance
+lerd php artisan clusters:backfill
+lerd php artisan dedup:scan --chunk=200
+lerd php artisan dedup:status
+lerd php artisan feed:rebuild
+
+# Export one user's workflow history
+lerd php artisan workflow:export <user-id>
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Before enabling a real board in production/local dev:
 
-## Contributing
+1. Run `sources:publish-policy --all` after any catalog update.
+2. Open `/operations/sources` to inspect policy status, rate limit, and polling window.
+3. Enable a board there (or run `sources:probe <code>` first). Real boards only run during `Mon–Fri 08:00–18:00 Europe/Warsaw` unless their policy changes.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Single-Laptop Tailscale Deployment Notes
 
-## Code of Conduct
+When serving Sift on a personal host behind Tailscale (`documentation/docs/09-security-operations-and-deployment.md`):
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+- Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://<machine>.<tailnet>.ts.net`
+- Configure `TRUSTED_PROXIES=127.0.0.1,::1` (or your reverse-proxy address)
+- Set `SESSION_SECURE_COOKIE=true` and a strong `OWNER_PASSWORD`
+- Set `SIFT_FAKE_GEMINI=false` and `SIFT_FAKE_DISCORD=false` while Phases 5/6 adapters remain unconfigured
+- Keep real boards disabled until you explicitly choose to enable each one in `/operations/sources`
 
-## Security Vulnerabilities
+## Testing & Verification
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Tests use the separate `sift_testing` database (see `phpunit.xml`) and enforce `Http::preventStrayRequests()` so no test hits live job boards. **Never run `migrate:fresh` or `migrate:rollback` against the development `sift` database.**
 
-## License
+```bash
+lerd php artisan test --compact
+lerd php vendor/bin/pint --dirty --format agent
+lerd php vendor/bin/phpstan analyse --memory-limit=1G
+lerd php vendor/bin/deptrac analyse
+npm run typecheck && npm run build
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Documentation Map
+
+- Architecture & product specifications: [documentation/docs/](documentation/docs/)
+- Delivery roadmap & phase exit outcomes: [documentation/docs/10-delivery-roadmap.md](documentation/docs/10-delivery-roadmap.md)
+- Acceptance criteria: [documentation/docs/12-acceptance-criteria.md](documentation/docs/12-acceptance-criteria.md)
+- Agent & engineering rules: [CLAUDE.md](CLAUDE.md) and [documentation/docs/11-agent-development-guide.md](documentation/docs/11-agent-development-guide.md)
+- Architecture decision records: [documentation/adr/README.md](documentation/adr/README.md)
+- Per-board source policy drafts: [documentation/source-policies/README.md](documentation/source-policies/README.md)
