@@ -266,6 +266,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Discord delivery
+    |--------------------------------------------------------------------------
+    |
+    | Bot credentials and API endpoints for real Discord DM and webhook
+    | delivery when `sift.fakes.discord` is disabled (docs/07, sections 6 to 11).
+    | Bot tokens and webhook URLs must never appear in logs or payloads.
+    |
+    */
+
+    'discord' => [
+        'bot_token' => env('SIFT_DISCORD_BOT_TOKEN'),
+        'api_base' => rtrim((string) env('SIFT_DISCORD_API_BASE', 'https://discord.com/api/v10'), '/'),
+        'timeout_seconds' => (int) env('SIFT_DISCORD_TIMEOUT_SECONDS', 10),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Outbound source HTTP
     |--------------------------------------------------------------------------
     |
