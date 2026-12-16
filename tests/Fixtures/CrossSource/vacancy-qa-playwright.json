@@ -1,0 +1,65 @@
+{
+  "name": "QA Playwright Engineer at Example QA",
+  "listings": [
+    {
+      "sourceCode": "just_join_it",
+      "externalId": "example-qa-playwright-krakow",
+      "canonicalUrl": "https://justjoin.it/job-offer/example-qa-playwright-krakow",
+      "title": "Senior Playwright QA Engineer (k/m)",
+      "employerName": "Example QA Sp. z o.o.",
+      "workMode": "hybrid",
+      "locations": [
+        { "kind": "city", "raw": "Kraków", "city": "Kraków", "country": "PL", "remote": false }
+      ],
+      "publishedAt": "2026-12-10T10:00:00Z",
+      "role": "qa",
+      "seniority": "senior",
+      "skills": [
+        { "code": "playwright", "requirement": "required" },
+        { "code": "typescript", "requirement": "required" }
+      ],
+      "salaries": [
+        {
+          "contract": "b2b",
+          "amountMinMinor": 1800000,
+          "amountMaxMinor": 2200000,
+          "currency": "PLN",
+          "period": "month",
+          "taxBasis": "net_plus_vat",
+          "isExplicit": true
+        }
+      ],
+      "descriptionHash": null
+    },
+    {
+      "sourceCode": "bulldogjob",
+      "externalId": "example-qa-playwright-engineer-krakow",
+      "canonicalUrl": "https://bulldogjob.pl/companies/jobs/example-qa-playwright-engineer-krakow",
+      "title": "Senior Playwright QA Engineer",
+      "employerName": "Example QA Sp. z o.o.",
+      "workMode": "hybrid",
+      "locations": [
+        { "kind": "city", "raw": "Krakow", "city": "Krakow", "country": "PL", "remote": false }
+      ],
+      "publishedAt": "2026-12-11T10:00:00Z",
+      "role": "qa",
+      "seniority": "senior",
+      "skills": [
+        { "code": "playwright", "requirement": "required" },
+        { "code": "typescript", "requirement": "preferred" }
+      ],
+      "salaries": [
+        {
+          "contract": "b2b",
+          "amountMinMinor": 1900000,
+          "amountMaxMinor": 2300000,
+          "currency": "PLN",
+          "period": "month",
+          "taxBasis": "net_plus_vat",
+          "isExplicit": true
+        }
+      ],
+      "descriptionHash": null
+    }
+  ]
+}

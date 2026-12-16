@@ -1,0 +1,87 @@
+{
+  "name": "Senior PHP / Laravel Developer at Northwind Software",
+  "listings": [
+    {
+      "sourceCode": "just_join_it",
+      "externalId": "northwind-software-senior-php-laravel-warszawa",
+      "canonicalUrl": "https://justjoin.it/job-offer/northwind-software-senior-php-laravel-warszawa",
+      "title": "Senior PHP / Laravel Developer",
+      "employerName": "Northwind Software Sp. z o.o.",
+      "workMode": "remote",
+      "locations": [
+        { "kind": "city", "raw": "Warszawa", "city": "Warszawa", "country": "PL", "remote": true }
+      ],
+      "publishedAt": "2026-12-11T10:00:00Z",
+      "role": "backend",
+      "seniority": "senior",
+      "skills": [
+        { "code": "php", "requirement": "required" },
+        { "code": "laravel", "requirement": "required" },
+        { "code": "postgresql", "requirement": "preferred" }
+      ],
+      "salaries": [
+        {
+          "contract": "b2b",
+          "amountMinMinor": 2200000,
+          "amountMaxMinor": 2700000,
+          "currency": "PLN",
+          "period": "month",
+          "taxBasis": "net_plus_vat",
+          "isExplicit": true
+        }
+      ],
+      "descriptionHash": null
+    },
+    {
+      "sourceCode": "no_fluff_jobs",
+      "externalId": "senior-php-developer-laravel-northwind-remote",
+      "canonicalUrl": "https://nofluffjobs.com/pl/job/senior-php-developer-laravel-northwind-remote",
+      "title": "Senior PHP Developer (Laravel)",
+      "employerName": "Northwind Software",
+      "employerAliasFor": "Northwind Software Sp. z o.o.",
+      "workMode": "remote",
+      "locations": [
+        { "kind": "city", "raw": "Warsaw", "city": "Warsaw", "country": "PL", "remote": true }
+      ],
+      "publishedAt": "2026-12-12T09:00:00Z",
+      "role": "backend",
+      "seniority": "senior",
+      "skills": [
+        { "code": "php", "requirement": "required" },
+        { "code": "laravel", "requirement": "required" }
+      ],
+      "salaries": [
+        {
+          "contract": "b2b",
+          "amountMinMinor": 2300000,
+          "amountMaxMinor": 2800000,
+          "currency": "PLN",
+          "period": "month",
+          "taxBasis": "net_plus_vat",
+          "isExplicit": true
+        }
+      ],
+      "descriptionHash": null
+    },
+    {
+      "sourceCode": "the_protocol",
+      "externalId": "aaaa1111-2222-3333-4444-555566667777",
+      "canonicalUrl": "https://theprotocol.it/szczegoly/praca/senior-php-laravel-developer-warszawa,oferta,aaaa1111-2222-3333-4444-555566667777",
+      "title": "Senior PHP / Laravel Developer",
+      "employerName": "Northwind Software Sp. z o.o.",
+      "workMode": "remote",
+      "locations": [
+        { "kind": "city", "raw": "Warszawa", "city": "Warszawa", "country": "PL", "remote": true }
+      ],
+      "publishedAt": "2026-12-11T10:00:00Z",
+      "role": "backend",
+      "seniority": "senior",
+      "skills": [
+        { "code": "php", "requirement": "required" },
+        { "code": "laravel", "requirement": "required" }
+      ],
+      "salaries": [],
+      "descriptionHash": null
+    }
+  ]
+}
