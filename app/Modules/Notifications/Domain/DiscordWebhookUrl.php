@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Modules\Notifications\Infrastructure\Discord;
+namespace App\Modules\Notifications\Domain;
 
 /**
  * Validates Discord channel webhook URLs strictly so arbitrary/private hosts cannot be dialed (docs/12, section 9).

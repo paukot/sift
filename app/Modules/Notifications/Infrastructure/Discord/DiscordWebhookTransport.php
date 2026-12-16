@@ -10,6 +10,7 @@ use App\Modules\Notifications\Application\Data\NotificationChannelRecord;
 use App\Modules\Notifications\Application\Data\NotificationMessage;
 use App\Modules\Notifications\Domain\ChannelDeliveryFailed;
 use App\Modules\Notifications\Domain\DeliveryErrorCode;
+use App\Modules\Notifications\Domain\DiscordWebhookUrl;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 

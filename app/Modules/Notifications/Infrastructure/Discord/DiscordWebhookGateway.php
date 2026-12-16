@@ -6,6 +6,7 @@ use App\Modules\Notifications\Application\Contracts\NotificationGateway;
 use App\Modules\Notifications\Application\Data\DeliveryReceipt;
 use App\Modules\Notifications\Application\Data\NotificationMessage;
 use App\Modules\Notifications\Domain\DeliveryFailed;
+use App\Modules\Notifications\Domain\DiscordWebhookUrl;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
