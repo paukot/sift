@@ -11,4 +11,12 @@ interface EmployerRepository
      * employer with the same normalized name, otherwise a new employer.
      */
     public function resolve(string $sourceId, string $displayName, string $normalizedName): string;
+
+    /**
+     * Returns unique normalized aliases keyed by employer id.
+     *
+     * @param  list<string>  $employerIds
+     * @return array<string, list<string>>
+     */
+    public function aliasesForEmployers(array $employerIds): array;
 }

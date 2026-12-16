@@ -48,6 +48,40 @@ final readonly class EloquentEmployerRepository implements EmployerRepository
         return $this->aliasEmployerId($sourceId, $normalizedName) ?? $employerId;
     }
 
+    public function aliasesForEmployers(array $employerIds): array
+    {
+        if ($employerIds === []) {
+            return [];
+        }
+
+        $rows = EmployerAlias::query()
+            ->select(['employer_id', 'normalized_alias'])
+            ->whereIn('employer_id', $employerIds)
+            ->orderBy('normalized_alias')
+            ->get();
+
+        $aliases = [];
+
+        foreach ($rows as $row) {
+            $employerId = (string) $row->employer_id;
+            $alias = (string) $row->normalized_alias;
+
+            if ($alias !== '') {
+                $aliases[$employerId][$alias] = true;
+            }
+        }
+
+        $result = [];
+
+        foreach ($aliases as $employerId => $set) {
+            $list = array_keys($set);
+            sort($list);
+            $result[$employerId] = $list;
+        }
+
+        return $result;
+    }
+
     private function aliasEmployerId(string $sourceId, string $normalizedName): ?string
     {
         /** @var string|null $employerId */
