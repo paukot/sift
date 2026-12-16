@@ -3,6 +3,7 @@
 namespace App\Modules\Matching\Application;
 
 use App\Modules\Deduplication\Application\Contracts\ClusterRepository;
+use App\Modules\Deduplication\Application\Data\ClusterMemberSummary;
 use App\Modules\Deduplication\Domain\ClusterStatus;
 use App\Modules\Listings\Application\Data\ListingDetail;
 use App\Modules\Listings\Application\Data\SalaryRangeSummary;
@@ -54,13 +55,24 @@ final readonly class InspectCluster
         $feedItem = $this->feed->find($userId, $clusterId);
         $sources = $this->sourcesById();
 
+        $memberships = [];
+
+        foreach ($this->clusters->currentMembers($clusterId) as $membership) {
+            $memberships[$membership->listingId] = $membership;
+        }
+
         $members = [];
 
         foreach ($this->clusters->memberListingIds($clusterId) as $listingId) {
             $detail = $this->listings->find($listingId);
 
             if ($detail !== null) {
-                $members[] = $this->member($detail, $listingId === $cluster->representativeListingId, $sources[$detail->sourceId] ?? null);
+                $members[] = $this->member(
+                    $detail,
+                    $listingId === $cluster->representativeListingId,
+                    $sources[$detail->sourceId] ?? null,
+                    $memberships[$listingId] ?? null,
+                );
             }
         }
 
@@ -92,8 +104,12 @@ final readonly class InspectCluster
         return $byId;
     }
 
-    private function member(ListingDetail $detail, bool $isRepresentative, ?SourceOverview $source): ClusterMemberView
-    {
+    private function member(
+        ListingDetail $detail,
+        bool $isRepresentative,
+        ?SourceOverview $source,
+        ?ClusterMemberSummary $membership = null,
+    ): ClusterMemberView {
         $snapshot = $detail->currentSnapshot;
         $skills = [];
 
@@ -135,6 +151,9 @@ final readonly class InspectCluster
                 $range->isExplicit,
             ), $snapshot->salaryRanges ?? []),
             skills: $skills,
+            decisionType: $membership === null ? 'exact' : $membership->decisionType->value,
+            ruleVersion: $membership === null ? 'exact-1' : $membership->ruleVersion,
+            similarityScore: $membership?->similarityScore,
         );
     }
 

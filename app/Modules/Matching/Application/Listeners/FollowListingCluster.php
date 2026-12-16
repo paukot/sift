@@ -23,5 +23,9 @@ final readonly class FollowListingCluster
     {
         $this->evaluations->assignCluster($event->listingId, $event->clusterId);
         $this->project->forCluster($event->clusterId);
+
+        if ($event->previousClusterId !== null && $event->previousClusterId !== $event->clusterId) {
+            $this->project->forCluster($event->previousClusterId);
+        }
     }
 }

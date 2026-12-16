@@ -28,6 +28,13 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
     );
 }
 
+const decisionLabels: Record<string, string> = {
+    exact: 'Exact listing',
+    automatic: 'Auto-merged',
+    suggested_confirmed: 'Confirmed merge',
+    manual: 'Manual decision',
+};
+
 function MemberCard({ member }: { member: ClusterMember }) {
     const present = (text: string | null, fallback = 'not stated') => text ?? fallback;
 
@@ -90,6 +97,10 @@ function MemberCard({ member }: { member: ClusterMember }) {
                 </Fact>
                 <Fact label="Snapshot">
                     {member.snapshotNumber === null ? 'none yet' : `${member.snapshotNumber} of ${member.snapshotCount}`}
+                </Fact>
+                <Fact label="Membership">
+                    {decisionLabels[member.decisionType] ?? member.decisionType}
+                    {member.similarityScore !== null && <span className="text-slate-600"> · score {member.similarityScore}</span>}
                 </Fact>
             </dl>
 

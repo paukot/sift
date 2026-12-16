@@ -96,6 +96,12 @@ function FeedCard({ item, selected, onToggle }: { item: FeedRow; selected: boole
                                 <span aria-hidden="true">– </span>No longer listed
                             </span>
                         )}
+                        {item.sourceCount > 1 && (
+                            <span className="ml-2 rounded-full border border-indigo-300 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-900">
+                                {item.sourceCount} sources
+                                <span className="sr-only"> ({item.sources.join(', ')})</span>
+                            </span>
+                        )}
                         {item.workflowStatus !== 'new' && (
                             <span className="ml-2 rounded-full border border-sky-300 bg-sky-50 px-2 py-0.5 text-xs font-medium capitalize text-sky-900">
                                 {item.workflowStatus}

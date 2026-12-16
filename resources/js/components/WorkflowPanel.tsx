@@ -18,6 +18,7 @@ const originLabels: Record<WorkflowEvent['origin'], string> = {
     manual: 'by you',
     bulk: 'in a bulk action',
     restore: 'restored',
+    merge: 'on merge',
 };
 
 function FieldError({ message }: { message: string | undefined }) {

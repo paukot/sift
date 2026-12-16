@@ -60,7 +60,7 @@ final readonly class ProjectFeed
     {
         $cluster = $this->clusters->find($clusterId);
 
-        if ($cluster === null) {
+        if ($cluster === null || $cluster->mergedIntoClusterId !== null) {
             $this->feed->deleteForClusterExcept($clusterId, []);
 
             return 0;

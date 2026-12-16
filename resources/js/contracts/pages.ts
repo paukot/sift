@@ -664,6 +664,9 @@ export type ClusterMember = {
     description: string | null;
     salaries: ClusterSalary[];
     skills: { name: string; requirement: string }[];
+    decisionType: string;
+    ruleVersion: string;
+    similarityScore: number | null;
     urls: { listing: string };
 };
 
@@ -739,7 +742,7 @@ export type WorkflowEvent = {
     fromLabel: string;
     to: string;
     toLabel: string;
-    origin: 'manual' | 'bulk' | 'restore';
+    origin: 'manual' | 'bulk' | 'restore' | 'merge';
     reason: string | null;
     occurredAt: string;
 };

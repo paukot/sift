@@ -42,5 +42,8 @@ final readonly class ClusterMemberView
         public ?string $description,
         public array $salaries,
         public array $skills,
+        public string $decisionType = 'exact',
+        public string $ruleVersion = 'exact-1',
+        public ?int $similarityScore = null,
     ) {}
 }

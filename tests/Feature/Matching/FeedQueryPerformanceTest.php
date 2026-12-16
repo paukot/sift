@@ -59,6 +59,9 @@ class FeedQueryPerformanceTest extends TestCase
                     'created_at' => '2026-12-01 00:00:00+00',
                     'updated_at' => '2026-12-01 00:00:00+00',
                 ];
+                $multi = ($offset + $i) % 5 === 0;
+                $firstSource = $sources[mt_rand(0, 3)];
+                $secondSource = $sources[(array_search($firstSource, $sources, true) + 1) % 4];
                 $items[] = [
                     'id' => (string) Str::uuid7(),
                     'user_id' => $this->user->id,
@@ -75,8 +78,8 @@ class FeedQueryPerformanceTest extends TestCase
                     'material_change_at' => null,
                     'cluster_status' => 'active',
                     'workflow_status' => mt_rand(0, 4) === 0 ? 'seen' : 'new',
-                    'source_count' => 1,
-                    'source_codes' => json_encode([$sources[mt_rand(0, 3)]]),
+                    'source_count' => $multi ? 2 : 1,
+                    'source_codes' => json_encode($multi ? [$firstSource, $secondSource] : [$firstSource]),
                     'title' => 'Developer '.mt_rand(1, 500),
                     'employer_name' => 'Company '.mt_rand(1, 300),
                     'role_code' => 'backend',

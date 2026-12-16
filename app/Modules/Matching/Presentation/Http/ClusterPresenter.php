@@ -90,6 +90,9 @@ final class ClusterPresenter
             'description' => $member->description,
             'salaries' => array_map($this->salary(...), $member->salaries),
             'skills' => array_map(static fn ($skill): array => ['name' => $skill->name, 'requirement' => $skill->requirement], $member->skills),
+            'decisionType' => $member->decisionType,
+            'ruleVersion' => $member->ruleVersion,
+            'similarityScore' => $member->similarityScore,
             'urls' => ['listing' => route('listings.show', $member->listingId, absolute: false)],
         ];
     }
