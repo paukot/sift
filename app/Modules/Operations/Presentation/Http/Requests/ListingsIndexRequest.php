@@ -26,6 +26,9 @@ final class ListingsIndexRequest extends FormRequest
             'seniority' => ['nullable', 'string', 'max:64'],
             'has_salary' => ['nullable', 'string', Rule::in(['1', '0', 'yes', 'no', 'true', 'false'])],
             'page' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            'sort' => ['nullable', 'string', Rule::in(BrowseListingsQuery::SORT_KEYS)],
+            'dir' => ['nullable', 'string', Rule::in(BrowseListingsQuery::SORT_DIRECTIONS)],
+            'show_blocked' => ['nullable', 'string', Rule::in(['1', '0'])],
         ];
     }
 
@@ -72,6 +75,21 @@ final class ListingsIndexRequest extends FormRequest
             false => '0',
             null => '',
         };
+    }
+
+    public function sortKey(): ?string
+    {
+        return $this->cleanString('sort');
+    }
+
+    public function sortDirection(): ?string
+    {
+        return $this->cleanString('dir');
+    }
+
+    public function showsBlocked(): bool
+    {
+        return $this->cleanString('show_blocked') === '1';
     }
 
     public function pageNumber(): int

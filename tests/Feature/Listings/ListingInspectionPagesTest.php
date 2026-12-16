@@ -202,7 +202,8 @@ class ListingInspectionPagesTest extends TestCase
         );
         DB::disableQueryLog();
 
-        $this->assertLessThanOrEqual(8, count($queries));
+        // Includes the one lookup of the companies the owner has blocked.
+        $this->assertLessThanOrEqual(9, count($queries));
 
         /** @var array<string, mixed> $firstPageData */
         $firstPageData = $first->viewData('page');

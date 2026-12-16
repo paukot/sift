@@ -21,6 +21,7 @@ use App\Modules\Operations\Application\Data\SnapshotTermView;
 use App\Modules\Operations\Application\Data\StatusEventView;
 use App\Modules\Sources\Application\Contracts\SourceCatalog;
 use App\Modules\Sources\Application\Data\SourceOverview;
+use App\Modules\Workflow\Application\Contracts\BlockedEmployers;
 
 /**
  * Loads one tracked listing and combines it with source attribution from the
@@ -31,12 +32,13 @@ final readonly class InspectListingQuery
     public function __construct(
         private ListingDetailQuery $listings,
         private SourceCatalog $catalog,
+        private BlockedEmployers $blocked,
     ) {}
 
     /**
      * @throws ListingNotFound
      */
-    public function __invoke(string $listingId): ListingDetailView
+    public function __invoke(string $listingId, ?string $viewerId = null): ListingDetailView
     {
         $detail = $this->listings->find($listingId) ?? throw ListingNotFound::withId($listingId);
 
@@ -52,6 +54,7 @@ final readonly class InspectListingQuery
 
         $current = $detail->currentSnapshot;
         $currentView = null;
+        $blockIds = $viewerId === null || $detail->employer === null ? [] : $this->blocked->blockIdsByEmployerId($viewerId);
 
         if ($current !== null) {
             $termsByRelation = [];
@@ -133,6 +136,7 @@ final readonly class InspectListingQuery
                 domain: $detail->employer->domain,
                 country: $detail->employer->country,
                 isAgency: $detail->employer->isAgency,
+                blockId: $blockIds[$detail->employer->id] ?? null,
             ),
             currentSnapshot: $currentView,
             snapshots: array_map(

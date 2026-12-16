@@ -2,6 +2,8 @@
 
 namespace App\Modules\Listings\Application\Contracts;
 
+use App\Modules\Listings\Application\Data\EmployerRef;
+
 interface EmployerRepository
 {
     /**
@@ -19,4 +21,14 @@ interface EmployerRepository
      * @return array<string, list<string>>
      */
     public function aliasesForEmployers(array $employerIds): array;
+
+    public function find(string $employerId): ?EmployerRef;
+
+    public function findByNormalizedName(string $normalizedName): ?EmployerRef;
+
+    /**
+     * @param  string  $term  a normalized name fragment
+     * @return list<string> names of matching employers, those starting with the term first
+     */
+    public function suggestNames(string $term, int $limit): array;
 }

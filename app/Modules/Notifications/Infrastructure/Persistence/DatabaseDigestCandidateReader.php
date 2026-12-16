@@ -15,6 +15,7 @@ final class DatabaseDigestCandidateReader implements DigestCandidateReader
         int $minScore,
         DateTimeImmutable $since,
         int $limit = 10,
+        array $excludedEmployerIds = [],
     ): array {
         $baseQuery = DB::table('cluster_feed_items')
             ->where('user_id', $userId)
@@ -26,6 +27,13 @@ final class DatabaseDigestCandidateReader implements DigestCandidateReader
                     ->orWhere('material_change_at', '>=', $sinceFormatted)
                     ->orWhere('projected_at', '>=', $sinceFormatted);
             });
+
+        if ($excludedEmployerIds !== []) {
+            // A vacancy without an employer is never excluded, and NOT IN alone would drop it.
+            $baseQuery->where(static function ($query) use ($excludedEmployerIds): void {
+                $query->whereNull('employer_id')->orWhereNotIn('employer_id', $excludedEmployerIds);
+            });
+        }
 
         if ($rolePresetId !== null) {
             $baseQuery->where('preset_id', $rolePresetId);

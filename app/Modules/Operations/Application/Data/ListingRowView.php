@@ -30,5 +30,7 @@ final readonly class ListingRowView
         public DateTimeImmutable $firstSeenAt,
         public DateTimeImmutable $lastSeenAt,
         public int $missingRunCount,
+        public ?string $employerId,
+        public ?string $blockId,
     ) {}
 }

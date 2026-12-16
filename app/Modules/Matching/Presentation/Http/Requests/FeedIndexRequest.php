@@ -37,6 +37,7 @@ final class FeedIndexRequest extends FormRequest
             'salary' => ['nullable', Rule::in(['1', '0'])],
             'q' => ['nullable', 'string', 'max:100'],
             'closed' => ['nullable', Rule::in(['1'])],
+            'show_blocked' => ['nullable', Rule::in(['1'])],
             'cursor' => ['nullable', 'string', 'max:500'],
         ];
     }
@@ -55,6 +56,7 @@ final class FeedIndexRequest extends FormRequest
             hasSalary: $this->filled('salary') ? $this->string('salary')->toString() === '1' : null,
             text: $text === '' ? null : $text,
             includeClosed: $this->string('closed')->toString() === '1',
+            showBlocked: $this->string('show_blocked')->toString() === '1',
         );
     }
 

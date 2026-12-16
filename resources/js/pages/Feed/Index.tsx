@@ -2,6 +2,8 @@ import { Head, Link, router } from '@inertiajs/react';
 import { ArrowUp, ChevronRight, CircleMinus, Download, ListFilter, Rss, SearchX } from 'lucide-react';
 import { type FormEvent, useId, useState } from 'react';
 import EmptyState from '@/components/EmptyState';
+import BlockCompanyControl from '@/components/BlockCompanyControl';
+import BlockedBadge from '@/components/BlockedBadge';
 import LocalTime from '@/components/LocalTime';
 import { cn } from '@/lib/utils';
 import PageHeader from '@/components/PageHeader';
@@ -21,7 +23,8 @@ function hasActiveFilters(filters: FeedFilters): boolean {
         filters.seniority.length > 0 ||
         filters.salary !== '' ||
         filters.q !== '' ||
-        filters.closed
+        filters.closed ||
+        filters.showBlocked
     );
 }
 
@@ -113,6 +116,11 @@ function FeedCard({ item, selected, onToggle }: { item: FeedRow; selected: boole
                     </h2>
                     <p className="mt-0.5 text-sm text-muted-foreground">
                         {item.employerName ?? 'Employer unknown'}
+                        {item.block !== null && (
+                            <span className="ml-2">
+                                <BlockedBadge />
+                            </span>
+                        )}
                         {item.isClosed && (
                             <span className="ml-2 rounded-full border border-input bg-muted px-2 py-0.5 text-xs font-medium text-foreground/90">
                                 <CircleMinus className="mr-1 inline size-3.5 -translate-y-px" aria-hidden="true" />No longer listed
@@ -158,6 +166,12 @@ function FeedCard({ item, selected, onToggle }: { item: FeedRow; selected: boole
                             </>
                         )}
                     </p>
+
+                    {item.employerId !== null && (
+                        <div className="mt-2">
+                            <BlockCompanyControl employerId={item.employerId} employerName={item.employerName} block={item.block} />
+                        </div>
+                    )}
                 </div>
             </div>
         </li>
@@ -213,6 +227,10 @@ export default function FeedIndex({ filters, options, items, paging, urls }: Fee
 
         if (form.get('closed') === '1') {
             query.closed = '1';
+        }
+
+        if (form.get('show_blocked') === '1') {
+            query.show_blocked = '1';
         }
 
         router.get(urls.feed, query, { preserveScroll: false });
@@ -286,6 +304,17 @@ export default function FeedIndex({ filters, options, items, paging, urls }: Fee
                 <label className="inline-flex items-center gap-1.5 text-sm">
                     <input type="checkbox" name="closed" value="1" defaultChecked={filters.closed} className="size-4 rounded accent-primary" />
                     Include vacancies that are no longer listed
+                </label>
+
+                <label className="inline-flex items-center gap-1.5 text-sm">
+                    <input
+                        type="checkbox"
+                        name="show_blocked"
+                        value="1"
+                        defaultChecked={filters.showBlocked}
+                        className="size-4 rounded accent-primary"
+                    />
+                    Show blocked companies
                 </label>
 
                 <div className="flex flex-wrap gap-3">

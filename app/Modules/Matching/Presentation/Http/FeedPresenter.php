@@ -46,6 +46,7 @@ final class FeedPresenter
                 'salary' => $criteria->hasSalary === null ? '' : ($criteria->hasSalary ? '1' : '0'),
                 'q' => $criteria->text ?? '',
                 'closed' => $criteria->includeClosed,
+                'showBlocked' => $criteria->showBlocked,
             ],
             'options' => [
                 'presets' => array_map($this->option(...), $view->presets),
@@ -62,7 +63,7 @@ final class FeedPresenter
                     ['value' => '0', 'label' => 'Salary not published'],
                 ],
             ],
-            'items' => array_map(fn (FeedItem $item): array => $this->item($item, $sourceNames, $seniorityNames), $view->page->items),
+            'items' => array_map(fn (FeedItem $item): array => $this->item($item, $sourceNames, $seniorityNames, $view->blockIdsByEmployerId), $view->page->items),
             'paging' => [
                 'isFirstPage' => ! $hasCursor,
                 'firstUrl' => $hasCursor ? route('feed.index', $query, absolute: false) : null,
@@ -80,14 +81,19 @@ final class FeedPresenter
     /**
      * @param  array<string, string>  $sourceNames
      * @param  array<string, string>  $seniorityNames
+     * @param  array<string, string>  $blockIds
      * @return array<string, mixed>
      */
-    private function item(FeedItem $item, array $sourceNames, array $seniorityNames): array
+    private function item(FeedItem $item, array $sourceNames, array $seniorityNames, array $blockIds): array
     {
+        $blockId = $item->employerId === null ? null : ($blockIds[$item->employerId] ?? null);
+
         return [
             'clusterId' => $item->clusterId,
             'title' => $item->title,
             'employerName' => $item->employerName,
+            'employerId' => $item->employerId,
+            'block' => $blockId === null ? null : ['unblockUrl' => route('settings.blocked-companies.destroy', $blockId, absolute: false)],
             'score' => $item->score,
             'presetName' => $item->presetName,
             'isClosed' => ! $item->clusterActive,

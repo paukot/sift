@@ -23,15 +23,17 @@ use DateTimeZone;
 final class ListingPresenter
 {
     /**
-     * @param  array{source: string, status: string, q: string, work_mode: string, seniority: string, has_salary: string}  $filters
+     * @param  array{source: string, status: string, q: string, work_mode: string, seniority: string, has_salary: string, show_blocked: string}  $filters
+     * @param  array<string, string>  $sortQuery  the sort parameters of the address, kept on the page links
      * @return array<string, mixed>
      */
-    public function index(ListingsBrowseResult $result, array $filters): array
+    public function index(ListingsBrowseResult $result, array $filters, array $sortQuery = []): array
     {
-        $queryFilters = array_filter($filters, static fn (string $value): bool => $value !== '');
+        $queryFilters = [...array_filter($filters, static fn (string $value): bool => $value !== ''), ...$sortQuery];
 
         return [
             'filters' => $filters,
+            'sort' => ['key' => $result->sort, 'direction' => $result->direction],
             'listings' => [
                 'items' => array_map($this->row(...), $result->items),
                 'page' => $result->page,
@@ -108,6 +110,7 @@ final class ListingPresenter
                     'domain' => $detail->employer->domain,
                     'country' => $detail->employer->country,
                     'isAgency' => $detail->employer->isAgency,
+                    'block' => $this->block($detail->employer->blockId),
                 ],
                 'currentSnapshot' => $current === null ? null : [
                     'id' => $current->id,
@@ -159,6 +162,8 @@ final class ListingPresenter
             'lifecycleStatus' => $row->lifecycleStatus,
             'title' => $row->title ?? '(No snapshot yet)',
             'employerName' => $row->employerName,
+            'employerId' => $row->employerId,
+            'block' => $this->block($row->blockId),
             'workMode' => $row->workMode,
             'seniorityName' => $row->seniorityName ?? $row->seniorityCode,
             'locations' => $this->formatLocations($row->locations),
@@ -174,6 +179,14 @@ final class ListingPresenter
                     : null,
             ],
         ];
+    }
+
+    /**
+     * @return array{unblockUrl: string}|null null for a company that is not blocked
+     */
+    private function block(?string $blockId): ?array
+    {
+        return $blockId === null ? null : ['unblockUrl' => route('settings.blocked-companies.destroy', $blockId, false)];
     }
 
     /**

@@ -15,6 +15,7 @@ final readonly class ClusterDetail
      * @param  list<PresetExplanation>  $explanations  by preset priority
      * @param  array<string, mixed>  $workflow  the user's status, dates, moves, timeline, notes and tags, as plain values
      * @param  array<string, array<string, mixed>>  $summaries  AI panel by listing id, as plain values; empty while the user has AI off
+     * @param  array<string, string>  $blockIdsByEmployerId  the user's blocked employers
      */
     public function __construct(
         public string $id,
@@ -26,6 +27,7 @@ final readonly class ClusterDetail
         public array $explanations,
         public array $workflow,
         public array $summaries = [],
+        public array $blockIdsByEmployerId = [],
     ) {}
 
     public function representative(): ?ClusterMemberView

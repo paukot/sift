@@ -51,6 +51,10 @@ final readonly class ListingInspectionQuery
                 workMode: $filters->workMode,
                 seniorityTermId: $seniorityTermId,
                 hasSalary: $filters->hasSalary,
+                sort: $filters->sort,
+                direction: $filters->direction,
+                sourceIdOrder: $filters->sourceIdOrder,
+                excludedEmployerIds: $filters->excludedEmployerIds,
             ),
             page: $page,
             perPage: self::PER_PAGE,
@@ -139,6 +143,7 @@ final readonly class ListingInspectionQuery
             firstSeenAt: $item->firstSeenAt,
             lastSeenAt: $item->lastSeenAt,
             missingRunCount: $item->missingRunCount,
+            employerId: $item->employerId,
         );
     }
 }

@@ -7,7 +7,9 @@ use App\Modules\Listings\Application\Data\ListingSummary;
 use App\Modules\Listings\Application\Data\SalaryRangeSummary;
 use App\Modules\Listings\Application\ListingInspectionQuery;
 use App\Modules\Listings\Domain\LifecycleStatus;
+use App\Modules\Listings\Domain\ListingSortKey;
 use App\Modules\Listings\Domain\ListingWorkMode;
+use App\Modules\Listings\Domain\SortDirection;
 use App\Modules\Operations\Application\Data\FilterOption;
 use App\Modules\Operations\Application\Data\ListingRowView;
 use App\Modules\Operations\Application\Data\ListingsBrowseResult;
@@ -17,6 +19,7 @@ use App\Modules\Sources\Application\Data\SourceOverview;
 use App\Modules\Taxonomy\Application\Contracts\TaxonomyTermLookup;
 use App\Modules\Taxonomy\Application\Data\TermRef;
 use App\Modules\Taxonomy\Domain\TaxonomyType;
+use App\Modules\Workflow\Application\Contracts\BlockedEmployers;
 
 /**
  * Operations coordinator for browsing canonical listings across sources with
@@ -28,12 +31,21 @@ final readonly class BrowseListingsQuery
 
     public const WORK_MODES = ['remote', 'hybrid', 'onsite'];
 
+    public const SORT_KEYS = ['title', 'employer', 'source', 'status', 'salary', 'first_seen', 'last_seen'];
+
+    public const SORT_DIRECTIONS = ['asc', 'desc'];
+
     public function __construct(
         private ListingInspectionQuery $listings,
         private SourceCatalog $catalog,
         private TaxonomyTermLookup $terms,
+        private BlockedEmployers $blocked,
     ) {}
 
+    /**
+     * Without a sort key the newest sighting comes first. A chosen key starts ascending.
+     * Companies the viewer has blocked are left out unless $showBlocked is set.
+     */
     public function __invoke(
         ?string $sourceCode = null,
         ?string $status = null,
@@ -42,8 +54,16 @@ final readonly class BrowseListingsQuery
         ?string $seniority = null,
         ?bool $hasSalary = null,
         int $page = 1,
+        ?string $sort = null,
+        ?string $direction = null,
+        ?string $viewerId = null,
+        bool $showBlocked = false,
     ): ListingsBrowseResult {
         $allSources = $this->catalog->all();
+        $sortKey = $sort === null ? ListingSortKey::LastSeen : ListingSortKey::from($sort);
+        $sortDirection = $direction === null
+            ? ($sort === null ? SortDirection::Desc : SortDirection::Asc)
+            : SortDirection::from($direction);
 
         /** @var array<string, SourceOverview> $sourcesById */
         $sourcesById = [];
@@ -73,11 +93,18 @@ final readonly class BrowseListingsQuery
                     hasMore: false,
                     sources: $sourceOptions,
                     seniorities: $seniorityOptions,
+                    sort: $sortKey->value,
+                    direction: $sortDirection->value,
                 );
             }
 
             $sourceId = $sourcesByCode[$sourceCode]->id;
         }
+
+        $sourcesByName = $allSources;
+        usort($sourcesByName, static fn (SourceOverview $a, SourceOverview $b): int => [mb_strtolower($a->name), $a->code] <=> [mb_strtolower($b->name), $b->code]);
+
+        $blockIds = $viewerId === null ? [] : $this->blocked->blockIdsByEmployerId($viewerId);
 
         $resultPage = $this->listings->page(
             filters: new ListingInspectionFilters(
@@ -87,12 +114,16 @@ final readonly class BrowseListingsQuery
                 workMode: $workMode === null || $workMode === '' ? null : ListingWorkMode::from($workMode),
                 seniorityCode: $seniority,
                 hasSalary: $hasSalary,
+                sort: $sortKey,
+                direction: $sortDirection,
+                sourceIdOrder: array_map(static fn (SourceOverview $source): string => $source->id, $sourcesByName),
+                excludedEmployerIds: $showBlocked ? [] : array_keys($blockIds),
             ),
             page: $page,
         );
 
         $rows = array_map(
-            static function (ListingSummary $item) use ($sourcesById): ListingRowView {
+            static function (ListingSummary $item) use ($sourcesById, $blockIds): ListingRowView {
                 $source = $sourcesById[$item->sourceId] ?? null;
                 $terms = $source?->policy?->terms;
 
@@ -128,6 +159,8 @@ final readonly class BrowseListingsQuery
                     firstSeenAt: $item->firstSeenAt,
                     lastSeenAt: $item->lastSeenAt,
                     missingRunCount: $item->missingRunCount,
+                    employerId: $item->employerId,
+                    blockId: $item->employerId === null ? null : ($blockIds[$item->employerId] ?? null),
                 );
             },
             $resultPage->items,
@@ -140,6 +173,8 @@ final readonly class BrowseListingsQuery
             hasMore: $resultPage->hasMore,
             sources: $sourceOptions,
             seniorities: $seniorityOptions,
+            sort: $sortKey->value,
+            direction: $sortDirection->value,
         );
     }
 }

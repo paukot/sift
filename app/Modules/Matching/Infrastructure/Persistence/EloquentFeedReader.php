@@ -75,6 +75,13 @@ final class EloquentFeedReader implements FeedReader
             $query->where('cluster_status', 'active');
         }
 
+        if ($criteria->excludedEmployerIds !== []) {
+            // A vacancy without an employer is never excluded, and NOT IN alone would drop it.
+            $query->where(static function (Builder $allowed) use ($criteria): void {
+                $allowed->whereNull('employer_id')->orWhereNotIn('employer_id', $criteria->excludedEmployerIds);
+            });
+        }
+
         if ($criteria->presetId !== null) {
             $query->where('preset_id', $criteria->presetId);
         }
@@ -197,6 +204,7 @@ final class EloquentFeedReader implements FeedReader
             salaryCurrency: $record->salary_currency,
             salaryPeriod: $record->salary_period,
             technologies: $record->technologies,
+            employerId: $record->employer_id,
         );
     }
 }

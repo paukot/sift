@@ -11,6 +11,7 @@ use DateTimeImmutable;
 interface DigestCandidateReader
 {
     /**
+     * @param  list<string>  $excludedEmployerIds  employers that are neither counted nor listed
      * @return array{total: int, items: list<DigestCandidate>}
      */
     public function qualifyingSince(
@@ -19,5 +20,6 @@ interface DigestCandidateReader
         int $minScore,
         DateTimeImmutable $since,
         int $limit = 10,
+        array $excludedEmployerIds = [],
     ): array;
 }

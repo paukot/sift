@@ -235,6 +235,7 @@ class SourceHealthPagesTest extends TestCase
                     'summaries' => '/summaries',
                     'quarantine' => '/operations/quarantine',
                     'settings' => '/settings',
+                    'blockedCompanies' => '/settings/blocked-companies',
                     'logout' => '/logout',
                     'login' => '/login',
                 ])

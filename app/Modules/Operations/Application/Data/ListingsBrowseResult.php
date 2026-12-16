@@ -16,5 +16,7 @@ final readonly class ListingsBrowseResult
         public bool $hasMore,
         public array $sources,
         public array $seniorities,
+        public string $sort,
+        public string $direction,
     ) {}
 }

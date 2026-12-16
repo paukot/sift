@@ -10,5 +10,6 @@ final readonly class EmployerView
         public ?string $domain,
         public ?string $country,
         public ?bool $isAgency,
+        public ?string $blockId = null,
     ) {}
 }

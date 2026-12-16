@@ -16,6 +16,8 @@ use App\Modules\Listings\Application\Data\SalaryRangeSummary;
 use App\Modules\Listings\Application\Data\SnapshotHistoryItem;
 use App\Modules\Listings\Application\Data\SnapshotTermDetail;
 use App\Modules\Listings\Application\Data\StatusEventDetail;
+use App\Modules\Listings\Domain\ListingSortKey;
+use App\Modules\Listings\Domain\SortDirection;
 use App\Modules\Listings\Infrastructure\Models\ListingChangeEvent;
 use App\Modules\Listings\Infrastructure\Models\ListingObservation;
 use App\Modules\Listings\Infrastructure\Models\ListingSnapshot;
@@ -24,6 +26,7 @@ use App\Modules\Listings\Infrastructure\Models\SourceListing;
 use App\Modules\Listings\Infrastructure\Models\SourceStatusEvent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 final class EloquentListingReadRepository implements ListingReadRepository
 {
@@ -36,15 +39,16 @@ final class EloquentListingReadRepository implements ListingReadRepository
         $page = max(1, $page);
         $perPage = max(1, $perPage);
 
+        // The sorts join other tables that also have an id column, so only the listing's columns are selected.
         $query = SourceListing::query()
+            ->select('source_listings.*')
             ->with(['employer', 'currentSnapshot.salaryRanges'])
             ->withCount('snapshots');
 
         $this->applyCriteria($query, $criteria);
+        $this->applySort($query, $criteria);
 
         $records = $query
-            ->orderByDesc('last_seen_at')
-            ->orderBy('id')
             ->offset(($page - 1) * $perPage)
             ->limit($perPage + 1)
             ->get();
@@ -133,14 +137,16 @@ final class EloquentListingReadRepository implements ListingReadRepository
         );
     }
 
-    public function countsBySource(array $sourceIds): array
+    public function countsBySource(array $sourceIds, array $excludedEmployerIds = []): array
     {
         if ($sourceIds === []) {
             return [];
         }
 
-        $rows = SourceListing::query()
-            ->whereIn('source_id', $sourceIds)
+        $query = SourceListing::query()->whereIn('source_id', $sourceIds);
+        $this->excludeEmployers($query, $excludedEmployerIds);
+
+        $rows = $query
             ->groupBy('source_id', 'lifecycle_status')
             ->selectRaw('source_id, lifecycle_status, count(*) as total')
             ->toBase()
@@ -178,10 +184,90 @@ final class EloquentListingReadRepository implements ListingReadRepository
     }
 
     /**
+     * A listing without an employer is never excluded, and NOT IN alone would drop it.
+     *
+     * @param  Builder<SourceListing>  $query
+     * @param  list<string>  $employerIds
+     */
+    private function excludeEmployers(Builder $query, array $employerIds): void
+    {
+        if ($employerIds === []) {
+            return;
+        }
+
+        $query->where(static function (Builder $allowed) use ($employerIds): void {
+            $allowed->whereNull('source_listings.employer_id')
+                ->orWhereNotIn('source_listings.employer_id', $employerIds);
+        });
+    }
+
+    /**
+     * Every ORDER BY expression is written here; the request only picks one by
+     * enum case. Missing values come last in both directions, and the listing id
+     * makes the order total, so a page never repeats or skips a row.
+     *
+     * @param  Builder<SourceListing>  $query
+     */
+    private function applySort(Builder $query, ListingPageCriteria $criteria): void
+    {
+        // Spelled out so that only these two literals can reach the raw ORDER BYs.
+        $direction = $criteria->direction === SortDirection::Asc ? 'asc' : 'desc';
+
+        match ($criteria->sort) {
+            ListingSortKey::Title => $query
+                ->leftJoin('listing_snapshots as sorted_snapshot', 'sorted_snapshot.id', '=', 'source_listings.current_snapshot_id')
+                ->orderByRaw("lower(sorted_snapshot.title) {$direction} nulls last"),
+            ListingSortKey::Employer => $query
+                ->leftJoin('employers as sorted_employer', 'sorted_employer.id', '=', 'source_listings.employer_id')
+                ->orderByRaw("lower(sorted_employer.canonical_name) {$direction} nulls last"),
+            ListingSortKey::Source => $query->orderByRaw(
+                "array_position(?::uuid[], source_listings.source_id) {$direction} nulls last",
+                ['{'.implode(',', $criteria->sourceIdOrder).'}'],
+            ),
+            ListingSortKey::Status => $query->orderByRaw(
+                "case source_listings.lifecycle_status when 'active' then 1 when 'stale' then 2 else 3 end {$direction}",
+            ),
+            ListingSortKey::Salary => $this->sortBySalary($query, $direction),
+            ListingSortKey::FirstSeen => $query->orderBy('source_listings.first_seen_at', $direction),
+            ListingSortKey::LastSeen => $query->orderBy('source_listings.last_seen_at', $direction),
+        };
+
+        $query->orderBy('source_listings.id');
+    }
+
+    /**
+     * Amounts in different currencies or pay periods are never compared, because
+     * Sift has no conversion model. Listings are grouped by currency and period,
+     * PLN and monthly first, and only the amounts inside a group follow the
+     * direction. A listing with several ranges is placed by its first group.
+     *
+     * @param  Builder<SourceListing>  $query
+     * @param  'asc'|'desc'  $direction
+     */
+    private function sortBySalary(Builder $query, string $direction): void
+    {
+        $query
+            ->leftJoinLateral(
+                DB::table('salary_ranges')
+                    ->selectRaw('currency, period, max(coalesce(amount_max_minor, amount_min_minor)) as amount')
+                    ->whereColumn('salary_ranges.snapshot_id', 'source_listings.current_snapshot_id')
+                    ->groupBy('currency', 'period')
+                    ->orderByRaw("currency <> 'PLN', currency, period <> 'month', period")
+                    ->limit(1),
+                'sorted_salary',
+            )
+            ->orderByRaw("sorted_salary.currency <> 'PLN' nulls last, sorted_salary.currency nulls last")
+            ->orderByRaw("sorted_salary.period <> 'month' nulls last, sorted_salary.period nulls last")
+            ->orderByRaw("sorted_salary.amount {$direction} nulls last");
+    }
+
+    /**
      * @param  Builder<SourceListing>  $query
      */
     private function applyCriteria(Builder $query, ListingPageCriteria $criteria): void
     {
+        $this->excludeEmployers($query, $criteria->excludedEmployerIds);
+
         if ($criteria->sourceId !== null) {
             $query->where('source_id', $criteria->sourceId);
         }
@@ -257,6 +343,7 @@ final class EloquentListingReadRepository implements ListingReadRepository
             firstSeenAt: $listing->first_seen_at->toDateTimeImmutable(),
             lastSeenAt: $listing->last_seen_at->toDateTimeImmutable(),
             missingRunCount: $listing->missing_run_count,
+            employerId: $listing->employer_id,
         );
     }
 

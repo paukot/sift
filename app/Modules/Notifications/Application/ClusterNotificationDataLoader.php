@@ -26,6 +26,7 @@ final readonly class ClusterNotificationDataLoader
      * @return array{
      *     title: string,
      *     employer: string,
+     *     employer_id: string|null,
      *     work_mode: string,
      *     location: string,
      *     salary_context: string,
@@ -104,6 +105,7 @@ final readonly class ClusterNotificationDataLoader
         return [
             'title' => $this->forbidden($origin, 'title') ? 'Title withheld by source policy' : $snapshot->title,
             'employer' => $representative->employer !== null && ! $this->forbidden($origin, 'employer') ? $representative->employer->canonicalName : 'Unknown employer',
+            'employer_id' => $representative->employer?->id,
             'work_mode' => $this->formatWorkMode($snapshot->workMode),
             'location' => $this->formatLocation($this->forbidden($origin, 'location') ? [] : $snapshot->locations),
             'salary_context' => $this->formatSalaries($this->forbidden($origin, 'salary') ? [] : $snapshot->salaryRanges),

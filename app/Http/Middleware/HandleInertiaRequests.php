@@ -56,6 +56,7 @@ class HandleInertiaRequests extends Middleware
                 'summaries' => route('summaries.index', absolute: false),
                 'quarantine' => route('operations.quarantine.index', absolute: false),
                 'settings' => route('settings.index', absolute: false),
+                'blockedCompanies' => route('settings.blocked-companies.index', absolute: false),
                 'logout' => route('logout', absolute: false),
                 'login' => route('login.store', absolute: false),
             ],

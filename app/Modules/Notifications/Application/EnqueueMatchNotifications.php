@@ -14,12 +14,14 @@ use App\Modules\Notifications\Domain\IdempotencyKey;
 use App\Modules\Notifications\Domain\NotificationEventType;
 use App\Modules\Notifications\Domain\OutboxStatus;
 use App\Modules\Notifications\Domain\QuietHoursWindow;
+use App\Modules\Workflow\Application\Contracts\BlockedEmployers;
 use App\Shared\Clock\Clock;
 use Illuminate\Support\Str;
 
 /**
  * Enqueues cluster-level match or material-change outbox entries atomically
- * with the qualifying match transaction (docs/07, sections 7 to 9).
+ * with the qualifying match transaction (docs/07, sections 7 to 9). Nothing is
+ * enqueued for a company the user has blocked.
  */
 final readonly class EnqueueMatchNotifications implements MatchNotificationEnqueuer
 {
@@ -30,6 +32,7 @@ final readonly class EnqueueMatchNotifications implements MatchNotificationEnque
         private ClusterNotificationDataLoader $contextLoader,
         private NotificationJobDispatcher $dispatcher,
         private Clock $clock,
+        private BlockedEmployers $blocked,
     ) {}
 
     public function enqueueForMatch(MatchNotificationTrigger $trigger): int
@@ -117,9 +120,16 @@ final readonly class EnqueueMatchNotifications implements MatchNotificationEnque
                 }
             }
 
-            $context ??= $this->contextLoader->loadMatchContext($trigger->clusterId);
             if ($context === null) {
-                continue;
+                $context = $this->contextLoader->loadMatchContext($trigger->clusterId);
+
+                if ($context === null) {
+                    continue;
+                }
+
+                if ($this->isBlocked($trigger->userId, $context['employer_id'])) {
+                    return 0;
+                }
             }
 
             $payload = [
@@ -166,5 +176,10 @@ final readonly class EnqueueMatchNotifications implements MatchNotificationEnque
         }
 
         return $enqueued;
+    }
+
+    private function isBlocked(string $userId, ?string $employerId): bool
+    {
+        return $employerId !== null && isset($this->blocked->blockIdsByEmployerId($userId)[$employerId]);
     }
 }

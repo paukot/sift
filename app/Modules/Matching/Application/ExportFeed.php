@@ -8,6 +8,7 @@ use App\Modules\Matching\Application\Data\FeedItem;
 use App\Modules\Sources\Application\Contracts\SourceCatalog;
 use App\Modules\Sources\Domain\SourcePolicy;
 use App\Modules\Sources\Domain\SourcePolicyStatus;
+use App\Modules\Workflow\Application\Contracts\BlockedEmployers;
 use App\Modules\Workflow\Domain\JobStatus;
 
 /**
@@ -45,6 +46,7 @@ final readonly class ExportFeed
         private FeedQuery $feed,
         private FeedLinkReader $links,
         private SourceCatalog $sources,
+        private BlockedEmployers $blocked,
     ) {}
 
     /**
@@ -54,6 +56,10 @@ final readonly class ExportFeed
     {
         if ($criteria->workflowStatuses === []) {
             $criteria = $criteria->withoutWorkflowStatuses(JobStatus::hiddenByDefault());
+        }
+
+        if (! $criteria->showBlocked) {
+            $criteria = $criteria->excludingEmployers(array_keys($this->blocked->blockIdsByEmployerId($userId)));
         }
 
         $policies = [];

@@ -6,6 +6,8 @@ import { CircleCheck, CircleDashed, CircleMinus, CircleX, Clock, Layers, type Lu
 import BackLink from '@/components/BackLink';
 import EmptyState from '@/components/EmptyState';
 import PageHeader from '@/components/PageHeader';
+import BlockCompanyControl from '@/components/BlockCompanyControl';
+import BlockedBadge from '@/components/BlockedBadge';
 import { Alert, AlertTitle } from '@/components/ui/alert';
 import ReasonLine from '@/components/ReasonLine';
 import { type BadgeTone, LifecycleBadge, StatusPill } from '@/components/StatusBadges';
@@ -406,7 +408,17 @@ export default function ClusterShow({ cluster, feed, members, explanations, work
                         active <LocalTime value={cluster.lastActiveAt} />
                     </>
                 }
-            />
+                actions={
+                    <BlockCompanyControl
+                        employerId={cluster.employerId}
+                        employerName={cluster.employerName}
+                        block={cluster.block}
+                        appearance="button"
+                    />
+                }
+            >
+                {cluster.block !== null && <BlockedBadge />}
+            </PageHeader>
 
             <div className="flex flex-col gap-3">
                 {cluster.isClosed && (

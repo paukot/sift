@@ -53,6 +53,7 @@ A message is sent at most once per idempotency key. A send that was interrupted 
 1. Open **Notifications** and find the delivery and its attempts.
 2. For `delivery_interrupted`, look in Discord first. Use **Retry** only if the message is not there.
 3. A real duplicate means two outbox rows with different keys: note both keys, disable the rule, and check whether the vacancy was split into two clusters (merge them on **Duplicates**).
+4. No alert at all for a vacancy: check whether its company is under **Settings → Blocked companies**. Blocking stops new alerts only; a message already queued (quiet hours, rate limit) is still delivered.
 
 ## 6. A secret leaked
 

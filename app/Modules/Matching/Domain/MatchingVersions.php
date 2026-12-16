@@ -17,7 +17,7 @@ final class MatchingVersions
     public const RANKING = 'ranking-1';
 
     /** The shape and content rules of the cluster_feed_items projection. */
-    public const FEED_PROJECTION = 'feed-1';
+    public const FEED_PROJECTION = 'feed-2';
 
     /**
      * The exchange-rate and conversion model used when comparing money. No

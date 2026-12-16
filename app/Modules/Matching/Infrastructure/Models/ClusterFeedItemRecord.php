@@ -32,6 +32,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property list<string> $source_codes
  * @property string $title
  * @property string|null $employer_name
+ * @property string|null $employer_id
  * @property string|null $role_code
  * @property string|null $seniority_code
  * @property string|null $work_mode
@@ -43,7 +44,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $projection_version
  * @property CarbonImmutable $projected_at
  */
-#[Fillable(['user_id', 'cluster_id', 'representative_listing_id', 'representative_snapshot_id', 'best_evaluation_id', 'preset_id', 'preset_version_id', 'preset_name', 'score', 'published_at', 'first_seen_at', 'material_change_at', 'cluster_status', 'workflow_status', 'source_count', 'source_codes', 'title', 'employer_name', 'role_code', 'seniority_code', 'work_mode', 'has_salary', 'salary_max_minor', 'salary_currency', 'salary_period', 'technologies', 'projection_version', 'projected_at'])]
+#[Fillable(['user_id', 'cluster_id', 'representative_listing_id', 'representative_snapshot_id', 'best_evaluation_id', 'preset_id', 'preset_version_id', 'preset_name', 'score', 'published_at', 'first_seen_at', 'material_change_at', 'cluster_status', 'workflow_status', 'source_count', 'source_codes', 'title', 'employer_name', 'employer_id', 'role_code', 'seniority_code', 'work_mode', 'has_salary', 'salary_max_minor', 'salary_currency', 'salary_period', 'technologies', 'projection_version', 'projected_at'])]
 #[UseFactory(ClusterFeedItemRecordFactory::class)]
 class ClusterFeedItemRecord extends Model
 {

@@ -33,6 +33,8 @@ export type SharedNav = {
     logout: string;
     /** Where the login form posts its credentials. */
     login: string;
+    /** The blocked companies page; a block is posted to the same address. */
+    blockedCompanies: string;
 };
 
 export type SharedProps = {
@@ -215,6 +217,8 @@ export type DashboardPageProps = {
     counts: HealthCounts;
     listingCounts: ListingCounts;
     openQuarantineCount: number;
+    /** True when blocked companies' listings are left out of the listing counts. */
+    hidesBlocked: boolean;
 };
 
 export type SourcesIndexPageProps = {
@@ -266,6 +270,9 @@ export type ListingSummaryRow = {
     lifecycleStatus: LifecycleStatus;
     title: string;
     employerName: string | null;
+    employerId: string | null;
+    /** Null unless the user has blocked the employer. */
+    block: EmployerBlock | null;
     workMode: WorkMode | null;
     seniorityName: string | null;
     locations: string[];
@@ -288,7 +295,9 @@ export type ListingsIndexPageProps = {
         work_mode: string;
         seniority: string;
         has_salary: string;
+        show_blocked: string;
     };
+    sort: SortState;
     listings: {
         items: ListingSummaryRow[];
         page: number;
@@ -394,6 +403,7 @@ export type ListingDetailPageProps = {
             domain: string | null;
             country: string | null;
             isAgency: boolean | null;
+            block: EmployerBlock | null;
         } | null;
         currentSnapshot: {
             id: string;
@@ -611,6 +621,8 @@ export type FeedRow = {
     clusterId: string;
     title: string;
     employerName: string | null;
+    employerId: string | null;
+    block: EmployerBlock | null;
     score: number;
     presetName: string;
     isClosed: boolean;
@@ -638,6 +650,7 @@ export type FeedFilters = {
     salary: string;
     q: string;
     closed: boolean;
+    showBlocked: boolean;
 };
 
 export type FeedIndexPageProps = {
@@ -788,6 +801,8 @@ export type ClusterShowPageProps = {
         id: string;
         title: string;
         employerName: string | null;
+        employerId: string | null;
+        block: EmployerBlock | null;
         isClosed: boolean;
         firstSeenAt: string;
         lastActiveAt: string;
@@ -1158,4 +1173,31 @@ export type SettingsPageProps = {
     timezoneUrl: string;
     /** Every IANA timezone the server accepts. */
     timezones: string[];
+};
+
+/** The order of a sortable table, as the server applied it. */
+export type SortState = {
+    key: string;
+    direction: 'asc' | 'desc';
+};
+
+/** An employer the user has blocked, as shown next to its listings. */
+export type EmployerBlock = {
+    unblockUrl: string;
+};
+
+/**
+ * Blocked companies (App\Modules\Workflow\Presentation\Http\Controllers\BlockedCompanyController).
+ */
+export type BlockedCompaniesPageProps = {
+    companies: {
+        id: string;
+        name: string;
+        reason: string | null;
+        blockedAt: string;
+        unblockUrl: string;
+    }[];
+    /** Stored employer names matching what is being typed. */
+    suggestions: string[];
+    settingsUrl: string;
 };

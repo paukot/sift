@@ -33,7 +33,7 @@ function Section({ id, title, description, actions, children }: SectionProps) {
     );
 }
 
-export default function Dashboard({ counts, listingCounts, openQuarantineCount }: DashboardPageProps) {
+export default function Dashboard({ counts, listingCounts, openQuarantineCount, hidesBlocked }: DashboardPageProps) {
     const { nav } = usePage().props;
 
     return (
@@ -69,7 +69,9 @@ export default function Dashboard({ counts, listingCounts, openQuarantineCount }
                 <Section
                     id="ingestion-summary-heading"
                     title="Tracked listings and quarantine"
-                    description="Listings Sift has seen, by lifecycle, and records waiting for review."
+                    description={`Listings Sift has seen, by lifecycle, and records waiting for review.${
+                        hidesBlocked ? ' Blocked companies are not counted.' : ''
+                    }`}
                     actions={
                         <>
                             <Button variant="outline" size="sm" asChild>

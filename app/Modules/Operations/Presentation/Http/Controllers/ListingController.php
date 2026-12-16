@@ -7,6 +7,7 @@ use App\Modules\Operations\Application\InspectListingQuery;
 use App\Modules\Operations\Application\ListingNotFound;
 use App\Modules\Operations\Presentation\Http\ListingPresenter;
 use App\Modules\Operations\Presentation\Http\Requests\ListingsIndexRequest;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -24,6 +25,10 @@ final class ListingController
             seniority: $request->seniority(),
             hasSalary: $request->hasSalary(),
             page: $request->pageNumber(),
+            sort: $request->sortKey(),
+            direction: $request->sortDirection(),
+            viewerId: (string) $request->user()?->getKey(),
+            showBlocked: $request->showsBlocked(),
         );
 
         return Inertia::render('Listings/Index', $this->presenter->index($result, [
@@ -33,13 +38,14 @@ final class ListingController
             'work_mode' => $request->workMode() ?? '',
             'seniority' => $request->seniority() ?? '',
             'has_salary' => $request->hasSalaryParam(),
-        ]));
+            'show_blocked' => $request->showsBlocked() ? '1' : '',
+        ], array_filter(['sort' => $request->sortKey(), 'dir' => $request->sortDirection()])));
     }
 
-    public function show(InspectListingQuery $inspect, string $listing): Response
+    public function show(Request $request, InspectListingQuery $inspect, string $listing): Response
     {
         try {
-            $detail = $inspect($listing);
+            $detail = $inspect($listing, (string) $request->user()?->getKey());
         } catch (ListingNotFound) {
             abort(404);
         }

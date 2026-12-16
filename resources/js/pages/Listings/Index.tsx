@@ -1,4 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import BlockCompanyControl from '@/components/BlockCompanyControl';
+import BlockedBadge from '@/components/BlockedBadge';
+import SortableHeader from '@/components/SortableHeader';
 import EmptyState from '@/components/EmptyState';
 import { BriefcaseBusiness, ChevronLeft, ChevronRight, ListFilter, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
@@ -35,11 +38,19 @@ function ListingTableRow({ listing }: { listing: ListingSummaryRow }) {
                 <Link href={listing.urls.show} className="link">
                     {listing.title}
                 </Link>
-                {listing.employerName !== null && (
-                    <div className="mt-0.5 text-xs text-muted-foreground">{listing.employerName}</div>
-                )}
                 <div className="mt-0.5 font-mono text-[11px] text-muted-foreground/80">{listing.externalId}</div>
             </th>
+            <td className="text-sm">
+                {listing.employerName === null ? (
+                    <span className="text-muted-foreground">Unknown</span>
+                ) : (
+                    <div className="flex flex-col items-start gap-1">
+                        <span>{listing.employerName}</span>
+                        {listing.block !== null && <BlockedBadge />}
+                        <BlockCompanyControl employerId={listing.employerId} employerName={listing.employerName} block={listing.block} />
+                    </div>
+                )}
+            </td>
             <td>
                 {listing.urls.source !== null ? (
                     <Link href={listing.urls.source} className="text-sm link">
@@ -67,6 +78,9 @@ function ListingTableRow({ listing }: { listing: ListingSummaryRow }) {
                 <SalarySummaryList listing={listing} />
             </td>
             <td className="text-xs text-muted-foreground">
+                <LocalTime value={listing.firstSeenAt} />
+            </td>
+            <td className="text-xs text-muted-foreground">
                 <LocalTime value={listing.lastSeenAt} />
                 <div className="mt-1 text-muted-foreground">
                     {listing.snapshotCount} {listing.snapshotCount === 1 ? 'snapshot' : 'snapshots'}
@@ -76,11 +90,28 @@ function ListingTableRow({ listing }: { listing: ListingSummaryRow }) {
     );
 }
 
-export default function ListingsIndex({ filters, listings, options }: ListingsIndexPageProps) {
-    const { auth, nav } = usePage().props;
+export default function ListingsIndex({ filters, sort, listings, options }: ListingsIndexPageProps) {
+    const { url, props } = usePage();
+    const { auth, nav } = props;
     const timezone = auth.user?.timezone ?? 'UTC';
 
     const [formFilters, setFormFilters] = useState(filters);
+
+    /** Filtering keeps the order chosen in the column headings. */
+    const sortQuery = (): Record<string, string> => {
+        const params = new URL(url, window.location.origin).searchParams;
+        const query: Record<string, string> = {};
+
+        for (const key of ['sort', 'dir']) {
+            const value = params.get(key);
+
+            if (value !== null) {
+                query[key] = value;
+            }
+        }
+
+        return query;
+    };
 
     const submitFilters = (next: typeof formFilters) => {
         const query: Record<string, string> = {};
@@ -91,7 +122,7 @@ export default function ListingsIndex({ filters, listings, options }: ListingsIn
             }
         }
 
-        router.get(nav.listings, query, {
+        router.get(nav.listings, { ...query, ...sortQuery() }, {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -111,9 +142,10 @@ export default function ListingsIndex({ filters, listings, options }: ListingsIn
             work_mode: '',
             seniority: '',
             has_salary: '',
+            show_blocked: '',
         };
         setFormFilters(cleared);
-        router.get(nav.listings, {}, { preserveState: true, preserveScroll: true, replace: true });
+        router.get(nav.listings, sortQuery(), { preserveState: true, preserveScroll: true, replace: true });
     };
 
     const hasActiveFilters = Object.values(filters).some((value) => value !== '');
@@ -124,7 +156,7 @@ export default function ListingsIndex({ filters, listings, options }: ListingsIn
             <PageHeader
                 title="Listings"
                 icon={BriefcaseBusiness}
-                description={`Every tracked listing, most recently seen first. Page ${listings.page}, up to ${listings.perPage} per page.`}
+                description={`Every tracked listing; click a column heading to sort. Page ${listings.page}, up to ${listings.perPage} per page.`}
             />
 
             <form
@@ -249,6 +281,17 @@ export default function ListingsIndex({ filters, listings, options }: ListingsIn
                     </div>
                 </div>
 
+                <label className="mt-4 flex w-fit items-center gap-1.5 text-sm">
+                    <input
+                        type="checkbox"
+                        name="show_blocked"
+                        checked={formFilters.show_blocked === '1'}
+                        onChange={(event) => setFormFilters({ ...formFilters, show_blocked: event.target.checked ? '1' : '' })}
+                        className="size-4 rounded accent-primary"
+                    />
+                    Show blocked companies
+                </label>
+
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                     <Button type="submit">
                         <ListFilter aria-hidden="true" />
@@ -274,16 +317,18 @@ export default function ListingsIndex({ filters, listings, options }: ListingsIn
                 >
                     <table className="data-table">
                         <caption>
-                            Canonical tracked listings ordered by last seen timestamp. Times are shown in {timezone}.
+                            Canonical tracked listings. Times are shown in {timezone}.
                         </caption>
                         <thead>
                             <tr>
-                                <th scope="col">Title & employer</th>
-                                <th scope="col">Source</th>
-                                <th scope="col">Status</th>
+                                <SortableHeader column="title" label="Title" sort={sort} />
+                                <SortableHeader column="employer" label="Employer" sort={sort} />
+                                <SortableHeader column="source" label="Source" sort={sort} />
+                                <SortableHeader column="status" label="Status" sort={sort} />
                                 <th scope="col">Details</th>
-                                <th scope="col">Salary</th>
-                                <th scope="col">Last seen</th>
+                                <SortableHeader column="salary" label="Salary" sort={sort} />
+                                <SortableHeader column="first_seen" label="First seen" sort={sort} />
+                                <SortableHeader column="last_seen" label="Last seen" sort={sort} />
                             </tr>
                         </thead>
                         <tbody>

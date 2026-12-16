@@ -14,6 +14,7 @@ use App\Modules\Operations\Application\Data\SourceListingCounts;
 use App\Modules\Operations\Domain\SourceHealthState;
 use App\Modules\Sources\Application\Contracts\SourceCatalog;
 use App\Modules\Sources\Application\Data\SourceOverview;
+use App\Modules\Workflow\Application\Contracts\BlockedEmployers;
 
 /**
  * Query: every source with its health state, listing counts and open quarantine
@@ -28,10 +29,16 @@ final readonly class SourceHealthOverviewQuery
         private QuarantinedRecordRepository $quarantine,
         private ListingReadRepository $listings,
         private SourceHealthRowAssembler $assembler,
+        private BlockedEmployers $blocked,
     ) {}
 
-    public function __invoke(): SourceHealthOverview
+    /**
+     * @param  string|null  $hideBlockedFor  a user whose blocked companies are left out of the listing counts;
+     *                                       null counts everything collected, which is what source health is about
+     */
+    public function __invoke(?string $hideBlockedFor = null): SourceHealthOverview
     {
+        $excludedEmployerIds = $hideBlockedFor === null ? [] : array_keys($this->blocked->blockIdsByEmployerId($hideBlockedFor));
         $sources = $this->catalog->all();
         $sourceIds = array_map(
             static fn (SourceOverview $source): string => $source->id,
@@ -39,7 +46,7 @@ final readonly class SourceHealthOverviewQuery
         );
         $overviews = $this->runs->overviewBySource($sourceIds);
         $quarantineCounts = $this->quarantine->openCountsBySource($sourceIds);
-        $listingCounts = $this->listings->countsBySource($sourceIds);
+        $listingCounts = $this->listings->countsBySource($sourceIds, $excludedEmployerIds);
 
         $rows = [];
         $totalActive = 0;
@@ -78,6 +85,7 @@ final readonly class SourceHealthOverviewQuery
                 removed: $totalRemoved,
             ),
             openQuarantineCount: $totalQuarantine,
+            hidesBlocked: $excludedEmployerIds !== [],
         );
     }
 

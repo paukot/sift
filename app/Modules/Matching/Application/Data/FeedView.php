@@ -13,6 +13,7 @@ final readonly class FeedView
      * @param  list<FilterOption>  $sources
      * @param  list<FilterOption>  $seniorities
      * @param  list<FilterOption>  $statuses
+     * @param  array<string, string>  $blockIdsByEmployerId
      */
     public function __construct(
         public FeedPage $page,
@@ -20,5 +21,6 @@ final readonly class FeedView
         public array $sources,
         public array $seniorities,
         public array $statuses,
+        public array $blockIdsByEmployerId = [],
     ) {}
 }

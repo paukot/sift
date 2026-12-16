@@ -33,6 +33,7 @@ use App\Modules\Operations\Presentation\Http\Controllers\SourceRunController;
 use App\Modules\Settings\Presentation\Http\Controllers\SettingsController;
 use App\Modules\Summaries\Presentation\Http\Controllers\AiSettingsController;
 use App\Modules\Summaries\Presentation\Http\Controllers\ListingSummaryController;
+use App\Modules\Workflow\Presentation\Http\Controllers\BlockedCompanyController;
 use App\Modules\Workflow\Presentation\Http\Controllers\BulkJobController;
 use App\Modules\Workflow\Presentation\Http\Controllers\JobNoteController;
 use App\Modules\Workflow\Presentation\Http\Controllers\JobStateController;
@@ -147,6 +148,12 @@ Route::middleware('auth')->group(function (): void {
             Route::put('/{group}', [SettingsController::class, 'update'])
                 ->whereIn('group', ['collection', 'ai', 'discord'])
                 ->name('update');
+
+            Route::prefix('blocked-companies')->name('blocked-companies.')->group(function (): void {
+                Route::get('/', [BlockedCompanyController::class, 'index'])->name('index');
+                Route::post('/', [BlockedCompanyController::class, 'store'])->name('store');
+                Route::delete('/{block}', [BlockedCompanyController::class, 'destroy'])->whereUuid('block')->name('destroy');
+            });
         });
 
         Route::prefix('operations')->name('operations.')->group(function (): void {

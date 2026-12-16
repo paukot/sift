@@ -3,6 +3,7 @@
 namespace App\Modules\Listings\Infrastructure\Persistence;
 
 use App\Modules\Listings\Application\Contracts\EmployerRepository;
+use App\Modules\Listings\Application\Data\EmployerRef;
 use App\Modules\Listings\Infrastructure\Models\Employer;
 use App\Modules\Listings\Infrastructure\Models\EmployerAlias;
 use App\Shared\Clock\Clock;
@@ -80,6 +81,35 @@ final readonly class EloquentEmployerRepository implements EmployerRepository
         }
 
         return $result;
+    }
+
+    public function find(string $employerId): ?EmployerRef
+    {
+        return $this->ref(Employer::query()->find($employerId));
+    }
+
+    public function findByNormalizedName(string $normalizedName): ?EmployerRef
+    {
+        return $this->ref(Employer::query()->where('normalized_name', $normalizedName)->first());
+    }
+
+    public function suggestNames(string $term, int $limit): array
+    {
+        $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term);
+
+        return array_values(Employer::query()
+            ->whereRaw("normalized_name LIKE ? ESCAPE '!'", ['%'.$escaped.'%'])
+            ->orderByRaw("normalized_name LIKE ? ESCAPE '!' DESC", [$escaped.'%'])
+            ->orderBy('normalized_name')
+            ->limit($limit)
+            ->pluck('canonical_name')
+            ->map(static fn (mixed $name): string => (string) $name)
+            ->all());
+    }
+
+    private function ref(?Employer $employer): ?EmployerRef
+    {
+        return $employer === null ? null : new EmployerRef($employer->id, $employer->canonical_name, $employer->normalized_name);
     }
 
     private function aliasEmployerId(string $sourceId, string $normalizedName): ?string

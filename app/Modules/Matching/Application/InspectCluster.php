@@ -24,6 +24,7 @@ use App\Modules\Sources\Application\Contracts\SourceCatalog;
 use App\Modules\Sources\Application\Data\SourceOverview;
 use App\Modules\Summaries\Application\Data\ListingSummaryView;
 use App\Modules\Summaries\Application\ViewListingSummaries;
+use App\Modules\Workflow\Application\Contracts\BlockedEmployers;
 use App\Modules\Workflow\Application\ViewJobWorkflow;
 
 /**
@@ -48,6 +49,7 @@ final readonly class InspectCluster
         private PresetRepository $presets,
         private ViewJobWorkflow $workflow,
         private ViewListingSummaries $summaries,
+        private BlockedEmployers $blocked,
     ) {}
 
     /**
@@ -95,6 +97,7 @@ final readonly class InspectCluster
                 static fn (ListingSummaryView $view): array => $view->toArray(),
                 ($this->summaries)($userId, array_map(static fn (ClusterMemberView $member): string => $member->listingId, $members)),
             ),
+            blockIdsByEmployerId: $this->blocked->blockIdsByEmployerId($userId),
         );
     }
 
@@ -162,6 +165,7 @@ final readonly class InspectCluster
             decisionType: $membership === null ? 'exact' : $membership->decisionType->value,
             ruleVersion: $membership === null ? 'exact-1' : $membership->ruleVersion,
             similarityScore: $membership?->similarityScore,
+            employerId: $detail->employer?->id,
         );
     }
 

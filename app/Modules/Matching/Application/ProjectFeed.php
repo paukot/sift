@@ -249,6 +249,7 @@ final readonly class ProjectFeed
                 technologies: $technologies,
                 projectionVersion: MatchingVersions::FEED_PROJECTION,
                 projectedAt: $projectedAt,
+                employerId: $representative->employerId,
             );
         }
 

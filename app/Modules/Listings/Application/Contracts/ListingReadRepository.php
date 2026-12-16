@@ -19,7 +19,8 @@ interface ListingReadRepository
 
     /**
      * @param  list<string>  $sourceIds
+     * @param  list<string>  $excludedEmployerIds  employers whose listings are not counted
      * @return array<string, ListingStatusCounts>
      */
-    public function countsBySource(array $sourceIds): array;
+    public function countsBySource(array $sourceIds, array $excludedEmployerIds = []): array;
 }

@@ -1,6 +1,6 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { type FormEvent, useId } from 'react';
-import { Globe, Save, Settings, SlidersHorizontal } from 'lucide-react';
+import { Ban, Globe, Save, Settings, SlidersHorizontal } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
 import type { SettingField, SettingsGroup, SettingsPageProps } from '@/contracts/pages';
 import { buttonVariants } from '@/components/ui/button';
@@ -292,6 +292,25 @@ function TimezoneForm({ url, timezone }: { url: string; timezone: string }) {
     );
 }
 
+function BlockedCompaniesCard() {
+    const { nav } = usePage().props;
+
+    return (
+        <section aria-labelledby="blocked-companies-heading" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-5">
+            <div>
+                <h2 id="blocked-companies-heading" className="text-base font-semibold">
+                    Blocked companies
+                </h2>
+                <p className="text-sm text-muted-foreground">Hidden from the Feed, Listings and Dashboard, and never alerted.</p>
+            </div>
+            <Link href={nav.blockedCompanies} className={buttonVariants({ variant: 'outline' })}>
+                <Ban aria-hidden="true" />
+                Manage blocked companies
+            </Link>
+        </section>
+    );
+}
+
 export default function SettingsIndex({ groups, presetsUrl, timezoneUrl, timezones }: SettingsPageProps) {
     const { auth } = usePage().props;
     const ownTimezone = auth.user?.timezone ?? 'UTC';
@@ -324,6 +343,8 @@ export default function SettingsIndex({ groups, presetsUrl, timezoneUrl, timezon
                     // Remount when the server's values change, so the form starts again from them.
                     <GroupForm key={`${group.key}:${JSON.stringify(group.settings)}`} group={group} />
                 ))}
+
+                <BlockedCompaniesCard />
             </div>
         </>
     );

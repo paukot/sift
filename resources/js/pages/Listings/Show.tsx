@@ -1,5 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import EmptyState from '@/components/EmptyState';
+import BlockCompanyControl from '@/components/BlockCompanyControl';
+import BlockedBadge from '@/components/BlockedBadge';
 import BackLink from '@/components/BackLink';
 import { ExternalLink } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -43,6 +45,7 @@ export default function ListingShow({ listing }: ListingDetailPageProps) {
                         <div className="flex flex-wrap items-center gap-3">
                             <h1 className="text-2xl font-semibold tracking-tight text-balance">{pageTitle}</h1>
                             <LifecycleBadge status={listing.lifecycleStatus} />
+                            {listing.employer !== null && listing.employer.block !== null && <BlockedBadge />}
                         </div>
                         <p className="mt-1 text-sm text-muted-foreground">
                             {listing.employer !== null ? listing.employer.canonicalName : 'Employer not identified'}
@@ -65,19 +68,29 @@ export default function ListingShow({ listing }: ListingDetailPageProps) {
                         </p>
                     </div>
 
-                    {listing.canonicalUrl !== null ? (
-                        <a
-                            href={listing.canonicalUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={buttonVariants({ variant: 'outline' })}
-                        >
-                            Open on {listing.source.showSourceName ? listing.source.name : 'source site'}
-                            <ExternalLink aria-hidden="true" />
-                        </a>
-                    ) : (
-                        <span className="text-xs text-muted-foreground">Original URL scheme unavailable</span>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                        {listing.employer !== null && (
+                            <BlockCompanyControl
+                                employerId={listing.employer.id}
+                                employerName={listing.employer.canonicalName}
+                                block={listing.employer.block}
+                                appearance="button"
+                            />
+                        )}
+                        {listing.canonicalUrl !== null ? (
+                            <a
+                                href={listing.canonicalUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={buttonVariants({ variant: 'outline' })}
+                            >
+                                Open on {listing.source.showSourceName ? listing.source.name : 'source site'}
+                                <ExternalLink aria-hidden="true" />
+                            </a>
+                        ) : (
+                            <span className="text-xs text-muted-foreground">Original URL scheme unavailable</span>
+                        )}
+                    </div>
                 </div>
 
                 <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-border pt-4 sm:grid-cols-4">

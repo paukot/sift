@@ -12,5 +12,6 @@ final readonly class SourceHealthOverview
         public HealthCounts $counts,
         public ?SourceListingCounts $listingCounts = null,
         public int $openQuarantineCount = 0,
+        public bool $hidesBlocked = false,
     ) {}
 }

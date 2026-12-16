@@ -47,5 +47,6 @@ final readonly class NewFeedItem
         public array $technologies,
         public string $projectionVersion,
         public DateTimeImmutable $projectedAt,
+        public ?string $employerId = null,
     ) {}
 }

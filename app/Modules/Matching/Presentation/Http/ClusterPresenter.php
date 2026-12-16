@@ -27,12 +27,16 @@ final class ClusterPresenter
     {
         $representative = $detail->representative();
         $feed = $detail->feedItem;
+        $employerId = $representative->employerId ?? $feed->employerId ?? null;
+        $blockId = $employerId === null ? null : ($detail->blockIdsByEmployerId[$employerId] ?? null);
 
         return [
             'cluster' => [
                 'id' => $detail->id,
                 'title' => $representative->title ?? $feed->title ?? '(No title)',
                 'employerName' => $representative->employerName ?? $feed->employerName ?? null,
+                'employerId' => $employerId,
+                'block' => $blockId === null ? null : ['unblockUrl' => route('settings.blocked-companies.destroy', $blockId, absolute: false)],
                 'isClosed' => $detail->isClosed,
                 'firstSeenAt' => $this->time($detail->firstSeenAt),
                 'lastActiveAt' => $this->time($detail->lastActiveAt),

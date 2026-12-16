@@ -39,6 +39,7 @@ final readonly class FeedItem
         public ?string $salaryCurrency,
         public ?string $salaryPeriod,
         public array $technologies,
+        public ?string $employerId = null,
     ) {}
 
     public function cursor(): FeedCursor

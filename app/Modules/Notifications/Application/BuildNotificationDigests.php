@@ -15,6 +15,7 @@ use App\Modules\Notifications\Domain\IdempotencyKey;
 use App\Modules\Notifications\Domain\NotificationEventType;
 use App\Modules\Notifications\Domain\OutboxStatus;
 use App\Modules\Notifications\Domain\QuietHoursWindow;
+use App\Modules\Workflow\Application\Contracts\BlockedEmployers;
 use App\Shared\Clock\Clock;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -33,6 +34,7 @@ final readonly class BuildNotificationDigests
         private ClusterNotificationDataLoader $contextLoader,
         private NotificationJobDispatcher $dispatcher,
         private Clock $clock,
+        private BlockedEmployers $blocked,
     ) {}
 
     public function __invoke(?DateTimeImmutable $nowOverride = null): int
@@ -110,6 +112,7 @@ final readonly class BuildNotificationDigests
             minScore: $rule->minScore,
             since: $since,
             limit: 10,
+            excludedEmployerIds: array_keys($this->blocked->blockIdsByEmployerId($rule->userId)),
         );
 
         if ($qualifying['total'] === 0) {

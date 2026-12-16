@@ -21,6 +21,7 @@ It replaces manual tab-checking across Polish and remote tech job boards with po
 - **Optional AI summaries (`/summaries`):** Off by default. Sends a listing to Gemini only when its source policy permits both description storage and third-party AI, which every board's policy does since ADR-0011 (ADR-0008); a summary still needs a description the board's adapter reads. Without a Gemini key, a vacancy shows the start of its description instead, where the policy allows showing it.
 - **Analytics (`/analytics`):** Market, salary, source-coverage, funnel and data-quality dashboards from daily facts built from snapshot history, counted per vacancy or per posting, with CSV/JSON exports (ADR-0009).
 - **Private job workflow & Operations UI:** Track statuses (`New`, `Shortlisted`, `Applied`, etc.), notes, tags, follow-up dates, quarantine records (`/operations/quarantine`), and source health (`/operations/sources`).
+- **Company blacklist (`/settings/blocked-companies`):** A blocked company is still collected, but hidden from the Feed, Listings and Dashboard and never alerted. "Show blocked" reveals it, and unblocking restores everything at once.
 
 ## Stack
 
