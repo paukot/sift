@@ -17,6 +17,7 @@ Architecture decision records (ADRs) preserve decisions that implementation agen
 - [ADR-0004: Canonical ingestion pipeline](0004-ingestion-pipeline.md)
 - [ADR-0005: Deterministic matching, exact-identity clusters, the personal feed and the private workflow](0005-matching-pipeline.md)
 - [ADR-0006: Cross-source deduplication, workflow reconciliation and source expansion](0006-deduplication-and-source-expansion.md)
+- [ADR-0007: Transactional Discord notifications, channel verification, and delivery controls](0007-discord-notifications.md)
 
 ## Template
 

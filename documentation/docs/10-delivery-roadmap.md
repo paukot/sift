@@ -135,6 +135,8 @@ A strong MVP can ship with two or three reliable sources. Five nominal adapters 
 
 A qualifying cluster creates at most one message per idempotency key. Re-ingestion does not resend it. DM-disabled users receive a visible permanent failure and can configure a fallback.
 
+**Phase 5 outcome (completed):** Exit gate satisfied and verified by `tests/Feature/Phase5ExitGateTest.php`, `tests/Feature/Notifications/NotificationPipelineTest.php`, `tests/Feature/Notifications/DiscordTransportsTest.php`, `tests/Feature/Notifications/NotificationsPagesTest.php`, and [ADR-0007](../adr/0007-discord-notifications.md). Matching (`EvaluateSnapshots`, `ProjectFeed`) enqueues cluster-level `new_match` and `material_change` outbox items atomically inside PostgreSQL transactions keyed by `(user, channel, cluster, preset_version, event_type, event_version)`, while `RecordSourceRunOutcome` emits separate `source_health` warnings when a circuit breaker opens. `DiscordMessageRenderer` produces deterministic Markdown-escaped messages with all active source links and zero private notes, `DiscordHttpClient` isolates outbound HTTPS Discord requests (`DiscordBotDmTransport`, `DiscordWebhookTransport`) alongside an in-memory local fake transport (`FakeChannelDeliveryTransport`), and the `/notifications` UI provides Discord DM verification, explicit webhook fallback configuration, rule controls (quiet hours in `Europe/Warsaw`, hourly/daily caps, material-change cooldowns, hourly/daily digests), test delivery, and delivery diagnostics without exposing tokens or webhook URLs.
+
 ## 9. Phase 6: Gemini summaries
 
 **Duration:** 4–7 days.
