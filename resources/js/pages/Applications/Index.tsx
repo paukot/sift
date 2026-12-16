@@ -160,6 +160,7 @@ function StageSelect({ row, stages }: { row: ApplicationRow; stages: FeedOption[
     return (
         <NativeSelect
             size="sm"
+            className="min-w-32"
             aria-label={`Stage of ${row.title}`}
             value={row.stage}
             disabled={busy || row.moves.length === 0}
@@ -285,7 +286,7 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, lookali
                     <tbody>
                         {rows.map((row) => (
                             <tr key={`${row.kind}-${row.id}`}>
-                                <td>
+                                <td className="min-w-48">
                                     {row.urls.show !== null ? (
                                         <Link href={row.urls.show} className="link font-medium">
                                             {row.title}
