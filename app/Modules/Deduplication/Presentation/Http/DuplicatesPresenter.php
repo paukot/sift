@@ -61,6 +61,7 @@ final class DuplicatesPresenter
                 'score' => $view->score,
                 'proposedDecision' => $view->proposedDecision,
                 'ruleVersion' => $view->ruleVersion,
+                'matchKind' => $view->matchKind,
                 'userDecision' => $view->userDecision,
                 'agencyCapped' => $view->agencyCapped,
                 'employerCompatibility' => $view->employerCompatibility,

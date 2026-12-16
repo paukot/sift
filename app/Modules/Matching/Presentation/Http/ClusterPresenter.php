@@ -100,6 +100,7 @@ final class ClusterPresenter
             'decisionType' => $member->decisionType,
             'ruleVersion' => $member->ruleVersion,
             'similarityScore' => $member->similarityScore,
+            'matchKind' => $member->matchKind,
             'urls' => ['listing' => route('listings.show', $member->listingId, absolute: false)],
         ];
     }

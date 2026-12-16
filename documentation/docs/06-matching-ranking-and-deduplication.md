@@ -234,11 +234,16 @@ Avoid all-pairs comparison. Generate candidates with blocking keys:
 | Salary/contract overlap | 10 |
 | Publication proximity | 5 |
 
-Recommended decisions:
+Decisions (`similarity-2`):
 
+- **Strong identity → automatic**, whatever the score, when all of these hold: both listings point to the same employer record, the normalized titles are identical, neither employer is agency-like, location/work mode does not contradict, salary does not contradict, and the stated seniority levels do not differ. Unknown location or salary evidence does not contradict.
 - 90–100: automatic cluster, only when mandatory employer compatibility passes.
 - 75–89: review candidate; remain separate until confirmed.
 - below 75: separate.
+
+When either description fingerprint is unknown, the 20 fingerprint points cannot be earned, so the review bar is taken as a share of the reachable 80 points (`score × 100 ≥ 75 × 80`, so 60 or more). The automatic score threshold is not scaled.
+
+An automatic merge never brings together two listings marked different, including through a third listing that resembles both.
 
 Missing evidence is unknown, not agreement. Agency listings require extra care because the named employer may be the recruiter rather than the hiring company.
 

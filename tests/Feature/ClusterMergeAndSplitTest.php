@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Deduplication\Application\AssignListingToCluster;
 use App\Modules\Deduplication\Application\Contracts\ClusterDirectory;
+use App\Modules\Deduplication\Application\Contracts\DedupCandidateRepository;
 use App\Modules\Deduplication\Application\Contracts\DedupOverrideRepository;
 use App\Modules\Deduplication\Application\DeduplicationRejected;
 use App\Modules\Deduplication\Application\MergeClusters;
@@ -33,8 +34,10 @@ use App\Modules\Matching\Infrastructure\Models\RolePresetRecord;
 use App\Modules\Matching\Infrastructure\Models\RolePresetVersionRecord;
 use App\Modules\Sources\Infrastructure\Models\Source;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 final class ClusterMergeAndSplitTest extends TestCase
@@ -186,6 +189,74 @@ final class ClusterMergeAndSplitTest extends TestCase
         $this->assertSame(0, app(ScoreListingCandidates::class)->forListing($a->id)->autoMerged);
     }
 
+    public function test_a_strong_identity_pair_merges_on_clustering_and_never_rejoins_after_a_split(): void
+    {
+        $user = User::factory()->create();
+        $employer = Employer::factory()->create(['is_agency' => false]);
+        [$boardA, $boardB, $boardC] = array_map(
+            static fn (string $code): string => Source::factory()->create(['code' => $code])->id,
+            ['just_join_it', 'no_fluff_jobs', 'the_protocol'],
+        );
+        $assign = app(AssignListingToCluster::class);
+        $directory = app(ClusterDirectory::class);
+
+        $a = $this->createListingWithSnapshot($boardA, $employer->id, 'PHP Developer', null, 'si-a');
+        $assign($a->id);
+        $b = $this->createListingWithSnapshot($boardB, $employer->id, 'PHP Developer', null, 'si-b');
+        $assign($b->id);
+
+        $clusterId = $directory->clusterIdOfListing($a->id);
+        $this->assertNotNull($clusterId);
+        $this->assertSame($clusterId, $directory->clusterIdOfListing($b->id));
+        $membership = JobClusterMemberRecord::query()->whereNull('removed_at')->where('decision_type', DecisionType::Automatic)->sole();
+        $this->assertSame('similarity-2', $membership->rule_version);
+        $this->assertSame('strong_identity', $membership->evidence['matchKind'] ?? null);
+
+        app(SplitListing::class)($b->id, $user->id, 'Two teams, two openings.');
+        app(ScoreListingCandidates::class)->forListing($a->id);
+        app(ScoreListingCandidates::class)->forListing($b->id);
+        $this->assertNotSame($directory->clusterIdOfListing($a->id), $directory->clusterIdOfListing($b->id));
+
+        // A third board's copy matches both halves, and still must not join them back together.
+        $c = $this->createListingWithSnapshot($boardC, $employer->id, 'PHP Developer', null, 'si-c');
+        $assign($c->id);
+        $this->assertSame(0, Artisan::call('dedup:scan'));
+
+        $this->assertNotSame($directory->clusterIdOfListing($a->id), $directory->clusterIdOfListing($b->id));
+        $this->assertContains($directory->clusterIdOfListing($c->id), [$directory->clusterIdOfListing($a->id), $directory->clusterIdOfListing($b->id)]);
+    }
+
+    public function test_the_review_queue_shows_each_waiting_pair_once_and_drops_pairs_already_merged(): void
+    {
+        $employer = Employer::factory()->create(['is_agency' => true]);
+        $boardA = Source::factory()->create(['code' => 'just_join_it'])->id;
+        $boardB = Source::factory()->create(['code' => 'no_fluff_jobs'])->id;
+        $a = $this->createListingWithSnapshot($boardA, $employer->id, 'PHP Developer', null, 'q-a');
+        $b = $this->createListingWithSnapshot($boardB, $employer->id, 'PHP Developer', null, 'q-b');
+        $assign = app(AssignListingToCluster::class);
+        $clusterA = $assign($a->id)?->clusterId;
+        $clusterB = $assign($b->id)?->clusterId;
+        $this->assertNotNull($clusterA);
+        $this->assertNotNull($clusterB);
+        $pair = ListingPair::of($a->id, $b->id);
+        $older = DedupCandidateRecord::query()->sole();
+        DedupCandidateRecord::factory()->forPair($pair->leftListingId, $pair->rightListingId)->create([
+            'id' => (string) Str::uuid7(),
+            'rule_version' => 'similarity-next',
+            'proposed_decision' => CandidateDecision::Review,
+        ]);
+        $queue = app(DedupCandidateRepository::class);
+
+        $page = $queue->openReviewPage();
+
+        $this->assertSame([1, 1], [$page->openCount, $queue->counts()['open_review']]);
+        $this->assertNotSame($older->id, $page->items[0]->id);
+
+        app(MergeClusters::class)($clusterA, $clusterB, MergeOrigin::Automatic, 'Merged elsewhere.');
+
+        $this->assertSame(0, $queue->openReviewPage()->openCount);
+    }
+
     public function test_rejections_and_after_commit_dispatch(): void
     {
         $user = User::factory()->create();
@@ -194,7 +265,7 @@ final class ClusterMergeAndSplitTest extends TestCase
         $employer = Employer::factory()->create(['is_agency' => false]);
 
         $a = $this->createListingWithSnapshot($sourceA->id, $employer->id, 'PHP Dev', null, 'rej-a');
-        $b = $this->createListingWithSnapshot($sourceB->id, $employer->id, 'PHP Dev', null, 'rej-b');
+        $b = $this->createListingWithSnapshot($sourceB->id, $employer->id, 'PHP Developer', null, 'rej-b');
 
         $assign = app(AssignListingToCluster::class);
         $clusterA = $assign($a->id)?->clusterId;

@@ -155,14 +155,18 @@ final class WorkflowMergeReconciliationTest extends TestCase
 
         $this->travel(5)->minutes();
 
-        $listingB = $this->createListingWithSnapshot($sourceB->id, $employer->id, 'Senior PHP Developer', null, 'd-b');
+        $listingB = $this->createListingWithSnapshot($sourceB->id, $employer->id, 'Senior PHP Engineer', null, 'd-b');
         $clusterB = app(AssignListingToCluster::class)($listingB->id)?->clusterId;
         $this->assertNotNull($clusterB);
         app(TransitionJobState::class)($user->id, $clusterB, JobStatus::Dismissed->value, 'Dismissed more recently');
 
-        // Give matching fingerprint so automatic merge fires.
+        // Give an identical title and fingerprint so automatic merge fires.
         ListingSnapshot::query()->whereKey($listingA->current_snapshot_id)->update(['description_hash' => 'fp-same']);
-        ListingSnapshot::query()->whereKey($listingB->current_snapshot_id)->update(['description_hash' => 'fp-same']);
+        ListingSnapshot::query()->whereKey($listingB->current_snapshot_id)->update([
+            'title' => 'Senior PHP Developer',
+            'normalized_title' => 'senior php developer',
+            'description_hash' => 'fp-same',
+        ]);
 
         app(ScoreListingCandidates::class)->forListing($listingB->id);
 
@@ -215,7 +219,7 @@ final class WorkflowMergeReconciliationTest extends TestCase
         $employer = Employer::factory()->create(['canonical_name' => 'Acme Direct', 'normalized_name' => 'acme direct', 'is_agency' => false]);
 
         $listingA = $this->createListingWithSnapshot($sourceA->id, $employer->id, 'Senior PHP Developer', null, 'wf-a');
-        $listingB = $this->createListingWithSnapshot($sourceB->id, $employer->id, 'Senior PHP Developer', null, 'wf-b');
+        $listingB = $this->createListingWithSnapshot($sourceB->id, $employer->id, 'Senior PHP Engineer', null, 'wf-b');
 
         $assign = app(AssignListingToCluster::class);
         $clusterA = $assign($listingA->id)?->clusterId;

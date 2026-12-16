@@ -115,6 +115,7 @@ function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMembe
                 <Fact label="Membership">
                     {decisionLabels[member.decisionType] ?? member.decisionType}
                     {member.similarityScore !== null && <span className="text-muted-foreground"> · score {member.similarityScore}</span>}
+                    {member.matchKind === 'strong_identity' && <span className="text-muted-foreground"> · same employer and identical title</span>}
                 </Fact>
             </dl>
 

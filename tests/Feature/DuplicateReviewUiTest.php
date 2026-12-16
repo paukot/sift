@@ -58,7 +58,7 @@ final class DuplicateReviewUiTest extends TestCase
         $owner = User::factory()->owner()->create(['email' => config('sift.owner.email')]);
         $sourceA = Source::factory()->create(['code' => 'just_join_it', 'name' => 'Just Join IT']);
         $sourceB = Source::factory()->create(['code' => 'no_fluff_jobs', 'name' => 'No Fluff Jobs']);
-        $employer = Employer::factory()->create(['canonical_name' => 'Acme Direct', 'normalized_name' => 'acme direct', 'is_agency' => false]);
+        $employer = Employer::factory()->create(['canonical_name' => 'Acme Direct', 'normalized_name' => 'acme direct', 'is_agency' => true]);
 
         $listingA = $this->createListingWithSnapshot($sourceA->id, $employer->id, 'Senior PHP Developer', 'ui-a');
         $listingB = $this->createListingWithSnapshot($sourceB->id, $employer->id, 'Senior PHP Developer', 'ui-b');

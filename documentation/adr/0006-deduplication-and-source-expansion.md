@@ -34,7 +34,7 @@ Three constraints shaped the design:
 - Missing evidence is explicitly `unknown` (0 points, never agreement).
 - Automatic merging (`>= 90`) requires mandatory employer compatibility (exact or known alias) and must not involve an agency (`is_agency = true` or agency-token heuristic), which caps decisions at `review`.
 - `75–89` proposes a `review` candidate; `< 75` stays `separate`.
-- **Outcome of D1:** Because metadata-only boards lack shared description fingerprints, their maximum achievable score is 80; they stay separate in the review queue until confirmed rather than lowering the 90-point automatic threshold or re-weighting the table.
+- **Outcome of D1:** Because metadata-only boards lack shared description fingerprints, their maximum achievable score is 80; they stay separate in the review queue until confirmed rather than lowering the 90-point automatic threshold or re-weighting the table. Superseded in part by `similarity-2` (addendum below).
 
 ### 3. History-preserving merges, splits, overrides and lineage
 
@@ -91,3 +91,18 @@ Three constraints shaped the design:
 ## Addendum (2026-12-16 — Decision D3 / `FEAT-011`)
 
 On 2026-12-16 the owner approved adding `pracuj_pl` for personal low-volume polling. Policy parity (`documentation/source-policies/pracuj_pl.yaml` and `BoardPolicyCatalog`), inline `__NEXT_DATA__` adapter (`App\Modules\Sources\Infrastructure\Adapters\PracujPl`), sanitized fixtures, parser/adapter/pipeline tests, and all five boards in `SourceExitGateTest` and `SourceIsolationTest` are now in place; `pracuj_pl` remains disabled (`enabled=false`) until explicitly switched on in `/operations/sources`.
+
+## Addendum (2026-12-16 — `similarity-2` / `FEAT-905`)
+
+Real data showed D1 costing more than it protected. Of 565 listings on five metadata-only boards, 23 same-employer, same-title groups spanned two or more boards; none was merged and only 2 pairs reached the review queue, because without a comparable salary or a publication date a pair scores 55–65. The feed showed these vacancies twice.
+
+The owner decided that the same employer with an identical title merges automatically, with splitting as the correction.
+
+- **Strong identity rule.** Same employer record, identical normalized title, no agency-like employer, no contradicting location/work mode or salary, and no differing seniority → `automatic`. The stored evidence carries `matchKind: strong_identity`, which the cluster and comparison pages show. A match by normalized name or alias is not enough.
+- **Review bar for unknown descriptions.** The 75-point bar is applied to the 80 points still reachable (`score × 100 ≥ 75 × 80`). The scorer stays a pure integer function.
+- **Cluster-level guard.** With many more automatic merges, a third listing could rejoin two that were split apart. `RealClusterAutoMerger` now refuses an automatic merge of clusters that hold a `different` pair.
+- **Review queue.** It shows one row per pair: the newest scoring, and none once both listings share a vacancy.
+
+**Trade-off.** Two genuinely different openings with one employer and one title in the same place will merge. The owner sees both source links on the vacancy and can split them, which records a permanent `different` override.
+
+**Unchanged.** `blocking-1`, the signal weights, the 90-point automatic score threshold, the agency cap and employer compatibility.

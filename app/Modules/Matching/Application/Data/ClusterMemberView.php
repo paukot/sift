@@ -46,5 +46,6 @@ final readonly class ClusterMemberView
         public string $ruleVersion = 'exact-1',
         public ?int $similarityScore = null,
         public ?string $employerId = null,
+        public ?string $matchKind = null,
     ) {}
 }

@@ -13,6 +13,8 @@ use App\Modules\Deduplication\Domain\CandidateUserDecision;
 use App\Modules\Deduplication\Domain\ListingPair;
 use App\Modules\Deduplication\Infrastructure\Models\DedupCandidateRecord;
 use DateTimeImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 
 final class EloquentDedupCandidateRepository implements DedupCandidateRepository
@@ -104,17 +106,7 @@ final class EloquentDedupCandidateRepository implements DedupCandidateRepository
         $limit = max(1, min($limit, 100));
         $position = $this->decodeCursor($cursor);
 
-        $base = DedupCandidateRecord::query()
-            ->where('proposed_decision', CandidateDecision::Review->value)
-            ->whereNull('user_decision')
-            ->whereNotExists(static function ($override): void {
-                $override->selectRaw('1')
-                    ->from('dedup_overrides')
-                    ->whereColumn('dedup_overrides.left_listing_id', 'dedup_candidates.left_listing_id')
-                    ->whereColumn('dedup_overrides.right_listing_id', 'dedup_candidates.right_listing_id')
-                    ->where('dedup_overrides.kind', 'different')
-                    ->whereNull('dedup_overrides.superseded_at');
-            });
+        $base = $this->openReviewQuery();
 
         $openCount = (clone $base)->count();
 
@@ -164,6 +156,44 @@ final class EloquentDedupCandidateRepository implements DedupCandidateRepository
     }
 
     /**
+     * The review queue: one row per pair still waiting for a decision. A pair is
+     * left out once it was marked different, once a newer scoring replaced the
+     * row (a new snapshot or rule version), or once both listings share a vacancy.
+     *
+     * @return Builder<DedupCandidateRecord>
+     */
+    private function openReviewQuery(): Builder
+    {
+        return DedupCandidateRecord::query()
+            ->where('proposed_decision', CandidateDecision::Review->value)
+            ->whereNull('user_decision')
+            ->whereNotExists(static function (QueryBuilder $override): void {
+                $override->selectRaw('1')
+                    ->from('dedup_overrides')
+                    ->whereColumn('dedup_overrides.left_listing_id', 'dedup_candidates.left_listing_id')
+                    ->whereColumn('dedup_overrides.right_listing_id', 'dedup_candidates.right_listing_id')
+                    ->where('dedup_overrides.kind', 'different')
+                    ->whereNull('dedup_overrides.superseded_at');
+            })
+            ->whereNotExists(static function (QueryBuilder $newer): void {
+                $newer->selectRaw('1')
+                    ->from('dedup_candidates as newer')
+                    ->whereColumn('newer.left_listing_id', 'dedup_candidates.left_listing_id')
+                    ->whereColumn('newer.right_listing_id', 'dedup_candidates.right_listing_id')
+                    ->whereColumn('newer.id', '>', 'dedup_candidates.id');
+            })
+            ->whereNotExists(static function (QueryBuilder $shared): void {
+                $shared->selectRaw('1')
+                    ->from('job_cluster_members as left_member')
+                    ->join('job_cluster_members as right_member', 'right_member.cluster_id', '=', 'left_member.cluster_id')
+                    ->whereColumn('left_member.source_listing_id', 'dedup_candidates.left_listing_id')
+                    ->whereColumn('right_member.source_listing_id', 'dedup_candidates.right_listing_id')
+                    ->whereNull('left_member.removed_at')
+                    ->whereNull('right_member.removed_at');
+            });
+    }
+
+    /**
      * @return array{0: int, 1: string}|null
      */
     private function decodeCursor(?string $cursor): ?array
@@ -198,7 +228,6 @@ final class EloquentDedupCandidateRepository implements DedupCandidateRepository
     public function counts(): array
     {
         $row = DB::table('dedup_candidates')
-            ->selectRaw("COUNT(*) FILTER (WHERE proposed_decision = 'review' AND user_decision IS NULL) AS open_review")
             ->selectRaw("COUNT(*) FILTER (WHERE proposed_decision = 'automatic') AS automatic")
             ->selectRaw("COUNT(*) FILTER (WHERE user_decision = 'same') AS decided_same")
             ->selectRaw("COUNT(*) FILTER (WHERE user_decision = 'different') AS decided_different")
@@ -206,7 +235,7 @@ final class EloquentDedupCandidateRepository implements DedupCandidateRepository
             ->first();
 
         return [
-            'open_review' => $row === null ? 0 : (int) $row->open_review,
+            'open_review' => $this->openReviewQuery()->count(),
             'automatic' => $row === null ? 0 : (int) $row->automatic,
             'decided_same' => $row === null ? 0 : (int) $row->decided_same,
             'decided_different' => $row === null ? 0 : (int) $row->decided_different,

@@ -166,6 +166,7 @@ final readonly class InspectCluster
             ruleVersion: $membership === null ? 'exact-1' : $membership->ruleVersion,
             similarityScore: $membership?->similarityScore,
             employerId: $detail->employer?->id,
+            matchKind: is_string($membership?->evidence['matchKind'] ?? null) ? $membership->evidence['matchKind'] : null,
         );
     }
 

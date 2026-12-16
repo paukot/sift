@@ -37,7 +37,7 @@ final class MultiMemberClusterFeedTest extends TestCase
         $employer = Employer::factory()->create(['canonical_name' => 'Acme Direct', 'normalized_name' => 'acme direct', 'is_agency' => false]);
 
         $listingA = $this->createListingWithSnapshot($sourceA->id, $employer->id, 'Senior PHP Developer', 'a1', '2026-12-12 12:00:00+00');
-        $listingB = $this->createListingWithSnapshot($sourceB->id, $employer->id, 'Senior PHP Developer', 'b1', '2026-12-11 12:00:00+00');
+        $listingB = $this->createListingWithSnapshot($sourceB->id, $employer->id, 'Senior PHP Engineer', 'b1', '2026-12-11 12:00:00+00');
         $listingC = $this->createListingWithSnapshot($sourceA->id, $employer->id, 'Junior QA Engineer', 'c1', '2026-12-10 12:00:00+00');
 
         $assign = app(AssignListingToCluster::class);

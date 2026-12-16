@@ -82,6 +82,7 @@ final readonly class InspectDuplicateCandidate
             canMerge: $canMerge && ! $preview->tagCapExceeded,
             staleReason: $preview->tagCapExceeded ? $preview->summary : $staleReason,
             createdAt: $candidate->createdAt,
+            matchKind: is_string($evidence['matchKind'] ?? null) ? $evidence['matchKind'] : null,
         );
     }
 

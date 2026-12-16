@@ -62,7 +62,8 @@ final class CandidateScoringPipelineTest extends TestCase
 
         $this->assertSame(1, DedupCandidateRecord::query()->count());
         $firstRow = DedupCandidateRecord::query()->firstOrFail();
-        $this->assertSame(CandidateDecision::Review, $firstRow->proposed_decision);
+        $this->assertSame(CandidateDecision::Automatic, $firstRow->proposed_decision);
+        $this->assertSame('strong_identity', $firstRow->evidence['matchKind'] ?? null);
 
         // Duplicate delivery writes nothing.
         $listener->handle(new ListingClustered($listingB->id, (string) Str::uuid7(), null));
@@ -226,7 +227,7 @@ final class CandidateScoringPipelineTest extends TestCase
 
         $this->assertSame(0, Artisan::call('dedup:status'));
         $output = Artisan::output();
-        $this->assertStringContainsString('120 open review', $output);
+        $this->assertStringContainsString('120 automatic', $output);
     }
 
     public function test_scoring_is_dispatched_on_deduplicate_queue_isolated_from_ingestion(): void

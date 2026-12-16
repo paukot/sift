@@ -15,7 +15,7 @@ final class DeduplicationVersions
     public const BLOCKING = 'blocking-1';
 
     /** Cross-source pair similarity scoring (docs/06, section 8). */
-    public const SIMILARITY = 'similarity-1';
+    public const SIMILARITY = 'similarity-2';
 
     /** Manual cluster split/merge decision. */
     public const MANUAL = 'manual-1';

@@ -57,7 +57,7 @@ final class PairSimilarityTest extends TestCase
         $this->assertSame(DeduplicationVersions::SIMILARITY, $ab->ruleVersion);
     }
 
-    public function test_metadata_only_pair_never_reaches_automatic_threshold(): void
+    public function test_metadata_only_strong_identity_pair_merges_automatically_below_the_score_threshold(): void
     {
         $scorer = new PairSimilarity;
 
@@ -94,7 +94,8 @@ final class PairSimilarityTest extends TestCase
         $result = $scorer->score($a, $b);
 
         $this->assertSame(80, $result->score);
-        $this->assertSame(CandidateDecision::Review, $result->decision);
+        $this->assertSame(CandidateDecision::Automatic, $result->decision);
+        $this->assertSame('strong_identity', $result->matchKind);
         $this->assertSame(EmployerCompatibility::Exact, $result->employerCompatibility);
 
         $fpSignal = $this->signal($result->signals, SimilaritySignalCode::DescriptionFingerprint);
@@ -220,6 +221,82 @@ final class PairSimilarityTest extends TestCase
         $this->assertSame('conflict', $loc->status);
         $this->assertSame(0, $sal->score);
         $this->assertTrue($sal->unknown);
+    }
+
+    public function test_strong_identity_scoring_is_deterministic_and_symmetric(): void
+    {
+        $scorer = new PairSimilarity;
+        $a = $this->sameOpening('a');
+        $b = $this->sameOpening('b');
+
+        $this->assertSame($scorer->score($a, $b)->canonicalJson(), $scorer->score($b, $a)->canonicalJson());
+        $this->assertSame($scorer->score($a, $b)->canonicalJson(), (new PairSimilarity)->score($a, $b)->canonicalJson());
+        $this->assertSame(CandidateDecision::Automatic, $scorer->score($a, $b)->decision);
+        $this->assertSame(65, $scorer->score($a, $b)->score);
+    }
+
+    /**
+     * @param  array<string, mixed>  $first
+     * @param  array<string, mixed>  $second
+     */
+    #[DataProvider('notStrongIdentityProvider')]
+    public function test_contradicting_or_weaker_evidence_is_not_merged_automatically(array $first, array $second, CandidateDecision $expected): void
+    {
+        $result = (new PairSimilarity)->score($this->sameOpening('a', $first), $this->sameOpening('b', $second));
+
+        $this->assertNull($result->matchKind);
+        $this->assertSame($expected, $result->decision);
+    }
+
+    /**
+     * @return array<string, array{0: array<string, mixed>, 1: array<string, mixed>, 2: CandidateDecision}>
+     */
+    public static function notStrongIdentityProvider(): array
+    {
+        $salary = static fn (int $min, int $max): array => ['salaries' => [new SimilaritySalaryInput('PLN', 'month', 'net_plus_vat', 'b2b', $min, $max)]];
+
+        return [
+            'agency employer goes to review only' => [[], ['employerIsAgency' => true], CandidateDecision::Review],
+            'different city stays separate' => [[], ['cities' => ['Krakow']], CandidateDecision::Separate],
+            'remote against on-site stays separate' => [['workMode' => 'remote'], ['workMode' => 'onsite'], CandidateDecision::Separate],
+            'conflicting seniority waits for the owner' => [['seniorityTermId' => 'senior'], ['seniorityTermId' => 'junior'], CandidateDecision::Review],
+            'conflicting salary waits for the owner' => [$salary(2_000_000, 2_400_000), $salary(4_000_000, 4_500_000), CandidateDecision::Review],
+            'another title is not an identity' => [[], ['title' => 'Senior PHP Engineer'], CandidateDecision::Separate],
+            'an employer known only by name is not an identity' => [[], ['employerId' => null], CandidateDecision::Review],
+        ];
+    }
+
+    public function test_an_unknown_description_lowers_the_review_bar_by_the_points_it_takes_away(): void
+    {
+        $scorer = new PairSimilarity;
+        $byName = ['employerId' => null];
+
+        $unknown = $scorer->score($this->sameOpening('a', $byName), $this->sameOpening('b', $byName));
+        $differing = $scorer->score(
+            $this->sameOpening('a', $byName + ['descriptionHash' => 'one']),
+            $this->sameOpening('b', $byName + ['descriptionHash' => 'two']),
+        );
+
+        $this->assertSame([65, 65], [$unknown->score, $differing->score]);
+        $this->assertSame(CandidateDecision::Review, $unknown->decision);
+        $this->assertSame(CandidateDecision::Separate, $differing->decision);
+    }
+
+    /**
+     * Two boards' copy of one vacancy as a metadata-only source states it: no
+     * description, no salary and no publication date.
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    private function sameOpening(string $listingId, array $overrides = []): SimilarityListingInput
+    {
+        return $this->listingFromArray($listingId, $overrides + [
+            'employerId' => 'e1',
+            'employerName' => 'Acme',
+            'title' => 'Senior PHP Developer',
+            'workMode' => 'hybrid',
+            'cities' => ['Warszawa'],
+        ]);
     }
 
     /**

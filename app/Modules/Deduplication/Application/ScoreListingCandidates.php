@@ -24,7 +24,7 @@ use Illuminate\Support\Str;
 /**
  * Indexes blocking keys for a listing's current snapshot, fetches bounded
  * cross-source candidates, honours manual pair overrides first, scores pairs
- * with PairSimilarity (`similarity-1`), persists review/automatic rows
+ * with PairSimilarity (`similarity-2`), persists review/automatic rows
  * idempotently, and delegates automatic/SAME merges to ClusterAutoMerger.
  */
 final readonly class ScoreListingCandidates

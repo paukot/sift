@@ -4,6 +4,9 @@ namespace App\Modules\Deduplication\Domain;
 
 final readonly class SimilarityResult
 {
+    /** The match kind of a pair merged on identity rather than on score. */
+    public const STRONG_IDENTITY = 'strong_identity';
+
     /**
      * @param  list<SimilaritySignal>  $signals
      */
@@ -14,6 +17,7 @@ final readonly class SimilarityResult
         public EmployerCompatibility $employerCompatibility,
         public bool $agencyCapped,
         public array $signals,
+        public ?string $matchKind = null,
     ) {}
 
     /**
@@ -25,6 +29,7 @@ final readonly class SimilarityResult
             'ruleVersion' => $this->ruleVersion,
             'score' => $this->score,
             'decision' => $this->decision->value,
+            'matchKind' => $this->matchKind,
             'employerCompatibility' => $this->employerCompatibility->value,
             'employerCompatible' => $this->employerCompatibility->isCompatible(),
             'agencyCapped' => $this->agencyCapped,

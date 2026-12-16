@@ -758,6 +758,8 @@ export type ClusterMember = {
     decisionType: string;
     ruleVersion: string;
     similarityScore: number | null;
+    /** `strong_identity` when the listing was merged on employer and title rather than on score. */
+    matchKind: string | null;
     urls: { listing: string };
 };
 
@@ -960,6 +962,7 @@ export type DuplicatesComparePageProps = {
         score: number;
         proposedDecision: string;
         ruleVersion: string;
+        matchKind: string | null;
         userDecision: string | null;
         agencyCapped: boolean;
         employerCompatibility: string;

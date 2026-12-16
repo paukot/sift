@@ -144,6 +144,7 @@ export default function DuplicatesCompare({ candidate, left, right, signals, wor
                     <>
                         Employer compatibility: <span className="font-medium text-foreground">{candidate.employerCompatibility}</span>
                         {candidate.agencyCapped && ' · Capped at review because an employer is an agency'}
+                        {candidate.matchKind === 'strong_identity' && ' · Merged automatically: same employer and identical title'}
                     </>
                 }
                 actions={
@@ -166,7 +167,7 @@ export default function DuplicatesCompare({ candidate, left, right, signals, wor
 
             <section aria-label="Similarity evidence" className="mt-6 rounded-xl border bg-card p-5">
                 <h2 className="text-base font-semibold">Similarity signals</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Missing evidence is scored as unknown (0 points) and never counts as agreement.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Missing evidence is scored as unknown (0 points) and never counts as agreement. A missing description lowers the bar for review.</p>
                 <table className="data-table mt-3 text-left">
                     <caption>Score breakdown by similarity signal</caption>
                     <thead>

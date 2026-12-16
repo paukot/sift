@@ -65,7 +65,7 @@ final class ExportTest extends TestCase
             'metadata_permissions' => json_encode(['title' => 'allowed', 'url' => 'allowed']),
         ]);
         $this->posting('open', $this->source, '2026-12-11', ['externalId' => 'open', 'title' => '=cmd|calc', 'description' => 'Secret description.', 'descriptionHash' => hash('sha256', 'x')]);
-        $this->posting('narrow', $this->boardB, '2026-12-11', ['externalId' => 'narrow']);
+        $this->posting('narrow', $this->boardB, '2026-12-11', ['externalId' => 'narrow', 'title' => 'Go Developer', 'normalizedTitle' => 'go developer']);
         $cluster = DB::table('job_cluster_members')->where('source_listing_id', $this->listings['open'])->value('cluster_id');
         $this->post(route('workflow.notes.store', $cluster), ['body' => 'Private note.'])->assertSessionHasNoErrors();
 

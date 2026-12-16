@@ -51,7 +51,7 @@ export default function DuplicatesIndex({ openCount, items, paging }: Duplicates
             <PageHeader
                 title="Possible duplicates"
                 icon={Copy}
-                description="Review-band pairs stay separate until you confirm they are the same vacancy or mark them different."
+                description="Pairs here stay separate until you confirm they are the same vacancy or mark them different."
                 actions={
                     <StatusPill tone={openCount > 0 ? 'primary' : 'neutral'}>
                         <span role="status">
@@ -63,7 +63,7 @@ export default function DuplicatesIndex({ openCount, items, paging }: Duplicates
 
             {items.length === 0 ? (
                 <EmptyState icon={CopyCheck} title="No open duplicate candidates to review.">
-                    Cross-source pairs scoring between 75 and 89 appear here for your decision.
+                    Cross-source pairs that look alike but not certain enough to merge on their own appear here for your decision.
                 </EmptyState>
             ) : (
                 <ul className="flex flex-col gap-3" aria-label="Duplicate candidates">

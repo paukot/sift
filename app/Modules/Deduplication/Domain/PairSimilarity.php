@@ -3,12 +3,19 @@
 namespace App\Modules\Deduplication\Domain;
 
 /**
- * Pure, versioned cross-source pair similarity scorer (`similarity-1`, docs/06 section 8).
+ * Pure, versioned cross-source pair similarity scorer (`similarity-2`, docs/06 section 8).
  * Uses integer arithmetic only, reads no database, clock or random source, and
  * treats missing evidence as unknown (0 points), never agreement.
+ *
+ * `similarity-2` adds two rules for metadata-only boards, which never share a
+ * description fingerprint and therefore cap a pair at 80 points: a strong
+ * identity match merges automatically regardless of score, and the review bar
+ * shrinks with the points the missing fingerprint takes out of reach.
  */
 final readonly class PairSimilarity
 {
+    private const MAXIMUM_SCORE = 100;
+
     /**
      * @var list<string>
      */
@@ -55,9 +62,14 @@ final readonly class PairSimilarity
 
         $agencyCapped = $this->isAgencyLike($left) || $this->isAgencyLike($right);
 
-        if ($totalScore >= $config->autoThreshold && $employerCompatibility->isCompatible() && ! $agencyCapped) {
+        $strongIdentity = ! $agencyCapped
+            && $this->isStrongIdentity($left, $right, $employerSignal, $titleSignal, $locationSignal, $salarySignal);
+
+        $reachableScore = self::MAXIMUM_SCORE - ($fingerprintSignal->unknown ? $fingerprintSignal->maxScore : 0);
+
+        if ($strongIdentity || ($totalScore >= $config->autoThreshold && $employerCompatibility->isCompatible() && ! $agencyCapped)) {
             $decision = CandidateDecision::Automatic;
-        } elseif ($totalScore >= $config->reviewThreshold) {
+        } elseif ($totalScore * self::MAXIMUM_SCORE >= $config->reviewThreshold * $reachableScore) {
             $decision = CandidateDecision::Review;
         } else {
             $decision = CandidateDecision::Separate;
@@ -70,7 +82,31 @@ final readonly class PairSimilarity
             employerCompatibility: $employerCompatibility,
             agencyCapped: $agencyCapped,
             signals: $signals,
+            matchKind: $strongIdentity ? SimilarityResult::STRONG_IDENTITY : null,
         );
+    }
+
+    /**
+     * One employer record, one identical title, and nothing that contradicts
+     * them. Unknown location or salary evidence does not contradict.
+     */
+    private function isStrongIdentity(
+        SimilarityListingInput $left,
+        SimilarityListingInput $right,
+        SimilaritySignal $employer,
+        SimilaritySignal $title,
+        SimilaritySignal $location,
+        SimilaritySignal $salary,
+    ): bool {
+        $seniorityConflicts = $left->seniorityTermId !== null
+            && $right->seniorityTermId !== null
+            && $left->seniorityTermId !== $right->seniorityTermId;
+
+        return ($employer->detail['matchKind'] ?? null) === 'same_employer_id'
+            && ($title->detail['matchKind'] ?? null) === 'exact_normalized_title'
+            && ! in_array($location->status, ['mismatch', 'conflict'], true)
+            && $salary->status !== 'mismatch'
+            && ! $seniorityConflicts;
     }
 
     /**

@@ -25,5 +25,6 @@ final readonly class CandidateComparisonView
         public bool $canMerge,
         public ?string $staleReason,
         public DateTimeImmutable $createdAt,
+        public ?string $matchKind = null,
     ) {}
 }
