@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Modules\Analytics\Presentation\Console\BuildAnalyticsCommand;
 use App\Modules\Analytics\Presentation\Console\RebuildAnalyticsCommand;
@@ -15,6 +16,11 @@ use App\Modules\Matching\Presentation\Console\InstallPresetTemplatesCommand;
 use App\Modules\Matching\Presentation\Console\RebuildFeedCommand;
 use App\Modules\Notifications\Presentation\Console\BuildNotificationDigestsCommand;
 use App\Modules\Notifications\Presentation\Console\DispatchDueNotificationsCommand;
+use App\Modules\Operations\Presentation\Console\CreateBackupCommand;
+use App\Modules\Operations\Presentation\Console\PreflightCommand;
+use App\Modules\Operations\Presentation\Console\PurgeRetentionCommand;
+use App\Modules\Operations\Presentation\Console\RevokeSourceCommand;
+use App\Modules\Operations\Presentation\Console\VerifyBackupCommand;
 use App\Modules\Sources\Presentation\Console\ProbeSourceCommand;
 use App\Modules\Sources\Presentation\Console\PublishSourcePolicyCommand;
 use App\Modules\Summaries\Presentation\Console\DispatchSummariesCommand;
@@ -52,6 +58,11 @@ return Application::configure(basePath: dirname(__DIR__))
         DispatchSummariesCommand::class,
         BuildAnalyticsCommand::class,
         RebuildAnalyticsCommand::class,
+        PurgeRetentionCommand::class,
+        RevokeSourceCommand::class,
+        CreateBackupCommand::class,
+        VerifyBackupCommand::class,
+        PreflightCommand::class,
     ])
     ->withEvents(discover: [
         __DIR__.'/../app/Modules/Deduplication/Application/Listeners',
@@ -73,6 +84,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 | Request::HEADER_X_FORWARDED_PROTO,
         );
         $middleware->prepend(AssignCorrelationId::class);
+        $middleware->append(AddSecurityHeaders::class);
         $middleware->web(append: [
             HandleInertiaRequests::class,
         ]);

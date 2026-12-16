@@ -30,6 +30,13 @@ final readonly class EloquentSourceRepository implements SourceRepository
         return $source === null ? null : new SourceIdentity($source->id, $source->code);
     }
 
+    public function all(): array
+    {
+        return array_values(Source::query()->orderBy('code')->get(['id', 'code'])
+            ->map(static fn (Source $source): SourceIdentity => new SourceIdentity($source->id, $source->code))
+            ->all());
+    }
+
     public function identityById(string $sourceId): ?SourceIdentity
     {
         $source = Source::query()->find($sourceId);

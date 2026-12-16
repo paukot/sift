@@ -16,5 +16,7 @@ enum DeliveryErrorCode: string
     case WebhookNotFound = 'webhook_not_found';
     case ChannelDisabled = 'channel_disabled';
     case ChannelUnverified = 'channel_unverified';
+    case DeliveryInterrupted = 'delivery_interrupted';
+    case ContentPurged = 'content_purged';
     case Unknown = 'unknown';
 }

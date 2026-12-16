@@ -2,6 +2,7 @@
 
 namespace App\Modules\Ingestion\Infrastructure;
 
+use App\Modules\Ingestion\Application\Contracts\DiagnosticsStore;
 use App\Modules\Ingestion\Application\Contracts\DiscoveryCursorRepository;
 use App\Modules\Ingestion\Application\Contracts\DispatchesFetchTasks;
 use App\Modules\Ingestion\Application\Contracts\FetchDispatcher;
@@ -17,6 +18,7 @@ use App\Modules\Ingestion\Application\PlanFetchTasks;
 use App\Modules\Ingestion\Domain\PollSchedule;
 use App\Modules\Ingestion\Infrastructure\Jobs\QueueFetchDispatcher;
 use App\Modules\Ingestion\Infrastructure\Jobs\QueuePollDispatcher;
+use App\Modules\Ingestion\Infrastructure\Persistence\DatabaseDiagnosticsStore;
 use App\Modules\Ingestion\Infrastructure\Persistence\EloquentDiscoveryCursorRepository;
 use App\Modules\Ingestion\Infrastructure\Persistence\EloquentFetchTaskRepository;
 use App\Modules\Ingestion\Infrastructure\Persistence\EloquentIngestionRunReader;
@@ -44,6 +46,7 @@ final class IngestionServiceProvider extends ServiceProvider
         $this->app->bind(FetchDispatcher::class, QueueFetchDispatcher::class);
         $this->app->bind(QuarantinedRecordRepository::class, EloquentQuarantinedRecordRepository::class);
         $this->app->bind(RawArtifactStore::class, EloquentRawArtifactStore::class);
+        $this->app->bind(DiagnosticsStore::class, DatabaseDiagnosticsStore::class);
 
         $this->app->bind(PollSchedule::class, function (): PollSchedule {
             /** @var array<string, int> $overrides */

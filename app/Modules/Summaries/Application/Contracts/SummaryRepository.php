@@ -20,6 +20,13 @@ interface SummaryRepository
      */
     public function findOrCreate(NewSummaryJob $job): SummaryJob;
 
+    /**
+     * Deletes the work items, and so the output, of these snapshots.
+     *
+     * @param  list<string>  $snapshotIds
+     */
+    public function deleteForSnapshots(array $snapshotIds): int;
+
     public function find(string $jobId): ?SummaryJob;
 
     /**

@@ -15,5 +15,6 @@ final readonly class CatalogPublication
         public bool $published,
         public int $version,
         public array $changes,
+        public bool $revoked = false,
     ) {}
 }

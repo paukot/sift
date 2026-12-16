@@ -203,6 +203,11 @@ final readonly class EloquentSummaryRepository implements SummaryRepository
             ->delete();
     }
 
+    public function deleteForSnapshots(array $snapshotIds): int
+    {
+        return $snapshotIds === [] ? 0 : DB::table('ai_summary_jobs')->whereIn('snapshot_id', $snapshotIds)->delete();
+    }
+
     public function sourceIdsWithJobs(): array
     {
         return array_values(DB::table('ai_summary_jobs')

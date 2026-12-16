@@ -17,6 +17,7 @@ use App\Modules\Notifications\Infrastructure\Models\NotificationOutboxModel;
 use App\Shared\Clock\Clock;
 use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 final readonly class EloquentNotificationOutboxRepository implements NotificationOutboxRepository
 {
@@ -152,6 +153,51 @@ final readonly class EloquentNotificationOutboxRepository implements Notificatio
             ]);
     }
 
+    public function stuckSendingIds(DateTimeImmutable $claimedBefore): array
+    {
+        return array_values(NotificationOutboxModel::query()
+            ->where('status', OutboxStatus::Sending->value)
+            ->where('updated_at', '<', $claimedBefore)
+            ->orderBy('created_at')
+            ->pluck('id')
+            ->all());
+    }
+
+    public function scrubPayloadsBefore(DateTimeImmutable $cutoff): int
+    {
+        return NotificationOutboxModel::query()
+            ->whereIn('status', [OutboxStatus::Sent->value, OutboxStatus::PermanentFailure->value])
+            ->where('created_at', '<', $cutoff)
+            ->whereRaw("payload <> '{}'::jsonb AND payload <> '[]'::jsonb")
+            ->update(['payload' => '{}', 'updated_at' => $this->clock->now()]);
+    }
+
+    public function scrubForSource(string $sourceId): int
+    {
+        $linksToSource = 'EXISTS (SELECT 1 FROM source_listings l WHERE l.source_id = ? AND position(l.canonical_url in notification_outbox.payload::text) > 0)';
+        $now = $this->clock->now();
+
+        $stopped = NotificationOutboxModel::query()
+            ->whereNotIn('status', [OutboxStatus::Sent->value, OutboxStatus::PermanentFailure->value])
+            ->whereRaw($linksToSource, [$sourceId])
+            ->update([
+                'status' => OutboxStatus::PermanentFailure->value,
+                'payload' => '{}',
+                'last_error_code' => DeliveryErrorCode::ContentPurged->value,
+                'last_error_message' => 'The source was revoked before this was sent.',
+                'updated_at' => $now,
+            ]);
+
+        return $stopped + NotificationOutboxModel::query()
+            ->whereRaw($linksToSource, [$sourceId])
+            ->update(['payload' => '{}', 'updated_at' => $now]);
+    }
+
+    public function deleteAttemptsBefore(DateTimeImmutable $cutoff): int
+    {
+        return DB::table('notification_delivery_attempts')->where('started_at', '<', $cutoff)->delete();
+    }
+
     public function resetForRetry(string $userId, string $outboxId): ?OutboxItemRecord
     {
         $now = $this->clock->now();
@@ -159,6 +205,7 @@ final readonly class EloquentNotificationOutboxRepository implements Notificatio
         $updated = NotificationOutboxModel::query()
             ->where('user_id', $userId)
             ->whereKey($outboxId)
+            ->whereRaw("payload <> '{}'::jsonb AND payload <> '[]'::jsonb")
             ->whereIn('status', [
                 OutboxStatus::RetryableFailure->value,
                 OutboxStatus::PermanentFailure->value,

@@ -20,6 +20,7 @@ Architecture decision records (ADRs) preserve decisions that implementation agen
 - [ADR-0007: Transactional Discord notifications, channel verification, and delivery controls](0007-discord-notifications.md)
 - [ADR-0008: Optional Gemini summaries behind a per-source permission](0008-gemini-summaries.md)
 - [ADR-0009: Daily analytics facts computed from snapshot history](0009-market-analytics.md)
+- [ADR-0010: Retention, revocation, recovery and release safety](0010-hardening-and-release.md)
 
 ## Template
 

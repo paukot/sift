@@ -6,6 +6,7 @@ use App\Modules\Listings\Application\Contracts\SnapshotRepository;
 use App\Modules\Listings\Application\Data\NewSnapshot;
 use App\Modules\Listings\Application\Data\StoredSnapshot;
 use App\Modules\Listings\Domain\FieldChange;
+use App\Modules\Listings\Domain\LifecycleStatus;
 use App\Modules\Listings\Infrastructure\Models\ListingChangeEvent;
 use App\Modules\Listings\Infrastructure\Models\ListingSnapshot;
 use App\Modules\Listings\Infrastructure\Models\SalaryRange;
@@ -14,6 +15,7 @@ use App\Modules\Listings\Infrastructure\Models\SourceListing;
 use App\Shared\Clock\Clock;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
 final readonly class EloquentSnapshotRepository implements SnapshotRepository
@@ -124,6 +126,68 @@ final readonly class EloquentSnapshotRepository implements SnapshotRepository
                 'description' => null,
                 'updated_at' => $this->clock->now(),
             ]);
+    }
+
+    public function redactForSource(string $sourceId): int
+    {
+        $ids = $this->snapshotsOfSource($sourceId)->where(fn (Builder $query) => $this->holdsFreeText($query))->pluck('id');
+
+        foreach ($ids->chunk(1000) as $chunk) {
+            $this->redact(array_values($chunk->all()));
+        }
+
+        return $ids->count();
+    }
+
+    public function expiredWithText(string $sourceId, DateTimeImmutable $cutoff, int $limit): array
+    {
+        return array_values($this->snapshotsOfSource($sourceId)
+            ->where(fn (Builder $query) => $query
+                ->where('valid_to', '<', $cutoff)
+                ->orWhereIn('source_listing_id', SourceListing::query()->select('id')
+                    ->where('source_id', $sourceId)
+                    ->where('lifecycle_status', LifecycleStatus::Removed->value)
+                    ->where('last_seen_at', '<', $cutoff)))
+            ->where(fn (Builder $query) => $this->holdsFreeText($query))
+            ->orderBy('id')
+            ->limit($limit)
+            ->pluck('id')
+            ->all());
+    }
+
+    public function redact(array $snapshotIds): void
+    {
+        if ($snapshotIds === []) {
+            return;
+        }
+
+        $now = $this->clock->now();
+
+        ListingSnapshot::query()->whereKey($snapshotIds)->update([
+            'description' => null,
+            'source_attributes' => '{}',
+            'updated_at' => $now,
+        ]);
+
+        SnapshotTerm::query()->whereIn('snapshot_id', $snapshotIds)->update(['evidence' => '{}', 'updated_at' => $now]);
+    }
+
+    /**
+     * @return Builder<ListingSnapshot>
+     */
+    private function snapshotsOfSource(string $sourceId): Builder
+    {
+        return ListingSnapshot::query()->whereIn('source_listing_id', SourceListing::query()->select('id')->where('source_id', $sourceId));
+    }
+
+    /**
+     * @param  Builder<ListingSnapshot>  $query
+     */
+    private function holdsFreeText(Builder $query): void
+    {
+        $query->whereNotNull('description')
+            ->orWhereRaw("source_attributes <> '{}'::jsonb AND source_attributes <> '[]'::jsonb")
+            ->orWhereIn('id', SnapshotTerm::query()->select('snapshot_id')->whereRaw("evidence <> '{}'::jsonb AND evidence <> '[]'::jsonb"));
     }
 
     private function insertSalaries(string $snapshotId, NewSnapshot $snapshot, CarbonImmutable $now): void

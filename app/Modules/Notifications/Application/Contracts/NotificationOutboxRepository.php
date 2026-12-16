@@ -45,6 +45,31 @@ interface NotificationOutboxRepository
         string $sanitizedError,
     ): void;
 
+    /**
+     * Ids of items claimed before the cutoff that never reached an outcome: the
+     * worker died mid-delivery, so whether the message arrived is unknown.
+     *
+     * @return list<string>
+     */
+    public function stuckSendingIds(DateTimeImmutable $claimedBefore): array;
+
+    /**
+     * Empties the payload of finished items created before the cutoff. The row
+     * stays, because its idempotency key is what stops a second alert.
+     */
+    public function scrubPayloadsBefore(DateTimeImmutable $cutoff): int;
+
+    /**
+     * Empties every payload that links to a listing of the source, and stops
+     * the ones not yet sent.
+     */
+    public function scrubForSource(string $sourceId): int;
+
+    /**
+     * Deletes delivery attempt records started before the cutoff.
+     */
+    public function deleteAttemptsBefore(DateTimeImmutable $cutoff): int;
+
     public function resetForRetry(string $userId, string $outboxId): ?OutboxItemRecord;
 
     public function recordAttempt(NewDeliveryAttempt $attempt): DeliveryAttemptRecord;

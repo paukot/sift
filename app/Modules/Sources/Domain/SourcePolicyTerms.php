@@ -170,6 +170,35 @@ final readonly class SourcePolicyTerms
     }
 
     /**
+     * The terms after access is withdrawn: nothing is permitted any more. The
+     * reason is kept as the decision note, so the audit trail explains itself.
+     */
+    public function revoked(string $reason, DateTimeImmutable $at): self
+    {
+        return new self(
+            SourcePolicyStatus::Revoked,
+            $this->acquisitionMethod,
+            new SourcePermissions,
+            $this->allowedHosts,
+            [],
+            $this->forbiddenPaths,
+            $this->robotsSignals,
+            $this->requestsPerMinute,
+            $this->maxConcurrency,
+            0,
+            $this->normalizedHistoryRetentionDays,
+            $this->linkBackRequired,
+            $this->showSourceName,
+            $this->robotsReviewedAt,
+            $at,
+            null,
+            $this->reviewer,
+            $reason,
+            $this->pollingWindow,
+        );
+    }
+
+    /**
      * Canonical form used to detect unchanged content: maps are key-sorted and
      * dates are UTC strings, so a database round trip compares equal.
      *

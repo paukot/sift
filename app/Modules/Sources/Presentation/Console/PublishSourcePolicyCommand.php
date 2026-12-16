@@ -48,7 +48,7 @@ final class PublishSourcePolicyCommand extends Command
             }
 
             if (! $result->published) {
-                $this->components->twoColumnDetail($sourceCode, 'unchanged (version '.$result->version.')');
+                $this->components->twoColumnDetail($sourceCode, ($result->revoked ? 'revoked, left alone' : 'unchanged').' (version '.$result->version.')');
 
                 continue;
             }

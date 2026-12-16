@@ -50,3 +50,20 @@ Schedule::command('analytics:build')
     ->hourlyAt(20)
     ->withoutOverlapping(15)
     ->onOneServer();
+
+// Retention (docs/09, section 6): after the raw prune, before the working day.
+Schedule::command('retention:purge')
+    ->dailyAt('02:30')
+    ->withoutOverlapping(30)
+    ->onOneServer();
+
+Schedule::command('queue:prune-failed --hours=720')
+    ->daily()
+    ->onOneServer();
+
+// Only once a key is configured: an unencrypted backup is never written.
+Schedule::command('backup:create')
+    ->dailyAt('12:30')
+    ->when(static fn (): bool => filled(config('sift.backup.key')))
+    ->withoutOverlapping(60)
+    ->onOneServer();

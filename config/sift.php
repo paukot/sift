@@ -226,6 +226,45 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Backups
+    |--------------------------------------------------------------------------
+    |
+    | `backup:create` writes encrypted dumps to `path`; point it at a folder
+    | that leaves the machine (a synced or mounted one). `key` is 32 random
+    | bytes, base64 encoded. Keep a copy of it somewhere else: without it the
+    | backups cannot be read.
+    |
+    */
+
+    'backup' => [
+        'path' => env('SIFT_BACKUP_PATH', dirname(__DIR__).'/storage/app/private/backups'),
+        'key' => env('SIFT_BACKUP_KEY'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Retention
+    |--------------------------------------------------------------------------
+    |
+    | Defaults of docs/09, section 6, in days. A source policy may be stricter
+    | about its normalized history, never looser: the shorter of the two wins.
+    | `retention:purge` applies these daily. `interrupted_delivery_minutes` is
+    | how long a notification may stay mid-send before its worker is presumed
+    | dead; it is then marked failed for the owner to decide, never resent.
+    |
+    */
+
+    'retention' => [
+        'normalized_days' => (int) env('SIFT_RETENTION_NORMALIZED_DAYS', 730),
+        'diagnostics_days' => (int) env('SIFT_RETENTION_DIAGNOSTICS_DAYS', 90),
+        'notification_payload_days' => (int) env('SIFT_RETENTION_PAYLOAD_DAYS', 90),
+        'delivery_metadata_days' => (int) env('SIFT_RETENTION_DELIVERY_DAYS', 365),
+        'backup_days' => (int) env('SIFT_RETENTION_BACKUP_DAYS', 30),
+        'interrupted_delivery_minutes' => (int) env('SIFT_INTERRUPTED_DELIVERY_MINUTES', 15),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Deduplication
     |--------------------------------------------------------------------------
     |

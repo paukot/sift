@@ -4,6 +4,7 @@ namespace App\Modules\Notifications\Presentation\Console;
 
 use App\Modules\Notifications\Application\Contracts\NotificationJobDispatcher;
 use App\Modules\Notifications\Application\Contracts\NotificationOutboxRepository;
+use App\Modules\Notifications\Application\RecoverInterruptedDeliveries;
 use App\Shared\Clock\Clock;
 use Illuminate\Console\Command;
 
@@ -20,7 +21,14 @@ final class DispatchDueNotificationsCommand extends Command
         NotificationOutboxRepository $outbox,
         NotificationJobDispatcher $dispatcher,
         Clock $clock,
+        RecoverInterruptedDeliveries $recover,
     ): int {
+        $interrupted = $recover(config()->integer('sift.retention.interrupted_delivery_minutes'));
+
+        if ($interrupted > 0) {
+            $this->warn(sprintf('%d delivery(ies) were interrupted mid-send and are now marked failed.', $interrupted));
+        }
+
         $limit = max(1, (int) $this->option('limit'));
         $ids = $outbox->dueIds($clock->now()->toDateTimeImmutable(), $limit);
 

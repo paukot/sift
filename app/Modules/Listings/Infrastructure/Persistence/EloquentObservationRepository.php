@@ -7,7 +7,9 @@ use App\Modules\Listings\Application\Data\NewObservation;
 use App\Modules\Listings\Application\Data\StoredObservation;
 use App\Modules\Listings\Domain\ObservationKind;
 use App\Modules\Listings\Infrastructure\Models\ListingObservation;
+use App\Modules\Listings\Infrastructure\Models\SourceListing;
 use App\Shared\Clock\Clock;
+use DateTimeImmutable;
 use Illuminate\Support\Str;
 
 final readonly class EloquentObservationRepository implements ObservationRepository
@@ -46,5 +48,13 @@ final readonly class EloquentObservationRepository implements ObservationReposit
         ]);
 
         return $inserted === 1 ? $id : null;
+    }
+
+    public function deleteBefore(string $sourceId, DateTimeImmutable $cutoff): int
+    {
+        return ListingObservation::query()
+            ->whereIn('source_listing_id', SourceListing::query()->select('id')->where('source_id', $sourceId))
+            ->where('observed_at', '<', $cutoff)
+            ->delete();
     }
 }

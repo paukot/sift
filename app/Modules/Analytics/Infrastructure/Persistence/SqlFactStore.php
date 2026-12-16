@@ -108,6 +108,7 @@ final class SqlFactStore implements FactStore
                     coalesce(m.decision_type, 'exact') AS decision_type,
                     (c.representative_listing_id IS NOT DISTINCT FROM l.id) AS is_representative,
                     coalesce(at_end.to_status, 'active') <> 'removed' AS live_now,
+                    coalesce(at_end.reason_code, '') = 'source_revoked' AS revoked,
                     (l.first_seen_at < day.start_at AND coalesce(at_start.to_status, 'active') <> 'removed') AS live_before,
                     l.first_seen_at < day.start_at AS existed_before,
                     content.id AS snapshot_id,
@@ -118,7 +119,7 @@ final class SqlFactStore implements FactStore
                 LEFT JOIN job_cluster_members m ON m.source_listing_id = l.id AND m.removed_at IS NULL
                 LEFT JOIN job_clusters c ON c.id = m.cluster_id
                 LEFT JOIN LATERAL (
-                    SELECT e.to_status FROM source_status_events e
+                    SELECT e.to_status, e.reason_code FROM source_status_events e
                     WHERE e.source_listing_id = l.id AND e.occurred_at < day.end_at
                     ORDER BY e.occurred_at DESC, e.id DESC LIMIT 1
                 ) at_end ON true
@@ -141,6 +142,7 @@ final class SqlFactStore implements FactStore
                     bool_or(listings.existed_before) AS existed_before,
                     bool_or(listings.live_before) AS live_before,
                     bool_or(listings.live_now) AS live_now,
+                    bool_or(listings.revoked) AS revoked,
                     min(listings.first_seen_at) AS first_seen_at,
                     (array_agg(listings.snapshot_id ORDER BY listings.live_now DESC, listings.is_representative DESC, listings.first_seen_at, listings.id))[1] AS snapshot_id,
                     (array_agg(listings.snapshot_id ORDER BY listings.live_now DESC, listings.is_representative DESC, listings.first_seen_at, listings.id)
@@ -173,7 +175,7 @@ final class SqlFactStore implements FactStore
                 units.merge_kind,
                 units.live_now,
                 units.first_seen_at >= day.start_at,
-                NOT units.live_now AND (units.live_before OR units.first_seen_at >= day.start_at),
+                NOT units.live_now AND NOT units.revoked AND (units.live_before OR units.first_seen_at >= day.start_at),
                 units.existed_before AND NOT units.live_before AND units.live_now,
                 coalesce(jsonb_array_length(sn.warnings), 0) > 0
             FROM units

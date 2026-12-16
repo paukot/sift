@@ -4,6 +4,7 @@ namespace Tests\Feature\Observability;
 
 use App\Shared\Observability\LogContext;
 use Illuminate\Support\Facades\Log;
+use Monolog\Handler\StreamHandler;
 use Tests\TestCase;
 
 class StructuredLoggingTest extends TestCase
@@ -17,7 +18,9 @@ class StructuredLoggingTest extends TestCase
         $this->logFile = tempnam(sys_get_temp_dir(), 'sift-log-');
 
         config([
-            'logging.channels.structured.handler_with.stream' => $this->logFile,
+            // The channel rotates by date; a fixed stream keeps the file name these assertions read.
+            'logging.channels.structured.handler' => StreamHandler::class,
+            'logging.channels.structured.handler_with' => ['stream' => $this->logFile],
             'logging.channels.single.path' => $this->logFile,
             'logging.channels.testing_stack' => ['driver' => 'stack', 'channels' => ['structured']],
         ]);

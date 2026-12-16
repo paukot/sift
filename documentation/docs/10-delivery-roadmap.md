@@ -195,6 +195,8 @@ Sample fact rows reconcile to snapshot queries. Salary charts separate incompati
 
 All MVP acceptance criteria in `12-acceptance-criteria.md` are either verified or explicitly deferred with owner approval.
 
+**Phase 8 outcome (completed):** Exit gate satisfied on 2026-12-16. The work items are built and verified by `tests/Feature/Phase8ExitGateTest.php`, `tests/Feature/Operations/`, `tests/Feature/Security/`, `tests/Feature/Analytics/DashboardPerformanceTest.php` and [ADR-0010](../adr/0010-hardening-and-release.md): retention and revocation, encrypted backups with a rehearsed restore, security headers, a release preflight and `composer deploy`, [runbooks](../runbooks.md), and load tests at 100,000 listings. The deployment script has not been rehearsed, and the accessibility pass had no screen reader or full keyboard walkthrough. The owner approved deferring four acceptance items, listed in the [release report](../release-report.md): HTTPS for a network deployment, cross-user isolation before multi-user use, and the latency targets for new listings and alerts.
+
 ## 12. Suggested issue/epic structure
 
 1. `EPIC source-policy-and-registry`

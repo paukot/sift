@@ -88,18 +88,25 @@ final readonly class ClusterNotificationDataLoader
             }
 
             $source = $sourcesById[$member->sourceId] ?? null;
+
+            if ($this->forbidden($source, 'url')) {
+                continue;
+            }
+
             $sourceLinks[] = [
                 'source_label' => $source !== null ? $source->name : 'Source',
                 'url' => $member->canonicalUrl,
             ];
         }
 
+        $origin = $sourcesById[$representative->sourceId] ?? null;
+
         return [
-            'title' => $snapshot->title,
-            'employer' => $representative->employer !== null ? $representative->employer->canonicalName : 'Unknown employer',
+            'title' => $this->forbidden($origin, 'title') ? 'Title withheld by source policy' : $snapshot->title,
+            'employer' => $representative->employer !== null && ! $this->forbidden($origin, 'employer') ? $representative->employer->canonicalName : 'Unknown employer',
             'work_mode' => $this->formatWorkMode($snapshot->workMode),
-            'location' => $this->formatLocation($snapshot->locations),
-            'salary_context' => $this->formatSalaries($snapshot->salaryRanges),
+            'location' => $this->formatLocation($this->forbidden($origin, 'location') ? [] : $snapshot->locations),
+            'salary_context' => $this->formatSalaries($this->forbidden($origin, 'salary') ? [] : $snapshot->salaryRanges),
             'seniority' => $snapshot->seniorityName ?? 'Seniority unknown',
             'source_links' => $sourceLinks,
             'app_cluster_url' => url('/clusters/'.$cluster->id),
@@ -114,6 +121,14 @@ final readonly class ClusterNotificationDataLoader
         $context = $this->loadMatchContext($clusterId);
 
         return $context['source_links'] ?? [];
+    }
+
+    /**
+     * Whether the source's policy refuses this field, so it must not leave in a message.
+     */
+    private function forbidden(?SourceOverview $source, string $field): bool
+    {
+        return $source?->policy?->terms->permissions->forbidsMetadata($field) === true;
     }
 
     /**

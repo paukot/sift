@@ -27,6 +27,15 @@ final readonly class SourcePermissions
     }
 
     /**
+     * True only when the field was reviewed and refused. An unreviewed field is
+     * not exported, but is not treated as forbidden either.
+     */
+    public function forbidsMetadata(string $field): bool
+    {
+        return ($this->metadata[$field] ?? null) === MetadataPermission::Denied;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function toArray(): array

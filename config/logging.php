@@ -5,6 +5,7 @@ use App\Shared\Observability\ApplyLogProcessors;
 use App\Shared\Observability\RedactSensitiveData;
 use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\NullHandler;
+use Monolog\Handler\RotatingFileHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
 use Monolog\Processor\PsrLogMessageProcessor;
@@ -90,9 +91,11 @@ return [
         'structured' => [
             'driver' => 'monolog',
             'level' => env('LOG_LEVEL', 'debug'),
-            'handler' => StreamHandler::class,
+            // Rotated daily and kept 30 days (docs/09, section 6).
+            'handler' => RotatingFileHandler::class,
             'handler_with' => [
-                'stream' => env('LOG_STRUCTURED_STREAM', storage_path('logs/structured.log')),
+                'filename' => env('LOG_STRUCTURED_STREAM', storage_path('logs/structured.log')),
+                'maxFiles' => (int) env('LOG_STRUCTURED_DAYS', 30),
             ],
             'formatter' => JsonFormatter::class,
             'formatter_with' => [

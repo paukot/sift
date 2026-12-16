@@ -16,6 +16,13 @@ interface SourceRepository
 
     public function identityOf(string $sourceCode): ?SourceIdentity;
 
+    /**
+     * Every registered source, enabled or not, in a stable order.
+     *
+     * @return list<SourceIdentity>
+     */
+    public function all(): array;
+
     public function identityById(string $sourceId): ?SourceIdentity;
 
     /**

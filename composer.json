@@ -3,7 +3,10 @@
     "name": "laravel/laravel",
     "type": "project",
     "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "keywords": [
+        "laravel",
+        "framework"
+    ],
     "license": "MIT",
     "require": {
         "php": "^8.3",
@@ -79,6 +82,20 @@
         ],
         "pre-package-uninstall": [
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
+        ],
+        "deploy": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan backup:create",
+            "@php artisan down --retry=60",
+            "composer install --no-dev --optimize-autoloader --no-interaction",
+            "npm ci --ignore-scripts",
+            "npm run build",
+            "@php artisan migrate --force",
+            "@php artisan taxonomy:sync",
+            "@php artisan optimize",
+            "@php artisan ops:preflight",
+            "@php artisan horizon:terminate",
+            "@php artisan up"
         ]
     },
     "extra": {

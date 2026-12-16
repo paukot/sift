@@ -8,6 +8,7 @@ use App\Modules\Sources\Application\Data\CatalogPublication;
 use App\Modules\Sources\Application\Data\SourceDefinition;
 use App\Modules\Sources\Domain\PolicyTermsDiff;
 use App\Modules\Sources\Domain\SourceNotSeeded;
+use App\Modules\Sources\Domain\SourcePolicyStatus;
 use App\Modules\Sources\Domain\UnknownSource;
 
 /**
@@ -42,6 +43,11 @@ final readonly class PublishCatalogPolicy
         }
 
         $current = ($this->effectivePolicy)($sourceCode);
+        // A revocation is the owner's decision; an updated catalog must not undo it.
+        if ($current?->terms->status === SourcePolicyStatus::Revoked) {
+            return new CatalogPublication($sourceCode, false, $current->version, [], true);
+        }
+
         $changes = PolicyTermsDiff::between($current?->terms, $definition->terms);
 
         if ($changes === [] && $current !== null) {

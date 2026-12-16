@@ -123,6 +123,8 @@ final readonly class CommitListing
     private function observed(SourceIdentity $source, SourcePolicy $policy, ListingCandidate $candidate, NormalizedFacets $facets, ?string $rawRecordId): ObservedListing
     {
         $keepsDescription = $policy->terms->permissions->storeDescription;
+        // A field the policy refuses is dropped here, whatever the adapter read.
+        $forbids = $policy->terms->permissions->forbidsMetadata(...);
         $description = $keepsDescription ? $candidate->description : null;
         $descriptionHash = $candidate->descriptionHash
             ?? ($candidate->description === null ? null : $this->hasher->descriptionHash($candidate->description));
@@ -140,20 +142,20 @@ final readonly class CommitListing
                 dictionaryVersion: $facets->dictionaryVersion,
                 policyVersion: $policy->version,
             ),
-            employerName: $candidate->companyName,
+            employerName: $forbids('employer') ? null : $candidate->companyName,
             roleCode: $facets->role?->code,
             seniorityCode: $facets->seniority?->code,
             workMode: $facets->workMode === null ? null : ListingWorkMode::from($facets->workMode->value),
-            locations: array_map($this->location(...), $facets->locations),
+            locations: $forbids('location') ? [] : array_map($this->location(...), $facets->locations),
             contractCodes: $facets->contractCodes(),
-            technologies: array_map(fn (NormalizedTechnology $technology): ObservedTechnology => $this->technology($technology, $facets), $facets->technologies),
+            technologies: $forbids('technologies') ? [] : array_map(fn (NormalizedTechnology $technology): ObservedTechnology => $this->technology($technology, $facets), $facets->technologies),
             languageCodes: $this->languageCodes($candidate->languageLabels),
-            salaries: array_map(fn (SalaryOffer $offer): ObservedSalary => $this->salary($source->code, $offer), $candidate->salaries),
-            publishedAt: $candidate->publishedAt,
+            salaries: $forbids('salary') ? [] : array_map(fn (SalaryOffer $offer): ObservedSalary => $this->salary($source->code, $offer), $candidate->salaries),
+            publishedAt: $forbids('published_at') ? null : $candidate->publishedAt,
             expiresAt: $candidate->expiresAt,
             description: $description,
             descriptionHash: $descriptionHash,
-            sourceAttributes: $this->sourceAttributes($candidate),
+            sourceAttributes: array_diff_key($this->sourceAttributes($candidate), $forbids('location') ? ['location_texts' => true] : []),
             fieldConfidence: $facets->confidence,
             warnings: array_values(array_unique([...$facets->warningCodes(), ...$candidate->warnings])),
             provenance: new ContentProvenance($candidate->provenance->canonicalUrl, $candidate->provenance->acquiredAt),

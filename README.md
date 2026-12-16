@@ -118,6 +118,17 @@ Before enabling a real board in production/local dev:
 2. Open `/operations/sources` to inspect policy status, rate limit, and polling window.
 3. Enable a board there (or run `sources:probe <code>` first). Real boards only run during `Mon–Fri 08:00–18:00 Europe/Warsaw` unless their policy changes.
 
+Operations (see the [runbooks](documentation/runbooks.md)):
+
+```bash
+lerd php artisan retention:purge
+lerd php artisan sources:revoke <source> --reason="..."
+lerd php artisan backup:create        # needs SIFT_BACKUP_KEY
+lerd php artisan backup:verify
+lerd php artisan ops:preflight
+lerd composer deploy                  # production only
+```
+
 ## Single-Laptop Tailscale Deployment Notes
 
 When serving Sift on a personal host behind Tailscale (`documentation/docs/09-security-operations-and-deployment.md`):
@@ -127,6 +138,7 @@ When serving Sift on a personal host behind Tailscale (`documentation/docs/09-se
 - Set `SESSION_SECURE_COOKIE=true` and a strong `OWNER_PASSWORD`
 - Set `SIFT_FAKE_GEMINI=false` and `SIFT_FAKE_DISCORD=false`; set `SIFT_GEMINI_API_KEY` and `SIFT_DISCORD_BOT_TOKEN` only if you use those features
 - Keep real boards disabled until you explicitly choose to enable each one in `/operations/sources`
+- Set `SIFT_BACKUP_KEY` (and `SIFT_BACKUP_PATH` on another disk), keep a copy of the key elsewhere, and deploy with `composer deploy`
 
 ## Testing & Verification
 
@@ -147,4 +159,6 @@ npm run typecheck && npm run build
 - Acceptance criteria: [documentation/docs/12-acceptance-criteria.md](documentation/docs/12-acceptance-criteria.md)
 - Agent & engineering rules: [CLAUDE.md](CLAUDE.md) and [documentation/docs/11-agent-development-guide.md](documentation/docs/11-agent-development-guide.md)
 - Architecture decision records: [documentation/adr/README.md](documentation/adr/README.md)
+- Runbooks: [documentation/runbooks.md](documentation/runbooks.md)
+- Release report: [documentation/release-report.md](documentation/release-report.md)
 - Per-board source policy drafts: [documentation/source-policies/README.md](documentation/source-policies/README.md)

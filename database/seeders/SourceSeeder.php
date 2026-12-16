@@ -42,9 +42,11 @@ class SourceSeeder extends Seeder
 
             $source->fill(['name' => $definition->name, 'base_url' => $definition->baseUrl])->save();
 
-            if ($effectivePolicy($definition->code) === null) {
+            $current = $effectivePolicy($definition->code);
+
+            if ($current === null) {
                 $publish($definition->code, $definition->terms, $definition->initialEffectiveFrom);
-            } elseif ($mayReplaceExistingPolicies) {
+            } elseif ($mayReplaceExistingPolicies && $current->terms->status !== SourcePolicyStatus::Revoked) {
                 $publish($definition->code, $definition->terms);
             }
         }
