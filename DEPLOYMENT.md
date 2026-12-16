@@ -16,6 +16,8 @@ No GitHub, registry or certificates are involved: the script pushes your branch 
 
 The server is any Linux machine on your tailnet that has Docker with the Compose plugin, `git`, `openssl`, `curl`, `flock` and SSH access for a user who may run Docker. MagicDNS and HTTPS certificates are enabled for the tailnet.
 
+A password login is fine: `./deploy.sh` asks for it once per run. With an SSH key (`ssh-copy-id <user>@<server>`) it does not ask at all.
+
 On your development machine, create your settings file:
 
 ```bash

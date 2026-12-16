@@ -93,11 +93,28 @@ DEPLOY_SSH_KEY=${DEPLOY_SSH_KEY/#\~/$HOME}
     || die "DEPLOY_SSH_KEY is not a readable path without spaces: $DEPLOY_SSH_KEY"
 
 SSH_OPTS=(-p "$DEPLOY_SSH_PORT" -o ConnectTimeout=10)
+git_ssh=ssh
 if [[ -n $DEPLOY_SSH_KEY ]]; then
     SSH_OPTS+=(-i "$DEPLOY_SSH_KEY")
-    export GIT_SSH_COMMAND="ssh -i $DEPLOY_SSH_KEY"
+    git_ssh+=" -i $DEPLOY_SSH_KEY"
 fi
 SSH_TARGET="$DEPLOY_USER@$DEPLOY_HOST"
+
+close_connection() {
+    ssh "${SSH_OPTS[@]}" -O exit "$SSH_TARGET" 2>/dev/null || true
+    rm -rf "$control_dir"
+}
+
+# Every step, git push included, shares one connection, so with password login
+# the password is typed once per run.
+if ((!dry_run)); then
+    control_dir=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/sift-deploy.XXXXXX")
+    control_opts=(-o ControlMaster=auto -o "ControlPath=$control_dir/%C" -o ControlPersist=60)
+    SSH_OPTS+=("${control_opts[@]}")
+    git_ssh+=" ${control_opts[*]}"
+    trap close_connection EXIT
+fi
+export GIT_SSH_COMMAND=$git_ssh
 
 # Runs a command, or only prints it under --dry-run.
 run() {
