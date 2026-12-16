@@ -154,6 +154,8 @@ A qualifying cluster creates at most one message per idempotency key. Re-ingesti
 
 Invalid schema output never appears as valid. Disabling Gemini changes no eligibility, score, deduplication, or core feed behavior.
 
+**Phase 6 outcome (completed):** Exit gate satisfied and verified by `tests/Feature/Phase6ExitGateTest.php`, `tests/Feature/Summaries/`, `tests/Unit/Summaries/`, and [ADR-0008](../adr/0008-gemini-summaries.md). Feed vacancies are summarized through a Gemini adapter (or the local fake) with minimized labeled input, schema and evidence validation, a PostgreSQL cache and daily budget, and invalidation on snapshot change, text purge and permission revocation. The `/summaries` page holds the owner's switch, off by default, and shows usage and why each source is refused. **No real source currently permits AI** (`store_description` and `third_party_ai` are `false` on all five), so the first work item, confirming AI permission by source, is open with the owner: until a policy changes, nothing from a real board is sent. The adapter is verified against faked HTTP only, not against the live Gemini API.
+
 ## 10. Phase 7: market analytics
 
 **Duration:** 1–2 weeks.

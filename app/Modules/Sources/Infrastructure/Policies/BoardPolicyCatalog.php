@@ -346,6 +346,9 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
             acquisitionMethod: 'fixture',
             permissions: new SourcePermissions(
                 automatedAccess: true,
+                storeDescription: true,
+                displayDescriptionLocally: true,
+                thirdPartyAi: true,
                 metadata: array_fill_keys(self::METADATA_FIELDS, MetadataPermission::Allowed),
             ),
             allowedHosts: ['fake-source.test'],

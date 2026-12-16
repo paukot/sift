@@ -18,6 +18,8 @@ class HttpAccessTest extends TestCase
         'Modules/Sources/Infrastructure/Http/PolicyEnforcingHttpClientFactory.php',
         // Sole HTTPS + Discord-host-allowlisted client for outbound notifications.
         'Modules/Notifications/Infrastructure/Discord/DiscordHttpClient.php',
+        // Sole HTTPS + Gemini-host-only client for opted-in, policy-permitted summaries.
+        'Modules/Summaries/Infrastructure/Gemini/GeminiHttpClient.php',
     ];
 
     private const RAW_HTTP_PATTERN = '/Facades\\\\Http\b|Illuminate\\\\Http\\\\Client|GuzzleHttp\\\\(Client|Handler)|\bcurl_(init|exec)\b|\b(file_get_contents|fopen)\(\s*[\'"]https?:|\bHttp::/';

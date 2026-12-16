@@ -21,6 +21,8 @@ use App\Modules\Operations\Presentation\Http\Controllers\SourceCircuitController
 use App\Modules\Operations\Presentation\Http\Controllers\SourceEnabledController;
 use App\Modules\Operations\Presentation\Http\Controllers\SourceHealthController;
 use App\Modules\Operations\Presentation\Http\Controllers\SourceRunController;
+use App\Modules\Summaries\Presentation\Http\Controllers\AiSettingsController;
+use App\Modules\Summaries\Presentation\Http\Controllers\ListingSummaryController;
 use App\Modules\Workflow\Presentation\Http\Controllers\BulkJobController;
 use App\Modules\Workflow\Presentation\Http\Controllers\JobNoteController;
 use App\Modules\Workflow\Presentation\Http\Controllers\JobStateController;
@@ -109,6 +111,14 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/outbox/{outbox}/retry', [NotificationOutboxController::class, 'retry'])
                 ->whereUuid('outbox')
                 ->name('outbox.retry');
+        });
+
+        Route::prefix('summaries')->name('summaries.')->group(function (): void {
+            Route::get('/', [AiSettingsController::class, 'show'])->name('index');
+            Route::put('/settings', [AiSettingsController::class, 'update'])->name('settings.update');
+            Route::post('/listings/{listing}', [ListingSummaryController::class, 'store'])
+                ->whereUuid('listing')
+                ->name('generate');
         });
 
         Route::prefix('operations')->name('operations.')->group(function (): void {

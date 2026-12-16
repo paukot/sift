@@ -72,6 +72,9 @@ export default function AppLayout({ children }: AppLayoutProps) {
                         <NavLink href={nav.notifications} activeWhen={(path) => path.startsWith(nav.notifications)}>
                             Notifications
                         </NavLink>
+                        <NavLink href={nav.summaries} activeWhen={(path) => path.startsWith(nav.summaries)}>
+                            AI summaries
+                        </NavLink>
                         <NavLink href={nav.quarantine} activeWhen={(path) => path.startsWith(nav.quarantine)}>
                             Quarantine
                         </NavLink>

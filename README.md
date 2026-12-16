@@ -18,13 +18,14 @@ It replaces manual tab-checking across Polish and remote tech job boards with po
 - **Canonical normalization & taxonomy:** Parses listings into normalized titles, employers, locations, work modes, seniorities, contracts, technologies, and minor-unit salaries without storing raw HTML bodies or descriptions when policies disallow them.
 - **Deterministic matching & ranked feed (`/feed`):** Versioned search presets (`/presets`) with hard gates, weighted scoring, match explanations, and fast projected feed reads (`cluster_feed_items`).
 - **Cross-source deduplication (`/duplicates`):** Bounded blocking keys (`listing_blocking_keys`) and conservative pure integer similarity scoring (`similarity-1`) collapse confirmed cross-board copies into one vacancy row while never deleting listings, snapshots, evaluations, or immutable workflow history. Multi-member clusters can be reviewed (`Same` / `Different` / `Skip`) or split (`/clusters/{cluster}`).
+- **Optional AI summaries (`/summaries`):** Off by default. Sends a listing to Gemini only when its source policy permits both description storage and third-party AI, which no real board does today (ADR-0008). Without a Gemini key, a vacancy shows the start of its description instead, where the policy allows showing it.
 - **Private job workflow & Operations UI:** Track statuses (`New`, `Shortlisted`, `Applied`, etc.), notes, tags, follow-up dates, quarantine records (`/operations/quarantine`), and source health (`/operations/sources`).
 
 ## Stack
 
 - **Backend:** PHP 8.5, Laravel 13, Laravel Horizon, PostgreSQL, Redis
 - **Frontend:** Inertia.js, React 19, TypeScript, Tailwind CSS v4, Vite 8
-- **Architecture:** Modular monolith under `app/Modules/` (`Sources`, `Ingestion`, `Listings`, `Taxonomy`, `Deduplication`, `Matching`, `Workflow`, `Operations`, plus Phase 5–7 stubs `Notifications`, `Summaries`, `Analytics`), verified with PHPStan level 8 and Deptrac.
+- **Architecture:** Modular monolith under `app/Modules/` (`Sources`, `Ingestion`, `Listings`, `Taxonomy`, `Deduplication`, `Matching`, `Workflow`, `Operations`, `Notifications`, `Summaries`, plus the Phase 7 `Analytics` module still to come), verified with PHPStan level 8 and Deptrac.
 
 ## Requirements
 
@@ -99,6 +100,9 @@ lerd php artisan dedup:scan --chunk=200
 lerd php artisan dedup:status
 lerd php artisan feed:rebuild
 
+# AI summaries sweep (also scheduled every five minutes)
+lerd php artisan summaries:dispatch
+
 # Export one user's workflow history
 lerd php artisan workflow:export <user-id>
 ```
@@ -116,7 +120,7 @@ When serving Sift on a personal host behind Tailscale (`documentation/docs/09-se
 - Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://<machine>.<tailnet>.ts.net`
 - Configure `TRUSTED_PROXIES=127.0.0.1,::1` (or your reverse-proxy address)
 - Set `SESSION_SECURE_COOKIE=true` and a strong `OWNER_PASSWORD`
-- Set `SIFT_FAKE_GEMINI=false` and `SIFT_FAKE_DISCORD=false` while Phases 5/6 adapters remain unconfigured
+- Set `SIFT_FAKE_GEMINI=false` and `SIFT_FAKE_DISCORD=false`; set `SIFT_GEMINI_API_KEY` and `SIFT_DISCORD_BOT_TOKEN` only if you use those features
 - Keep real boards disabled until you explicitly choose to enable each one in `/operations/sources`
 
 ## Testing & Verification

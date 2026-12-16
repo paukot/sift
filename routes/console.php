@@ -35,6 +35,11 @@ Schedule::command('notifications:dispatch')
     ->withoutOverlapping(5)
     ->onOneServer();
 
+Schedule::command('summaries:dispatch')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(10)
+    ->onOneServer();
+
 Schedule::command('notifications:digest')
     ->hourly()
     ->withoutOverlapping(15)

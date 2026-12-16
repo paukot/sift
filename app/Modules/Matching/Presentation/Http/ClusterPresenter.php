@@ -44,7 +44,9 @@ final class ClusterPresenter
                 'workflowStatus' => $feed->workflowStatus,
                 'bestEvaluationId' => $feed->bestEvaluationId,
             ],
-            'members' => array_map($this->member(...), $detail->members),
+            'members' => array_map(fn (ClusterMemberView $member): array => $this->member($member) + [
+                'ai' => $this->ai($member->listingId, $detail->summaries[$member->listingId] ?? null),
+            ], $detail->members),
             'explanations' => array_map($this->explanation(...), $detail->explanations),
             'workflow' => $detail->workflow,
             'urls' => [
@@ -95,6 +97,25 @@ final class ClusterPresenter
             'ruleVersion' => $member->ruleVersion,
             'similarityScore' => $member->similarityScore,
             'urls' => ['listing' => route('listings.show', $member->listingId, absolute: false)],
+        ];
+    }
+
+    /**
+     * The AI panel of one listing, or null when there is nothing to show.
+     *
+     * @param  array<string, mixed>|null  $panel
+     * @return array<string, mixed>|null
+     */
+    private function ai(string $listingId, ?array $panel): ?array
+    {
+        if ($panel === null) {
+            return null;
+        }
+
+        return $panel + [
+            'generateUrl' => in_array($panel['state'], ['available', 'failed'], true)
+                ? route('summaries.generate', $listingId, absolute: false)
+                : null,
         ];
     }
 

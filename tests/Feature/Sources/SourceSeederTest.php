@@ -81,6 +81,7 @@ class SourceSeederTest extends TestCase
         $fake = Source::query()->where('code', 'fake_source')->firstOrFail();
 
         $this->assertNull($this->policyOf('fake_source')->terms->pollingWindow, 'The fake source is unrestricted.');
+        $this->assertTrue($this->policyOf('fake_source')->terms->permissions->thirdPartyAi, 'Summaries can be tried locally.');
         $this->assertTrue($fake->enabled);
         $this->assertSame(SourcePolicyStatus::Approved, $fake->policy_status);
         $this->assertSame(['fake-source.test'], $this->policyOf('fake_source')->terms->allowedHosts);

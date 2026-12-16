@@ -252,16 +252,51 @@ return [
     |--------------------------------------------------------------------------
     |
     | Local development and tests use fake Gemini and Discord adapters (docs/09,
-    | section 10): no credentials, no network. They default to on in the local
-    | and testing environments and off everywhere else. Real implementations
-    | are not part of Phase 1, so turning a fake off makes the container throw
-    | a clear exception when the service is requested.
+    | section 10): no credentials, no network. Discord's defaults to on in the
+    | local and testing environments, Gemini's only in testing, so that without a
+    | key the summary of a vacancy is the start of its description instead of
+    | invented text. With a fake off and no credentials for the real service,
+    | requesting it throws a clear exception.
     |
     */
 
     'fakes' => [
-        'gemini' => (bool) env('SIFT_FAKE_GEMINI', in_array(env('APP_ENV'), ['local', 'testing'], true)),
+        'gemini' => (bool) env('SIFT_FAKE_GEMINI', env('APP_ENV') === 'testing'),
         'discord' => (bool) env('SIFT_FAKE_DISCORD', in_array(env('APP_ENV'), ['local', 'testing'], true)),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | AI summaries
+    |--------------------------------------------------------------------------
+    |
+    | Gemini enrichment when `sift.fakes.gemini` is off (docs/07, sections 1 to
+    | 5). Nothing is sent unless the user switches AI on and the listing's
+    | source policy permits third-party AI. Check model names, quotas and prices
+    | on Google's pricing and rate-limit pages; do not rely on these defaults.
+    | Money is integer micro-US-dollars (1 USD = 1,000,000). While a price is 0
+    | the cost limit cannot trigger and only the request and token limits apply.
+    |
+    */
+
+    'ai' => [
+        'model' => env('SIFT_GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+        'api_key' => env('SIFT_GEMINI_API_KEY'),
+        'api_base' => env('SIFT_GEMINI_API_BASE', 'https://generativelanguage.googleapis.com/v1beta'),
+        'timeout_seconds' => (int) env('SIFT_GEMINI_TIMEOUT_SECONDS', 45),
+        'language' => env('SIFT_AI_LANGUAGE', 'en'),
+        'max_output_tokens' => (int) env('SIFT_AI_MAX_OUTPUT_TOKENS', 4096),
+        'max_attempts' => (int) env('SIFT_AI_MAX_ATTEMPTS', 3),
+        'batch_size' => (int) env('SIFT_AI_BATCH_SIZE', 20),
+        'budget' => [
+            'requests_per_day' => (int) env('SIFT_AI_REQUESTS_PER_DAY', 50),
+            'input_tokens_per_day' => (int) env('SIFT_AI_INPUT_TOKENS_PER_DAY', 200_000),
+            'cost_micro_usd_per_day' => (int) env('SIFT_AI_COST_MICRO_USD_PER_DAY', 500_000),
+        ],
+        'price' => [
+            'input_micro_usd_per_million_tokens' => (int) env('SIFT_AI_INPUT_PRICE_MICRO_USD', 0),
+            'output_micro_usd_per_million_tokens' => (int) env('SIFT_AI_OUTPUT_PRICE_MICRO_USD', 0),
+        ],
     ],
 
     /*

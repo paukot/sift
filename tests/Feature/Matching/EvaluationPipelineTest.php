@@ -363,12 +363,14 @@ class EvaluationPipelineTest extends TestCase
     public function test_the_events_reach_the_listener_with_their_snapshot_ids(): void
     {
         Queue::fake();
+        // Real ids are UUIDs, and other listeners of the same event look them up.
+        [$first, $second] = [(string) Str::uuid7(), (string) Str::uuid7()];
 
-        Event::dispatch(new ListingDiscovered('l', 's', 'snapshot-a', 'r', 'h', 'content-1', 'core-2', 'facets-1'));
-        Event::dispatch(new ListingSnapshotChanged('l', 's', 'snapshot-a', 'snapshot-b', 2, 'r', 'h', 'content-1', 'core-2', 'facets-1', true));
+        Event::dispatch(new ListingDiscovered('l', 's', $first, 'r', 'h', 'content-1', 'core-2', 'facets-1'));
+        Event::dispatch(new ListingSnapshotChanged('l', 's', $first, $second, 2, 'r', 'h', 'content-1', 'core-2', 'facets-1', true));
 
-        Queue::assertPushed(EvaluateSnapshotsJob::class, fn (EvaluateSnapshotsJob $job): bool => $job->snapshotIds === ['snapshot-a']);
-        Queue::assertPushed(EvaluateSnapshotsJob::class, fn (EvaluateSnapshotsJob $job): bool => $job->snapshotIds === ['snapshot-b']);
+        Queue::assertPushed(EvaluateSnapshotsJob::class, fn (EvaluateSnapshotsJob $job): bool => $job->snapshotIds === [$first]);
+        Queue::assertPushed(EvaluateSnapshotsJob::class, fn (EvaluateSnapshotsJob $job): bool => $job->snapshotIds === [$second]);
     }
 
     public function test_activating_a_version_queues_a_recalculation(): void

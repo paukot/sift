@@ -45,8 +45,8 @@ final readonly class FakeSourceAdapter implements SourceAdapter
             providesPublicationDate: true,
             providesExpiration: false,
             supportsRawRetention: false,
-            supportsDescriptionRetention: false,
-            allowsAiProcessing: false,
+            supportsDescriptionRetention: true,
+            allowsAiProcessing: true,
             safeRequestsPerMinute: 60,
             safeConcurrency: 1,
             maxDiscoveryPagesPerRun: 1,
@@ -112,6 +112,7 @@ final readonly class FakeSourceAdapter implements SourceAdapter
             salaries: $this->salariesOf($data),
             technologies: $this->stringList($data['technologies'] ?? null),
             publishedAt: $this->dateOrNull($data['published_at'] ?? null),
+            description: $this->stringOrNull($data['description'] ?? null),
         );
     }
 

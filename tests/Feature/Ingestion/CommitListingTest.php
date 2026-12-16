@@ -208,8 +208,13 @@ class CommitListingTest extends TestCase
     {
         [$candidate, $acquired] = $this->acquire();
         $text = 'Build and run the billing platform.';
+        $this->app->make(PublishSourcePolicyVersion::class)('fake_source', $this->policy->terms->withPermissions(new SourcePermissions(
+            automatedAccess: true,
+            metadata: $this->policy->terms->permissions->metadata,
+        )));
+        $this->policy = $this->effectivePolicy();
 
-        $this->commit($this->rebuilt($candidate, ['description' => $text]), $acquired);
+        $this->commit($this->rebuilt($candidate, ['description' => $text]), $acquired, $this->newRun('slot-0002-bbbb'));
 
         $snapshot = ListingSnapshot::query()->sole();
         $this->assertFalse($this->policy->terms->permissions->storeDescription);
@@ -243,7 +248,7 @@ class CommitListingTest extends TestCase
         [$candidate, $acquired] = $this->acquire();
         $hash = hash('sha256', 'a description the adapter did not hand over');
 
-        $this->commit($this->rebuilt($candidate, ['descriptionHash' => $hash]), $acquired);
+        $this->commit($this->rebuilt($candidate, ['description' => null, 'descriptionHash' => $hash]), $acquired);
 
         $snapshot = ListingSnapshot::query()->sole();
         $this->assertNull($snapshot->description);

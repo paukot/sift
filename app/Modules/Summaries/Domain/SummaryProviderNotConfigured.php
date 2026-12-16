@@ -6,7 +6,7 @@ use LogicException;
 
 /**
  * Raised when the application asks for a summary provider while the fake one
- * is disabled and no real provider is bound.
+ * is disabled and no Gemini API key and model are configured.
  */
 final class SummaryProviderNotConfigured extends LogicException
 {
@@ -14,7 +14,7 @@ final class SummaryProviderNotConfigured extends LogicException
     {
         return new self(
             'No summary provider is bound: the fake Gemini provider is disabled (sift.fakes.gemini) '
-            .'and no real provider exists in this release. Set SIFT_FAKE_GEMINI=true or bind a real SummaryProvider.'
+            .'and Gemini is not configured. Set SIFT_FAKE_GEMINI=true, or set SIFT_GEMINI_API_KEY and SIFT_GEMINI_MODEL.'
         );
     }
 }

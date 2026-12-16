@@ -4,6 +4,7 @@ namespace Tests\Feature\Summaries;
 
 use App\Modules\Summaries\Application\Contracts\SummaryProvider;
 use App\Modules\Summaries\Application\Data\SummaryRequest;
+use App\Modules\Summaries\Domain\InputSegment;
 use App\Modules\Summaries\Domain\SummaryProviderNotConfigured;
 use App\Modules\Summaries\Infrastructure\Fake\FakeSummaryProvider;
 use Illuminate\Support\Facades\Http;
@@ -31,8 +32,8 @@ class FakeSummaryProviderTest extends SummaryProviderContractTest
 
     public function test_the_same_input_gives_the_same_output(): void
     {
-        $request = new SummaryRequest("Backend   developer\nPHP", 'en', 1, 1);
-        $sameWithOtherWhitespace = new SummaryRequest('Backend developer PHP', 'en', 1, 1);
+        $request = $this->request("Backend   developer\tPHP");
+        $sameWithOtherWhitespace = $this->request('Backend developer PHP');
 
         $this->assertEquals($this->provider()->summarize($request), $this->provider()->summarize($sameWithOtherWhitespace));
         $this->assertSame($request->inputHash(), $sameWithOtherWhitespace->inputHash());
@@ -42,18 +43,19 @@ class FakeSummaryProviderTest extends SummaryProviderContractTest
     {
         $text = 'Confidential job description with salary 25000 PLN';
 
-        $result = $this->provider()->summarize(new SummaryRequest($text));
+        $result = $this->provider()->summarize($this->request($text));
 
-        $this->assertStringContainsString(substr($result->inputHash, 0, 12), $result->summary);
-        $this->assertStringNotContainsString('Confidential', $result->summary.implode(' ', $result->concernsOrAmbiguities));
+        $this->assertStringContainsString(substr($result->inputHash, 0, 12), $result->output);
+        $this->assertStringNotContainsString('Confidential', $result->output);
         $this->assertSame(FakeSummaryProvider::MODEL, $result->model);
     }
 
     public function test_the_language_and_schema_version_are_part_of_the_input_identity(): void
     {
-        $english = new SummaryRequest('Same text', 'en');
-        $polish = new SummaryRequest('Same text', 'pl');
-        $nextSchema = new SummaryRequest('Same text', 'en', 2);
+        $line = [new InputSegment('paragraph:1', 'Same text')];
+        $english = new SummaryRequest($line, 'en');
+        $polish = new SummaryRequest($line, 'pl');
+        $nextSchema = new SummaryRequest($line, 'en', 2);
 
         $this->assertNotSame($english->inputHash(), $polish->inputHash());
         $this->assertNotSame($english->inputHash(), $nextSchema->inputHash());
@@ -62,7 +64,7 @@ class FakeSummaryProviderTest extends SummaryProviderContractTest
     public function test_only_hashes_are_remembered_never_the_text(): void
     {
         $fake = $this->app->make(FakeSummaryProvider::class);
-        $request = new SummaryRequest('Do not keep this text');
+        $request = $this->request('Do not keep this text');
 
         $fake->summarize($request);
 
@@ -73,7 +75,7 @@ class FakeSummaryProviderTest extends SummaryProviderContractTest
     {
         Http::fake();
 
-        $this->provider()->summarize(new SummaryRequest('Any text'));
+        $this->provider()->summarize($this->request('Any text'));
 
         Http::assertNothingSent();
     }
@@ -91,10 +93,11 @@ class FakeSummaryProviderTest extends SummaryProviderContractTest
     public function test_invalid_requests_are_rejected(): void
     {
         foreach ([
-            fn () => new SummaryRequest('   '),
-            fn () => new SummaryRequest(str_repeat('a', SummaryRequest::MAX_TEXT_LENGTH + 1)),
-            fn () => new SummaryRequest('text', 'english'),
-            fn () => new SummaryRequest('text', 'en', 0),
+            fn () => new SummaryRequest([]),
+            fn () => new InputSegment('paragraph:1', '   '),
+            fn () => $this->request(str_repeat('a', SummaryRequest::MAX_TEXT_LENGTH)),
+            fn () => new SummaryRequest([new InputSegment('paragraph:1', 'text')], 'english'),
+            fn () => new SummaryRequest([new InputSegment('paragraph:1', 'text')], 'en', 0),
         ] as $build) {
             try {
                 $build();

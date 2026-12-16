@@ -9,8 +9,8 @@ use App\Modules\Summaries\Domain\SummaryUnavailable;
 /**
  * Port to an AI summary provider (docs/07). Implementations receive only the
  * compact, permitted input of the request, never call tools, and return
- * structured output that the application validates again. A real Gemini
- * adapter must pass tests/Contracts/SummaryProviderContractTest.
+ * output that the application validates. Every implementation must pass
+ * tests/Contracts/SummaryProviderContractTest.
  */
 interface SummaryProvider
 {

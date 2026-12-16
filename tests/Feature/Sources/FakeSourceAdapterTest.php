@@ -61,14 +61,14 @@ class FakeSourceAdapterTest extends TestCase
         $this->assertFalse($this->app->make(SourceAdapterRegistry::class)->has('fake_source'));
     }
 
-    public function test_capabilities_allow_at_most_one_discovery_page_and_no_retention(): void
+    public function test_capabilities_allow_at_most_one_discovery_page_and_no_raw_retention(): void
     {
         $capabilities = $this->adapter()->capabilities();
 
         $this->assertSame(1, $capabilities->maxDiscoveryPagesPerRun);
         $this->assertFalse($capabilities->supportsRawRetention);
-        $this->assertFalse($capabilities->supportsDescriptionRetention);
-        $this->assertFalse($capabilities->allowsAiProcessing);
+        $this->assertTrue($capabilities->supportsDescriptionRetention);
+        $this->assertTrue($capabilities->allowsAiProcessing);
         $this->assertFalse($capabilities->requiresDetailFetch, 'The fake source is an inline source.');
         $this->assertSame(0, $capabilities->maxFetchesPerRun);
         $this->assertSame(7, $capabilities->recheckAfterDays);
@@ -116,7 +116,7 @@ class FakeSourceAdapterTest extends TestCase
         $this->assertSame('month', $candidate->salaries[0]->period);
         $this->assertSame(['php', 'laravel', 'postgresql'], $candidate->technologies);
         $this->assertEquals(new DateTimeImmutable('2026-12-08T09:00:00Z'), $candidate->publishedAt);
-        $this->assertNull($candidate->description);
+        $this->assertStringStartsWith('We build billing software', (string) $candidate->description);
 
         $provenance = $candidate->provenance;
         $this->assertInstanceOf(AcquisitionProvenance::class, $provenance);

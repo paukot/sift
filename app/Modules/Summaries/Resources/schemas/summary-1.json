@@ -1,0 +1,339 @@
+{
+    "type": "object",
+    "properties": {
+        "schemaVersion": {
+            "type": "integer",
+            "enum": [
+                1
+            ]
+        },
+        "language": {
+            "type": "string",
+            "maxLength": 2
+        },
+        "summary": {
+            "type": "string",
+            "maxLength": 900
+        },
+        "responsibilities": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "evidence": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 64
+                        },
+                        "maxItems": 10
+                    }
+                },
+                "required": [
+                    "text",
+                    "evidence"
+                ],
+                "additionalProperties": false
+            },
+            "maxItems": 12
+        },
+        "mustHaveSkills": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "term": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "text": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "evidence": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 64
+                        },
+                        "maxItems": 10
+                    }
+                },
+                "required": [
+                    "term",
+                    "text",
+                    "evidence"
+                ],
+                "additionalProperties": false
+            },
+            "maxItems": 12
+        },
+        "niceToHaveSkills": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "term": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "text": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "evidence": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 64
+                        },
+                        "maxItems": 10
+                    }
+                },
+                "required": [
+                    "term",
+                    "text",
+                    "evidence"
+                ],
+                "additionalProperties": false
+            },
+            "maxItems": 12
+        },
+        "domain": {
+            "type": "object",
+            "properties": {
+                "value": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "maxLength": 300
+                },
+                "evidence": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "maxLength": 64
+                    },
+                    "maxItems": 10
+                }
+            },
+            "required": [
+                "value",
+                "evidence"
+            ],
+            "additionalProperties": false
+        },
+        "teamContext": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "evidence": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 64
+                        },
+                        "maxItems": 10
+                    }
+                },
+                "required": [
+                    "text",
+                    "evidence"
+                ],
+                "additionalProperties": false
+            },
+            "maxItems": 12
+        },
+        "languageRequirements": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "evidence": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 64
+                        },
+                        "maxItems": 10
+                    }
+                },
+                "required": [
+                    "text",
+                    "evidence"
+                ],
+                "additionalProperties": false
+            },
+            "maxItems": 12
+        },
+        "workArrangement": {
+            "type": "object",
+            "properties": {
+                "text": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "maxLength": 300
+                },
+                "evidence": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "maxLength": 64
+                    },
+                    "maxItems": 10
+                }
+            },
+            "required": [
+                "text",
+                "evidence"
+            ],
+            "additionalProperties": false
+        },
+        "compensationFacts": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "evidence": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 64
+                        },
+                        "maxItems": 10
+                    }
+                },
+                "required": [
+                    "text",
+                    "evidence"
+                ],
+                "additionalProperties": false
+            },
+            "maxItems": 12
+        },
+        "recruitmentProcess": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "evidence": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 64
+                        },
+                        "maxItems": 10
+                    }
+                },
+                "required": [
+                    "text",
+                    "evidence"
+                ],
+                "additionalProperties": false
+            },
+            "maxItems": 12
+        },
+        "benefits": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "evidence": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 64
+                        },
+                        "maxItems": 10
+                    }
+                },
+                "required": [
+                    "text",
+                    "evidence"
+                ],
+                "additionalProperties": false
+            },
+            "maxItems": 12
+        },
+        "concernsOrAmbiguities": {
+            "type": "array",
+            "items": {
+                "type": "string",
+                "maxLength": 500
+            },
+            "maxItems": 12
+        },
+        "questionsToAsk": {
+            "type": "array",
+            "items": {
+                "type": "string",
+                "maxLength": 500
+            },
+            "maxItems": 12
+        },
+        "unsupportedFields": {
+            "type": "array",
+            "items": {
+                "type": "string",
+                "maxLength": 500
+            },
+            "maxItems": 12
+        },
+        "confidence": {
+            "type": "string",
+            "enum": [
+                "low",
+                "medium",
+                "high"
+            ]
+        }
+    },
+    "required": [
+        "schemaVersion",
+        "language",
+        "summary",
+        "responsibilities",
+        "mustHaveSkills",
+        "niceToHaveSkills",
+        "domain",
+        "teamContext",
+        "languageRequirements",
+        "workArrangement",
+        "compensationFacts",
+        "recruitmentProcess",
+        "benefits",
+        "concernsOrAmbiguities",
+        "questionsToAsk",
+        "unsupportedFields",
+        "confidence"
+    ],
+    "additionalProperties": false
+}

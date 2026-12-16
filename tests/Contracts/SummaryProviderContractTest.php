@@ -4,13 +4,16 @@ namespace Tests\Contracts;
 
 use App\Modules\Summaries\Application\Contracts\SummaryProvider;
 use App\Modules\Summaries\Application\Data\SummaryRequest;
+use App\Modules\Summaries\Domain\InputSegment;
+use App\Modules\Summaries\Domain\SummaryContract;
+use App\Modules\Summaries\Domain\SummaryOutputValidator;
 use App\Modules\Summaries\Domain\SummaryUnavailable;
 use Tests\TestCase;
 
 /**
- * Behaviour every SummaryProvider must have, fake or real. A real Gemini
- * adapter extends this class, builds itself over Http::fake() responses in
- * provider() and makes makeNextCallFail() queue a quota or outage response.
+ * Behaviour every SummaryProvider must have, fake or real. A provider over HTTP
+ * builds itself over Http::fake() responses in provider() and makes
+ * makeNextCallFail() queue a quota, outage or rejection response.
  */
 abstract class SummaryProviderContractTest extends TestCase
 {
@@ -21,28 +24,27 @@ abstract class SummaryProviderContractTest extends TestCase
      */
     abstract protected function makeNextCallFail(bool $retryable): void;
 
-    private function request(string $text = 'Senior PHP developer. Laravel and PostgreSQL. Remote.'): SummaryRequest
+    protected function request(string $description = 'Senior PHP developer. Laravel and PostgreSQL. Remote.'): SummaryRequest
     {
-        return new SummaryRequest($text, 'en', 1, 3);
+        return new SummaryRequest([new InputSegment('paragraph:1', $description)], 'en', 1, 3);
     }
 
-    public function test_a_summary_is_structured_and_tied_to_its_input(): void
+    public function test_the_answer_passes_validation_and_is_tied_to_its_input(): void
     {
         $request = $this->request();
 
         $result = $this->provider()->summarize($request);
 
+        $output = (new SummaryOutputValidator)->validate($result->output, SummaryContract::schema(), $request->evidenceIds());
+        $this->assertNotSame('', trim($output['summary']));
         $this->assertSame($request->inputHash(), $result->inputHash);
         $this->assertSame($request->schemaVersion, $result->schemaVersion);
         $this->assertSame($request->language, $result->language);
-        $this->assertNotSame('', trim($result->summary));
         $this->assertNotSame('', $result->provider);
         $this->assertNotSame('', $result->model);
-        $this->assertNotSame('', $result->promptVersion);
-        $this->assertContains($result->confidence, ['low', 'medium', 'high']);
+        $this->assertSame(SummaryContract::PROMPT_VERSION, $result->promptVersion);
         $this->assertGreaterThanOrEqual(0, $result->inputTokens);
         $this->assertGreaterThanOrEqual(0, $result->outputTokens);
-        $this->assertContainsOnly('string', $result->concernsOrAmbiguities);
     }
 
     public function test_different_inputs_have_different_hashes(): void
@@ -90,6 +92,6 @@ abstract class SummaryProviderContractTest extends TestCase
             // Expected: the next call must work again.
         }
 
-        $this->assertNotSame('', $provider->summarize($this->request())->summary);
+        $this->assertNotSame('', $provider->summarize($this->request())->output);
     }
 }

@@ -26,6 +26,7 @@ export type SharedNav = {
     listings: string;
     presets: string;
     notifications: string;
+    summaries: string;
     quarantine: string;
     logout: string;
     /** Where the login form posts its credentials. */
@@ -639,7 +640,56 @@ export type ClusterSalary = {
     notes: string[];
 };
 
+export type AiEvidence = {
+    id: string;
+    /** The input line that was cited, or null when the listing text has changed since. */
+    line: string | null;
+};
+
+export type AiSummaryDetail = {
+    text: string;
+    confidence: 'low' | 'medium' | 'high';
+    provider: string;
+    model: string;
+    promptVersion: string;
+    generatedAt: string;
+    sections: { title: string; items: { text: string; evidence: AiEvidence[] }[] }[];
+    concerns: string[];
+    questions: string[];
+    unsupported: string[];
+};
+
+export type ListingAi = {
+    state: 'ready' | 'pending' | 'failed' | 'available' | 'blocked' | 'excerpt';
+    message: string | null;
+    /** Start of the source's description, shown while Gemini is not set up. */
+    excerpt: string | null;
+    generateUrl: string | null;
+    summary: AiSummaryDetail | null;
+};
+
+/** AI summaries settings (App\Modules\Summaries\Presentation\Http\AiSettingsPresenter). */
+export type AiSettingsPageProps = {
+    enabled: boolean;
+    provider: { name: string; model: string; promptVersion: string; configured: boolean; fake: boolean };
+    usage: {
+        requests: number;
+        requestsLimit: number;
+        inputTokens: number;
+        inputTokensLimit: number;
+        outputTokens: number;
+        costUsd: string;
+        costLimitUsd: string;
+        priced: boolean;
+    };
+    sources: { code: string; name: string; refusal: string | null }[];
+    jobs: { state: string; count: number }[];
+    urls: { update: string };
+};
+
 export type ClusterMember = {
+    /** Null while AI is switched off, or without Gemini when there is no description to show. */
+    ai: ListingAi | null;
     listingId: string;
     isRepresentative: boolean;
     isLive: boolean;

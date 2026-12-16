@@ -15,6 +15,7 @@ use App\Modules\Notifications\Presentation\Console\BuildNotificationDigestsComma
 use App\Modules\Notifications\Presentation\Console\DispatchDueNotificationsCommand;
 use App\Modules\Sources\Presentation\Console\ProbeSourceCommand;
 use App\Modules\Sources\Presentation\Console\PublishSourcePolicyCommand;
+use App\Modules\Summaries\Presentation\Console\DispatchSummariesCommand;
 use App\Modules\Taxonomy\Presentation\Console\SyncTaxonomyCommand;
 use App\Modules\Workflow\Presentation\Console\ExportWorkflowCommand;
 use App\Shared\Observability\AssignCorrelationId;
@@ -46,10 +47,12 @@ return Application::configure(basePath: dirname(__DIR__))
         ExportWorkflowCommand::class,
         DispatchDueNotificationsCommand::class,
         BuildNotificationDigestsCommand::class,
+        DispatchSummariesCommand::class,
     ])
     ->withEvents(discover: [
         __DIR__.'/../app/Modules/Deduplication/Application/Listeners',
         __DIR__.'/../app/Modules/Matching/Application/Listeners',
+        __DIR__.'/../app/Modules/Summaries/Application/Listeners',
     ])
     ->withMiddleware(function (Middleware $middleware): void {
         $rawProxies = (string) env('TRUSTED_PROXIES', '127.0.0.1,::1');

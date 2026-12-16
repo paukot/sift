@@ -1,5 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import AiSummaryPanel from '@/components/AiSummaryPanel';
 import LocalTime from '@/components/LocalTime';
 import ReasonLine from '@/components/ReasonLine';
 import { LifecycleBadge } from '@/components/StatusBadges';
@@ -155,6 +156,8 @@ function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMembe
                     <div className="mt-2 whitespace-pre-wrap break-words rounded-md bg-slate-50 p-3 text-sm text-slate-900">{member.description}</div>
                 </details>
             )}
+
+            {member.ai !== null && <AiSummaryPanel ai={member.ai} sourceName={member.sourceName} />}
         </li>
     );
 }

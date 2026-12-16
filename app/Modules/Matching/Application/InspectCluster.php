@@ -22,6 +22,8 @@ use App\Modules\Matching\Application\Data\SkillView;
 use App\Modules\Matching\Application\Data\StoredEvaluation;
 use App\Modules\Sources\Application\Contracts\SourceCatalog;
 use App\Modules\Sources\Application\Data\SourceOverview;
+use App\Modules\Summaries\Application\Data\ListingSummaryView;
+use App\Modules\Summaries\Application\ViewListingSummaries;
 use App\Modules\Workflow\Application\ViewJobWorkflow;
 
 /**
@@ -32,7 +34,8 @@ use App\Modules\Workflow\Application\ViewJobWorkflow;
  * The explanation reads stored evaluations of each listing's current snapshot
  * under the preset's active version. It never re-evaluates, so what is shown
  * is what the matcher decided and what the feed was built from. The user's
- * private workflow of the vacancy rides along for the page to manage.
+ * private workflow of the vacancy rides along for the page to manage, and any
+ * AI summaries sit beside the source facts, never inside the explanation.
  */
 final readonly class InspectCluster
 {
@@ -44,6 +47,7 @@ final readonly class InspectCluster
         private EvaluationReader $evaluations,
         private PresetRepository $presets,
         private ViewJobWorkflow $workflow,
+        private ViewListingSummaries $summaries,
     ) {}
 
     /**
@@ -87,6 +91,10 @@ final readonly class InspectCluster
             members: $members,
             explanations: $this->explanations($userId, $members, $feedItem?->bestEvaluationId),
             workflow: ($this->workflow)($userId, $clusterId)->toArray(),
+            summaries: array_map(
+                static fn (ListingSummaryView $view): array => $view->toArray(),
+                ($this->summaries)($userId, array_map(static fn (ClusterMemberView $member): string => $member->listingId, $members)),
+            ),
         );
     }
 
