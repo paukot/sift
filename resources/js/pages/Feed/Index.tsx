@@ -206,6 +206,16 @@ export default function FeedIndex({ filters, options, items, paging, urls }: Fee
                     and why it matched.
                     {filters.status.length === 0 && ' Dismissed and archived vacancies are hidden; tick them under Status to see and restore them.'}
                 </p>
+                <p className="mt-1 text-sm text-slate-700">
+                    Download these results:{' '}
+                    <a href={urls.exportCsv} className={`text-indigo-700 underline ${focusRing}`}>
+                        CSV
+                    </a>
+                    {' · '}
+                    <a href={urls.exportJson} className={`text-indigo-700 underline ${focusRing}`}>
+                        JSON
+                    </a>
+                </p>
             </div>
 
             <form

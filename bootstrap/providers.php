@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Analytics\Infrastructure\AnalyticsServiceProvider;
 use App\Modules\Deduplication\Infrastructure\DeduplicationServiceProvider;
 use App\Modules\Ingestion\Infrastructure\IngestionServiceProvider;
 use App\Modules\Listings\Infrastructure\ListingsServiceProvider;
@@ -24,6 +25,7 @@ return [
     MatchingServiceProvider::class,
     WorkflowServiceProvider::class,
     SummariesServiceProvider::class,
+    AnalyticsServiceProvider::class,
     NotificationsServiceProvider::class,
     HorizonServiceProvider::class,
 ];

@@ -26,8 +26,8 @@ class FakeSummaryProviderTest extends SummaryProviderContractTest
     public function test_the_fake_is_bound_by_default_in_the_testing_environment(): void
     {
         $this->assertTrue(config('sift.fakes.gemini'));
-        $this->assertInstanceOf(FakeSummaryProvider::class, $this->app->make(SummaryProvider::class));
         $this->assertSame($this->app->make(SummaryProvider::class), $this->app->make(SummaryProvider::class));
+        $this->assertInstanceOf(FakeSummaryProvider::class, $this->app->make(SummaryProvider::class));
     }
 
     public function test_the_same_input_gives_the_same_output(): void

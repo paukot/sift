@@ -2,12 +2,16 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LogoutController;
+use App\Modules\Analytics\Presentation\Http\Controllers\AnalyticsController;
+use App\Modules\Analytics\Presentation\Http\Controllers\AnalyticsExportController;
 use App\Modules\Deduplication\Presentation\Http\Controllers\ClusterSplitController;
 use App\Modules\Deduplication\Presentation\Http\Controllers\DuplicateCandidateController;
 use App\Modules\Matching\Presentation\Http\Controllers\ClusterController;
 use App\Modules\Matching\Presentation\Http\Controllers\FeedController;
+use App\Modules\Matching\Presentation\Http\Controllers\FeedExportController;
 use App\Modules\Matching\Presentation\Http\Controllers\PresetActivationController;
 use App\Modules\Matching\Presentation\Http\Controllers\PresetController;
+use App\Modules\Matching\Presentation\Http\Controllers\PresetExportController;
 use App\Modules\Matching\Presentation\Http\Controllers\PresetPreviewController;
 use App\Modules\Matching\Presentation\Http\Controllers\PresetVersionController;
 use App\Modules\Notifications\Presentation\Http\Controllers\NotificationChannelController;
@@ -49,7 +53,11 @@ Route::middleware('auth')->group(function (): void {
                 ->name('show');
         });
 
+        Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
+        Route::get('/analytics/export', AnalyticsExportController::class)->name('analytics.export');
+
         Route::get('/feed', [FeedController::class, 'index'])->name('feed.index');
+        Route::get('/feed/export', FeedExportController::class)->name('feed.export');
         Route::get('/clusters/{cluster}', [ClusterController::class, 'show'])->whereUuid('cluster')->name('clusters.show');
         Route::post('/clusters/{cluster}/split', [ClusterSplitController::class, 'store'])->whereUuid('cluster')->name('clusters.split');
 
@@ -83,6 +91,7 @@ Route::middleware('auth')->group(function (): void {
 
             Route::prefix('/{preset}')->whereUuid('preset')->group(function (): void {
                 Route::get('/', [PresetController::class, 'show'])->name('show');
+                Route::get('/export', PresetExportController::class)->name('export');
                 Route::get('/versions/create', [PresetVersionController::class, 'create'])->name('versions.create');
                 Route::post('/versions', [PresetVersionController::class, 'store'])->name('versions.store');
 

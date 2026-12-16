@@ -5,6 +5,7 @@ namespace App\Modules\Matching\Infrastructure;
 use App\Modules\Matching\Application\Contracts\EvaluationReader;
 use App\Modules\Matching\Application\Contracts\EvaluationRepository;
 use App\Modules\Matching\Application\Contracts\EvaluationScheduler;
+use App\Modules\Matching\Application\Contracts\FeedLinkReader;
 use App\Modules\Matching\Application\Contracts\FeedMatchReader;
 use App\Modules\Matching\Application\Contracts\FeedProjectionRepository;
 use App\Modules\Matching\Application\Contracts\FeedReader;
@@ -17,6 +18,7 @@ use App\Modules\Matching\Infrastructure\Persistence\CodePresetTemplateSource;
 use App\Modules\Matching\Infrastructure\Persistence\DatabasePresetOwnerDirectory;
 use App\Modules\Matching\Infrastructure\Persistence\EloquentEvaluationReader;
 use App\Modules\Matching\Infrastructure\Persistence\EloquentEvaluationRepository;
+use App\Modules\Matching\Infrastructure\Persistence\EloquentFeedLinkReader;
 use App\Modules\Matching\Infrastructure\Persistence\EloquentFeedMatchReader;
 use App\Modules\Matching\Infrastructure\Persistence\EloquentFeedProjectionRepository;
 use App\Modules\Matching\Infrastructure\Persistence\EloquentFeedReader;
@@ -40,6 +42,7 @@ final class MatchingServiceProvider extends ServiceProvider
         $this->app->bind(FeedMatchReader::class, EloquentFeedMatchReader::class);
         $this->app->bind(FeedProjectionRepository::class, EloquentFeedProjectionRepository::class);
         $this->app->bind(FeedReader::class, EloquentFeedReader::class);
+        $this->app->bind(FeedLinkReader::class, EloquentFeedLinkReader::class);
         $this->app->bind(FeedWorkflowStatusWriter::class, EloquentFeedWorkflowStatusWriter::class);
         $this->app->bind(EvaluationScheduler::class, QueueEvaluationScheduler::class);
     }

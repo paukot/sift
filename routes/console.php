@@ -44,3 +44,9 @@ Schedule::command('notifications:digest')
     ->hourly()
     ->withoutOverlapping(15)
     ->onOneServer();
+
+// After the source runs of the hour: today so far, yesterday, and any day not built yet.
+Schedule::command('analytics:build')
+    ->hourlyAt(20)
+    ->withoutOverlapping(15)
+    ->onOneServer();

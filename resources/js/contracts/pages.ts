@@ -22,6 +22,7 @@ export type SharedNav = {
     dashboard: string;
     sources: string;
     feed: string;
+    analytics: string;
     duplicates: string;
     listings: string;
     presets: string;
@@ -522,7 +523,7 @@ export type PresetShowPageProps = {
     };
     activeVersionId: string | null;
     versions: PresetVersionItem[];
-    urls: { index: string; newVersion: string };
+    urls: { index: string; newVersion: string; export: string };
 };
 
 export type PresetEditorPageProps = {
@@ -626,7 +627,7 @@ export type FeedIndexPageProps = {
     };
     items: FeedRow[];
     paging: { isFirstPage: boolean; firstUrl: string | null; nextUrl: string | null };
-    urls: { feed: string; bulk: string };
+    urls: { feed: string; bulk: string; exportCsv: string; exportJson: string };
 };
 
 /**
@@ -1046,4 +1047,56 @@ export type NotificationsIndexPageProps = {
         storeChannel: string;
         storeRule: string;
     };
+};
+
+/**
+ * Analytics dashboards (App\Modules\Analytics\Presentation).
+ */
+export type AnalyticsChart = {
+    id: string;
+    title: string;
+    kind: 'table' | 'line' | 'bar';
+    category: string | null;
+    series: string[];
+    columns: { key: string; label: string }[];
+    rows: Record<string, string | number | null>[];
+    sample: number;
+    sampleOf: string;
+    notes: string[];
+};
+
+export type AnalyticsFilters = {
+    from: string;
+    to: string;
+    basis: string;
+    source: string;
+    role: string;
+    seniority: string;
+    work_mode: string;
+};
+
+export type AnalyticsContext = {
+    asOf: string | null;
+    timezone: string;
+    refreshedAt: string | null;
+    version: string;
+    builtDays: number;
+    basisLabel: string;
+    sources: { code: string; name: string; gapDays: number }[];
+};
+
+export type AnalyticsPageProps = {
+    section: string;
+    filters: AnalyticsFilters;
+    options: {
+        sections: Record<string, string>;
+        sources: Record<string, string>;
+        roles: Record<string, string>;
+        seniorities: Record<string, string>;
+        workModes: Record<string, string>;
+        bases: Record<string, string>;
+    };
+    context: AnalyticsContext;
+    charts: AnalyticsChart[];
+    urls: { index: string; export: string };
 };

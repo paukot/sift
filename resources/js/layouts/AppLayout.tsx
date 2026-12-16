@@ -57,6 +57,9 @@ export default function AppLayout({ children }: AppLayoutProps) {
                         >
                             Feed
                         </NavLink>
+                        <NavLink href={nav.analytics} activeWhen={(path) => path.startsWith(nav.analytics)}>
+                            Analytics
+                        </NavLink>
                         <NavLink href={nav.duplicates} activeWhen={(path) => path.startsWith(nav.duplicates)}>
                             Duplicates
                         </NavLink>

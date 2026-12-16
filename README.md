@@ -19,13 +19,14 @@ It replaces manual tab-checking across Polish and remote tech job boards with po
 - **Deterministic matching & ranked feed (`/feed`):** Versioned search presets (`/presets`) with hard gates, weighted scoring, match explanations, and fast projected feed reads (`cluster_feed_items`).
 - **Cross-source deduplication (`/duplicates`):** Bounded blocking keys (`listing_blocking_keys`) and conservative pure integer similarity scoring (`similarity-1`) collapse confirmed cross-board copies into one vacancy row while never deleting listings, snapshots, evaluations, or immutable workflow history. Multi-member clusters can be reviewed (`Same` / `Different` / `Skip`) or split (`/clusters/{cluster}`).
 - **Optional AI summaries (`/summaries`):** Off by default. Sends a listing to Gemini only when its source policy permits both description storage and third-party AI, which no real board does today (ADR-0008). Without a Gemini key, a vacancy shows the start of its description instead, where the policy allows showing it.
+- **Analytics (`/analytics`):** Market, salary, source-coverage, funnel and data-quality dashboards from daily facts built from snapshot history, counted per vacancy or per posting, with CSV/JSON exports (ADR-0009).
 - **Private job workflow & Operations UI:** Track statuses (`New`, `Shortlisted`, `Applied`, etc.), notes, tags, follow-up dates, quarantine records (`/operations/quarantine`), and source health (`/operations/sources`).
 
 ## Stack
 
 - **Backend:** PHP 8.5, Laravel 13, Laravel Horizon, PostgreSQL, Redis
 - **Frontend:** Inertia.js, React 19, TypeScript, Tailwind CSS v4, Vite 8
-- **Architecture:** Modular monolith under `app/Modules/` (`Sources`, `Ingestion`, `Listings`, `Taxonomy`, `Deduplication`, `Matching`, `Workflow`, `Operations`, `Notifications`, `Summaries`, plus the Phase 7 `Analytics` module still to come), verified with PHPStan level 8 and Deptrac.
+- **Architecture:** Modular monolith under `app/Modules/` (`Sources`, `Ingestion`, `Listings`, `Taxonomy`, `Deduplication`, `Matching`, `Workflow`, `Operations`, `Notifications`, `Summaries`, `Analytics`), verified with PHPStan level 8 and Deptrac.
 
 ## Requirements
 
@@ -99,6 +100,10 @@ lerd php artisan clusters:backfill
 lerd php artisan dedup:scan --chunk=200
 lerd php artisan dedup:status
 lerd php artisan feed:rebuild
+
+# Analytics facts: queue what is due (also scheduled hourly), or recalculate history
+lerd php artisan analytics:build
+lerd php artisan analytics:rebuild 2026-12-01 2026-12-16
 
 # AI summaries sweep (also scheduled every five minutes)
 lerd php artisan summaries:dispatch

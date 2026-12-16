@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Modules\Analytics\Presentation\Console\BuildAnalyticsCommand;
+use App\Modules\Analytics\Presentation\Console\RebuildAnalyticsCommand;
 use App\Modules\Deduplication\Presentation\Console\BackfillClustersCommand;
 use App\Modules\Deduplication\Presentation\Console\DedupScanCommand;
 use App\Modules\Deduplication\Presentation\Console\DedupStatusCommand;
@@ -48,6 +50,8 @@ return Application::configure(basePath: dirname(__DIR__))
         DispatchDueNotificationsCommand::class,
         BuildNotificationDigestsCommand::class,
         DispatchSummariesCommand::class,
+        BuildAnalyticsCommand::class,
+        RebuildAnalyticsCommand::class,
     ])
     ->withEvents(discover: [
         __DIR__.'/../app/Modules/Deduplication/Application/Listeners',

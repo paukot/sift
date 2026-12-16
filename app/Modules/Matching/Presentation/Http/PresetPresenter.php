@@ -91,6 +91,7 @@ final class PresetPresenter
             'urls' => [
                 'index' => route('presets.index', absolute: false),
                 'newVersion' => route('presets.versions.create', $presetId, absolute: false),
+                'export' => route('presets.export', $presetId, absolute: false),
             ],
         ];
     }

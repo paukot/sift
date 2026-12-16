@@ -144,9 +144,14 @@ export default function PresetShow({ preset, activeVersionId, versions, urls }: 
                             {!preset.enabled && ' · disabled'}
                         </p>
                     </div>
-                    <Link href={urls.newVersion} className={buttonPrimary}>
-                        New version
-                    </Link>
+                    <div className="flex gap-2">
+                        <a href={urls.export} className={buttonSecondary}>
+                            Download JSON
+                        </a>
+                        <Link href={urls.newVersion} className={buttonPrimary}>
+                            New version
+                        </Link>
+                    </div>
                 </div>
                 {activeVersionId === null && (
                     <p role="status" className="mt-4 rounded-md border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">

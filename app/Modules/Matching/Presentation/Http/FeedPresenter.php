@@ -71,6 +71,8 @@ final class FeedPresenter
             'urls' => [
                 'feed' => route('feed.index', absolute: false),
                 'bulk' => route('workflow.bulk', absolute: false),
+                'exportCsv' => route('feed.export', [...$query, 'format' => 'csv'], absolute: false),
+                'exportJson' => route('feed.export', [...$query, 'format' => 'json'], absolute: false),
             ],
         ];
     }

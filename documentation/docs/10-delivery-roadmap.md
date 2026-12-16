@@ -173,6 +173,8 @@ Invalid schema output never appears as valid. Disabling Gemini changes no eligib
 
 Sample fact rows reconcile to snapshot queries. Salary charts separate incompatible contexts and every chart shows filters, sample size, basis, refresh time, and source health.
 
+**Phase 7 outcome (completed):** Exit gate satisfied and verified by `tests/Feature/Phase7ExitGateTest.php`, `tests/Feature/Analytics/`, `tests/Unit/Analytics/`, and [ADR-0009](../adr/0009-market-analytics.md). `/analytics` has seven dashboards (overview, roles and skills, salary, location, source coverage, personal funnel, data quality) from daily facts built from snapshot and lifecycle history, with a vacancy/listing switch, marked source gaps, and CSV/JSON exports of charts, the feed and presets. The optional market narratives are not built, and latency at the 100,000-listing target is left to Phase 8.
+
 ## 11. Phase 8: hardening and release
 
 **Duration:** 1–2 weeks.

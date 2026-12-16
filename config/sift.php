@@ -301,6 +301,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Analytics
+    |--------------------------------------------------------------------------
+    |
+    | The timezone whose days the daily facts are counted in (docs/08,
+    | section 3). Changing it changes what a day is, so rebuild with
+    | `php artisan analytics:rebuild` afterwards.
+    |
+    */
+
+    'analytics' => [
+        'timezone' => env('SIFT_ANALYTICS_TIMEZONE', 'Europe/Warsaw'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Discord delivery
     |--------------------------------------------------------------------------
     |
