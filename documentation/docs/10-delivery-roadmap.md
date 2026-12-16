@@ -117,6 +117,8 @@ The source passes policy, fixture, parser, idempotency, lifecycle, rate-limit, k
 
 A strong MVP can ship with two or three reliable sources. Five nominal adapters that fail or violate policy are worse than fewer trustworthy sources.
 
+**Phase 4 outcome (completed):** Exit gate satisfied and verified by `tests/Feature/Phase4ExitGateTest.php`, `tests/Feature/Sources/SourceExitGateTest.php`, `tests/Feature/Sources/SourceIsolationTest.php`, and [ADR-0006](../adr/0006-deduplication-and-source-expansion.md). Cross-source blocking (`blocking-1`) generates bounded candidates without all-pairs scans (~1.25 s for 1,000 lookups at 100,000 listings), and pure integer similarity scoring (`similarity-1`) keeps metadata-only pairs (max score 80) in the `/duplicates` review queue while preserving the 90-point automatic threshold and employer-compatibility / agency gates. Confirming merges clusters without deleting listings, snapshots, evaluations, or immutable workflow events (reconciling owner state, notes, tags, earliest follow-up, and `merge` timeline lineage), while splitting restores separate vacancies and records a permanent `DIFFERENT` override that blocks future auto-merges across new snapshots. All four implemented adapters (`just_join_it`, `no_fluff_jobs`, `bulldogjob`, `the_protocol`) pass the per-source exit gate and failure isolation over plain HTTP fixtures without a Playwright worker; `pracuj_pl` remains deferred (`reviewing`, `enabled=false`) pending owner scope confirmation.
+
 ## 8. Phase 5: Discord notifications
 
 **Duration:** 4–7 days.

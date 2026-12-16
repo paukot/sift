@@ -222,6 +222,7 @@ class SourceHealthPagesTest extends TestCase
                     'dashboard' => '/',
                     'sources' => '/operations/sources',
                     'feed' => '/feed',
+                    'duplicates' => '/duplicates',
                     'listings' => '/listings',
                     'presets' => '/presets',
                     'quarantine' => '/operations/quarantine',
