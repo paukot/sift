@@ -21,6 +21,10 @@ use Illuminate\Cache\RateLimiter;
  * run in this order, and the first failure wins: status, source switch, review
  * expiry, circuit breaker, polling window, method, host, forbidden paths,
  * allowlist, rate.
+ *
+ * `$ignorePollingWindow` is for a run the owner started from the dashboard. The
+ * polling window is the owner's own rule about unattended traffic, so it is the
+ * only check such a run skips; every other one, the rate limit included, stays.
  */
 final readonly class PolicyGate
 {
@@ -38,7 +42,7 @@ final readonly class PolicyGate
      * that do not depend on a URL. Used before any run starts, so a disabled,
      * unapproved or expired source never reaches an adapter.
      */
-    public function evaluateSource(SourcePolicy $policy): PolicyDecision
+    public function evaluateSource(SourcePolicy $policy, bool $ignorePollingWindow = false): PolicyDecision
     {
         $terms = $policy->terms;
 
@@ -64,7 +68,7 @@ final readonly class PolicyGate
             return $circuitDecision;
         }
 
-        return $this->evaluatePollingWindow($terms->pollingWindow);
+        return $ignorePollingWindow ? PolicyDecision::allow() : $this->evaluatePollingWindow($terms->pollingWindow);
     }
 
     private function evaluateCircuit(CircuitSnapshot $circuit): PolicyDecision
@@ -94,11 +98,11 @@ final readonly class PolicyGate
         );
     }
 
-    public function evaluate(SourcePolicy $policy, string $method, string $url): PolicyDecision
+    public function evaluate(SourcePolicy $policy, string $method, string $url, bool $ignorePollingWindow = false): PolicyDecision
     {
         $terms = $policy->terms;
 
-        $sourceDecision = $this->evaluateSource($policy);
+        $sourceDecision = $this->evaluateSource($policy, $ignorePollingWindow);
 
         if ($sourceDecision->isDenied()) {
             return $sourceDecision;
@@ -149,9 +153,9 @@ final readonly class PolicyGate
         );
     }
 
-    public function authorize(SourcePolicy $policy, string $method, string $url): PolicyDecision
+    public function authorize(SourcePolicy $policy, string $method, string $url, bool $ignorePollingWindow = false): PolicyDecision
     {
-        $decision = $this->evaluate($policy, $method, $url);
+        $decision = $this->evaluate($policy, $method, $url, $ignorePollingWindow);
 
         if ($decision->isDenied()) {
             return $decision;

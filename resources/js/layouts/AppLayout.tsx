@@ -81,6 +81,9 @@ export default function AppLayout({ children }: AppLayoutProps) {
                         <NavLink href={nav.quarantine} activeWhen={(path) => path.startsWith(nav.quarantine)}>
                             Quarantine
                         </NavLink>
+                        <NavLink href={nav.settings} activeWhen={(path) => path.startsWith(nav.settings)}>
+                            Settings
+                        </NavLink>
                         {auth.user !== null && (
                             <>
                                 <span className="text-slate-600">{auth.user.name}</span>

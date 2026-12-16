@@ -29,7 +29,7 @@ final readonly class PolicyEnforcingHttpClientFactory implements SourceHttpClien
         private LoggerInterface $logger,
     ) {}
 
-    public function forSource(string $sourceCode, array $logContext = [], ?int $maxResponseBytes = null): SourceHttpClient
+    public function forSource(string $sourceCode, array $logContext = [], ?int $maxResponseBytes = null, bool $ignorePollingWindow = false): SourceHttpClient
     {
         $limits = $this->limits;
         $responseGuard = $this->responseGuard;
@@ -54,6 +54,7 @@ final readonly class PolicyEnforcingHttpClientFactory implements SourceHttpClien
             logger: $this->logger,
             userAgent: config()->string('sift.http.user_agent'),
             logContext: $logContext,
+            ignorePollingWindow: $ignorePollingWindow,
         );
     }
 }

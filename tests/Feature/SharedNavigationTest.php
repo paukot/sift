@@ -32,6 +32,7 @@ class SharedNavigationTest extends TestCase
         'notifications' => '/notifications',
         'summaries' => '/summaries',
         'quarantine' => '/operations/quarantine',
+        'settings' => '/settings',
         'logout' => '/logout',
         'login' => '/login',
     ];
@@ -71,6 +72,7 @@ class SharedNavigationTest extends TestCase
             'summaries' => route('summaries.index'),
             'sources' => route('operations.sources.index'),
             'quarantine' => route('operations.quarantine.index'),
+            'settings' => route('settings.index'),
         ];
     }
 

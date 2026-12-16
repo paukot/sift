@@ -131,7 +131,8 @@ final readonly class FetchListingDetail
 
         $this->logContext->add([LogContext::SOURCE_CODE => $source->code, LogContext::SOURCE_POLICY_VERSION => $policy->version]);
 
-        $decision = $this->gate->evaluateSource($policy);
+        $ignoreWindow = $this->runs->findById($task->runId)?->ignoresPollingWindow() ?? false;
+        $decision = $this->gate->evaluateSource($policy, $ignoreWindow);
 
         if ($decision->isDenied() && $decision->reason !== null) {
             return $this->handleDenied($task, $source, $decision->reason, $decision->retryAfterSeconds, (string) $decision->detail, $now);
@@ -152,7 +153,7 @@ final readonly class FetchListingDetail
         $counter = new RequestCounter;
 
         try {
-            return $this->fetch($claimed, $source, $policy, $counter);
+            return $this->fetch($claimed, $source, $policy, $counter, $ignoreWindow);
         } catch (Throwable $error) {
             return $this->handleUnexpected($claimed, $error);
         } finally {
@@ -178,9 +179,9 @@ final readonly class FetchListingDetail
         $this->finalizeRun($task->runId);
     }
 
-    private function fetch(FetchTask $task, SourceIdentity $source, SourcePolicy $policy, RequestCounter $counter): FetchResult
+    private function fetch(FetchTask $task, SourceIdentity $source, SourcePolicy $policy, RequestCounter $counter, bool $ignoreWindow): FetchResult
     {
-        $adapter = $this->adapters->adapterFor($source->code, [], $counter);
+        $adapter = $this->adapters->adapterFor($source->code, [], $counter, $ignoreWindow);
         $capabilities = $adapter->capabilities();
         $reference = new ListingReference($source->code, $task->externalId, $task->url, $task->hints);
         $this->logContext->add([LogContext::ADAPTER_VERSION => $capabilities->adapterVersion]);

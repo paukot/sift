@@ -13,7 +13,8 @@ use Psr\Log\LoggerInterface;
 /**
  * The owner's "Run now". A poll is queued only when the policy gate allows the
  * source as a whole and an adapter exists; the poll job checks the policy again
- * when it runs, so a change in between still wins.
+ * when it runs, so a change in between still wins. The polling window does not
+ * hold such a run back, a cooldown per source does.
  */
 final readonly class RequestManualSourceRun
 {
@@ -25,6 +26,7 @@ final readonly class RequestManualSourceRun
         private SourceActionGuard $guard,
         private StartManualSourcePoll $manualPoll,
         private IngestionRunReader $runs,
+        private ManualRunCooldown $cooldown,
         private Clock $clock,
         private LogContext $logContext,
         private LoggerInterface $logger,
@@ -48,7 +50,13 @@ final readonly class RequestManualSourceRun
             throw new SourceActionRefused('No run was queued for '.$source->name.'. A poll for this source is already queued or running; wait for it to finish.');
         }
 
-        $this->manualPoll->queue($sourceCode, $this->logContext->ensureCorrelationId());
+        if (! $this->cooldown->claim($sourceCode)) {
+            $seconds = ($this->cooldown->availableAt($sourceCode)?->getTimestamp() ?? 0) - $this->clock->now()->getTimestamp();
+
+            throw new SourceActionRefused('No run was queued for '.$source->name.'. It was run a moment ago; try again in '.max(1, (int) ceil($seconds / 60)).' min.');
+        }
+
+        $this->manualPoll->queue($sourceCode, $this->logContext->ensureCorrelationId(), ignorePollingWindow: true);
         $this->logger->info('operations.source.manual_run_requested', ['source_code' => $sourceCode]);
     }
 

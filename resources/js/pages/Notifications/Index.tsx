@@ -422,7 +422,7 @@ export default function NotificationsIndex({
                     role="status"
                     className="mt-4 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-950"
                 >
-                    <span className="font-semibold">Local fake Discord transport active</span> (`SIFT_FAKE_DISCORD=true`). Messages are validated, rendered, and recorded in memory without calling Discord.
+                    <span className="font-semibold">Local fake Discord transport active</span> (test mode is on in Settings). Messages are validated, rendered, and recorded in memory without calling Discord.
                 </div>
             )}
 

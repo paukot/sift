@@ -89,10 +89,10 @@ class TheProtocolPipelineTest extends TestCase
         ));
     }
 
-    private function pollAndDrain(string $slotToken): IngestionRunRecord
+    private function pollAndDrain(string $slotToken, ?RunSlot $slot = null): IngestionRunRecord
     {
         $outcome = $this->app->make(RunSourcePoll::class)(
-            new PollRequest('the_protocol', RunSlot::manual($slotToken), CorrelationId::fromString(self::CORRELATION)),
+            new PollRequest('the_protocol', $slot ?? RunSlot::manual($slotToken), CorrelationId::fromString(self::CORRELATION)),
             2,
             10,
         );
@@ -127,6 +127,24 @@ class TheProtocolPipelineTest extends TestCase
         }
 
         return IngestionRunRecord::query()->findOrFail($outcome->runId);
+    }
+
+    public function test_a_forced_run_discovers_and_fetches_details_outside_the_polling_window(): void
+    {
+        config(['sift.sources.the_protocol.slug_keywords' => ['php']]);
+        $this->allowHighRate();
+        Http::fake([
+            TheProtocolAdapter::SITEMAP_INDEX_URL => Http::response($this->fixture('sitemap-index.xml'), 200, ['Content-Type' => 'application/xml']),
+            'https://static.theprotocol.it/sitemaps/CurrentOffers/sitemap1.xml' => Http::response($this->fixture('sitemap-part1.xml'), 200, ['Content-Type' => 'application/xml']),
+            'https://theprotocol.it/szczegoly/praca/*' => Http::response($this->fixture('offer-php-full.html'), 200, ['Content-Type' => 'text/html']),
+        ]);
+        $this->clock->travelTo('2026-12-12 12:00:00');
+
+        $run = $this->pollAndDrain('unused', RunSlot::forced('weekend-run'));
+
+        $this->assertSame(IngestionRunStatus::Succeeded, $run->status);
+        $this->assertGreaterThan(0, SourceListing::query()->count());
+        Http::assertSent(static fn (Request $request): bool => str_contains($request->url(), '/szczegoly/praca/'));
     }
 
     public function test_full_pipeline_discovers_fetches_normalizes_updates_and_applies_lifecycle(): void

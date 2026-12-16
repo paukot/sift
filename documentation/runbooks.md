@@ -58,10 +58,10 @@ A message is sent at most once per idempotency key. A send that was interrupted 
 | Secret | Action |
 |---|---|
 | Discord webhook | Delete it in Discord, create a new one, update the channel on **Notifications**. |
-| Discord bot token | Reset it in the Discord developer portal, update `.env`, restart workers. |
-| Gemini API key | Revoke it in Google AI Studio, create a new one, update `.env`, restart workers. |
+| Discord bot token | Reset it in the Discord developer portal, then save the new one on **Settings**. |
+| Gemini API key | Revoke it in Google AI Studio, create a new one, then save it on **Settings**. |
 | Owner password | Set `OWNER_PASSWORD`, run `php artisan db:seed --class=OwnerSeeder`, then delete the rows of the `sessions` table. |
-| `APP_KEY` | Put the old value in `APP_PREVIOUS_KEYS`, set a new `APP_KEY`, then save each webhook channel again. |
+| `APP_KEY` | Put the old value in `APP_PREVIOUS_KEYS`, set a new `APP_KEY`, then save each webhook channel and each secret on **Settings** again. |
 | `SIFT_BACKUP_KEY` | Set a new key, run `php artisan backup:create`, then delete the backups made with the old key. |
 
 Then look in `storage/logs` for use of the leaked value. Never commit a secret; if one reached git, rotating it is the fix, not rewriting history.

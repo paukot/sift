@@ -118,7 +118,7 @@ final readonly class RunSourcePoll
         }
 
         $startedAt = $this->clock->now();
-        $decision = $this->gate->evaluateSource($policy);
+        $decision = $this->gate->evaluateSource($policy, $request->slot->ignoresPollingWindow());
 
         if ($decision->isDenied() && $decision->reason !== null) {
             return $this->refuse($run, $decision->reason, (string) $decision->detail);
@@ -133,7 +133,7 @@ final readonly class RunSourcePoll
         $progress->bytesBefore = is_int($run->metrics['bytes_downloaded'] ?? null) ? $run->metrics['bytes_downloaded'] : 0;
         $counter = new RequestCounter;
         $counter->afterEachRequest(fn () => $this->runs->saveCounts($run->id, $this->countsOf($progress, $counter)));
-        $adapter = $this->adapters->adapterFor($code, [], $counter);
+        $adapter = $this->adapters->adapterFor($code, [], $counter, $request->slot->ignoresPollingWindow());
         $capabilities = $adapter->capabilities();
 
         $this->logContext->add([LogContext::ADAPTER_VERSION => $capabilities->adapterVersion]);

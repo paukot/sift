@@ -73,7 +73,11 @@ final class SourceHealthPresenter
             'lastSucceededAt' => $this->time($row->lastSucceededAt),
             'incidentOpen' => $row->incidentOpen,
             'enable' => ['allowed' => $row->enableBlockedReason === null, 'reason' => $row->enableBlockedReason],
-            'run' => ['allowed' => $row->runBlockedReason === null, 'reason' => $row->runBlockedReason],
+            'run' => [
+                'allowed' => $row->runBlockedReason === null,
+                'reason' => $row->runBlockedReason,
+                'availableAt' => $this->time($row->runAvailableAt),
+            ],
             'pollingWindow' => $row->pollingWindow === null ? null : [
                 'description' => $row->pollingWindow->description,
                 'open' => $row->pollingWindow->open,

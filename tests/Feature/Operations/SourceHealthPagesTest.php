@@ -98,7 +98,7 @@ class SourceHealthPagesTest extends TestCase
                         && $row['enabled'] === true
                         && $row['policy']['status'] === 'APPROVED'
                         && $row['policy']['reviewState'] === 'current'
-                        && $row['run'] === ['allowed' => true, 'reason' => null]
+                        && $row['run'] === ['allowed' => true, 'reason' => null, 'availableAt' => null]
                         && $row['enable']['allowed'] === true;
                 })
             );
@@ -198,7 +198,8 @@ class SourceHealthPagesTest extends TestCase
         }
 
         $this->assertSame($baseline, $this->queryCountOfOverview());
-        $this->assertLessThanOrEqual(5, $baseline);
+        // Five for the page, one for the saved settings every request reads.
+        $this->assertLessThanOrEqual(6, $baseline);
         $this->assertCount(10, app(SourceHealthOverviewQuery::class)()->rows);
     }
 
@@ -233,6 +234,7 @@ class SourceHealthPagesTest extends TestCase
                     'notifications' => '/notifications',
                     'summaries' => '/summaries',
                     'quarantine' => '/operations/quarantine',
+                    'settings' => '/settings',
                     'logout' => '/logout',
                     'login' => '/login',
                 ])

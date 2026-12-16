@@ -129,6 +129,20 @@ lerd php artisan ops:preflight
 lerd composer deploy                  # production only
 ```
 
+## Settings
+
+Search terms per board, run intervals, the Gemini key and limits, and the Discord bot token and test mode are edited on **Settings** (`/settings`). A value saved there replaces the one from `.env` and applies from the next run, without restarting workers. Secrets are stored encrypted with `APP_KEY` and are never shown again.
+
+To move values you already have in `.env` into the app, run this once, then delete the lines it names:
+
+```bash
+lerd php artisan settings:import-env
+```
+
+Database credentials, `APP_KEY` and the backup settings stay in `.env`: you need them to reach or restore the database itself.
+
+**Run now** on **Sources health** works outside a board's polling hours, once every 10 minutes per board. Scheduled polls and `sources:poll` keep to the hours, and the request rate limit, the kill switch and the circuit breaker apply to every run.
+
 ## Single-Laptop Tailscale Deployment Notes
 
 When serving Sift on a personal host behind Tailscale (`documentation/docs/09-security-operations-and-deployment.md`):
@@ -136,7 +150,7 @@ When serving Sift on a personal host behind Tailscale (`documentation/docs/09-se
 - Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://<machine>.<tailnet>.ts.net`
 - Configure `TRUSTED_PROXIES=127.0.0.1,::1` (or your reverse-proxy address)
 - Set `SESSION_SECURE_COOKIE=true` and a strong `OWNER_PASSWORD`
-- Set `SIFT_FAKE_GEMINI=false` and `SIFT_FAKE_DISCORD=false`; set `SIFT_GEMINI_API_KEY` and `SIFT_DISCORD_BOT_TOKEN` only if you use those features
+- Set `SIFT_FAKE_GEMINI=false` and `SIFT_FAKE_DISCORD=false`; add the Gemini key and Discord bot token on **Settings** only if you use those features
 - Keep real boards disabled until you explicitly choose to enable each one in `/operations/sources`
 - Set `SIFT_BACKUP_KEY` (and `SIFT_BACKUP_PATH` on another disk), keep a copy of the key elsewhere, and deploy with `composer deploy`
 

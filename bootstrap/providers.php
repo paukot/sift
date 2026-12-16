@@ -7,6 +7,7 @@ use App\Modules\Listings\Infrastructure\ListingsServiceProvider;
 use App\Modules\Matching\Infrastructure\MatchingServiceProvider;
 use App\Modules\Notifications\Infrastructure\NotificationsServiceProvider;
 use App\Modules\Operations\Infrastructure\OperationsServiceProvider;
+use App\Modules\Settings\Infrastructure\SettingsServiceProvider;
 use App\Modules\Sources\Infrastructure\SourcesServiceProvider;
 use App\Modules\Summaries\Infrastructure\SummariesServiceProvider;
 use App\Modules\Taxonomy\Infrastructure\TaxonomyServiceProvider;
@@ -18,6 +19,7 @@ use App\Shared\SharedServiceProvider;
 return [
     AppServiceProvider::class,
     SharedServiceProvider::class,
+    SettingsServiceProvider::class,
     SourcesServiceProvider::class,
     IngestionServiceProvider::class,
     ListingsServiceProvider::class,

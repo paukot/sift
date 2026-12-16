@@ -35,7 +35,7 @@ export default function SummariesIndex({ enabled, provider, usage, sources, jobs
                 </p>
                 {!provider.configured && (
                     <p role="status" className="mt-2 text-sm text-amber-900">
-                        <span aria-hidden="true">! </span>Set SIFT_GEMINI_API_KEY to use Gemini. Until then, vacancy pages show the start of each description, where the
+                        <span aria-hidden="true">! </span>Add a Gemini API key in Settings to use Gemini. Until then, vacancy pages show the start of each description, where the
                         source policy allows showing it.
                     </p>
                 )}

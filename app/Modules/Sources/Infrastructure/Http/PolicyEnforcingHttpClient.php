@@ -68,6 +68,7 @@ final class PolicyEnforcingHttpClient implements SourceHttpClient
         private readonly LoggerInterface $logger,
         private readonly string $userAgent,
         private readonly array $logContext = [],
+        private readonly bool $ignorePollingWindow = false,
     ) {}
 
     public function get(string $url): SourceResponse
@@ -115,7 +116,7 @@ final class PolicyEnforcingHttpClient implements SourceHttpClient
      */
     private function authorize(SourcePolicy $policy, string $method, string $url): SafeUrl
     {
-        $decision = $this->gate->authorize($policy, $method, $url);
+        $decision = $this->gate->authorize($policy, $method, $url, $this->ignorePollingWindow);
 
         if ($decision->reason !== null) {
             throw new PolicyBlocked($decision->reason, $decision->detail ?? 'The policy denied the request.', $this->sourceCode, $decision->retryAfterSeconds);

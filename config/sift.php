@@ -58,6 +58,8 @@ return [
     'schedule' => [
         'default_interval_minutes' => (int) env('SIFT_POLL_INTERVAL_MINUTES', 15),
         'jitter_seconds' => (int) env('SIFT_POLL_JITTER_SECONDS', 60),
+        // The pause between two "Run now" clicks for one source. Such a run ignores the polling window.
+        'manual_cooldown_seconds' => (int) env('SIFT_MANUAL_RUN_COOLDOWN_SECONDS', 600),
         'intervals' => [
             'fake_source' => (int) env('SIFT_FAKE_SOURCE_INTERVAL_MINUTES', 1),
             'just_join_it' => (int) env('SIFT_JUST_JOIN_IT_INTERVAL_MINUTES', 240),

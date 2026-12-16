@@ -11,6 +11,7 @@ use App\Modules\Sources\Domain\SourcePermissions;
 use App\Modules\Sources\Domain\SourcePolicyStatus;
 use App\Modules\Sources\Domain\SourcePolicyTerms;
 use DateTimeImmutable;
+use Illuminate\Contracts\Config\Repository;
 
 /**
  * The policy definition of every source the application knows: the five target
@@ -22,6 +23,10 @@ use DateTimeImmutable;
  * parsed at runtime and a parity test keeps the two equal. Every board may only
  * be contacted during working hours (Monday to Friday 08:00-18:00
  * Europe/Warsaw); the fake source has no polling window.
+ *
+ * No Fluff Jobs and Bulldogjob allow one list page per skill, so their
+ * allowlists are the reviewed pages plus one of the same shape for every skill
+ * the owner configured.
  */
 final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
 {
@@ -31,7 +36,10 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
 
     private const METADATA_FIELDS = ['url', 'title', 'employer', 'location', 'salary', 'technologies', 'published_at'];
 
-    public function __construct(private bool $includeFakeSource) {}
+    public function __construct(
+        private bool $includeFakeSource,
+        private ?Repository $config = null,
+    ) {}
 
     public function definitions(): array
     {
@@ -201,13 +209,7 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
                     metadata: $metadata,
                 ),
                 allowedHosts: ['bulldogjob.pl'],
-                allowedPaths: [
-                    new AllowedPath('bulldogjob.pl', '/companies/jobs/s/skills,PHP'),
-                    new AllowedPath('bulldogjob.pl', '/companies/jobs/s/skills,Laravel'),
-                    new AllowedPath('bulldogjob.pl', '/companies/jobs/s/skills,TypeScript'),
-                    new AllowedPath('bulldogjob.pl', '/companies/jobs/s/skills,Playwright'),
-                    new AllowedPath('bulldogjob.pl', '/companies/jobs/s/skills,JavaScript'),
-                ],
+                allowedPaths: $this->bulldogjobPaths(),
                 forbiddenPaths: [
                     '/Pzit*', '/auth', '/page', '/feeds', '/authors', '/withSalary,true', '/salaryBrackets',
                     '/account', '/faq', '/files', '/index',
@@ -227,6 +229,55 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
                 pollingWindow: PollingWindow::workingHours(),
             ),
         );
+    }
+
+    /**
+     * @return list<AllowedPath>
+     */
+    private function noFluffJobsPaths(): array
+    {
+        $paths = [];
+
+        foreach ($this->skills('sift.sources.no_fluff_jobs.lists', ['php', 'laravel', 'typescript', 'playwright', 'testing', 'javascript']) as $slug) {
+            $page = '/pl/'.$slug;
+            $paths[] = new AllowedPath('nofluffjobs.com', $page);
+            $paths[] = new AllowedPath('nofluffjobs.com', $page.'?page=*');
+        }
+
+        return $paths;
+    }
+
+    /**
+     * @return list<AllowedPath>
+     */
+    private function bulldogjobPaths(): array
+    {
+        return array_map(
+            static fn (string $skill): AllowedPath => new AllowedPath('bulldogjob.pl', '/companies/jobs/s/skills,'.$skill),
+            $this->skills('sift.sources.bulldogjob.lists', ['PHP', 'Laravel', 'TypeScript', 'Playwright', 'JavaScript']),
+        );
+    }
+
+    /**
+     * The reviewed skills, then the configured ones that are not among them.
+     * A value that could widen the pattern, or would be percent-encoded and so
+     * never match, is not turned into a path.
+     *
+     * @param  list<string>  $reviewed
+     * @return list<string>
+     */
+    private function skills(string $key, array $reviewed): array
+    {
+        $configured = $this->config?->get($key);
+        $skills = $reviewed;
+
+        foreach (is_array($configured) ? $configured : [] as $skill) {
+            if (is_string($skill) && preg_match('/^\.?[A-Za-z0-9][A-Za-z0-9._-]{0,49}$/', $skill) === 1) {
+                $skills[] = $skill;
+            }
+        }
+
+        return array_values(array_unique($skills));
     }
 
     /**
@@ -252,20 +303,7 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
                     metadata: $metadata,
                 ),
                 allowedHosts: ['nofluffjobs.com'],
-                allowedPaths: [
-                    new AllowedPath('nofluffjobs.com', '/pl/php'),
-                    new AllowedPath('nofluffjobs.com', '/pl/php?page=*'),
-                    new AllowedPath('nofluffjobs.com', '/pl/laravel'),
-                    new AllowedPath('nofluffjobs.com', '/pl/laravel?page=*'),
-                    new AllowedPath('nofluffjobs.com', '/pl/typescript'),
-                    new AllowedPath('nofluffjobs.com', '/pl/typescript?page=*'),
-                    new AllowedPath('nofluffjobs.com', '/pl/playwright'),
-                    new AllowedPath('nofluffjobs.com', '/pl/playwright?page=*'),
-                    new AllowedPath('nofluffjobs.com', '/pl/testing'),
-                    new AllowedPath('nofluffjobs.com', '/pl/testing?page=*'),
-                    new AllowedPath('nofluffjobs.com', '/pl/javascript'),
-                    new AllowedPath('nofluffjobs.com', '/pl/javascript?page=*'),
-                ],
+                allowedPaths: $this->noFluffJobsPaths(),
                 forbiddenPaths: [
                     '/pdf/', '/not-found*', '*/job/job/*', '/api/', '/posting/', '/pl/posting/', '/hu/posting/',
                     '/ua/posting/', '/cz/posting/', '/sk/posting/', '/nl/posting/', '/ua-ru/posting/', '/signal',

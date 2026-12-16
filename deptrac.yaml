@@ -2,6 +2,22 @@ deptrac:
   paths:
     - ./app
   layers:
+    - name: SettingsDomain
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Settings\\Domain\\.*'
+    - name: SettingsApplication
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Settings\\Application\\.*'
+    - name: SettingsInfrastructure
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Settings\\Infrastructure\\.*'
+    - name: SettingsPresentation
+      collectors:
+        - type: classLike
+          value: '^App\\Modules\\Settings\\Presentation\\.*'
     - name: SourcesDomain
       collectors:
         - type: classLike
@@ -200,6 +216,26 @@ deptrac:
         - type: classLike
           value: '^(Illuminate|Laravel|Inertia|Carbon|Psr|Symfony|Monolog|GuzzleHttp)\\.*'
   ruleset:
+    SettingsDomain:
+      - SharedClock
+    SettingsApplication:
+      - SettingsDomain
+      - SourcesDomain
+      - SourcesApplication
+      - Shared
+      - SharedClock
+      - Framework
+    SettingsInfrastructure:
+      - SettingsDomain
+      - SettingsApplication
+      - Shared
+      - SharedClock
+      - Framework
+    SettingsPresentation:
+      - SettingsApplication
+      - Shared
+      - SharedClock
+      - Framework
     SourcesDomain:
       - SharedClock
     SourcesApplication:
@@ -624,6 +660,10 @@ deptrac:
       - SharedClock
       - Framework
     AppBootstrap:
+      - SettingsDomain
+      - SettingsApplication
+      - SettingsInfrastructure
+      - SettingsPresentation
       - SourcesDomain
       - SourcesApplication
       - SourcesInfrastructure

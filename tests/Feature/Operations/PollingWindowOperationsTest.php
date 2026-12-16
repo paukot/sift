@@ -7,6 +7,7 @@ use App\Modules\Ingestion\Infrastructure\Jobs\PollSource;
 use App\Modules\Ingestion\Infrastructure\Models\IngestionRunRecord;
 use App\Modules\Sources\Application\GetEffectivePolicy;
 use App\Modules\Sources\Application\PublishSourcePolicyVersion;
+use App\Modules\Sources\Application\SetSourceEnabled;
 use App\Modules\Sources\Domain\PollingWindow;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
@@ -67,24 +68,57 @@ class PollingWindowOperationsTest extends TestCase
         Queue::assertPushed(PollSource::class, 1);
     }
 
-    public function test_run_now_outside_the_window_is_refused_with_the_next_opening_and_creates_no_run(): void
+    public function test_run_now_outside_the_window_polls_the_source_anyway(): void
     {
-        Queue::fake();
-        Http::fake();
         $this->clock->travelTo('2026-12-11 23:30:00');
 
-        $this->post(route('operations.sources.runs.store', 'fake_source'))
-            ->assertRedirect()
-            ->assertSessionHas('error');
+        $this->post(route('operations.sources.runs.store', 'fake_source'))->assertSessionHas('success');
+
+        $run = IngestionRunRecord::query()->sole();
+        $this->assertSame(IngestionRunStatus::Succeeded, $run->status);
+    }
+
+    public function test_run_now_pauses_for_ten_minutes_for_that_source_only(): void
+    {
+        $this->post(route('operations.sources.runs.store', 'fake_source'))->assertSessionHas('success');
+        $this->clock->travelTo('2026-12-11 12:09:00');
+        $this->post(route('operations.sources.runs.store', 'fake_source'))->assertSessionHas('error');
 
         $message = session('error');
         $this->assertIsString($message);
-        $this->assertStringContainsString('No run was queued for Fake Source.', $message);
-        $this->assertStringContainsString('Mon-Fri 08:00-18:00 Europe/Warsaw', $message);
-        $this->assertStringContainsString('The next opening is Mon 2026-12-14 08:00 Europe/Warsaw.', $message);
+        $this->assertStringContainsString('try again in 2 min', $message);
+        $this->get(route('operations.sources.index'))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('sources', fn ($sources): bool => $this->rowOf($sources, 'fake_source')['run']['availableAt'] === '2026-12-11T12:10:30Z'
+                    && $this->rowOf($sources, 'no_fluff_jobs')['run']['availableAt'] === null)
+            );
+        $this->assertSame(1, IngestionRunRecord::query()->count());
+
+        $this->clock->travelTo('2026-12-11 12:10:30');
+        $this->post(route('operations.sources.runs.store', 'fake_source'))->assertSessionHas('success');
+        $this->assertSame(2, IngestionRunRecord::query()->count());
+    }
+
+    public function test_the_pause_holds_when_the_cache_returns_the_time_as_text(): void
+    {
+        Queue::fake();
+        // Redis stores a number as it is and hands it back as a string; the array store does not.
+        cache()->put('sources:manual-run-cooldown:fake_source', (string) ($this->clock->now()->getTimestamp() + 600), 600);
+
+        $this->post(route('operations.sources.runs.store', 'fake_source'))->assertSessionHas('error');
+
         Queue::assertNothingPushed();
-        Http::assertNothingSent();
-        $this->assertSame(0, IngestionRunRecord::query()->count());
+    }
+
+    public function test_run_now_outside_the_window_still_refuses_a_disabled_source(): void
+    {
+        Queue::fake();
+        $this->clock->travelTo('2026-12-11 23:30:00');
+        $this->app->make(SetSourceEnabled::class)('fake_source', false);
+
+        $this->post(route('operations.sources.runs.store', 'fake_source'))->assertSessionHas('error');
+
+        Queue::assertNothingPushed();
     }
 
     public function test_the_manual_poll_command_outside_the_window_sends_nothing(): void
@@ -117,7 +151,7 @@ class PollingWindowOperationsTest extends TestCase
             );
     }
 
-    public function test_the_index_shows_the_next_opening_of_a_closed_window_and_refuses_run_now(): void
+    public function test_the_index_shows_the_next_opening_of_a_closed_window_and_still_offers_run_now(): void
     {
         $this->clock->travelTo('2026-12-12 10:00:00');
 
@@ -130,8 +164,7 @@ class PollingWindowOperationsTest extends TestCase
                         'description' => 'Mon-Fri 08:00-18:00 Europe/Warsaw',
                         'open' => false,
                         'nextOpeningAt' => '2026-12-14T07:00:00Z',
-                    ] && $row['run']['allowed'] === false
-                        && str_contains((string) $row['run']['reason'], 'The next opening is Mon 2026-12-14 08:00 Europe/Warsaw.');
+                    ] && $row['run']['allowed'] === true && $row['run']['reason'] === null;
                 })
             );
     }

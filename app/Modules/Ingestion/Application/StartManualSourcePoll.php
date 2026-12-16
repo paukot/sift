@@ -23,11 +23,14 @@ final readonly class StartManualSourcePoll
     ) {}
 
     /**
-     * Queue the poll on the `poll` queue.
+     * Queue the poll on the `poll` queue. With `$ignorePollingWindow` the run
+     * may contact the source outside its polling window.
      */
-    public function queue(string $sourceCode, CorrelationId $correlationId): PollRequest
+    public function queue(string $sourceCode, CorrelationId $correlationId, bool $ignorePollingWindow = false): PollRequest
     {
-        $request = $this->request($sourceCode, $correlationId);
+        $request = $ignorePollingWindow
+            ? new PollRequest($sourceCode, RunSlot::forced((string) Str::uuid()), $correlationId)
+            : $this->request($sourceCode, $correlationId);
         $this->dispatcher->dispatch($request);
 
         return $request;

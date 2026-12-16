@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import LocalTime from '@/components/LocalTime';
 import type { SourceRow } from '@/contracts/pages';
 import { buttonPrimary, buttonSecondary } from '@/lib/ui';
 
@@ -8,9 +9,28 @@ type SourceActionsProps = {
     source: SourceRow;
 };
 
+/** Whether the given instant is still ahead, turning false by itself when it passes. */
+function useIsAhead(instant: string | null): boolean {
+    const [now, setNow] = useState(() => Date.now());
+    const at = instant === null ? 0 : Date.parse(instant);
+
+    useEffect(() => {
+        if (at <= Date.now()) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => setNow(Date.now()), at - Date.now() + 500);
+
+        return () => window.clearTimeout(timer);
+    }, [at]);
+
+    return at > now;
+}
+
 /**
  * The kill switch and the manual run for one source. Disabling needs a confirmation. A button that the policy forbids
- * is disabled and the reason stays visible next to it, so the page explains itself without a tooltip.
+ * is disabled and the reason stays visible next to it, so the page explains itself without a tooltip. The manual run
+ * works outside the polling window too, and pauses for a while after each use.
  */
 export default function SourceActions({ source }: SourceActionsProps) {
     const [confirmingDisable, setConfirmingDisable] = useState(false);
@@ -19,6 +39,15 @@ export default function SourceActions({ source }: SourceActionsProps) {
 
     const blockedReason = source.enabled ? source.run.reason : (source.enable.reason ?? source.run.reason);
     const toggleDisabled = processing || (!source.enabled && !source.enable.allowed);
+    const coolingDown = useIsAhead(source.run.availableAt);
+    const windowClosed = source.pollingWindow !== null && !source.pollingWindow.open;
+    const runNote = !source.run.allowed
+        ? null
+        : coolingDown
+          ? 'cooldown'
+          : windowClosed
+            ? 'outside-window'
+            : null;
 
     const setEnabled = (enabled: boolean): void => {
         router.patch(
@@ -75,9 +104,9 @@ export default function SourceActions({ source }: SourceActionsProps) {
                 <button
                     type="button"
                     onClick={runNow}
-                    disabled={processing || !source.run.allowed}
+                    disabled={processing || !source.run.allowed || coolingDown}
                     aria-label={`Run ${source.name} now`}
-                    aria-describedby={source.run.allowed ? undefined : reasonId}
+                    aria-describedby={source.run.allowed && runNote === null ? undefined : reasonId}
                     className={buttonPrimary}
                 >
                     Run now
@@ -87,6 +116,16 @@ export default function SourceActions({ source }: SourceActionsProps) {
             {blockedReason !== null && (
                 <p id={reasonId} className="max-w-xs text-xs text-slate-700">
                     {blockedReason}
+                </p>
+            )}
+            {blockedReason === null && runNote === 'cooldown' && (
+                <p id={reasonId} className="max-w-xs text-xs text-slate-700">
+                    Run now is available again at <LocalTime value={source.run.availableAt} empty="soon" />.
+                </p>
+            )}
+            {blockedReason === null && runNote === 'outside-window' && (
+                <p id={reasonId} className="max-w-xs text-xs text-slate-700">
+                    Outside polling hours. Run now still works; scheduled polls wait.
                 </p>
             )}
 

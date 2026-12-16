@@ -35,7 +35,8 @@ final readonly class SourceActionGuard
     }
 
     /**
-     * Null when a poll may be queued for the source right now.
+     * Null when the owner may start a poll of the source. The polling window
+     * does not count: a run the owner asks for ignores it.
      */
     public function runBlockedReason(SourceOverview $source): ?string
     {
@@ -43,7 +44,7 @@ final readonly class SourceActionGuard
             return 'The source has no effective policy.';
         }
 
-        $decision = $this->gate->evaluateSource($source->policy);
+        $decision = $this->gate->evaluateSource($source->policy, ignorePollingWindow: true);
 
         if ($decision->isDenied()) {
             return $decision->detail ?? 'The source policy does not allow polling.';

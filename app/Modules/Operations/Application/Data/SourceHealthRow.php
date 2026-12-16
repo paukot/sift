@@ -30,6 +30,7 @@ final readonly class SourceHealthRow
         public ?string $enableBlockedReason,
         /** Null when a manual run may be requested; otherwise the reason it may not. */
         public ?string $runBlockedReason,
+        public ?DateTimeImmutable $runAvailableAt,
         /** Null when the source may be polled at any time. */
         public ?PollingWindowStatus $pollingWindow = null,
         public ?CircuitStatus $circuit = null,

@@ -21,6 +21,8 @@ use App\Modules\Operations\Presentation\Console\PreflightCommand;
 use App\Modules\Operations\Presentation\Console\PurgeRetentionCommand;
 use App\Modules\Operations\Presentation\Console\RevokeSourceCommand;
 use App\Modules\Operations\Presentation\Console\VerifyBackupCommand;
+use App\Modules\Settings\Presentation\Console\ImportEnvSettingsCommand;
+use App\Modules\Settings\Presentation\Http\Middleware\ApplySettings;
 use App\Modules\Sources\Presentation\Console\ProbeSourceCommand;
 use App\Modules\Sources\Presentation\Console\PublishSourcePolicyCommand;
 use App\Modules\Summaries\Presentation\Console\DispatchSummariesCommand;
@@ -63,6 +65,7 @@ return Application::configure(basePath: dirname(__DIR__))
         CreateBackupCommand::class,
         VerifyBackupCommand::class,
         PreflightCommand::class,
+        ImportEnvSettingsCommand::class,
     ])
     ->withEvents(discover: [
         __DIR__.'/../app/Modules/Deduplication/Application/Listeners',
@@ -86,10 +89,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend(AssignCorrelationId::class);
         $middleware->append(AddSecurityHeaders::class);
         $middleware->web(append: [
+            ApplySettings::class,
             HandleInertiaRequests::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Secrets typed on the settings page must not be flashed to the session on a validation error.
+        $exceptions->dontFlash(['gemini_api_key', 'discord_bot_token']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

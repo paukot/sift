@@ -29,6 +29,7 @@ export type SharedNav = {
     notifications: string;
     summaries: string;
     quarantine: string;
+    settings: string;
     logout: string;
     /** Where the login form posts its credentials. */
     login: string;
@@ -144,7 +145,8 @@ export type SourceRow = {
     lastSucceededAt: string | null;
     incidentOpen: boolean;
     enable: SourceAction;
-    run: SourceAction;
+    /** `availableAt` is set while the pause after the last "Run now" lasts. */
+    run: SourceAction & { availableAt: string | null };
     /** Null when the source may be polled at any time. */
     pollingWindow: PollingWindowState | null;
     circuit: CircuitStatus | null;
@@ -1099,4 +1101,31 @@ export type AnalyticsPageProps = {
     context: AnalyticsContext;
     charts: AnalyticsChart[];
     urls: { index: string; export: string };
+};
+
+/**
+ * Settings (App\Modules\Settings\Presentation\Http\Controllers\SettingsController). A secret's value is never sent.
+ */
+export type SettingField = {
+    field: string;
+    label: string;
+    type: 'terms' | 'integer' | 'text' | 'secret' | 'toggle' | 'dollars';
+    section: string | null;
+    help: string | null;
+    value: string | number | boolean | null;
+    isSet: boolean;
+    origin: 'saved' | 'env' | 'default';
+};
+
+export type SettingsGroup = {
+    key: string;
+    title: string;
+    description: string;
+    url: string;
+    settings: SettingField[];
+};
+
+export type SettingsPageProps = {
+    groups: SettingsGroup[];
+    presetsUrl: string;
 };

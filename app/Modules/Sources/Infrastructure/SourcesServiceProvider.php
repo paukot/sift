@@ -44,7 +44,7 @@ final class SourcesServiceProvider extends ServiceProvider
         $this->app->bind(SourceHttpClientFactory::class, PolicyEnforcingHttpClientFactory::class);
         $this->app->bind(
             SourcePolicyCatalog::class,
-            fn (Application $app): SourcePolicyCatalog => new BoardPolicyCatalog($app->environment(['local', 'testing'])),
+            fn (Application $app): SourcePolicyCatalog => new BoardPolicyCatalog($app->environment(['local', 'testing']), $app->make('config')),
         );
 
         $this->app->bind(

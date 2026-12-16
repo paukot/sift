@@ -28,4 +28,12 @@ final readonly class IngestionRun
         public DateTimeImmutable $createdAt,
         public array $metrics = [],
     ) {}
+
+    /**
+     * Whether the run came from a forced slot (see RunSlot), which its key records.
+     */
+    public function ignoresPollingWindow(): bool
+    {
+        return preg_match('/^source:[a-z0-9_]+:forced:/', $this->idempotencyKey) === 1;
+    }
 }

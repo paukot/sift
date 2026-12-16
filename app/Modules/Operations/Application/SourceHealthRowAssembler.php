@@ -34,6 +34,7 @@ final readonly class SourceHealthRowAssembler
         private SourceActionGuard $guard,
         private PolicyGate $gate,
         private PollSchedule $schedule,
+        private ManualRunCooldown $cooldown,
         private Clock $clock,
     ) {}
 
@@ -85,6 +86,7 @@ final readonly class SourceHealthRowAssembler
             incidentOpen: $source->health === SourceHealth::Incident || $circuitOpen,
             enableBlockedReason: $this->guard->enableBlockedReason($source),
             runBlockedReason: $this->guard->runBlockedReason($source),
+            runAvailableAt: $this->cooldown->availableAt($source->code),
             pollingWindow: $window === null ? null : new PollingWindowStatus(
                 description: $window->describe(),
                 open: $window->contains($now),

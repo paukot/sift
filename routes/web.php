@@ -25,6 +25,7 @@ use App\Modules\Operations\Presentation\Http\Controllers\SourceCircuitController
 use App\Modules\Operations\Presentation\Http\Controllers\SourceEnabledController;
 use App\Modules\Operations\Presentation\Http\Controllers\SourceHealthController;
 use App\Modules\Operations\Presentation\Http\Controllers\SourceRunController;
+use App\Modules\Settings\Presentation\Http\Controllers\SettingsController;
 use App\Modules\Summaries\Presentation\Http\Controllers\AiSettingsController;
 use App\Modules\Summaries\Presentation\Http\Controllers\ListingSummaryController;
 use App\Modules\Workflow\Presentation\Http\Controllers\BulkJobController;
@@ -128,6 +129,13 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/listings/{listing}', [ListingSummaryController::class, 'store'])
                 ->whereUuid('listing')
                 ->name('generate');
+        });
+
+        Route::prefix('settings')->name('settings.')->group(function (): void {
+            Route::get('/', [SettingsController::class, 'index'])->name('index');
+            Route::put('/{group}', [SettingsController::class, 'update'])
+                ->whereIn('group', ['collection', 'ai', 'discord'])
+                ->name('update');
         });
 
         Route::prefix('operations')->name('operations.')->group(function (): void {
