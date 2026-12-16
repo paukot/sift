@@ -3,15 +3,17 @@
 namespace App\Modules\Deduplication\Application\Contracts;
 
 use App\Modules\Deduplication\Application\Data\ClusterAssignment;
+use App\Modules\Deduplication\Application\Data\ClusterMemberSummary;
 use App\Modules\Deduplication\Application\Data\ClusterSummary;
 use App\Modules\Deduplication\Application\Data\NewCluster;
 use App\Modules\Deduplication\Domain\ClusterStatus;
+use App\Modules\Deduplication\Domain\DecisionType;
 use DateTimeImmutable;
 
 /**
  * Persistence of clusters and their memberships. Memberships are never
- * deleted: leaving a cluster sets `removed_at` (not needed before similarity
- * matching exists, so there is no such method yet).
+ * deleted: leaving a cluster sets `removed_at`, keeping the full history of
+ * merges and splits.
  */
 interface ClusterRepository extends ClusterDirectory
 {
@@ -31,11 +33,61 @@ interface ClusterRepository extends ClusterDirectory
     public function lock(string $clusterId): ?ClusterSummary;
 
     /**
+     * Locks multiple clusters in ascending id order to avoid deadlocks.
+     *
+     * @param  list<string>  $clusterIds
+     * @return array<string, ClusterSummary>
+     */
+    public function lockMany(array $clusterIds): array;
+
+    /**
      * @return list<string> listing ids of the current members, in id order
      */
     public function memberListingIds(string $clusterId): array;
 
+    /**
+     * @return list<ClusterMemberSummary>
+     */
+    public function currentMembers(string $clusterId): array;
+
+    public function wasListingInCluster(string $listingId, string $clusterId): bool;
+
     public function update(string $clusterId, string $representativeListingId, ClusterStatus $status, DateTimeImmutable $lastActiveAt, DateTimeImmutable $at): void;
+
+    public function updateMergedState(
+        string $clusterId,
+        string $representativeListingId,
+        ClusterStatus $status,
+        DateTimeImmutable $firstSeenAt,
+        DateTimeImmutable $lastActiveAt,
+        DateTimeImmutable $at,
+    ): void;
+
+    /**
+     * Moves all current memberships from `$fromClusterId` to `$toClusterId`
+     * inside the surrounding transaction (`removed_at` set on old rows first to
+     * satisfy the one-current-membership-per-listing partial unique index).
+     *
+     * @param  array<string, mixed>  $evidence
+     * @return list<string> moved listing ids
+     */
+    public function moveMembers(
+        string $fromClusterId,
+        string $toClusterId,
+        DecisionType $decisionType,
+        string $ruleVersion,
+        ?int $similarityScore,
+        array $evidence,
+        DateTimeImmutable $at,
+    ): array;
+
+    /**
+     * Splits a single listing out of `$fromClusterId` into `$newCluster` inside
+     * the surrounding transaction.
+     */
+    public function moveListingToNewCluster(string $listingId, string $fromClusterId, NewCluster $newCluster): void;
+
+    public function closeAsMerged(string $absorbedClusterId, string $survivorClusterId, DateTimeImmutable $at): void;
 
     /**
      * Every cluster id, in id order, in chunks of at most `$size`, read lazily.

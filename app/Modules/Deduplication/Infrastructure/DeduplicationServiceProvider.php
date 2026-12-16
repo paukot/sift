@@ -8,7 +8,7 @@ use App\Modules\Deduplication\Application\Contracts\ClusterDirectory;
 use App\Modules\Deduplication\Application\Contracts\ClusterRepository;
 use App\Modules\Deduplication\Application\Contracts\DedupCandidateRepository;
 use App\Modules\Deduplication\Application\Contracts\DedupOverrideRepository;
-use App\Modules\Deduplication\Application\NoOpClusterAutoMerger;
+use App\Modules\Deduplication\Application\RealClusterAutoMerger;
 use App\Modules\Deduplication\Infrastructure\Persistence\EloquentBlockingKeyRepository;
 use App\Modules\Deduplication\Infrastructure\Persistence\EloquentClusterRepository;
 use App\Modules\Deduplication\Infrastructure\Persistence\EloquentDedupCandidateRepository;
@@ -28,6 +28,6 @@ final class DeduplicationServiceProvider extends ServiceProvider
         $this->app->bind(DedupCandidateRepository::class, EloquentDedupCandidateRepository::class);
         $this->app->bind(DedupOverrideRepository::class, EloquentDedupOverrideRepository::class);
         $this->app->bind(BlockingKeyRepository::class, EloquentBlockingKeyRepository::class);
-        $this->app->bind(ClusterAutoMerger::class, NoOpClusterAutoMerger::class);
+        $this->app->bind(ClusterAutoMerger::class, RealClusterAutoMerger::class);
     }
 }

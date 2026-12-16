@@ -4,9 +4,11 @@ namespace App\Modules\Deduplication\Infrastructure\Persistence;
 
 use App\Modules\Deduplication\Application\Contracts\ClusterRepository;
 use App\Modules\Deduplication\Application\Data\ClusterAssignment;
+use App\Modules\Deduplication\Application\Data\ClusterMemberSummary;
 use App\Modules\Deduplication\Application\Data\ClusterSummary;
 use App\Modules\Deduplication\Application\Data\NewCluster;
 use App\Modules\Deduplication\Domain\ClusterStatus;
+use App\Modules\Deduplication\Domain\DecisionType;
 use App\Modules\Deduplication\Infrastructure\Models\JobClusterMemberRecord;
 use App\Modules\Deduplication\Infrastructure\Models\JobClusterRecord;
 use DateTimeImmutable;
@@ -23,6 +25,34 @@ final class EloquentClusterRepository implements ClusterRepository
             ->value('cluster_id');
 
         return $clusterId === null ? null : (string) $clusterId;
+    }
+
+    public function lineageClusterIds(string $clusterId): array
+    {
+        $rows = DB::select(
+            <<<'SQL'
+            WITH RECURSIVE lineage AS (
+                SELECT id, 0 AS depth
+                FROM job_clusters
+                WHERE id = ?
+                UNION ALL
+                SELECT c.id, l.depth + 1
+                FROM job_clusters c
+                JOIN lineage l ON c.merged_into_cluster_id = l.id
+                WHERE l.depth < 32
+            )
+            SELECT id FROM lineage ORDER BY depth, id
+            SQL,
+            [$clusterId],
+        );
+
+        $ids = [];
+
+        foreach ($rows as $row) {
+            $ids[] = (string) $row->id;
+        }
+
+        return $ids;
     }
 
     public function createForListing(NewCluster $cluster): ClusterAssignment
@@ -78,6 +108,30 @@ final class EloquentClusterRepository implements ClusterRepository
         return $record === null ? null : $this->summary($record);
     }
 
+    public function lockMany(array $clusterIds): array
+    {
+        $unique = array_values(array_unique($clusterIds));
+        sort($unique);
+
+        if ($unique === []) {
+            return [];
+        }
+
+        $records = JobClusterRecord::query()
+            ->whereIn('id', $unique)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        $result = [];
+
+        foreach ($records as $record) {
+            $result[$record->id] = $this->summary($record);
+        }
+
+        return $result;
+    }
+
     public function memberListingIds(string $clusterId): array
     {
         $ids = JobClusterMemberRecord::query()
@@ -89,6 +143,39 @@ final class EloquentClusterRepository implements ClusterRepository
         return array_values(array_map(static fn (mixed $id): string => (string) $id, $ids->all()));
     }
 
+    public function currentMembers(string $clusterId): array
+    {
+        $records = JobClusterMemberRecord::query()
+            ->where('cluster_id', $clusterId)
+            ->whereNull('removed_at')
+            ->orderBy('source_listing_id')
+            ->get();
+
+        $members = [];
+
+        foreach ($records as $record) {
+            $members[] = new ClusterMemberSummary(
+                listingId: $record->source_listing_id,
+                decisionType: $record->decision_type,
+                ruleVersion: $record->rule_version,
+                similarityScore: $record->similarity_score,
+                evidence: $record->evidence,
+                addedAt: $record->added_at->toDateTimeImmutable(),
+            );
+        }
+
+        return $members;
+    }
+
+    public function wasListingInCluster(string $listingId, string $clusterId): bool
+    {
+        return JobClusterMemberRecord::query()
+            ->where('cluster_id', $clusterId)
+            ->where('source_listing_id', $listingId)
+            ->whereNotNull('removed_at')
+            ->exists();
+    }
+
     public function update(string $clusterId, string $representativeListingId, ClusterStatus $status, DateTimeImmutable $lastActiveAt, DateTimeImmutable $at): void
     {
         JobClusterRecord::query()->whereKey($clusterId)->update([
@@ -96,6 +183,112 @@ final class EloquentClusterRepository implements ClusterRepository
             'status' => $status->value,
             'last_active_at' => $lastActiveAt->format('Y-m-d H:i:sP'),
             'updated_at' => $at->format('Y-m-d H:i:sP'),
+        ]);
+    }
+
+    public function updateMergedState(
+        string $clusterId,
+        string $representativeListingId,
+        ClusterStatus $status,
+        DateTimeImmutable $firstSeenAt,
+        DateTimeImmutable $lastActiveAt,
+        DateTimeImmutable $at,
+    ): void {
+        JobClusterRecord::query()->whereKey($clusterId)->update([
+            'representative_listing_id' => $representativeListingId,
+            'status' => $status->value,
+            'first_seen_at' => $firstSeenAt->format('Y-m-d H:i:sP'),
+            'last_active_at' => $lastActiveAt->format('Y-m-d H:i:sP'),
+            'updated_at' => $at->format('Y-m-d H:i:sP'),
+        ]);
+    }
+
+    public function moveMembers(
+        string $fromClusterId,
+        string $toClusterId,
+        DecisionType $decisionType,
+        string $ruleVersion,
+        ?int $similarityScore,
+        array $evidence,
+        DateTimeImmutable $at,
+    ): array {
+        $listingIds = $this->memberListingIds($fromClusterId);
+
+        if ($listingIds === []) {
+            return [];
+        }
+
+        $timestamp = $at->format('Y-m-d H:i:sP');
+        $encodedEvidence = json_encode($evidence, JSON_THROW_ON_ERROR);
+
+        DB::table('job_cluster_members')
+            ->where('cluster_id', $fromClusterId)
+            ->whereNull('removed_at')
+            ->update(['removed_at' => $timestamp]);
+
+        $rows = [];
+
+        foreach ($listingIds as $listingId) {
+            $rows[] = [
+                'id' => (string) Str::uuid7(),
+                'cluster_id' => $toClusterId,
+                'source_listing_id' => $listingId,
+                'decision_type' => $decisionType->value,
+                'rule_version' => $ruleVersion,
+                'similarity_score' => $similarityScore,
+                'evidence' => $encodedEvidence,
+                'added_at' => $timestamp,
+                'removed_at' => null,
+            ];
+        }
+
+        DB::table('job_cluster_members')->insert($rows);
+
+        return $listingIds;
+    }
+
+    public function moveListingToNewCluster(string $listingId, string $fromClusterId, NewCluster $newCluster): void
+    {
+        $timestamp = $newCluster->at->format('Y-m-d H:i:sP');
+
+        DB::table('job_cluster_members')
+            ->where('cluster_id', $fromClusterId)
+            ->where('source_listing_id', $listingId)
+            ->whereNull('removed_at')
+            ->update(['removed_at' => $timestamp]);
+
+        DB::table('job_clusters')->insert([
+            'id' => $newCluster->clusterId,
+            'representative_listing_id' => $newCluster->listingId,
+            'status' => $newCluster->status->value,
+            'first_seen_at' => $newCluster->firstSeenAt->format('Y-m-d H:i:sP'),
+            'last_active_at' => $newCluster->lastActiveAt->format('Y-m-d H:i:sP'),
+            'created_at' => $timestamp,
+            'updated_at' => $timestamp,
+        ]);
+
+        DB::table('job_cluster_members')->insert([
+            'id' => (string) Str::uuid7(),
+            'cluster_id' => $newCluster->clusterId,
+            'source_listing_id' => $listingId,
+            'decision_type' => $newCluster->decisionType->value,
+            'rule_version' => $newCluster->ruleVersion,
+            'similarity_score' => null,
+            'evidence' => json_encode($newCluster->evidence, JSON_THROW_ON_ERROR),
+            'added_at' => $timestamp,
+            'removed_at' => null,
+        ]);
+    }
+
+    public function closeAsMerged(string $absorbedClusterId, string $survivorClusterId, DateTimeImmutable $at): void
+    {
+        $timestamp = $at->format('Y-m-d H:i:sP');
+
+        JobClusterRecord::query()->whereKey($absorbedClusterId)->update([
+            'status' => ClusterStatus::Closed->value,
+            'merged_into_cluster_id' => $survivorClusterId,
+            'merged_at' => $timestamp,
+            'updated_at' => $timestamp,
         ]);
     }
 
