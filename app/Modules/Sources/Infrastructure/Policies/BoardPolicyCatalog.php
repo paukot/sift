@@ -14,16 +14,14 @@ use DateTimeImmutable;
 
 /**
  * The policy definition of every source the application knows: the five target
- * boards, all disabled and under review, plus the fake source in the local and
- * testing environments. It is the single place these values live; the seeder
- * and `sources:publish-policy` both read it.
+ * boards (all seeded disabled under RESTRICTED metadata-only policies), plus
+ * the fake source in the local and testing environments. It is the single place
+ * these values live; the seeder and `sources:publish-policy` both read it.
  *
  * The values mirror documentation/source-policies/*.yaml; the YAML is not
- * parsed at runtime and a parity test keeps the two equal. Every board denies
- * automated access and leaves every metadata field pending review until the
- * owner publishes a reviewed version. Every board may only be contacted during
- * working hours (Monday to Friday 08:00-18:00 Europe/Warsaw); the fake source
- * has no polling window.
+ * parsed at runtime and a parity test keeps the two equal. Every board may only
+ * be contacted during working hours (Monday to Friday 08:00-18:00
+ * Europe/Warsaw); the fake source has no polling window.
  */
 final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
 {
@@ -79,9 +77,8 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
     }
 
     /**
-     * Deferred policy for Pracuj.pl: owner reviewed terms and robots.txt,
-     * keeping REVIEWING status, automated_access=false, and disabled=true
-     * without an adapter until a metadata-only scope is confirmed.
+     * Approved restricted metadata policy for Pracuj.pl, reading configured
+     * public keyword list pages inline from SSR `__NEXT_DATA__` (`groupedOffers`).
      */
     private function pracujPl(): SourceDefinition
     {
@@ -92,14 +89,17 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
             enabled: false,
             initialEffectiveFrom: new DateTimeImmutable(self::EFFECTIVE_FROM),
             terms: new SourcePolicyTerms(
-                status: SourcePolicyStatus::Reviewing,
-                acquisitionMethod: 'public_list_pages_deferred',
+                status: SourcePolicyStatus::Restricted,
+                acquisitionMethod: 'public_list_pages',
                 permissions: new SourcePermissions(
-                    automatedAccess: false,
-                    metadata: array_fill_keys(self::METADATA_FIELDS, MetadataPermission::PendingReview),
+                    automatedAccess: true,
+                    metadata: array_fill_keys(self::METADATA_FIELDS, MetadataPermission::Allowed),
                 ),
                 allowedHosts: ['www.pracuj.pl'],
-                allowedPaths: [new AllowedPath('www.pracuj.pl', '/SiteMaps/CurrentOffers/*')],
+                allowedPaths: [
+                    new AllowedPath('www.pracuj.pl', '/praca/*;kw'),
+                    new AllowedPath('www.pracuj.pl', '/praca/*;kw?pn=*'),
+                ],
                 forbiddenPaths: [
                     '/_styles/', '/_scripts/', '/_images/', '/_images-app/', '/templates/', '/_includes/', '/_files/',
                     '/L/', '/l/', '/konto/', '/mpimages/', '/oferty-loga-firm/', '/kompendium-hr/', '/e-pracodawcy/',
@@ -121,7 +121,7 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
                 termsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
                 nextReviewAt: new DateTimeImmutable(self::NEXT_REVIEW_AT),
                 reviewer: 'owner',
-                decisionNotes: 'Owner attestation recorded 2026-12-11; status intentionally stays REVIEWING with automated_access=false and no adapter implemented. Research findings: public list page https://www.pracuj.pl/praca/php;kw answered HTTP 200 without a challenge through Cloudflare and embeds __NEXT_DATA__ with groupedOffers/offers; robots.txt publishes Content-Signal: search=yes, ai-train=no, use=reference with an EU Directive 2019/790 Article 4 reservation and an extensive named AI-crawler blocklist; offer sitemaps exist under /SiteMaps/CurrentOffers/SiteMapIndexJobOffers.xml; no official public API was found. Any Cloudflare challenge or HTTP 403 must stop the source immediately with no evasion. Adapter work stays deferred until the owner confirms a metadata-only scope.',
+                decisionNotes: 'Owner D3 clearance recorded 2026-12-16 for personal low-volume use on public keyword list pages (/praca/{keyword};kw and ?pn=*) inline from __NEXT_DATA__ groupedOffers only. robots.txt declares Content-Signal: search=yes, ai-train=no, use=reference and reserves EU Directive 2019/790 Article 4 rights, so detail-page fetches, raw bodies, description storage (store_description: false), and third-party AI (third_party_ai: false) stay strictly off. Any Cloudflare challenge or HTTP 403 stops the source immediately with no evasion. Source stays disabled by default until explicitly enabled by the owner.',
                 pollingWindow: PollingWindow::workingHours(),
             ),
         );

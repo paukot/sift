@@ -15,6 +15,7 @@ use App\Modules\Sources\Application\SetSourceEnabled;
 use App\Modules\Sources\Application\SourceAdapterRegistry;
 use App\Modules\Sources\Domain\Failure\RetryableTransport;
 use App\Modules\Sources\Domain\PollingWindow;
+use App\Modules\Sources\Domain\SourcePolicyStatus;
 use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeSourceAdapter;
 use App\Modules\Sources\Infrastructure\Models\Source;
 use App\Modules\Sources\Infrastructure\Models\SourcePolicyRecord;
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\CapturesLogs;
 use Tests\Support\FrozenClock;
+use Tests\Support\PolicyFixtures;
 use Tests\Support\RunsArtisanCommands;
 use Tests\Support\ScriptedSourceAdapter;
 use Tests\Support\ScriptedSourceAdapterFactory;
@@ -83,6 +85,10 @@ class SourceScheduleTest extends TestCase
     public function test_boards_that_are_enabled_but_still_under_review_are_not_dispatched(): void
     {
         Queue::fake();
+        $this->app->make(PublishSourcePolicyVersion::class)(
+            'pracuj_pl',
+            PolicyFixtures::terms(status: SourcePolicyStatus::Reviewing, automatedAccess: false, allowedHosts: ['www.pracuj.pl']),
+        );
         Source::query()->whereNot('code', 'fake_source')->update(['enabled' => true]);
 
         $this->command('sources:schedule')->assertSuccessful();
@@ -453,6 +459,10 @@ class SourceScheduleTest extends TestCase
     public function test_the_manual_command_reports_a_blocked_board_and_sends_nothing(): void
     {
         Http::fake();
+        $this->app->make(PublishSourcePolicyVersion::class)(
+            'pracuj_pl',
+            PolicyFixtures::terms(status: SourcePolicyStatus::Reviewing, automatedAccess: false, allowedHosts: ['www.pracuj.pl']),
+        );
 
         $this->command('sources:poll', ['code' => 'pracuj_pl', '--now' => true])
             ->expectsOutputToContain('blocked')

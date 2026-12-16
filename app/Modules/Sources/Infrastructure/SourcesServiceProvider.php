@@ -18,6 +18,8 @@ use App\Modules\Sources\Infrastructure\Adapters\JustJoinIt\JustJoinItAdapter;
 use App\Modules\Sources\Infrastructure\Adapters\JustJoinIt\JustJoinItAdapterFactory;
 use App\Modules\Sources\Infrastructure\Adapters\NoFluffJobs\NoFluffJobsAdapter;
 use App\Modules\Sources\Infrastructure\Adapters\NoFluffJobs\NoFluffJobsAdapterFactory;
+use App\Modules\Sources\Infrastructure\Adapters\PracujPl\PracujPlAdapter;
+use App\Modules\Sources\Infrastructure\Adapters\PracujPl\PracujPlAdapterFactory;
 use App\Modules\Sources\Infrastructure\Adapters\TheProtocol\TheProtocolAdapter;
 use App\Modules\Sources\Infrastructure\Adapters\TheProtocol\TheProtocolAdapterFactory;
 use App\Modules\Sources\Infrastructure\Http\PolicyEnforcingHttpClientFactory;
@@ -80,6 +82,7 @@ final class SourcesServiceProvider extends ServiceProvider
             NoFluffJobsAdapter::SOURCE_CODE => $app->make(NoFluffJobsAdapterFactory::class),
             BulldogjobAdapter::SOURCE_CODE => $app->make(BulldogjobAdapterFactory::class),
             TheProtocolAdapter::SOURCE_CODE => $app->make(TheProtocolAdapterFactory::class),
+            PracujPlAdapter::SOURCE_CODE => $app->make(PracujPlAdapterFactory::class),
         ];
 
         if ($app->environment(['local', 'testing'])) {

@@ -31,8 +31,8 @@ use Tests\Support\RunsArtisanCommands;
 use Tests\TestCase;
 
 /**
- * Verifies source failure isolation across all four real adapters: one failing
- * source does not prevent the other three from completing cleanly.
+ * Verifies source failure isolation across all five real adapters: one failing
+ * source does not prevent the other four from completing cleanly.
  */
 final class SourceIsolationTest extends TestCase
 {
@@ -52,7 +52,7 @@ final class SourceIsolationTest extends TestCase
         $this->command('taxonomy:sync')->assertSuccessful();
     }
 
-    public function test_one_source_failing_leaves_the_other_three_completing(): void
+    public function test_one_source_failing_leaves_the_other_four_completing(): void
     {
         Queue::fake();
 
@@ -62,9 +62,11 @@ final class SourceIsolationTest extends TestCase
             'sift.sources.no_fluff_jobs.pages_per_list' => 1,
             'sift.sources.bulldogjob.lists' => ['PHP'],
             'sift.sources.the_protocol.slug_keywords' => ['php'],
+            'sift.sources.pracuj_pl.keywords' => ['php'],
+            'sift.sources.pracuj_pl.pages_per_keyword' => 1,
         ]);
 
-        foreach (['just_join_it', 'no_fluff_jobs', 'bulldogjob', 'the_protocol'] as $code) {
+        foreach (['just_join_it', 'no_fluff_jobs', 'bulldogjob', 'the_protocol', 'pracuj_pl'] as $code) {
             $this->enableWithHighRate($code, 60);
         }
 
@@ -77,6 +79,7 @@ final class SourceIsolationTest extends TestCase
             TheProtocolAdapter::SITEMAP_INDEX_URL => [200, $this->fixture('the_protocol', 'sitemap-index.xml'), ['Content-Type' => 'application/xml']],
             'https://static.theprotocol.it/sitemaps/CurrentOffers/sitemap1.xml' => [200, $this->fixture('the_protocol', 'sitemap-part1.xml'), ['Content-Type' => 'application/xml']],
             'https://theprotocol.it/szczegoly/praca/senior-php-laravel-developer-warszawa,oferta,11111111-1111-1111-1111-111111111111' => [200, $this->fixture('the_protocol', 'offer-php-full.html'), ['Content-Type' => 'text/html']],
+            'https://www.pracuj.pl/praca/php;kw' => [200, $this->fixture('pracuj_pl', 'list-php-page-1.html'), ['Content-Type' => 'text/html']],
         ];
 
         Http::fake(static function (Request $request) use ($routes) {
@@ -89,21 +92,25 @@ final class SourceIsolationTest extends TestCase
         $nfjRun = $this->pollAndDrain('no_fluff_jobs', 'iso-no-fluff-jobs');
         $bdjRun = $this->pollAndDrain('bulldogjob', 'iso-bulldogjob');
         $tpRun = $this->pollAndDrain('the_protocol', 'iso-the-protocol');
+        $ppRun = $this->pollAndDrain('pracuj_pl', 'iso-pracuj-pl');
 
         $this->assertSame(IngestionRunStatus::Failed, $jjiRun->status);
         $this->assertSame(IngestionRunStatus::Partial, $nfjRun->status);
         $this->assertSame(IngestionRunStatus::Partial, $bdjRun->status);
         $this->assertSame(IngestionRunStatus::Succeeded, $tpRun->status);
+        $this->assertSame(IngestionRunStatus::Partial, $ppRun->status);
 
         $jjiSource = Source::query()->where('code', 'just_join_it')->sole();
         $nfjSource = Source::query()->where('code', 'no_fluff_jobs')->sole();
         $bdjSource = Source::query()->where('code', 'bulldogjob')->sole();
         $tpSource = Source::query()->where('code', 'the_protocol')->sole();
+        $ppSource = Source::query()->where('code', 'pracuj_pl')->sole();
 
         $this->assertSame(0, SourceListing::query()->where('source_id', $jjiSource->id)->count());
         $this->assertGreaterThan(0, SourceListing::query()->where('source_id', $nfjSource->id)->count());
         $this->assertGreaterThan(0, SourceListing::query()->where('source_id', $bdjSource->id)->count());
         $this->assertGreaterThan(0, SourceListing::query()->where('source_id', $tpSource->id)->count());
+        $this->assertGreaterThan(0, SourceListing::query()->where('source_id', $ppSource->id)->count());
     }
 
     private function enableWithHighRate(string $code, int $rpm): void

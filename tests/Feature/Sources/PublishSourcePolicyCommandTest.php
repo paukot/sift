@@ -84,10 +84,7 @@ class PublishSourcePolicyCommandTest extends TestCase
             $this->assertNotNull($policy);
             $this->assertSame(2, $policy->version);
             $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $policy->terms->pollingWindow?->describe());
-            $expectedStatus = in_array($code, ['just_join_it', 'no_fluff_jobs', 'bulldogjob', 'the_protocol'], true)
-                ? SourcePolicyStatus::Restricted
-                : SourcePolicyStatus::Reviewing;
-            $this->assertSame($expectedStatus, $policy->terms->status);
+            $this->assertSame(SourcePolicyStatus::Restricted, $policy->terms->status);
         }
 
         $this->assertStringContainsString('polling window none -> Mon-Fri 08:00-18:00 Europe/Warsaw', $output);

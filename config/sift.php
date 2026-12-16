@@ -64,6 +64,7 @@ return [
             'the_protocol' => (int) env('SIFT_THE_PROTOCOL_INTERVAL_MINUTES', 240),
             'no_fluff_jobs' => (int) env('SIFT_NO_FLUFF_JOBS_INTERVAL_MINUTES', 120),
             'bulldogjob' => (int) env('SIFT_BULLDOGJOB_INTERVAL_MINUTES', 120),
+            'pracuj_pl' => (int) env('SIFT_PRACUJ_PL_INTERVAL_MINUTES', 120),
         ],
     ],
 
@@ -181,6 +182,13 @@ return [
             'recheck_after_days' => (int) env('SIFT_THE_PROTOCOL_RECHECK_DAYS', 3),
             'max_parts_per_run' => (int) env('SIFT_THE_PROTOCOL_MAX_PARTS', 10),
         ],
+        'pracuj_pl' => [
+            'keywords' => array_values(array_filter(array_map(
+                static fn (string $keyword): string => strtolower(trim($keyword)),
+                explode(',', (string) env('SIFT_PRACUJ_PL_KEYWORDS', 'php,laravel,typescript,playwright,javascript')),
+            ), static fn (string $keyword): bool => $keyword !== '')),
+            'pages_per_keyword' => (int) env('SIFT_PRACUJ_PL_PAGES_PER_KEYWORD', 2),
+        ],
     ],
 
     /*
@@ -208,6 +216,10 @@ return [
             'bulldogjob' => [
                 'stale_after' => (int) env('SIFT_BULLDOGJOB_STALE_AFTER', 3),
                 'removed_after' => (int) env('SIFT_BULLDOGJOB_REMOVED_AFTER', 6),
+            ],
+            'pracuj_pl' => [
+                'stale_after' => (int) env('SIFT_PRACUJ_PL_STALE_AFTER', 3),
+                'removed_after' => (int) env('SIFT_PRACUJ_PL_REMOVED_AFTER', 6),
             ],
         ],
     ],

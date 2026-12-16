@@ -10,12 +10,15 @@ use App\Modules\Ingestion\Domain\IngestionRunStatus;
 use App\Modules\Ingestion\Infrastructure\Jobs\PollSource;
 use App\Modules\Ingestion\Infrastructure\Models\FetchTaskRecord;
 use App\Modules\Ingestion\Infrastructure\Models\IngestionRunRecord;
+use App\Modules\Sources\Application\PublishSourcePolicyVersion;
+use App\Modules\Sources\Domain\SourcePolicyStatus;
 use App\Modules\Sources\Infrastructure\Models\Source;
 use App\Shared\Clock\Clock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\OperatesSources;
+use Tests\Support\PolicyFixtures;
 use Tests\Support\RunsArtisanCommands;
 use Tests\TestCase;
 
@@ -34,6 +37,11 @@ class SourceActionsTest extends TestCase
 
     public function test_enabling_a_board_under_review_is_rejected_with_the_policy_status(): void
     {
+        $this->app->make(PublishSourcePolicyVersion::class)(
+            'pracuj_pl',
+            PolicyFixtures::terms(status: SourcePolicyStatus::Reviewing, automatedAccess: false, allowedHosts: ['www.pracuj.pl']),
+        );
+
         $response = $this->from(route('operations.sources.index'))
             ->patch(route('operations.sources.enabled.update', 'pracuj_pl'), ['enabled' => true]);
 
@@ -44,6 +52,11 @@ class SourceActionsTest extends TestCase
 
     public function test_every_unapproved_real_board_refuses_to_be_enabled(): void
     {
+        $this->app->make(PublishSourcePolicyVersion::class)(
+            'pracuj_pl',
+            PolicyFixtures::terms(status: SourcePolicyStatus::Reviewing, automatedAccess: false, allowedHosts: ['www.pracuj.pl']),
+        );
+
         foreach (['pracuj_pl'] as $code) {
             $this->patch(route('operations.sources.enabled.update', $code), ['enabled' => true])
                 ->assertSessionHas('error');
@@ -52,9 +65,9 @@ class SourceActionsTest extends TestCase
         }
     }
 
-    public function test_restricted_just_join_it_can_be_enabled_and_disabled(): void
+    public function test_restricted_boards_can_be_enabled_and_disabled(): void
     {
-        foreach (['just_join_it', 'no_fluff_jobs', 'bulldogjob', 'the_protocol'] as $code) {
+        foreach (['just_join_it', 'no_fluff_jobs', 'bulldogjob', 'the_protocol', 'pracuj_pl'] as $code) {
             $this->patch(route('operations.sources.enabled.update', $code), ['enabled' => true])
                 ->assertSessionHas('success')
                 ->assertSessionHasNoErrors();
@@ -174,6 +187,10 @@ class SourceActionsTest extends TestCase
     public function test_run_now_dispatches_nothing_for_a_board_under_review_and_explains_why(): void
     {
         Queue::fake();
+        $this->app->make(PublishSourcePolicyVersion::class)(
+            'pracuj_pl',
+            PolicyFixtures::terms(status: SourcePolicyStatus::Reviewing, automatedAccess: false, allowedHosts: ['www.pracuj.pl']),
+        );
 
         $this->post(route('operations.sources.runs.store', 'pracuj_pl'))
             ->assertRedirect()

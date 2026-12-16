@@ -30,23 +30,11 @@ class BoardPolicyCatalogTest extends TestCase
         $this->assertNull($this->app->make(SourcePolicyCatalog::class)->find('fake_source'));
     }
 
-    public function test_unapproved_boards_are_disabled_under_review_and_every_board_is_limited_to_working_hours(): void
+    public function test_every_real_board_is_disabled_restricted_and_limited_to_working_hours(): void
     {
         $catalog = new BoardPolicyCatalog(false);
 
-        foreach (['pracuj_pl'] as $code) {
-            $definition = $catalog->find($code);
-
-            $this->assertNotNull($definition, $code);
-            $this->assertSame($code, $definition->code);
-            $this->assertFalse($definition->enabled, $code);
-            $this->assertSame(SourcePolicyStatus::Reviewing, $definition->terms->status, $code);
-            $this->assertFalse($definition->terms->permissions->automatedAccess, $code);
-            $this->assertEquals(PollingWindow::workingHours(), $definition->terms->pollingWindow, $code);
-            $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $definition->terms->pollingWindow?->describe(), $code);
-        }
-
-        foreach (['just_join_it', 'no_fluff_jobs', 'bulldogjob', 'the_protocol'] as $restrictedCode) {
+        foreach (self::BOARDS as $restrictedCode) {
             $restricted = $catalog->find($restrictedCode);
             $this->assertNotNull($restricted, $restrictedCode);
             $this->assertFalse($restricted->enabled, $restrictedCode);
@@ -55,6 +43,7 @@ class BoardPolicyCatalogTest extends TestCase
             $this->assertFalse($restricted->terms->permissions->storeDescription, $restrictedCode);
             $this->assertFalse($restricted->terms->permissions->thirdPartyAi, $restrictedCode);
             $this->assertEquals(PollingWindow::workingHours(), $restricted->terms->pollingWindow, $restrictedCode);
+            $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $restricted->terms->pollingWindow?->describe(), $restrictedCode);
         }
     }
 

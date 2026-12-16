@@ -101,6 +101,10 @@ class LifecycleThresholdsTest extends TestCase
                 'stale_after' => 3,
                 'removed_after' => 6,
             ],
+            'pracuj_pl' => [
+                'stale_after' => 3,
+                'removed_after' => 6,
+            ],
         ], $config['lifecycle']['sources']);
     }
 }

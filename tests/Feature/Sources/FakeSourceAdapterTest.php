@@ -47,11 +47,11 @@ class FakeSourceAdapterTest extends TestCase
 
         $this->assertTrue($registry->has('fake_source'));
         $this->assertInstanceOf(FakeSourceAdapter::class, $registry->adapterFor('fake_source'));
-        $this->assertFalse($registry->has('pracuj_pl'));
+        $this->assertFalse($registry->has('unknown_board'));
 
         $this->expectException(NoAdapterRegistered::class);
 
-        $registry->adapterFor('pracuj_pl');
+        $registry->adapterFor('unknown_board');
     }
 
     public function test_the_registry_has_no_fake_adapter_outside_local_and_testing(): void

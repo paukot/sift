@@ -59,31 +59,11 @@ class SourceSeederTest extends TestCase
 
         $this->assertSame(6, Source::query()->count());
 
-        foreach (['pracuj_pl'] as $code) {
-            $source = Source::query()->where('code', $code)->firstOrFail();
-            $policy = $this->policyOf($code);
-
-            $this->assertFalse($source->enabled, $code);
-            $this->assertSame(SourcePolicyStatus::Reviewing, $source->policy_status, $code);
-            $this->assertSame(1, $policy->version, $code);
-            $this->assertSame(SourcePolicyStatus::Reviewing, $policy->terms->status, $code);
-            $this->assertFalse($policy->terms->permissions->automatedAccess, $code);
-            $this->assertSame('owner', $policy->terms->reviewer, $code);
-            $this->assertNotNull($policy->terms->termsReviewedAt, $code);
-            $this->assertSame('public_list_pages_deferred', $policy->terms->acquisitionMethod, $code);
-            $this->assertFalse($policy->terms->permissions->storeDescription, $code);
-            $this->assertFalse($policy->terms->permissions->thirdPartyAi, $code);
-            $this->assertSame(0, $policy->terms->rawBodyRetentionDays, $code);
-            $this->assertSame(2, $policy->terms->requestsPerMinute, $code);
-            $this->assertSame(1, $policy->terms->maxConcurrency, $code);
-            $this->assertFalse($policy->terms->permissions->allowsMetadata('title'), $code);
-            $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $policy->terms->pollingWindow?->describe(), $code);
-        }
-
-        foreach (['just_join_it', 'no_fluff_jobs', 'bulldogjob', 'the_protocol'] as $restrictedCode) {
+        foreach (self::REAL_BOARDS as $restrictedCode) {
             $restrictedSource = Source::query()->where('code', $restrictedCode)->firstOrFail();
             $restrictedPolicy = $this->policyOf($restrictedCode);
             $this->assertFalse($restrictedSource->enabled, $restrictedCode);
+            $this->assertSame(1, $restrictedPolicy->version, $restrictedCode);
             $this->assertSame(SourcePolicyStatus::Restricted, $restrictedSource->policy_status, $restrictedCode);
             $this->assertSame(SourcePolicyStatus::Restricted, $restrictedPolicy->terms->status, $restrictedCode);
             $this->assertTrue($restrictedPolicy->terms->permissions->automatedAccess, $restrictedCode);
@@ -126,7 +106,7 @@ class SourceSeederTest extends TestCase
         $this->assertSame('reference', $theProtocol->robotsSignals['content_signal']['use'] ?? null);
 
         $pracuj = $this->policyOf('pracuj_pl')->terms;
-        $this->assertSame('/SiteMaps/CurrentOffers/*', $pracuj->allowedPaths[0]->path);
+        $this->assertSame('/praca/*;kw', $pracuj->allowedPaths[0]->path);
         $this->assertSame('www.pracuj.pl', $pracuj->allowedHosts[0]);
 
         $this->assertSame('/companies/jobs/s/skills,PHP', $this->policyOf('bulldogjob')->terms->allowedPaths[0]->path);
@@ -160,10 +140,7 @@ class SourceSeederTest extends TestCase
                 $client->get($url);
                 $this->fail('The request to '.$url.' should have been denied.');
             } catch (PolicyBlocked $failure) {
-                $expected = in_array($code, ['just_join_it', 'no_fluff_jobs', 'bulldogjob', 'the_protocol'], true)
-                    ? DenialReason::SourceDisabled
-                    : DenialReason::StatusNotApproved;
-                $this->assertSame($expected, $failure->reason, $url);
+                $this->assertSame(DenialReason::SourceDisabled, $failure->reason, $url);
             }
         }
 
@@ -219,7 +196,7 @@ class SourceSeederTest extends TestCase
         $this->seed(SourceSeeder::class);
 
         $this->assertSame(3, $this->policyOf('pracuj_pl')->version);
-        $this->assertSame(SourcePolicyStatus::Reviewing, $this->policyOf('pracuj_pl')->terms->status);
+        $this->assertSame(SourcePolicyStatus::Restricted, $this->policyOf('pracuj_pl')->terms->status);
         $this->assertSame(1, SourcePolicyRecord::query()->whereHas('source', fn ($query) => $query->where('code', 'pracuj_pl'))->whereNull('effective_to')->count());
     }
 

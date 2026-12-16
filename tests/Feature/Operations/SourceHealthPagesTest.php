@@ -7,6 +7,8 @@ use App\Modules\Ingestion\Domain\IngestionRunStatus;
 use App\Modules\Ingestion\Infrastructure\Models\IngestionErrorRecord;
 use App\Modules\Ingestion\Infrastructure\Models\IngestionRunRecord;
 use App\Modules\Operations\Application\SourceHealthOverviewQuery;
+use App\Modules\Sources\Application\PublishSourcePolicyVersion;
+use App\Modules\Sources\Domain\SourcePolicyStatus;
 use App\Modules\Sources\Infrastructure\Models\Source;
 use App\Modules\Sources\Infrastructure\Models\SourcePolicyRecord;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,6 +18,7 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Support\OperatesSources;
+use Tests\Support\PolicyFixtures;
 use Tests\TestCase;
 
 class SourceHealthPagesTest extends TestCase
@@ -64,16 +67,13 @@ class SourceHealthPagesTest extends TestCase
                 foreach (self::REAL_BOARDS as $code) {
                     $page->where('sources', function ($sources) use ($code): bool {
                         $row = $this->rowOf($sources, $code);
-                        $isRestricted = in_array($code, ['just_join_it', 'no_fluff_jobs', 'bulldogjob', 'the_protocol'], true);
-                        $expectedStatus = $isRestricted ? 'RESTRICTED' : 'REVIEWING';
 
                         return $row['enabled'] === false
                             && $row['state'] === 'disabled'
-                            && $row['policy']['status'] === $expectedStatus
+                            && $row['policy']['status'] === 'RESTRICTED'
                             && $row['policy']['version'] === 1
                             && $row['lastAttemptedRun'] === null
-                            && $row['enable']['allowed'] === $isRestricted
-                            && ($isRestricted || str_contains((string) $row['enable']['reason'], 'REVIEWING'))
+                            && $row['enable']['allowed'] === true
                             && $row['run']['allowed'] === false
                             && $row['urls']['enabled'] === "/operations/sources/{$code}/enabled";
                     });
@@ -144,6 +144,10 @@ class SourceHealthPagesTest extends TestCase
     public function test_an_enabled_board_under_review_is_blocked_with_zero_requests(): void
     {
         $this->signInAsOwner();
+        $this->app->make(PublishSourcePolicyVersion::class)(
+            'pracuj_pl',
+            PolicyFixtures::terms(status: SourcePolicyStatus::Reviewing, automatedAccess: false, allowedHosts: ['www.pracuj.pl']),
+        );
         Source::query()->where('code', 'pracuj_pl')->update(['enabled' => true]);
         $this->runOf('pracuj_pl', IngestionRunStatus::Blocked, '2026-12-11 12:00:01', ['requests_count' => 0]);
 

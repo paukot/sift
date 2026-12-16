@@ -49,8 +49,8 @@ use Tests\Support\RunsArtisanCommands;
 use Tests\TestCase;
 
 /**
- * Per-source exit-gate audit (roadmap section 7) across all four implemented
- * adapters: just_join_it, no_fluff_jobs, bulldogjob, the_protocol.
+ * Per-source exit-gate audit (roadmap section 7) across all five implemented
+ * adapters: just_join_it, no_fluff_jobs, bulldogjob, the_protocol, pracuj_pl.
  */
 final class SourceExitGateTest extends TestCase
 {
@@ -80,6 +80,7 @@ final class SourceExitGateTest extends TestCase
             'no_fluff_jobs' => ['no_fluff_jobs'],
             'bulldogjob' => ['bulldogjob'],
             'the_protocol' => ['the_protocol'],
+            'pracuj_pl' => ['pracuj_pl'],
         ];
     }
 
@@ -328,6 +329,7 @@ final class SourceExitGateTest extends TestCase
             'no_fluff_jobs' => config(['sift.sources.no_fluff_jobs.lists' => ['php'], 'sift.sources.no_fluff_jobs.pages_per_list' => 1]),
             'bulldogjob' => config(['sift.sources.bulldogjob.lists' => ['PHP']]),
             'the_protocol' => config(['sift.sources.the_protocol.slug_keywords' => ['php']]),
+            'pracuj_pl' => config(['sift.sources.pracuj_pl.keywords' => ['php'], 'sift.sources.pracuj_pl.pages_per_keyword' => 1]),
             default => null,
         };
     }
@@ -359,6 +361,9 @@ final class SourceExitGateTest extends TestCase
                 TheProtocolAdapter::SITEMAP_INDEX_URL => [200, $this->fixture('the_protocol', 'sitemap-index.xml'), ['Content-Type' => 'application/xml']],
                 'https://static.theprotocol.it/sitemaps/CurrentOffers/sitemap1.xml' => [200, $this->fixture('the_protocol', 'sitemap-part1.xml'), ['Content-Type' => 'application/xml']],
                 'https://theprotocol.it/szczegoly/praca/senior-php-laravel-developer-warszawa,oferta,11111111-1111-1111-1111-111111111111' => [200, $this->fixture('the_protocol', 'offer-php-full.html'), ['Content-Type' => 'text/html']],
+            ],
+            'pracuj_pl' => [
+                'https://www.pracuj.pl/praca/php;kw' => [200, $this->fixture('pracuj_pl', 'list-php-page-1.html'), ['Content-Type' => 'text/html']],
             ],
             default => [],
         };

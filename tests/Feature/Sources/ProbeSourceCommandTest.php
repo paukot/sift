@@ -11,6 +11,7 @@ use App\Modules\Sources\Application\GetEffectivePolicy;
 use App\Modules\Sources\Application\PublishSourcePolicyVersion;
 use App\Modules\Sources\Application\SetSourceEnabled;
 use App\Modules\Sources\Domain\CircuitState;
+use App\Modules\Sources\Domain\SourcePolicyStatus;
 use App\Modules\Sources\Domain\SourcePolicyTerms;
 use App\Modules\Sources\Infrastructure\Models\Source;
 use App\Shared\Http\HostResolver;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\Http;
 use Tests\Support\FakeHostResolver;
 use Tests\Support\FrozenClock;
 use Tests\Support\OperatesSources;
+use Tests\Support\PolicyFixtures;
 use Tests\Support\RunsArtisanCommands;
 use Tests\TestCase;
 
@@ -77,6 +79,11 @@ class ProbeSourceCommandTest extends TestCase
         $this->command('sources:probe', ['source' => 'just_join_it'])
             ->expectsOutputToContain('source_disabled')
             ->assertFailed();
+
+        $this->app->make(PublishSourcePolicyVersion::class)(
+            'pracuj_pl',
+            PolicyFixtures::terms(status: SourcePolicyStatus::Reviewing, automatedAccess: false, allowedHosts: ['www.pracuj.pl']),
+        );
 
         $this->command('sources:probe', ['source' => 'pracuj_pl'])
             ->expectsOutputToContain('status_not_approved')

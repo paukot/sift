@@ -10,7 +10,7 @@ Phase 3 introduced `job_clusters` as exact source identity: one source listing p
 Three constraints shaped the design:
 
 1. **No AI or embeddings dependency** ([ADR-0002](0002-deterministic-core-optional-ai.md)): similarity scoring and blocking must be pure, deterministic, integer-arithmetic functions over normalized snapshot facts.
-2. **Metadata-only source policies** ([ADR-0003](0003-policy-gated-source-adapters.md)): all four implemented adapters (`just_join_it`, `no_fluff_jobs`, `bulldogjob`, `the_protocol`) run under `RESTRICTED` policies with `store_description=false` and `third_party_ai=false`.
+2. **Metadata-only source policies** ([ADR-0003](0003-policy-gated-source-adapters.md)): all five implemented adapters (`just_join_it`, `no_fluff_jobs`, `bulldogjob`, `the_protocol`, `pracuj_pl`) run under `RESTRICTED` policies with `store_description=false` and `third_party_ai=false`.
 3. **Private workflow immutability**: `user_job_states` belong to `(user, cluster)` and `user_job_state_events` are immutable under a PostgreSQL trigger, so merging clusters cannot rewrite or delete historical events.
 
 ## Decision
@@ -56,9 +56,9 @@ Three constraints shaped the design:
 
 ### 5. Source expansion and exit-gate scope (Decisions D3, D4, D5)
 
-- **D3 (`pracuj_pl`):** Remains `reviewing` with `automated_access=false` and no adapter pending explicit owner confirmation of metadata-only scope.
-- **D4 (Playwright worker):** Not added. Per-source audit (`SourceExitGateTest`, `SourceIsolationTest`) confirms all four adapters (`just_join_it`, `no_fluff_jobs`, `bulldogjob`, `the_protocol`) read public XML sitemaps or HTML/embedded JSON over plain HTTP only.
-- **D5 (Fixtures):** Cross-source tests use synthetic fixtures (`tests/Fixtures/CrossSource/`) derived from existing sanitized fixtures; zero live board requests occur.
+- **D3 (`pracuj_pl`):** Initially deferred (`reviewing`, `automated_access=false`, no adapter), then cleared by the owner on 2026-12-16 for personal low-volume use on public keyword list pages (`/praca/{keyword};kw`, `?pn=*`). Implemented under a `RESTRICTED` metadata-only policy (`enabled=false` by default, `store_description=false`, `third_party_ai=false`, no detail fetches, immediate stop on Cloudflare challenge/403) reading inline `__NEXT_DATA__` `groupedOffers`, and verified against `SourceExitGateTest` and `SourceIsolationTest`.
+- **D4 (Playwright worker):** Not added. Per-source audit (`SourceExitGateTest`, `SourceIsolationTest`) confirms all five adapters (`just_join_it`, `no_fluff_jobs`, `bulldogjob`, `the_protocol`, `pracuj_pl`) read public XML sitemaps or HTML/embedded JSON over plain HTTP only.
+- **D5 (Fixtures):** Cross-source tests use synthetic fixtures (`tests/Fixtures/CrossSource/`) and per-source fixtures (`tests/Fixtures/Sources/pracuj_pl/`) derived from sanitized schemas; zero live board requests occur.
 
 ## Consequences
 
@@ -85,5 +85,9 @@ Three constraints shaped the design:
 ## Revisit when
 
 - Real review-queue volume shows metadata-only pairs at score 80 have negligible false positives and the owner chooses to adjust `similarity_auto_threshold` or grant description-fingerprint permission.
-- The owner clears a metadata-only scope for `pracuj_pl` (unblocking `FEAT-011`) or adds a source that genuinely requires browser rendering (Playwright worker).
+- A source genuinely requires browser rendering (Playwright worker) or changes terms beyond metadata-only list/sitemap access.
 - Stock size exceeds the 5.0 s / 1,000-lookup blocking budget or requires token-shingle / MinHash fingerprints.
+
+## Addendum (2026-12-16 — Decision D3 / `FEAT-011`)
+
+On 2026-12-16 the owner approved adding `pracuj_pl` for personal low-volume polling. Policy parity (`documentation/source-policies/pracuj_pl.yaml` and `BoardPolicyCatalog`), inline `__NEXT_DATA__` adapter (`App\Modules\Sources\Infrastructure\Adapters\PracujPl`), sanitized fixtures, parser/adapter/pipeline tests, and all five boards in `SourceExitGateTest` and `SourceIsolationTest` are now in place; `pracuj_pl` remains disabled (`enabled=false`) until explicitly switched on in `/operations/sources`.

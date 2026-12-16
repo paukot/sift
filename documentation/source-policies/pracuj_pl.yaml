@@ -1,32 +1,34 @@
 source: pracuj_pl
 name: Pracuj.pl
 base_url: https://www.pracuj.pl
-status: REVIEWING
-acquisition_method: public_list_pages_deferred
+status: RESTRICTED
+acquisition_method: public_list_pages
 effective_from: 2026-12-11
 effective_to: null
 
 permissions:
-  automated_access: false
+  automated_access: true
   store_raw_body: false
   store_description: false
   display_description_locally: false
   third_party_ai: false
   store_metadata:
-    url: pending_review
-    title: pending_review
-    employer: pending_review
-    location: pending_review
-    salary: pending_review
-    technologies: pending_review
-    published_at: pending_review
+    url: allowed
+    title: allowed
+    employer: allowed
+    location: allowed
+    salary: allowed
+    technologies: allowed
+    published_at: allowed
 
 allowed_hosts:
   - www.pracuj.pl
 
 allowed_paths:
   - host: www.pracuj.pl
-    path: /SiteMaps/CurrentOffers/*
+    path: /praca/*;kw
+  - host: www.pracuj.pl
+    path: /praca/*;kw?pn=*
 
 forbidden_paths:
   - /_styles/
@@ -80,14 +82,12 @@ next_review_at: 2027-03-11
 reviewer: owner
 
 notes: |
-  Owner attestation recorded 2026-12-11; status intentionally stays REVIEWING with
-  automated_access=false and no adapter implemented.
-  Research findings: public list page https://www.pracuj.pl/praca/php;kw answered
-  HTTP 200 without a challenge through Cloudflare and embeds __NEXT_DATA__ with
-  groupedOffers/offers; robots.txt publishes Content-Signal: search=yes,
-  ai-train=no, use=reference with an EU Directive 2019/790 Article 4 reservation
-  and an extensive named AI-crawler blocklist; offer sitemaps exist under
-  /SiteMaps/CurrentOffers/SiteMapIndexJobOffers.xml; no official public API was
-  found. Any Cloudflare challenge or HTTP 403 must stop the source immediately
-  with no evasion. Adapter work stays deferred until the owner confirms a
-  metadata-only scope.
+  Owner D3 clearance recorded 2026-12-16 for personal low-volume use on public
+  keyword list pages (`/praca/{keyword};kw` and `?pn=*`) inline from
+  `__NEXT_DATA__` `groupedOffers` only. robots.txt declares Content-Signal:
+  search=yes, ai-train=no, use=reference with an EU Directive 2019/790 Article 4
+  rights reservation and a named AI-crawler blocklist, so detail-page fetches,
+  raw bodies, description storage (`store_description: false`), and third-party AI
+  (`third_party_ai: false`) stay strictly off. Any Cloudflare challenge or HTTP 403
+  must stop the source immediately with no evasion. Source stays disabled
+  (`enabled: false`) until explicitly enabled by the owner in Operations.

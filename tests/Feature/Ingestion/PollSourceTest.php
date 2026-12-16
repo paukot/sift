@@ -30,6 +30,7 @@ use App\Modules\Sources\Domain\Failure\PolicyBlocked;
 use App\Modules\Sources\Domain\Failure\RateLimited;
 use App\Modules\Sources\Domain\Failure\RetryableTransport;
 use App\Modules\Sources\Domain\PollingWindow;
+use App\Modules\Sources\Domain\SourcePolicyStatus;
 use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeListingFixtures;
 use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeSourceAdapter;
 use App\Modules\Sources\Infrastructure\Models\Source;
@@ -51,6 +52,7 @@ use RuntimeException;
 use Tests\Support\CapturesLogs;
 use Tests\Support\FakeHostResolver;
 use Tests\Support\FrozenClock;
+use Tests\Support\PolicyFixtures;
 use Tests\Support\ScriptedSourceAdapter;
 use Tests\Support\ScriptedSourceAdapterFactory;
 use Tests\Support\StubQueueJob;
@@ -346,6 +348,14 @@ class PollSourceTest extends TestCase
     public function test_an_enabled_board_that_is_not_approved_is_blocked_by_policy_status(string $code): void
     {
         Http::fake();
+        $this->app->make(PublishSourcePolicyVersion::class)(
+            $code,
+            PolicyFixtures::terms(
+                status: SourcePolicyStatus::Reviewing,
+                automatedAccess: false,
+                allowedHosts: ['www.pracuj.pl'],
+            ),
+        );
         Source::query()->where('code', $code)->update(['enabled' => true]);
 
         $this->runJob($this->pollJob($code));
