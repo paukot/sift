@@ -232,7 +232,7 @@ These objectives exclude source-side publication delay, blocked collection, quie
 
 ## 13. Single-laptop Tailscale deployment
 
-To run Sift in Docker on a second laptop, deployed with `./deploy.sh`, follow [DEPLOYMENT.md](../../DEPLOYMENT.md). This section covers serving a lerd installation on the machine that runs it.
+To run Sift in Docker on a server, deployed with `./deploy.sh`, follow [DEPLOYMENT.md](../../DEPLOYMENT.md). This section covers serving a lerd installation on the machine that runs it.
 
 Sift runs natively as a private application on one laptop, exposed only to the admin's tailnet over HTTPS. It has the admin's account and any member accounts the admin created ([ADR-0012](../adr/0012-multiple-personal-accounts.md)); nobody can sign up.
 

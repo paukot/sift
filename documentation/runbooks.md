@@ -123,7 +123,7 @@ The old database is left as it was. Drop it only when the restored one is confir
 
 ## 11. A deployment or migration went wrong
 
-For the Docker laptop, see "Going back to an earlier version" in [DEPLOYMENT.md](../DEPLOYMENT.md). The steps below are for `composer deploy`.
+For a Docker deployment, see "Going back to an earlier version" in [DEPLOYMENT.md](../DEPLOYMENT.md). The steps below are for `composer deploy`.
 
 `composer deploy` makes a backup first and stops at the first failing step, leaving the site in maintenance mode.
 
@@ -133,7 +133,7 @@ For the Docker laptop, see "Going back to an earlier version" in [DEPLOYMENT.md]
 
 ## 12. Reach Sift over Tailscale and let a friend in
 
-On the Docker laptop, steps a to c are covered by [DEPLOYMENT.md](../DEPLOYMENT.md); continue here from step d.
+For a Docker deployment, steps a to c are covered by [DEPLOYMENT.md](../DEPLOYMENT.md); continue here from step d.
 
 Run these yourself; this section was written from the lerd and Tailscale documentation and has not been executed. The only traffic meant to reach Sift is HTTPS from your tailnet. **Never use `tailscale funnel`** or forward a port on your router.
 

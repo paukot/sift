@@ -63,7 +63,7 @@ There is no sign-up page. The admin creates accounts.
 
 ## Run it
 
-- **On a laptop you leave running:** [DEPLOYMENT.md](DEPLOYMENT.md). One command, Docker, reachable over Tailscale.
+- **On a server:** [DEPLOYMENT.md](DEPLOYMENT.md). One command, Docker, reachable over Tailscale.
 - **For development:** the steps below.
 
 ### Requirements
@@ -224,7 +224,7 @@ npm run typecheck && npm run build
 
 ## Documentation
 
-- [DEPLOYMENT.md](DEPLOYMENT.md): running it on a laptop
+- [DEPLOYMENT.md](DEPLOYMENT.md): running it on a server
 - [Product and architecture specifications](documentation/docs/)
 - [Architecture decision records](documentation/adr/README.md)
 - [Runbooks](documentation/runbooks.md)
