@@ -3,6 +3,7 @@
 namespace Tests\Feature\Ingestion;
 
 use App\Modules\Ingestion\Application\Contracts\DiscoveryCursorRepository;
+use App\Modules\Ingestion\Application\Contracts\IngestionRunRepository;
 use App\Modules\Ingestion\Application\Data\PollLimits;
 use App\Modules\Ingestion\Application\Data\PollRequest;
 use App\Modules\Ingestion\Application\RunSourcePoll;
@@ -17,6 +18,7 @@ use App\Modules\Ingestion\Infrastructure\Models\IngestionRunRecord;
 use App\Modules\Listings\Infrastructure\Models\ListingObservation;
 use App\Modules\Sources\Application\Contracts\SourceHttpClientFactory;
 use App\Modules\Sources\Application\Contracts\SourceRepository;
+use App\Modules\Sources\Application\Data\DiscoveryCursor;
 use App\Modules\Sources\Application\Data\DiscoveryPage;
 use App\Modules\Sources\Application\Data\ListingReference;
 use App\Modules\Sources\Application\GetEffectivePolicy;
@@ -42,6 +44,7 @@ use Database\Seeders\SourceSeeder;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Queue\Attributes\MaxExceptions;
 use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Queue\Attributes\UniqueFor;
@@ -119,9 +122,9 @@ class PollSourceTest extends TestCase
      * Like scriptedAdapter(), but keeps the factory in $adapterFactory so the
      * test can reach the counted HTTP client that the run hands to the adapter.
      */
-    private function scriptedAdapterWithFactory(\Closure $onDiscover): void
+    private function scriptedAdapterWithFactory(\Closure $onDiscover, ?int $maxPages = null): void
     {
-        $adapter = new ScriptedSourceAdapter(new FakeSourceAdapter($this->app->make(Clock::class)), $onDiscover);
+        $adapter = new ScriptedSourceAdapter(new FakeSourceAdapter($this->app->make(Clock::class)), $onDiscover, maxPages: $maxPages);
         $this->adapterFactory = new ScriptedSourceAdapterFactory($adapter);
         $factory = $this->adapterFactory;
 
@@ -218,7 +221,10 @@ class PollSourceTest extends TestCase
         $this->assertGreaterThanOrEqual(300, $backoff[2]);
 
         $reflection = new \ReflectionClass(PollSource::class);
-        $this->assertSame(3, $reflection->getAttributes(Tries::class)[0]->newInstance()->tries);
+        $this->assertSame([], $reflection->getAttributes(Tries::class), 'Throttle releases must not use up a queue attempt cap.');
+        $this->assertSame(3, $reflection->getAttributes(MaxExceptions::class)[0]->newInstance()->maxExceptions);
+        $this->assertEqualsWithDelta(now()->addSeconds(PollSource::MAX_WAIT_SECONDS)->getTimestamp(), $job->retryUntil()->getTimestamp(), 1);
+        $this->assertLessThan(1800, PollSource::MAX_WAIT_SECONDS, 'A waiting run must not outlive its unique lock.');
         $this->assertSame(60, $reflection->getAttributes(Timeout::class)[0]->newInstance()->timeout);
         $this->assertSame(1800, $reflection->getAttributes(UniqueFor::class)[0]->newInstance()->uniqueFor);
         $this->assertInstanceOf(ShouldQueueAfterCommit::class, $job);
@@ -514,6 +520,74 @@ class PollSourceTest extends TestCase
         $run = $this->onlyRun();
         $this->assertSame(IngestionRunStatus::Failed, $run->status);
         $this->assertSame(strtotime('2026-12-11 12:01:30 UTC'), $run->retry_not_before?->getTimestamp());
+    }
+
+    /**
+     * Every real board allows 2 requests a minute, and most read more than six
+     * discovery pages a run. Waiting for our own rate limit is not a failure of
+     * the source: it must not use up the job's attempts, record errors or
+     * degrade the source.
+     */
+    public function test_a_long_discovery_under_the_policy_rate_limit_is_not_failed_by_its_own_throttle(): void
+    {
+        Http::fake(['fake-source.test/*' => Http::response('ok', 200, ['Content-Type' => 'text/plain'])]);
+        $this->app->instance(HostResolver::class, new FakeHostResolver);
+        $this->app->make(PublishSourcePolicyVersion::class)('fake_source', PolicyFixtures::terms(requestsPerMinute: 2));
+        $policy = $this->app->make(GetEffectivePolicy::class)('fake_source');
+        $this->assertNotNull($policy);
+        $firstPage = (new FakeSourceAdapter($this->app->make(Clock::class)))->discover(DiscoveryCursor::initial(), $policy);
+        $pages = 7;
+
+        $this->scriptedAdapterWithFactory(function (DiscoveryCursor $cursor) use ($pages, $firstPage): DiscoveryPage {
+            $page = $cursor->pagesFetched + 1;
+            $this->adapterFactory?->client?->get('https://fake-source.test/jobs/page-'.$page);
+
+            return new DiscoveryPage(
+                $page === 1 ? $firstPage->references : [],
+                $page < $pages ? new DiscoveryCursor('page-'.($page + 1), $page) : null,
+            );
+        }, maxPages: 10);
+
+        for ($attempt = 1; $attempt <= 10; $attempt++) {
+            $stub = new StubQueueJob($this->app, 'job-'.$attempt, 'poll', $attempt);
+            $job = $this->pollJob();
+            $job->setJob($stub);
+            $job->handle($this->app->make(RunSourcePoll::class));
+
+            if (! $stub->isReleased()) {
+                break;
+            }
+
+            $this->travel(61)->seconds();
+        }
+
+        $run = $this->onlyRun();
+        Http::assertSentCount($pages);
+        $this->assertSame(IngestionRunStatus::Succeeded, $run->status, 'Our own throttle must not fail the run.');
+        $this->assertSame(0, IngestionErrorRecord::query()->where('code', DenialReason::RateLimited->value)->count(), 'A throttle pause is not an error.');
+        $this->assertNotSame('degraded', Source::query()->where('code', 'fake_source')->sole()->health_status);
+    }
+
+    /**
+     * Deliveries that only waited for the throttle are left out of the count,
+     * so a real failure afterwards still gets its full set of attempts.
+     */
+    public function test_a_retryable_failure_after_throttle_waits_still_gets_every_attempt(): void
+    {
+        $deferrals = 4;
+        $this->scriptedAdapter(onDiscover: fn () => throw new RetryableTransport('The source timed out.', 'fake_source', 'timeout'));
+        $poll = $this->app->make(RunSourcePoll::class);
+
+        $first = $poll($this->pollRequest(), 1, PollSource::TRIES);
+        $this->assertTrue($first->retry);
+        $this->app->make(IngestionRunRepository::class)->mergeMetrics($first->runId, [RunSourcePoll::METRIC_THROTTLE_DEFERRALS => $deferrals]);
+
+        $second = $poll($this->pollRequest(), 2 + $deferrals, PollSource::TRIES);
+
+        $this->assertTrue($second->retry, 'The second counted attempt must still be retried.');
+        $this->assertFalse($second->deferred);
+        $this->assertSame(2, $second->attempt);
+        $this->assertSame(IngestionRunStatus::Queued, $this->onlyRun()->status);
     }
 
     public function test_the_request_count_survives_an_unexpected_exception(): void

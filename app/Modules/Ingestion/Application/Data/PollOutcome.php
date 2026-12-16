@@ -10,7 +10,10 @@ use App\Modules\Ingestion\Domain\IngestionRunStatus;
  * - finished: the run reached a final status;
  * - duplicate: the run was already final, so nothing was done;
  * - retry: a retryable failure happened and the run is queued again; the job
- *   must release itself, after the delay when one is given.
+ *   must release itself, after the delay when one is given, else after the
+ *   backoff of the counted attempt;
+ * - deferred: our own throttle had no budget; the run is queued again and the
+ *   job must release itself after the delay. It is not a counted attempt.
  */
 final readonly class PollOutcome
 {
@@ -20,6 +23,8 @@ final readonly class PollOutcome
         public bool $duplicate,
         public bool $retry,
         public ?int $retryAfterSeconds,
+        public int $attempt = 0,
+        public bool $deferred = false,
     ) {}
 
     public static function finished(string $runId, IngestionRunStatus $status): self
@@ -32,8 +37,13 @@ final readonly class PollOutcome
         return new self($runId, $status, true, false, null);
     }
 
-    public static function retry(string $runId, ?int $retryAfterSeconds): self
+    public static function retry(string $runId, ?int $retryAfterSeconds, int $attempt): self
     {
-        return new self($runId, IngestionRunStatus::Queued, false, true, $retryAfterSeconds);
+        return new self($runId, IngestionRunStatus::Queued, false, true, $retryAfterSeconds, $attempt);
+    }
+
+    public static function deferred(string $runId, int $retryAfterSeconds): self
+    {
+        return new self($runId, IngestionRunStatus::Queued, false, true, $retryAfterSeconds, deferred: true);
     }
 }

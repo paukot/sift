@@ -79,10 +79,12 @@ final class Phase8ExitGateTest extends TestCase
 
         for ($run = 1; $run <= 6; $run++) {
             $this->clock->travelTo($this->clock->now()->addMinutes(20));
+            $this->travel(20)->minutes();
             $statuses[] = $this->poll('broken-'.$run)->status;
         }
 
         $this->assertNotContains(IngestionRunStatus::Succeeded, $statuses);
+        $this->assertNotContains(IngestionRunStatus::Queued, $statuses, 'Each broken run must reach the source, not wait for the rate limit.');
         $this->assertSame($known, SourceListing::query()->where('lifecycle_status', 'active')->count(), 'A broken parser must never remove listings.');
         $this->assertNotSame(CircuitState::Closed->value, $this->source('no_fluff_jobs')->getRawOriginal('circuit_state'));
 

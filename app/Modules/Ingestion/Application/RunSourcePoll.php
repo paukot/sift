@@ -54,8 +54,14 @@ use Psr\Log\LoggerInterface;
  * - polling window closed, before or during the run: cancelled and deferred, no error and no health
  *   change, so a source is never reported as faulty merely because it is outside working hours;
  * - AccessBlocked: blocked, source health Incident, never retried;
- * - retryable (transport, rate limit, throttling): the run goes back to queued
- *   and the job retries; after the last attempt it is failed;
+ * - our own policy gate throttling the run (its rate limit or concurrency
+ *   slot): the run goes back to queued and the job waits for the budget. This
+ *   is a free deferral: it records no error, changes no health and does not
+ *   count as an attempt, so a discovery longer than one minute's request
+ *   budget still finishes;
+ * - other retryable failures (transport, the site's own rate limit, a cursor
+ *   conflict): the run goes back to queued and the job retries; after the last
+ *   attempt it is failed;
  * - invalid or changed data of one listing: error recorded, run continues, and
  *   ends partial (or failed when no listing could be normalized).
  */
@@ -66,6 +72,12 @@ final readonly class RunSourcePoll
 
     /** The longest a job waits in the queue; it stays below the job's unique lock. */
     private const MAX_IN_JOB_RETRY_SECONDS = 600;
+
+    /** Run metric: how many deliveries only waited for our own throttle. */
+    public const METRIC_THROTTLE_DEFERRALS = 'throttle_deferrals';
+
+    /** A throttle wait ends a second after the budget frees, never on its edge. */
+    private const THROTTLE_MARGIN_SECONDS = 1;
 
     public function __construct(
         private SourceRepository $sources,
@@ -88,6 +100,9 @@ final readonly class RunSourcePoll
     ) {}
 
     /**
+     * @param  int  $attempt  The queue's delivery number. Deliveries that only waited for our own
+     *                        throttle are recorded on the run and not counted against $maxAttempts.
+     *
      * @throws SourceNotPollable When the source or its policy does not exist, so no run can be recorded.
      */
     public function __invoke(PollRequest $request, int $attempt, int $maxAttempts): PollOutcome
@@ -117,6 +132,8 @@ final readonly class RunSourcePoll
             return PollOutcome::duplicate($run->id, $run->status);
         }
 
+        $throttleDeferrals = $this->throttleDeferralsOf($run);
+        $attempt = max(1, $attempt - $throttleDeferrals);
         $startedAt = $this->clock->now();
         $decision = $this->gate->evaluateSource($policy, $request->slot->ignoresPollingWindow());
 
@@ -150,6 +167,10 @@ final readonly class RunSourcePoll
                 fn () => $this->runs->saveCounts($run->id, $this->countsOf($progress, $counter)),
             );
         } catch (SourceFailure $failure) {
+            if ($this->isOwnThrottle($failure)) {
+                return $this->deferForThrottle($run, $failure, $progress, $counter, $throttleDeferrals);
+            }
+
             return $this->handleFailure($run, $code, $failure, $progress, $counter, $attempt, $maxAttempts, $this->elapsedMilliseconds($startedAt));
         } catch (DiscoveryCursorConflict) {
             $conflict = new RetryableTransport('The discovery cursor was moved by another worker.', $code, 'cursor_conflict');
@@ -257,7 +278,7 @@ final readonly class RunSourcePoll
 
                 $this->logger->warning('ingestion.run.retry_scheduled', $logFields + ['retry_after_seconds' => $delay]);
 
-                return PollOutcome::retry($run->id, $delay);
+                return PollOutcome::retry($run->id, $delay, $attempt);
             }
         }
 
@@ -267,6 +288,52 @@ final readonly class RunSourcePoll
         $this->logger->error('ingestion.run.failed', $logFields + ['status' => 'failed']);
 
         return PollOutcome::finished($run->id, IngestionRunStatus::Failed);
+    }
+
+    /**
+     * Our own policy gate has no budget left for this source right now (its
+     * requests per minute, or its concurrency slot is taken by a fetch job).
+     * Nothing went wrong with the source: the pages read so far are committed
+     * with the cursor, so the run goes back to queued and the job is released
+     * until the budget frees. The deferral is recorded on the run, so it does
+     * not count as an attempt, and it records no error and changes no health.
+     * The job's `retryUntil()` bounds how long a run can keep waiting.
+     */
+    private function deferForThrottle(IngestionRun $run, PolicyBlocked $failure, PollProgress $progress, RequestCounter $counter, int $throttleDeferrals): PollOutcome
+    {
+        $delay = max(self::MIN_RETRY_SECONDS, ($failure->retryAfterSeconds ?? 0) + self::THROTTLE_MARGIN_SECONDS);
+
+        $this->runs->markQueued($run->id, $this->countsOf($progress, $counter));
+        $this->runs->mergeMetrics($run->id, [self::METRIC_THROTTLE_DEFERRALS => $throttleDeferrals + 1]);
+        $this->runs->holdUntil($run->id, $this->clock->now()->addSeconds($delay)->toDateTimeImmutable());
+        $this->logger->info('ingestion.run.throttled', [
+            'reason_code' => $failure->reasonCode,
+            'retry_after_seconds' => $delay,
+            'pages' => $progress->pages,
+            'requests' => $progress->requestsBefore + $counter->count(),
+        ]);
+
+        return PollOutcome::deferred($run->id, $delay);
+    }
+
+    /**
+     * A transient denial by our own gate, before any request was sent. A 429
+     * from the site is a RateLimited failure, not a PolicyBlocked one, and
+     * still counts as an attempt. A closed polling window is handled apart.
+     *
+     * @phpstan-assert-if-true PolicyBlocked $failure
+     */
+    private function isOwnThrottle(SourceFailure $failure): bool
+    {
+        return $failure instanceof PolicyBlocked
+            && ($failure->reason === DenialReason::RateLimited || $failure->reason === DenialReason::ConcurrencyLimited);
+    }
+
+    private function throttleDeferralsOf(IngestionRun $run): int
+    {
+        $deferrals = $run->metrics[self::METRIC_THROTTLE_DEFERRALS] ?? 0;
+
+        return is_int($deferrals) ? $deferrals : 0;
     }
 
     /**

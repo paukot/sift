@@ -57,6 +57,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Queue\Attributes\MaxExceptions;
 use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Support\Facades\Artisan;
@@ -65,6 +66,7 @@ use Illuminate\Support\Facades\Queue;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionClass;
+use RuntimeException;
 use Tests\Support\CapturesLogs;
 use Tests\Support\FrozenClock;
 use Tests\Support\ScriptedSourceAdapter;
@@ -685,7 +687,7 @@ class FetchPipelineTest extends TestCase
     {
         $this->useScriptedAdapter(beforeFetch: function (ListingReference $reference): void {
             if ($reference->externalId === 'fake-003') {
-                throw new \RuntimeException('secret body');
+                throw new RuntimeException('secret body');
             }
         });
         $this->poll('slot-run-0001');
@@ -704,7 +706,7 @@ class FetchPipelineTest extends TestCase
         $this->poll('slot-run-0001');
         $task = $this->taskOf('fake-001');
 
-        $this->fetchService()->failed(new FetchRequest($task->id, $task->ingestion_run_id, self::CORRELATION), new \RuntimeException('timeout'));
+        $this->fetchService()->failed(new FetchRequest($task->id, $task->ingestion_run_id, self::CORRELATION), new RuntimeException('timeout'));
 
         $this->assertSame(FetchTaskState::Failed, $task->refresh()->state);
         $this->assertSame('job_failed', $task->refresh()->last_error_code);
@@ -723,6 +725,35 @@ class FetchPipelineTest extends TestCase
         $this->assertEqualsWithDelta(time() + FetchListing::MAX_WAIT_SECONDS, $job->retryUntil()->getTimestamp(), 5);
         $this->assertSame(['taskId', 'runId', 'correlationId'], array_values(array_intersect(array_keys(get_object_vars($job)), ['taskId', 'runId', 'correlationId'])));
         $this->assertContains('fetch', $job->tags());
+    }
+
+    /**
+     * A failure before the task is claimed (here the run lookup) is not caught
+     * by the service and reaches the queue worker. The job has no attempt cap,
+     * so it must back off and stop after a bounded number of exceptions instead
+     * of being released at once, again and again, for three days.
+     */
+    public function test_an_exception_that_escapes_the_fetch_job_backs_off_and_is_bounded(): void
+    {
+        $this->poll('slot-run-0001');
+        $job = Queue::pushed(FetchListing::class)->first();
+        $this->assertInstanceOf(FetchListing::class, $job);
+
+        $this->mock(IngestionRunRepository::class, function ($mock): void {
+            $mock->shouldReceive('findById')->andThrow(new RuntimeException('The database went away.'));
+        });
+
+        try {
+            $job->handle($this->app->make(FetchListingDetail::class));
+            $this->fail('A failure before the claim must reach the queue worker.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('The database went away.', $exception->getMessage());
+        }
+
+        $this->assertGreaterThanOrEqual(30, $job->backoff()[0], 'An escaped exception must not be retried at once.');
+        $maxExceptions = (new ReflectionClass($job))->getAttributes(MaxExceptions::class);
+        $this->assertNotSame([], $maxExceptions, 'Repeated exceptions must end the job and fail the task.');
+        $this->assertLessThanOrEqual(10, $maxExceptions[0]->newInstance()->maxExceptions);
     }
 
     // ---------------------------------------------------------------------

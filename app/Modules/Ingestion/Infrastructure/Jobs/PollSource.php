@@ -11,12 +11,13 @@ use App\Shared\Observability\CorrelationId;
 use App\Shared\Observability\LogContext;
 use App\Shared\Observability\RestoreCorrelationContext;
 use App\Shared\Queue\QueueName;
+use DateTimeInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\Attributes\MaxExceptions;
 use Illuminate\Queue\Attributes\Timeout;
-use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Queue\Attributes\UniqueFor;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
@@ -38,15 +39,27 @@ use Throwable;
  * - a retry of the same run resumes at the stored discovery cursor (see
  *   DiscoverSource), so the job's 60 second timeout only has to cover one
  *   page of work, not the whole discovery.
+ *
+ * HOW WAITING WORKS. Every real board allows only a few requests a minute,
+ * fewer than a full discovery needs. When our own policy gate has no budget
+ * left, RunSourcePoll defers the run and the job releases itself until the
+ * budget frees. Releases raise the queue's attempt counter, so the job has no
+ * queue attempt cap: RunSourcePoll counts business attempts itself (TRIES,
+ * leaving out the throttle deferrals), `retryUntil()` bounds the whole wait
+ * below the unique lock, and `MaxExceptions` ends a job that keeps throwing.
  */
-#[Tries(self::TRIES)]
+#[MaxExceptions(self::TRIES)]
 #[Timeout(60)]
 #[UniqueFor(1800)]
 final class PollSource implements CorrelatedJob, ShouldBeUnique, ShouldQueueAfterCommit
 {
     use Dispatchable, InteractsWithQueue, Queueable;
 
+    /** Business attempts of one run; throttle deferrals are not counted. */
     public const TRIES = 3;
+
+    /** How long one run may keep waiting in the queue, in seconds; below the unique lock of 1800. */
+    public const MAX_WAIT_SECONDS = 1500;
 
     /** @var list<int> Base delays in seconds; each gets up to 25 percent jitter added. */
     private const BACKOFF_SECONDS = [30, 120, 300];
@@ -67,6 +80,11 @@ final class PollSource implements CorrelatedJob, ShouldBeUnique, ShouldQueueAfte
     public function uniqueId(): string
     {
         return $this->sourceCode;
+    }
+
+    public function retryUntil(): DateTimeInterface
+    {
+        return now()->addSeconds(self::MAX_WAIT_SECONDS);
     }
 
     /**
@@ -104,7 +122,7 @@ final class PollSource implements CorrelatedJob, ShouldBeUnique, ShouldQueueAfte
         $outcome = $poll($this->request(), $this->attempts(), self::TRIES);
 
         if ($outcome->retry) {
-            $this->release($outcome->retryAfterSeconds ?? $this->backoff()[min($this->attempts(), self::TRIES) - 1]);
+            $this->release($outcome->retryAfterSeconds ?? $this->backoff()[min(max($outcome->attempt, 1), self::TRIES) - 1]);
         }
     }
 

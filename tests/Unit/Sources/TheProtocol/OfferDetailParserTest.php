@@ -63,6 +63,43 @@ class OfferDetailParserTest extends TestCase
         $this->assertArrayNotHasKey('description', $acquired->data);
     }
 
+    /**
+     * Live offers since December 2026 name the currency by its symbol under
+     * `currencyCode` and the tax basis in Polish under `kindCode`; they once
+     * quarantined every salaried offer as `salary_currency_invalid`.
+     */
+    public function test_it_maps_the_current_contract_salary_shape_with_a_currency_symbol(): void
+    {
+        $html = str_replace(
+            ['"currency": "PLN"', '"timeUnit": {"shortForm": "m"}', '"kindName": "net (+ VAT)"'],
+            ['"currencyCode": "zł"', '"timeUnitId": 1, "timeUnit": {"id": 1, "shortForm": "godz.", "longForm": "godzinowo"}', '"kindCode": "netto (+ VAT)"'],
+            $this->fixture('offer-php-full.html'),
+        );
+        $this->assertStringContainsString('"currencyCode": "zł"', $html, 'The fixture must carry the current shape.');
+
+        $candidate = (new TheProtocolCandidateMapper)->map($this->acquired($html), $this->context());
+
+        $this->assertCount(1, $candidate->salaries);
+        $this->assertSame('PLN', $candidate->salaries[0]->currency);
+        $this->assertSame(1800000, $candidate->salaries[0]->minMinor);
+        $this->assertSame(2400000, $candidate->salaries[0]->maxMinor);
+        $this->assertSame('hour', $candidate->salaries[0]->period);
+        $this->assertSame('net_plus_vat', $candidate->salaries[0]->taxBasis);
+        $this->assertSame('B2B', $candidate->salaries[0]->contractLabel);
+    }
+
+    public function test_an_unknown_currency_symbol_is_still_rejected(): void
+    {
+        $html = str_replace('"currency": "PLN"', '"currencyCode": "¤"', $this->fixture('offer-php-full.html'));
+
+        try {
+            (new TheProtocolCandidateMapper)->map($this->acquired($html), $this->context());
+            $this->fail('Expected InvalidDomainData for an unknown currency.');
+        } catch (InvalidDomainData $failure) {
+            $this->assertSame('salary_currency_invalid', $failure->reasonCode);
+        }
+    }
+
     public function test_it_degrades_gracefully_with_warning_when_next_data_is_absent(): void
     {
         $acquired = $this->acquired($this->fixture('offer-qa-jsonld-only.html'), '22222222-2222-2222-2222-222222222222');

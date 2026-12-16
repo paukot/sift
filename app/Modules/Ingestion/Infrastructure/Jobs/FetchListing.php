@@ -14,6 +14,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\Attributes\MaxExceptions;
 use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\UniqueFor;
 use Illuminate\Queue\InteractsWithQueue;
@@ -41,7 +42,13 @@ use Throwable;
  * weekend with a closed window, after which the queue fails the job and
  * `failed()` fails the task. Waiting therefore never burns a business attempt
  * and never fails a run.
+ *
+ * An exception that escapes FetchListingDetail (a database outage, a bug
+ * before the claim) is not a business failure. The worker retries it after a
+ * jittered `backoff()`, never at once, and `MaxExceptions` fails the job after
+ * a few of them, so a lasting fault cannot spin the fetch worker for days.
  */
+#[MaxExceptions(self::MAX_EXCEPTIONS)]
 #[Timeout(60)]
 #[UniqueFor(259200)]
 final class FetchListing implements CorrelatedJob, ShouldBeUnique, ShouldQueueAfterCommit
@@ -50,6 +57,12 @@ final class FetchListing implements CorrelatedJob, ShouldBeUnique, ShouldQueueAf
 
     /** How long a job may keep waiting, in seconds. */
     public const MAX_WAIT_SECONDS = 259200;
+
+    /** Escaped exceptions a job may raise before it fails. */
+    public const MAX_EXCEPTIONS = 5;
+
+    /** @var list<int> Base delays in seconds after an escaped exception; each gets up to 25 percent jitter added. */
+    private const BACKOFF_SECONDS = [30, 120, 300];
 
     public function __construct(
         public readonly string $taskId,
@@ -72,6 +85,20 @@ final class FetchListing implements CorrelatedJob, ShouldBeUnique, ShouldQueueAf
     public function retryUntil(): DateTimeInterface
     {
         return now()->addSeconds(self::MAX_WAIT_SECONDS);
+    }
+
+    /**
+     * Delays after an exception that escaped the job; the last one repeats.
+     * Releases for deferrals and retries pass their own delay.
+     *
+     * @return list<int>
+     */
+    public function backoff(): array
+    {
+        return array_map(
+            static fn (int $base): int => $base + random_int(0, intdiv($base, 4)),
+            self::BACKOFF_SECONDS,
+        );
     }
 
     /**

@@ -28,6 +28,19 @@ final class TheProtocolCandidateMapper
     ];
 
     /**
+     * Currency symbols the site shows in place of an ISO code. Since December
+     * 2026 a contract salary carries `currencyCode: "zł"` instead of
+     * `currency: "PLN"`.
+     */
+    private const CURRENCY_SYMBOLS = [
+        'ZŁ' => 'PLN',
+        'ZL' => 'PLN',
+        '€' => 'EUR',
+        '$' => 'USD',
+        '£' => 'GBP',
+    ];
+
+    /**
      * @throws InvalidDomainData
      */
     public function map(AcquiredListing $listing, NormalizationContext $context): ListingCandidate
@@ -140,9 +153,9 @@ final class TheProtocolCandidateMapper
      */
     private function parseContractSalary(array $salary, ?string $contractLabel): SalaryOffer
     {
-        $currency = strtoupper(trim((string) ($salary['currency'] ?? '')));
+        $currency = $this->currencyCodeOf($salary['currency'] ?? ($salary['currencyCode'] ?? null));
 
-        if (preg_match('/^[A-Z]{3}$/', $currency) !== 1) {
+        if ($currency === null) {
             throw new InvalidDomainData('The contract salary currency is invalid.', self::SOURCE_CODE, 'salary_currency_invalid');
         }
 
@@ -161,7 +174,7 @@ final class TheProtocolCandidateMapper
             ? ($salary['timeUnit']['shortForm'] ?? ($salary['timeUnit']['id'] ?? ''))
             : ($salary['timeUnit'] ?? '');
         $period = $this->mapPeriodString(is_string($timeUnit) ? $timeUnit : '');
-        [$taxBasis, $explicit] = $this->mapTaxKind($salary['kindName'] ?? ($salary['kind'] ?? null));
+        [$taxBasis, $explicit] = $this->mapTaxKind($salary['kindName'] ?? ($salary['kind'] ?? ($salary['kindCode'] ?? null)));
 
         return new SalaryOffer(
             minMinor: $minMinor,
@@ -172,6 +185,21 @@ final class TheProtocolCandidateMapper
             explicit: $explicit,
             contractLabel: $contractLabel,
         );
+    }
+
+    /**
+     * An ISO 4217 code, or a known currency symbol mapped to one; null for anything else.
+     */
+    private function currencyCodeOf(mixed $raw): ?string
+    {
+        if (! is_string($raw)) {
+            return null;
+        }
+
+        $value = mb_strtoupper(trim($raw));
+        $value = self::CURRENCY_SYMBOLS[$value] ?? $value;
+
+        return preg_match('/^[A-Z]{3}$/', $value) === 1 ? $value : null;
     }
 
     /**
