@@ -6,9 +6,7 @@
 .phpactor.json
 .phpunit.result.cache
 .lerd.yaml
-/.agents
 /.codex
-/.cursor/
 /.idea
 /.nova
 /.phpunit.cache
@@ -34,3 +32,21 @@ Thumbs.db
 /.deploy.env
 /.deploy.lock
 /backups
+
+# AI agent tooling: kept locally, not part of the repository.
+/.agents/
+/.ai/
+/.claude/
+/.cursor/
+/.gemini/
+/.junie/
+/.kiro/
+/.github/skills/
+/.github/copilot-instructions.md
+/.mcp.json
+/AGENTS.md
+/CLAUDE.md
+/GEMINI.md
+/boost.json
+/opencode.json
+/skills-lock.json

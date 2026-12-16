@@ -230,4 +230,4 @@ npm run typecheck && npm run build
 - [Runbooks](documentation/runbooks.md)
 - [Source policies](documentation/source-policies/README.md)
 - [Delivery roadmap](documentation/docs/10-delivery-roadmap.md), [acceptance criteria](documentation/docs/12-acceptance-criteria.md) and [release report](documentation/release-report.md)
-- Rules for coding agents: [CLAUDE.md](CLAUDE.md) and the [development guide](documentation/docs/11-agent-development-guide.md)
+- [Development guide](documentation/docs/11-agent-development-guide.md)
