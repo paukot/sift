@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Modules\Notifications\Domain;
+namespace App\Modules\Notifications\Application;
 
 use RuntimeException;
 

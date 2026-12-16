@@ -20,7 +20,7 @@ final readonly class CreateNotificationRule
     ) {}
 
     /**
-     * @param  list<NotificationEventType>  $eventTypes
+     * @param  list<NotificationEventType|string>  $eventTypes
      */
     public function __invoke(
         string $userId,
@@ -28,7 +28,7 @@ final readonly class CreateNotificationRule
         ?string $rolePresetId,
         array $eventTypes,
         int $minScore,
-        DeliveryMode $deliveryMode = DeliveryMode::Immediate,
+        DeliveryMode|string $deliveryMode = DeliveryMode::Immediate,
         int $digestHour = 8,
         bool $quietHoursEnabled = true,
         string $quietHoursStart = '22:00',
@@ -39,11 +39,17 @@ final readonly class CreateNotificationRule
         int $materialChangeCooldownMinutes = 360,
         bool $enabled = true,
     ): NotificationRuleRecord {
+        $resolvedEventTypes = array_map(
+            static fn (NotificationEventType|string $type): NotificationEventType => is_string($type) ? NotificationEventType::from($type) : $type,
+            $eventTypes,
+        );
+        $resolvedMode = is_string($deliveryMode) ? DeliveryMode::from($deliveryMode) : $deliveryMode;
+
         $this->validator->validate(
             userId: $userId,
             channelId: $channelId,
             rolePresetId: $rolePresetId,
-            eventTypes: $eventTypes,
+            eventTypes: $resolvedEventTypes,
             minScore: $minScore,
             digestHour: $digestHour,
             quietHoursStart: $quietHoursStart,
@@ -59,9 +65,9 @@ final readonly class CreateNotificationRule
             userId: $userId,
             rolePresetId: $rolePresetId,
             channelId: $channelId,
-            eventTypes: $eventTypes,
+            eventTypes: $resolvedEventTypes,
             minScore: $minScore,
-            deliveryMode: $deliveryMode,
+            deliveryMode: $resolvedMode,
             digestHour: $digestHour,
             quietHoursEnabled: $quietHoursEnabled,
             quietHoursStart: $quietHoursStart,

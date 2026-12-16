@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Modules\Notifications\Application;
+
+use App\Modules\Matching\Application\Contracts\PresetRepository;
+use App\Modules\Matching\Application\Data\PresetSummary;
+use App\Modules\Notifications\Application\Contracts\NotificationChannelRepository;
+use App\Modules\Notifications\Application\Contracts\NotificationOutboxRepository;
+use App\Modules\Notifications\Application\Contracts\NotificationRuleRepository;
+use App\Modules\Notifications\Application\Data\NotificationsIndexView;
+
+/**
+ * Loads channels, rules, presets, and recent outbox diagnostics for the notifications page.
+ */
+final readonly class GetNotificationsOverview
+{
+    public function __construct(
+        private NotificationChannelRepository $channels,
+        private NotificationRuleRepository $rules,
+        private NotificationOutboxRepository $outbox,
+        private PresetRepository $presets,
+    ) {}
+
+    public function __invoke(string $userId, int $outboxLimit = 30): NotificationsIndexView
+    {
+        $channels = $this->channels->forUser($userId);
+        $rules = $this->rules->forUser($userId);
+
+        $presets = array_map(
+            static fn (PresetSummary $preset): array => [
+                'id' => $preset->id,
+                'name' => $preset->name,
+                'enabled' => $preset->enabled,
+            ],
+            $this->presets->forOwner($userId),
+        );
+
+        $outbox = [];
+        foreach ($this->outbox->recentForUser($userId, $outboxLimit) as $item) {
+            $outbox[] = [
+                'item' => $item,
+                'attempts' => $this->outbox->attemptsForOutbox($item->id),
+            ];
+        }
+
+        return new NotificationsIndexView(
+            channels: $channels,
+            rules: $rules,
+            presets: $presets,
+            outbox: $outbox,
+            fakeMode: config()->boolean('sift.fakes.discord'),
+        );
+    }
+}

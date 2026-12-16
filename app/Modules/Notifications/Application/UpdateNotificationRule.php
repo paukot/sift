@@ -6,7 +6,6 @@ use App\Modules\Notifications\Application\Contracts\NotificationRuleRepository;
 use App\Modules\Notifications\Application\Data\NotificationRuleRecord;
 use App\Modules\Notifications\Domain\DeliveryMode;
 use App\Modules\Notifications\Domain\NotificationEventType;
-use App\Modules\Notifications\Domain\RuleNotFound;
 
 /**
  * Updates an existing notification rule after validating channel, preset, quiet hours, and limits.
@@ -19,7 +18,7 @@ final readonly class UpdateNotificationRule
     ) {}
 
     /**
-     * @param  list<NotificationEventType>  $eventTypes
+     * @param  list<NotificationEventType|string>  $eventTypes
      */
     public function __invoke(
         string $userId,
@@ -28,7 +27,7 @@ final readonly class UpdateNotificationRule
         ?string $rolePresetId,
         array $eventTypes,
         int $minScore,
-        DeliveryMode $deliveryMode,
+        DeliveryMode|string $deliveryMode,
         int $digestHour,
         bool $quietHoursEnabled,
         string $quietHoursStart,
@@ -44,11 +43,17 @@ final readonly class UpdateNotificationRule
             throw RuleNotFound::withId($ruleId);
         }
 
+        $resolvedEventTypes = array_map(
+            static fn (NotificationEventType|string $type): NotificationEventType => is_string($type) ? NotificationEventType::from($type) : $type,
+            $eventTypes,
+        );
+        $resolvedMode = is_string($deliveryMode) ? DeliveryMode::from($deliveryMode) : $deliveryMode;
+
         $this->validator->validate(
             userId: $userId,
             channelId: $channelId,
             rolePresetId: $rolePresetId,
-            eventTypes: $eventTypes,
+            eventTypes: $resolvedEventTypes,
             minScore: $minScore,
             digestHour: $digestHour,
             quietHoursStart: $quietHoursStart,
@@ -64,9 +69,9 @@ final readonly class UpdateNotificationRule
             userId: $existing->userId,
             rolePresetId: $rolePresetId,
             channelId: $channelId,
-            eventTypes: $eventTypes,
+            eventTypes: $resolvedEventTypes,
             minScore: $minScore,
-            deliveryMode: $deliveryMode,
+            deliveryMode: $resolvedMode,
             digestHour: $digestHour,
             quietHoursEnabled: $quietHoursEnabled,
             quietHoursStart: $quietHoursStart,

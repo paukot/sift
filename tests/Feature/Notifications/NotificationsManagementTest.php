@@ -3,6 +3,7 @@
 namespace Tests\Feature\Notifications;
 
 use App\Models\User;
+use App\Modules\Notifications\Application\ChannelConfigurationInvalid;
 use App\Modules\Notifications\Application\CreateNotificationChannel;
 use App\Modules\Notifications\Application\CreateNotificationRule;
 use App\Modules\Notifications\Application\DeleteNotificationChannel;
@@ -12,7 +13,6 @@ use App\Modules\Notifications\Application\SendTestNotification;
 use App\Modules\Notifications\Application\UpdateNotificationChannel;
 use App\Modules\Notifications\Application\UpdateNotificationRule;
 use App\Modules\Notifications\Application\VerifyDiscordChannel;
-use App\Modules\Notifications\Domain\ChannelConfigurationInvalid;
 use App\Modules\Notifications\Domain\ChannelType;
 use App\Modules\Notifications\Domain\DeliveryErrorCode;
 use App\Modules\Notifications\Domain\DeliveryMode;

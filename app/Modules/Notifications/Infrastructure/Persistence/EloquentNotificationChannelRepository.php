@@ -2,10 +2,10 @@
 
 namespace App\Modules\Notifications\Infrastructure\Persistence;
 
+use App\Modules\Notifications\Application\ChannelNotFound;
 use App\Modules\Notifications\Application\Contracts\NotificationChannelRepository;
 use App\Modules\Notifications\Application\Data\NewNotificationChannel;
 use App\Modules\Notifications\Application\Data\NotificationChannelRecord;
-use App\Modules\Notifications\Domain\ChannelNotFound;
 use App\Modules\Notifications\Domain\ChannelType;
 use App\Modules\Notifications\Domain\DeliveryErrorCode;
 use App\Modules\Notifications\Domain\SecretRedactor;

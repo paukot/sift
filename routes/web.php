@@ -10,6 +10,10 @@ use App\Modules\Matching\Presentation\Http\Controllers\PresetActivationControlle
 use App\Modules\Matching\Presentation\Http\Controllers\PresetController;
 use App\Modules\Matching\Presentation\Http\Controllers\PresetPreviewController;
 use App\Modules\Matching\Presentation\Http\Controllers\PresetVersionController;
+use App\Modules\Notifications\Presentation\Http\Controllers\NotificationChannelController;
+use App\Modules\Notifications\Presentation\Http\Controllers\NotificationOutboxController;
+use App\Modules\Notifications\Presentation\Http\Controllers\NotificationRuleController;
+use App\Modules\Notifications\Presentation\Http\Controllers\NotificationsController;
 use App\Modules\Operations\Presentation\Http\Controllers\DashboardController;
 use App\Modules\Operations\Presentation\Http\Controllers\ListingController;
 use App\Modules\Operations\Presentation\Http\Controllers\QuarantineController;
@@ -85,6 +89,26 @@ Route::middleware('auth')->group(function (): void {
                     Route::post('/activate', [PresetActivationController::class, 'store'])->name('versions.activate');
                 });
             });
+        });
+
+        Route::prefix('notifications')->name('notifications.')->group(function (): void {
+            Route::get('/', NotificationsController::class)->name('index');
+            Route::post('/channels', [NotificationChannelController::class, 'store'])->name('channels.store');
+            Route::prefix('/channels/{channel}')->whereUuid('channel')->name('channels.')->group(function (): void {
+                Route::patch('/', [NotificationChannelController::class, 'update'])->name('update');
+                Route::delete('/', [NotificationChannelController::class, 'destroy'])->name('destroy');
+                Route::post('/verify', [NotificationChannelController::class, 'verify'])->name('verify');
+                Route::post('/resend-verification', [NotificationChannelController::class, 'resendVerification'])->name('resend-verification');
+                Route::post('/test', [NotificationChannelController::class, 'test'])->name('test');
+            });
+            Route::post('/rules', [NotificationRuleController::class, 'store'])->name('rules.store');
+            Route::prefix('/rules/{rule}')->whereUuid('rule')->name('rules.')->group(function (): void {
+                Route::patch('/', [NotificationRuleController::class, 'update'])->name('update');
+                Route::delete('/', [NotificationRuleController::class, 'destroy'])->name('destroy');
+            });
+            Route::post('/outbox/{outbox}/retry', [NotificationOutboxController::class, 'retry'])
+                ->whereUuid('outbox')
+                ->name('outbox.retry');
         });
 
         Route::prefix('operations')->name('operations.')->group(function (): void {

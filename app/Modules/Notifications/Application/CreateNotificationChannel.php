@@ -5,7 +5,6 @@ namespace App\Modules\Notifications\Application;
 use App\Modules\Notifications\Application\Contracts\NotificationChannelRepository;
 use App\Modules\Notifications\Application\Data\ChannelCreationResult;
 use App\Modules\Notifications\Application\Data\NewNotificationChannel;
-use App\Modules\Notifications\Domain\ChannelConfigurationInvalid;
 use App\Modules\Notifications\Domain\ChannelType;
 use App\Modules\Notifications\Domain\DiscordWebhookUrl;
 use App\Shared\Clock\Clock;
@@ -25,13 +24,14 @@ final readonly class CreateNotificationChannel
 
     public function __invoke(
         string $userId,
-        ChannelType $type,
+        ChannelType|string $type,
         string $name,
         ?string $discordUserId = null,
         ?string $webhookUrl = null,
         ?string $fallbackChannelId = null,
         bool $enabled = true,
     ): ChannelCreationResult {
+        $resolvedType = is_string($type) ? ChannelType::from($type) : $type;
         $trimmedName = trim($name);
         if ($trimmedName === '' || mb_strlen($trimmedName) > 120) {
             throw ChannelConfigurationInvalid::because('Channel name must be 1 to 120 characters.');
@@ -39,7 +39,7 @@ final readonly class CreateNotificationChannel
 
         $this->fallbackValidator->validate($userId, null, $fallbackChannelId);
 
-        if ($type === ChannelType::DiscordWebhook) {
+        if ($resolvedType === ChannelType::DiscordWebhook) {
             $cleanUrl = $webhookUrl !== null ? trim($webhookUrl) : '';
             if (! DiscordWebhookUrl::isValid($cleanUrl)) {
                 throw ChannelConfigurationInvalid::because('Webhook URL must be a valid https://discord.com/api/webhooks/{id}/{token} URL.');

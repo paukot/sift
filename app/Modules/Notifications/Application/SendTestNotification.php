@@ -6,10 +6,8 @@ use App\Modules\Notifications\Application\Contracts\NotificationChannelRepositor
 use App\Modules\Notifications\Application\Contracts\NotificationOutboxRepository;
 use App\Modules\Notifications\Application\Data\NewOutboxItem;
 use App\Modules\Notifications\Application\Data\TestNotificationResult;
-use App\Modules\Notifications\Domain\ChannelNotFound;
 use App\Modules\Notifications\Domain\IdempotencyKey;
 use App\Modules\Notifications\Domain\NotificationEventType;
-use App\Modules\Notifications\Domain\OutboxItemNotFound;
 use App\Modules\Notifications\Domain\OutboxStatus;
 use App\Shared\Clock\Clock;
 use Illuminate\Support\Str;

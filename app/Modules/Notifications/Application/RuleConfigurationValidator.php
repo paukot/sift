@@ -4,7 +4,6 @@ namespace App\Modules\Notifications\Application;
 
 use App\Modules\Matching\Application\Contracts\PresetRepository;
 use App\Modules\Notifications\Application\Contracts\NotificationChannelRepository;
-use App\Modules\Notifications\Domain\ChannelConfigurationInvalid;
 use App\Modules\Notifications\Domain\NotificationEventType;
 use App\Modules\Notifications\Domain\QuietHoursWindow;
 use InvalidArgumentException;

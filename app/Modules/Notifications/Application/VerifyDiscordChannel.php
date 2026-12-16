@@ -4,8 +4,6 @@ namespace App\Modules\Notifications\Application;
 
 use App\Modules\Notifications\Application\Contracts\NotificationChannelRepository;
 use App\Modules\Notifications\Application\Data\NotificationChannelRecord;
-use App\Modules\Notifications\Domain\ChannelConfigurationInvalid;
-use App\Modules\Notifications\Domain\ChannelNotFound;
 use App\Modules\Notifications\Domain\ChannelType;
 use App\Shared\Clock\Clock;
 

@@ -37,4 +37,13 @@ final readonly class OutboxItemRecord
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
     ) {}
+
+    public function canRetry(): bool
+    {
+        return in_array($this->status, [
+            OutboxStatus::PermanentFailure,
+            OutboxStatus::RetryableFailure,
+            OutboxStatus::DeferredQuietHours,
+        ], true);
+    }
 }

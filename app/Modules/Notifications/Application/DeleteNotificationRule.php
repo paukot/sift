@@ -3,7 +3,6 @@
 namespace App\Modules\Notifications\Application;
 
 use App\Modules\Notifications\Application\Contracts\NotificationRuleRepository;
-use App\Modules\Notifications\Domain\RuleNotFound;
 
 /**
  * Deletes an owner's notification rule.

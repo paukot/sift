@@ -28,6 +28,7 @@ class SharedNavigationTest extends TestCase
         'duplicates' => '/duplicates',
         'listings' => '/listings',
         'presets' => '/presets',
+        'notifications' => '/notifications',
         'quarantine' => '/operations/quarantine',
         'logout' => '/logout',
         'login' => '/login',
@@ -63,6 +64,7 @@ class SharedNavigationTest extends TestCase
             'preset' => route('presets.show', $version->presetId),
             'new version' => route('presets.versions.create', $version->presetId),
             'listings' => route('listings.index'),
+            'notifications' => route('notifications.index'),
             'sources' => route('operations.sources.index'),
             'quarantine' => route('operations.quarantine.index'),
         ];

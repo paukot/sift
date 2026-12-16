@@ -39,4 +39,12 @@ final readonly class NotificationRuleRecord
     {
         return in_array($eventType, $this->eventTypes, true);
     }
+
+    /**
+     * @return list<string>
+     */
+    public function eventTypeValues(): array
+    {
+        return array_map(static fn (NotificationEventType $type): string => $type->value, $this->eventTypes);
+    }
 }

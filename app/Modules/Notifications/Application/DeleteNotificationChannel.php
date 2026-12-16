@@ -3,7 +3,6 @@
 namespace App\Modules\Notifications\Application;
 
 use App\Modules\Notifications\Application\Contracts\NotificationChannelRepository;
-use App\Modules\Notifications\Domain\ChannelNotFound;
 
 /**
  * Removes an owner's notification channel.

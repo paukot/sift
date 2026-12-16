@@ -4,7 +4,6 @@ namespace App\Modules\Notifications\Application;
 
 use App\Modules\Notifications\Application\Data\NotificationMessage;
 use App\Modules\Notifications\Application\Data\OutboxItemRecord;
-use App\Modules\Notifications\Domain\ChannelConfigurationInvalid;
 use App\Modules\Notifications\Domain\DiscordMessageRenderer;
 use App\Modules\Notifications\Domain\NotificationEventType;
 use App\Modules\Notifications\Domain\RenderedDigestItem;

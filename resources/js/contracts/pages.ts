@@ -25,6 +25,7 @@ export type SharedNav = {
     duplicates: string;
     listings: string;
     presets: string;
+    notifications: string;
     quarantine: string;
     logout: string;
     /** Where the login form posts its credentials. */
@@ -895,5 +896,104 @@ export type DuplicatesComparePageProps = {
         same: string;
         different: string;
         skip: string;
+    };
+};
+
+export type NotificationChannelType = 'discord_dm' | 'discord_webhook';
+
+export type NotificationChannelItem = {
+    id: string;
+    type: NotificationChannelType;
+    name: string;
+    discordUserId: string | null;
+    discordDmChannelId: string | null;
+    hasSecret: boolean;
+    isVerified: boolean;
+    hasPendingVerification: boolean;
+    verificationExpiresAt: string | null;
+    verifiedAt: string | null;
+    enabled: boolean;
+    fallbackChannelId: string | null;
+    lastErrorCode: string | null;
+    lastErrorMessage: string | null;
+    lastFailedAt: string | null;
+    urls: {
+        update: string;
+        destroy: string;
+        verify: string;
+        resendVerification: string;
+        test: string;
+    };
+};
+
+export type NotificationRuleItem = {
+    id: string;
+    channelId: string;
+    channelName: string;
+    rolePresetId: string | null;
+    presetName: string | null;
+    eventTypes: string[];
+    minScore: number;
+    deliveryMode: 'immediate' | 'hourly_batch' | 'daily_digest';
+    digestHour: number;
+    quietHoursEnabled: boolean;
+    quietHoursStart: string;
+    quietHoursEnd: string;
+    quietHoursTimezone: string;
+    maxImmediatePerHour: number;
+    maxImmediatePerDay: number;
+    materialChangeCooldownMinutes: number;
+    enabled: boolean;
+    urls: {
+        update: string;
+        destroy: string;
+    };
+};
+
+export type NotificationDeliveryAttemptItem = {
+    id: string;
+    attemptNumber: number;
+    result: string;
+    httpStatus: number | null;
+    retryAfterSeconds: number | null;
+    errorCode: string | null;
+    sanitizedError: string | null;
+    finishedAt: string;
+};
+
+export type NotificationOutboxItem = {
+    id: string;
+    channelId: string;
+    channelName: string;
+    clusterId: string | null;
+    sourceCode: string | null;
+    eventType: string;
+    status: string;
+    summaryTitle: string;
+    attempts: number;
+    notBefore: string | null;
+    sentAt: string | null;
+    providerMessageId: string | null;
+    lastErrorCode: string | null;
+    lastErrorMessage: string | null;
+    createdAt: string;
+    canRetry: boolean;
+    attemptHistory: NotificationDeliveryAttemptItem[];
+    urls: {
+        retry: string | null;
+        cluster: string | null;
+        source: string | null;
+    };
+};
+
+export type NotificationsIndexPageProps = {
+    fakeMode: boolean;
+    channels: NotificationChannelItem[];
+    rules: NotificationRuleItem[];
+    presets: { id: string; name: string; enabled: boolean }[];
+    outbox: NotificationOutboxItem[];
+    urls: {
+        storeChannel: string;
+        storeRule: string;
     };
 };

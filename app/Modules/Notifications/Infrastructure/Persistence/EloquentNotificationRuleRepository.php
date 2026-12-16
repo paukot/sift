@@ -5,9 +5,9 @@ namespace App\Modules\Notifications\Infrastructure\Persistence;
 use App\Modules\Notifications\Application\Contracts\NotificationRuleRepository;
 use App\Modules\Notifications\Application\Data\NewNotificationRule;
 use App\Modules\Notifications\Application\Data\NotificationRuleRecord;
+use App\Modules\Notifications\Application\RuleNotFound;
 use App\Modules\Notifications\Domain\DeliveryMode;
 use App\Modules\Notifications\Domain\NotificationEventType;
-use App\Modules\Notifications\Domain\RuleNotFound;
 use App\Modules\Notifications\Infrastructure\Models\NotificationRuleModel;
 use App\Shared\Clock\Clock;
 

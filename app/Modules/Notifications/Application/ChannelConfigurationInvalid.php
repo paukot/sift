@@ -1,11 +1,11 @@
 <?php
 
-namespace App\Modules\Notifications\Domain;
+namespace App\Modules\Notifications\Application;
 
 use InvalidArgumentException;
 
 /**
- * Raised when channel or rule configuration fails domain validation.
+ * Raised when channel or rule configuration fails application validation.
  */
 final class ChannelConfigurationInvalid extends InvalidArgumentException
 {

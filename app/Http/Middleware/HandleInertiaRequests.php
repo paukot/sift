@@ -51,6 +51,7 @@ class HandleInertiaRequests extends Middleware
                 'duplicates' => route('duplicates.index', absolute: false),
                 'listings' => route('listings.index', absolute: false),
                 'presets' => route('presets.index', absolute: false),
+                'notifications' => route('notifications.index', absolute: false),
                 'quarantine' => route('operations.quarantine.index', absolute: false),
                 'logout' => route('logout', absolute: false),
                 'login' => route('login.store', absolute: false),
