@@ -53,6 +53,14 @@ final class EloquentJobNoteRepository implements JobNoteRepository
             ->all());
     }
 
+    public function moveCluster(string $userId, string $fromClusterId, string $toClusterId): void
+    {
+        UserJobNoteRecord::query()
+            ->where('user_id', $userId)
+            ->where('cluster_id', $fromClusterId)
+            ->update(['cluster_id' => $toClusterId]);
+    }
+
     private function note(UserJobNoteRecord $record): JobNote
     {
         return new JobNote($record->id, $record->cluster_id, $record->body, $record->created_at);

@@ -39,4 +39,6 @@ interface JobTagRepository
      * @return list<array{clusterId: string, name: string}> by cluster id, then name
      */
     public function assignmentsOfUser(string $userId): array;
+
+    public function moveCluster(string $userId, string $fromClusterId, string $toClusterId): void;
 }

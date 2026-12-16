@@ -89,4 +89,32 @@ final class EloquentJobTagRepository implements JobTagRepository
             'name' => (string) $row->name,
         ])->all());
     }
+
+    public function moveCluster(string $userId, string $fromClusterId, string $toClusterId): void
+    {
+        $existingTagIds = UserJobTagRecord::query()
+            ->where('user_id', $userId)
+            ->where('cluster_id', $toClusterId)
+            ->pluck('tag_id')
+            ->all();
+
+        $existingSet = [];
+
+        foreach ($existingTagIds as $tagId) {
+            $existingSet[(string) $tagId] = true;
+        }
+
+        $moving = UserJobTagRecord::query()
+            ->where('user_id', $userId)
+            ->where('cluster_id', $fromClusterId)
+            ->get();
+
+        foreach ($moving as $record) {
+            if (isset($existingSet[$record->tag_id])) {
+                $record->delete();
+            } else {
+                $record->update(['cluster_id' => $toClusterId]);
+            }
+        }
+    }
 }

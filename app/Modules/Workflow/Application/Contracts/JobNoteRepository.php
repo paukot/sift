@@ -27,4 +27,6 @@ interface JobNoteRepository
      * @return list<JobNote> oldest first
      */
     public function allOfUser(string $userId): array;
+
+    public function moveCluster(string $userId, string $fromClusterId, string $toClusterId): void;
 }

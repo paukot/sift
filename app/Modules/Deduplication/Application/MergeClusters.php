@@ -14,6 +14,8 @@ use App\Modules\Deduplication\Domain\ListingClustered;
 use App\Modules\Deduplication\Domain\ListingPair;
 use App\Modules\Deduplication\Domain\MergeOrigin;
 use App\Modules\Listings\Application\Contracts\SnapshotFactsReader;
+use App\Modules\Workflow\Application\Contracts\ClusterWorkflowReconciler;
+use App\Modules\Workflow\Application\WorkflowRejected;
 use App\Shared\Clock\Clock;
 use DateTimeInterface;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -32,6 +34,7 @@ final readonly class MergeClusters
         private DedupCandidateRepository $candidates,
         private SnapshotFactsReader $snapshots,
         private SelectRepresentative $selectRepresentative,
+        private ClusterWorkflowReconciler $workflowReconciler,
         private Dispatcher $events,
         private Clock $clock,
     ) {}
@@ -177,6 +180,12 @@ final readonly class MergeClusters
                 lastActiveAt: $lastActive,
                 at: $now,
             );
+
+            try {
+                $this->workflowReconciler->reconcile($survivorClusterId, $absorbedClusterId, $now);
+            } catch (WorkflowRejected $rejected) {
+                throw new DeduplicationRejected($rejected->getMessage(), previous: $rejected);
+            }
 
             if ($userId !== null) {
                 if ($candidateId !== null) {

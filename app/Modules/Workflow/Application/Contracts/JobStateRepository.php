@@ -54,4 +54,36 @@ interface JobStateRepository
      * @return list<JobStateChange> oldest first
      */
     public function allChangesOfUser(string $userId): array;
+
+    /**
+     * The timeline across a cluster and any clusters absorbed into it, newest first.
+     *
+     * @param  list<string>  $clusterIds
+     * @return list<JobStateChange>
+     */
+    public function historyForClusters(string $userId, array $clusterIds): array;
+
+    /**
+     * @param  list<string>  $clusterIds
+     */
+    public function statusBeforeLastEntryIntoForClusters(string $userId, array $clusterIds, JobStatus $status): ?JobStatus;
+
+    /**
+     * Distinct user ids that have state, notes or tags on any of the clusters.
+     *
+     * @param  list<string>  $clusterIds
+     * @return list<string>
+     */
+    public function usersTouchingClusters(array $clusterIds): array;
+
+    /**
+     * Returns the preferred survivor between two clusters based on owner
+     * workflow state (D2): if only one has state, it wins; if both do, the
+     * one with the more recent owner event/state update wins; else null.
+     */
+    public function preferredSurvivorBetween(string $clusterA, string $clusterB): ?string;
+
+    public function insertState(JobState $state): void;
+
+    public function deleteState(string $userId, string $clusterId): void;
 }

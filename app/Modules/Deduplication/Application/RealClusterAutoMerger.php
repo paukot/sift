@@ -6,6 +6,7 @@ use App\Modules\Deduplication\Application\Contracts\ClusterAutoMerger;
 use App\Modules\Deduplication\Application\Contracts\ClusterRepository;
 use App\Modules\Deduplication\Domain\ListingPair;
 use App\Modules\Deduplication\Domain\MergeOrigin;
+use App\Modules\Workflow\Application\Contracts\ClusterWorkflowReconciler;
 use DateTimeImmutable;
 
 /**
@@ -17,6 +18,7 @@ final readonly class RealClusterAutoMerger implements ClusterAutoMerger
     public function __construct(
         private ClusterRepository $clusters,
         private MergeClusters $mergeClusters,
+        private ClusterWorkflowReconciler $workflowReconciler,
     ) {}
 
     public function mergeListings(
@@ -46,10 +48,16 @@ final readonly class RealClusterAutoMerger implements ClusterAutoMerger
             return false;
         }
 
-        $membersA = count($this->clusters->memberListingIds($clusterA));
-        $membersB = count($this->clusters->memberListingIds($clusterB));
+        $preferred = $this->workflowReconciler->preferredSurvivor($clusterA, $clusterB);
 
-        [$survivor, $absorbed] = $this->chooseSurvivor($clusterA, $membersA, $summaryA->firstSeenAt, $clusterB, $membersB, $summaryB->firstSeenAt);
+        if ($preferred !== null) {
+            [$survivor, $absorbed] = $preferred === $clusterA ? [$clusterA, $clusterB] : [$clusterB, $clusterA];
+        } else {
+            $membersA = count($this->clusters->memberListingIds($clusterA));
+            $membersB = count($this->clusters->memberListingIds($clusterB));
+
+            [$survivor, $absorbed] = $this->chooseSurvivor($clusterA, $membersA, $summaryA->firstSeenAt, $clusterB, $membersB, $summaryB->firstSeenAt);
+        }
 
         $outcome = ($this->mergeClusters)(
             survivorClusterId: $survivor,

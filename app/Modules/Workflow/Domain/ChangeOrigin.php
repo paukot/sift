@@ -10,4 +10,5 @@ enum ChangeOrigin: string
     case Manual = 'manual';
     case Bulk = 'bulk';
     case Restore = 'restore';
+    case Merge = 'merge';
 }

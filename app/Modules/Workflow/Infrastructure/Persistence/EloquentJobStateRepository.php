@@ -115,6 +115,138 @@ final class EloquentJobStateRepository implements JobStateRepository, JobStatusR
         return $this->changes(UserJobStateEventRecord::query()->where('user_id', $userId)->orderBy('sequence')->get());
     }
 
+    public function historyForClusters(string $userId, array $clusterIds): array
+    {
+        if ($clusterIds === []) {
+            return [];
+        }
+
+        return $this->changes(
+            UserJobStateEventRecord::query()
+                ->where('user_id', $userId)
+                ->whereIn('cluster_id', $clusterIds)
+                ->orderByDesc('occurred_at')
+                ->orderByDesc('sequence')
+                ->get(),
+        );
+    }
+
+    public function statusBeforeLastEntryIntoForClusters(string $userId, array $clusterIds, JobStatus $status): ?JobStatus
+    {
+        if ($clusterIds === []) {
+            return null;
+        }
+
+        $old = UserJobStateEventRecord::query()
+            ->where('user_id', $userId)
+            ->whereIn('cluster_id', $clusterIds)
+            ->where('new_status', $status->value)
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('sequence')
+            ->value('old_status');
+
+        return is_string($old) ? JobStatus::tryFrom($old) : null;
+    }
+
+    public function usersTouchingClusters(array $clusterIds): array
+    {
+        if ($clusterIds === []) {
+            return [];
+        }
+
+        $userIds = [];
+
+        foreach (['user_job_states', 'user_job_notes', 'user_job_tags'] as $table) {
+            foreach (DB::table($table)->whereIn('cluster_id', $clusterIds)->distinct()->pluck('user_id') as $uid) {
+                $userIds[(string) $uid] = true;
+            }
+        }
+
+        $list = array_keys($userIds);
+        sort($list);
+
+        return $list;
+    }
+
+    public function preferredSurvivorBetween(string $clusterA, string $clusterB): ?string
+    {
+        $hasA = $this->clusterHasOwnerState($clusterA);
+        $hasB = $this->clusterHasOwnerState($clusterB);
+
+        if ($hasA && ! $hasB) {
+            return $clusterA;
+        }
+
+        if ($hasB && ! $hasA) {
+            return $clusterB;
+        }
+
+        if (! $hasA) {
+            return null;
+        }
+
+        $eventA = UserJobStateEventRecord::query()
+            ->where('cluster_id', $clusterA)
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('sequence')
+            ->first(['occurred_at', 'sequence']);
+        $eventB = UserJobStateEventRecord::query()
+            ->where('cluster_id', $clusterB)
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('sequence')
+            ->first(['occurred_at', 'sequence']);
+
+        $timeA = $eventA !== null ? $eventA->occurred_at : UserJobStateRecord::query()->where('cluster_id', $clusterA)->max('updated_at');
+        $timeB = $eventB !== null ? $eventB->occurred_at : UserJobStateRecord::query()->where('cluster_id', $clusterB)->max('updated_at');
+
+        if ($timeA !== null && $timeB !== null && $timeA != $timeB) {
+            return $timeA > $timeB ? $clusterA : $clusterB;
+        }
+
+        $seqA = $eventA !== null ? (int) $eventA->getAttribute('sequence') : 0;
+        $seqB = $eventB !== null ? (int) $eventB->getAttribute('sequence') : 0;
+
+        if ($seqA !== $seqB) {
+            return $seqA > $seqB ? $clusterA : $clusterB;
+        }
+
+        return strcmp($clusterA, $clusterB) <= 0 ? $clusterA : $clusterB;
+    }
+
+    public function insertState(JobState $state): void
+    {
+        DB::table('user_job_states')->insert([
+            'id' => $state->id,
+            'user_id' => $state->userId,
+            'cluster_id' => $state->clusterId,
+            'status' => $state->status->value,
+            'applied_listing_id' => $state->appliedListingId,
+            'saved_at' => $this->time($state->savedAt),
+            'applied_at' => $this->time($state->appliedAt),
+            'dismissed_at' => $this->time($state->dismissedAt),
+            'archived_at' => $this->time($state->archivedAt),
+            'follow_up_on' => $state->followUpOn?->format('Y-m-d'),
+            'next_action' => $state->nextAction,
+            'created_at' => $this->time($state->createdAt),
+            'updated_at' => $this->time($state->updatedAt),
+        ]);
+    }
+
+    public function deleteState(string $userId, string $clusterId): void
+    {
+        UserJobStateRecord::query()
+            ->where('user_id', $userId)
+            ->where('cluster_id', $clusterId)
+            ->delete();
+    }
+
+    private function clusterHasOwnerState(string $clusterId): bool
+    {
+        return UserJobStateRecord::query()->where('cluster_id', $clusterId)->exists()
+            || DB::table('user_job_notes')->where('cluster_id', $clusterId)->exists()
+            || DB::table('user_job_tags')->where('cluster_id', $clusterId)->exists();
+    }
+
     public function statusesOfCluster(string $clusterId): array
     {
         $statuses = [];
