@@ -10,13 +10,13 @@ use App\Shared\Clock\Clock;
 use Database\Seeders\SourceSeeder;
 
 /**
- * Arrangement helpers for the operations pages: the seeded sources, the owner
+ * Arrangement helpers for the operations pages: the seeded sources, the admin
  * account and ingestion runs at fixed instants. Needs a frozen clock, so the
  * seeded review dates and the staleness of runs do not depend on the real date.
  */
 trait OperatesSources
 {
-    protected const OWNER_EMAIL = 'owner@sift.test';
+    protected const ADMIN_EMAIL = 'admin@sift.test';
 
     protected function freezeClockAt(string $instant): FrozenClock
     {
@@ -31,14 +31,14 @@ trait OperatesSources
         $this->app->make(SourceSeeder::class)->setContainer($this->app)();
     }
 
-    protected function signInAsOwner(): User
+    protected function signInAsAdmin(): User
     {
-        config(['sift.owner.email' => self::OWNER_EMAIL]);
+        config(['sift.admin.email' => self::ADMIN_EMAIL]);
 
-        $owner = User::factory()->owner()->create(['email' => self::OWNER_EMAIL]);
-        $this->actingAs($owner);
+        $admin = User::factory()->admin()->create(['email' => self::ADMIN_EMAIL]);
+        $this->actingAs($admin);
 
-        return $owner;
+        return $admin;
     }
 
     protected function source(string $code): Source

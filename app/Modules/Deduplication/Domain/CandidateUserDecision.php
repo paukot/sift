@@ -3,7 +3,7 @@
 namespace App\Modules\Deduplication\Domain;
 
 /**
- * Owner decision recorded on a review-band deduplication candidate.
+ * Admin decision recorded on a review-band deduplication candidate.
  */
 enum CandidateUserDecision: string
 {

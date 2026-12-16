@@ -21,7 +21,7 @@ Architecture decision records (ADRs) preserve decisions that implementation agen
 - [ADR-0008: Optional Gemini summaries behind a per-source permission](0008-gemini-summaries.md)
 - [ADR-0009: Daily analytics facts computed from snapshot history](0009-market-analytics.md)
 - [ADR-0010: Retention, revocation, recovery and release safety](0010-hardening-and-release.md)
-- [ADR-0011: Owner-controlled collection](0011-owner-controlled-collection.md) (supersedes the restrictive parts of ADR-0003)
+- [ADR-0011: Admin-controlled collection](0011-admin-controlled-collection.md) (supersedes the restrictive parts of ADR-0003)
 - [ADR-0012: Multiple personal accounts](0012-multiple-personal-accounts.md)
 
 ## Template

@@ -27,7 +27,7 @@ class PresetManagementTest extends TestCase
 {
     use RecordsListings, RefreshDatabase;
 
-    private User $owner;
+    private User $admin;
 
     protected function setUp(): void
     {
@@ -35,9 +35,9 @@ class PresetManagementTest extends TestCase
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->setUpListings();
-        config(['sift.owner.email' => 'owner@sift.test']);
-        $this->owner = User::factory()->owner()->create(['email' => 'owner@sift.test']);
-        $this->actingAs($this->owner);
+        config(['sift.admin.email' => 'admin@sift.test']);
+        $this->admin = User::factory()->admin()->create(['email' => 'admin@sift.test']);
+        $this->actingAs($this->admin);
     }
 
     /**
@@ -60,7 +60,7 @@ class PresetManagementTest extends TestCase
      */
     private function activePreset(array $overrides = [], int $priority = 100): PresetVersion
     {
-        $version = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, $this->document($overrides), 'Backend roles', $priority);
+        $version = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, $this->document($overrides), 'Backend roles', $priority);
 
         return app(ActivatePresetVersion::class)($version->presetId, $version->id);
     }

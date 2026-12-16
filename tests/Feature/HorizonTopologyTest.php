@@ -70,21 +70,21 @@ class HorizonTopologyTest extends TestCase
         $this->get('/horizon/api/stats')->assertRedirect(route('login'));
     }
 
-    public function test_the_gate_denies_guests_and_other_users_and_admits_the_owner(): void
+    public function test_the_gate_denies_guests_and_other_users_and_admits_the_admin(): void
     {
-        config(['sift.owner.email' => 'owner@example.test']);
+        config(['sift.admin.email' => 'admin@example.test']);
 
-        $owner = User::factory()->owner()->create(['email' => 'Owner@Example.test']);
+        $admin = User::factory()->admin()->create(['email' => 'Admin@Example.test']);
         $stranger = User::factory()->create(['email' => 'stranger@example.test']);
 
         $this->assertFalse(Gate::forUser(null)->allows('viewHorizon'));
         $this->assertFalse(Gate::forUser($stranger)->allows('viewHorizon'));
-        $this->assertTrue(Gate::forUser($owner)->allows('viewHorizon'));
+        $this->assertTrue(Gate::forUser($admin)->allows('viewHorizon'));
     }
 
-    public function test_a_signed_in_user_other_than_the_owner_is_denied_in_the_local_environment(): void
+    public function test_a_signed_in_user_other_than_the_admin_is_denied_in_the_local_environment(): void
     {
-        config(['sift.owner.email' => 'owner@example.test']);
+        config(['sift.admin.email' => 'admin@example.test']);
         $this->app['env'] = 'local';
 
         $stranger = User::factory()->create(['email' => 'stranger@example.test']);
@@ -92,12 +92,12 @@ class HorizonTopologyTest extends TestCase
         $this->actingAs($stranger)->get('/horizon')->assertForbidden();
     }
 
-    public function test_the_owner_can_open_the_horizon_dashboard(): void
+    public function test_the_admin_can_open_the_horizon_dashboard(): void
     {
-        config(['sift.owner.email' => 'owner@example.test']);
-        $owner = User::factory()->owner()->create(['email' => 'owner@example.test']);
+        config(['sift.admin.email' => 'admin@example.test']);
+        $admin = User::factory()->admin()->create(['email' => 'admin@example.test']);
 
-        $this->actingAs($owner)->get('/horizon')->assertOk();
+        $this->actingAs($admin)->get('/horizon')->assertOk();
     }
 
     public function test_horizon_metrics_are_snapshotted_every_five_minutes(): void

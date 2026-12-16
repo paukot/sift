@@ -259,8 +259,8 @@ final class PairSimilarityTest extends TestCase
             'agency employer goes to review only' => [[], ['employerIsAgency' => true], CandidateDecision::Review],
             'different city stays separate' => [[], ['cities' => ['Krakow']], CandidateDecision::Separate],
             'remote against on-site stays separate' => [['workMode' => 'remote'], ['workMode' => 'onsite'], CandidateDecision::Separate],
-            'conflicting seniority waits for the owner' => [['seniorityTermId' => 'senior'], ['seniorityTermId' => 'junior'], CandidateDecision::Review],
-            'conflicting salary waits for the owner' => [$salary(2_000_000, 2_400_000), $salary(4_000_000, 4_500_000), CandidateDecision::Review],
+            'conflicting seniority waits for the admin' => [['seniorityTermId' => 'senior'], ['seniorityTermId' => 'junior'], CandidateDecision::Review],
+            'conflicting salary waits for the admin' => [$salary(2_000_000, 2_400_000), $salary(4_000_000, 4_500_000), CandidateDecision::Review],
             'another title is not an identity' => [[], ['title' => 'Senior PHP Engineer'], CandidateDecision::Separate],
             'an employer known only by name is not an identity' => [[], ['employerId' => null], CandidateDecision::Review],
         ];

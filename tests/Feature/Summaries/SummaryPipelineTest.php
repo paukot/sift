@@ -66,7 +66,7 @@ class SummaryPipelineTest extends TestCase
     public function test_nothing_is_queued_or_sent_while_the_user_has_ai_off(): void
     {
         $listing = $this->describedListing();
-        app(AiSettingsRepository::class)->setEnabled($this->owner->id, false);
+        app(AiSettingsRepository::class)->setEnabled($this->admin->id, false);
 
         $this->assertSame(SummaryBlocker::UserDisabled, $this->request($listing->listingId));
         $this->assertNothingWasSent();

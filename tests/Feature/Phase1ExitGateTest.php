@@ -46,7 +46,7 @@ class Phase1ExitGateTest extends TestCase
         $this->assertSame(0, $run->requests_count);
         $this->assertSame($this->source('fake_source')->id, $run->source_id);
 
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
 
         $this->get(route('operations.sources.index'))
             ->assertOk()
@@ -114,7 +114,7 @@ class Phase1ExitGateTest extends TestCase
             collect(self::REAL_BOARDS)->mapWithKeys(fn (string $code): array => [$code => $statusesBySourceId[(string) ($idsByCode[$code] ?? '')] ?? null])->all(),
         );
 
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
 
         $this->get(route('operations.sources.index'))
             ->assertInertia(function (AssertableInertia $page): void {

@@ -10,7 +10,7 @@ type LocalTimeProps = {
 };
 
 /**
- * A time in the owner's timezone. The machine-readable value is in the datetime attribute, and the UTC instant is
+ * A time in the user's timezone. The machine-readable value is in the datetime attribute, and the UTC instant is
  * available as a tooltip and as hidden text for screen readers.
  */
 export default function LocalTime({ value, empty = 'Never' }: LocalTimeProps) {

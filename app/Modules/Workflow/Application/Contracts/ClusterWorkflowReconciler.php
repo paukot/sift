@@ -6,15 +6,15 @@ use App\Modules\Workflow\Application\WorkflowRejected;
 use DateTimeImmutable;
 
 /**
- * Reconciles private owner workflow state, notes, tags and follow-up dates
+ * Reconciles private user workflow state, notes, tags and follow-up dates
  * when two vacancy clusters merge (decision D2).
  */
 interface ClusterWorkflowReconciler
 {
     /**
-     * Picks the preferred surviving cluster according to owner workflow state:
-     * if only one cluster has owner state, it survives; if both do, the one
-     * with the more recent owner event survives; if neither has state, null.
+     * Picks the preferred surviving cluster according to user workflow state:
+     * if only one cluster has user state, it survives; if both do, the one
+     * with the more recent user event survives; if neither has state, null.
      */
     public function preferredSurvivor(string $clusterA, string $clusterB): ?string;
 

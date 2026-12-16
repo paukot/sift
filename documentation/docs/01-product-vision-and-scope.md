@@ -9,7 +9,7 @@ The product has two connected modes:
 1. **Job search:** find high-value vacancies quickly and avoid repeatedly reviewing the same or unsuitable offer.
 2. **Market research:** measure demand, salary disclosure, technologies, work modes, contract types, locations, and source overlap over time.
 
-The initial user is the owner. The domain model still separates shared market data from private user data so that multi-user support does not require a redesign.
+The initial user is the admin. The domain model still separates shared market data from private user data so that multi-user support does not require a redesign.
 
 ## 2. Goals
 
@@ -54,7 +54,7 @@ The initial user is the owner. The domain model still separates shared market da
 
 ## 4. Users and future roles
 
-### Owner, MVP
+### Admin, MVP
 
 Configures sources and presets, reviews matches, manages applications, receives alerts, and inspects analytics and source health.
 

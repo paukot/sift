@@ -16,7 +16,7 @@ use App\Modules\Notifications\Domain\DeliveryErrorCode;
 use App\Modules\Notifications\Domain\DeliveryMode;
 use App\Modules\Notifications\Domain\NotificationEventType;
 use App\Modules\Notifications\Domain\OutboxStatus;
-use Database\Seeders\OwnerSeeder;
+use Database\Seeders\AdminSeeder;
 use DateTimeImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -27,15 +27,15 @@ final class NotificationRepositoriesTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function owner(): User
+    private function admin(): User
     {
         return User::query()->sole();
     }
 
     public function test_channel_encrypts_webhook_secret_at_rest_and_roundtrips_settings(): void
     {
-        $this->seed(OwnerSeeder::class);
-        $owner = $this->owner();
+        $this->seed(AdminSeeder::class);
+        $admin = $this->admin();
         $channels = app(NotificationChannelRepository::class);
 
         $secretUrl = 'https://discord.com/api/webhooks/123456789012345678/super-secret-webhook-token';
@@ -43,7 +43,7 @@ final class NotificationRepositoriesTest extends TestCase
 
         $record = $channels->create(new NewNotificationChannel(
             id: $channelId,
-            userId: (string) $owner->getKey(),
+            userId: (string) $admin->getKey(),
             type: ChannelType::DiscordWebhook,
             name: 'Private Alerts',
             plainSecret: $secretUrl,
@@ -62,9 +62,9 @@ final class NotificationRepositoriesTest extends TestCase
 
     public function test_rules_filter_by_preset_and_source_health(): void
     {
-        $this->seed(OwnerSeeder::class);
-        $owner = $this->owner();
-        $userId = (string) $owner->getKey();
+        $this->seed(AdminSeeder::class);
+        $admin = $this->admin();
+        $userId = (string) $admin->getKey();
         $channels = app(NotificationChannelRepository::class);
         $rules = app(NotificationRuleRepository::class);
 
@@ -72,7 +72,7 @@ final class NotificationRepositoriesTest extends TestCase
             id: (string) Str::uuid7(),
             userId: $userId,
             type: ChannelType::DiscordDm,
-            name: 'Owner DM',
+            name: 'Admin DM',
             discordUserId: '123456789012345678',
             verifiedAt: new DateTimeImmutable('2026-12-16T01:00:00Z'),
         ));
@@ -80,7 +80,7 @@ final class NotificationRepositoriesTest extends TestCase
         $presetId = (string) Str::uuid7();
         DB::table('role_presets')->insert([
             'id' => $presetId,
-            'tenant_id' => $owner->tenant_id,
+            'tenant_id' => $admin->tenant_id,
             'owner_user_id' => $userId,
             'name' => 'PHP/Laravel',
             'enabled' => true,
@@ -136,9 +136,9 @@ final class NotificationRepositoriesTest extends TestCase
 
     public function test_outbox_enforces_idempotency_claims_atomically_and_sanitizes_attempts(): void
     {
-        $this->seed(OwnerSeeder::class);
-        $owner = $this->owner();
-        $userId = (string) $owner->getKey();
+        $this->seed(AdminSeeder::class);
+        $admin = $this->admin();
+        $userId = (string) $admin->getKey();
         $channels = app(NotificationChannelRepository::class);
         $outbox = app(NotificationOutboxRepository::class);
 

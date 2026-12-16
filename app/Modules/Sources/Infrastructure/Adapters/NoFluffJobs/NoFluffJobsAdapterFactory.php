@@ -10,7 +10,7 @@ use Illuminate\Contracts\Config\Repository;
 
 /**
  * Builds the No Fluff Jobs adapter around its policy-bound HTTP client and
- * owner-configured list slugs from `config/sift.php`.
+ * admin-configured list slugs from `config/sift.php`.
  */
 final readonly class NoFluffJobsAdapterFactory implements SourceAdapterFactory
 {

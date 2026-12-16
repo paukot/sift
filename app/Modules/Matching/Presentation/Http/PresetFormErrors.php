@@ -8,7 +8,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Turns the violations of a rejected preset configuration into a validation
  * response that lists every one of them. Each message starts with the dotted
- * path of the field, so the single flash list on the page tells the owner
+ * path of the field, so the single flash list on the page tells the user
  * where to look without a second error widget.
  */
 final class PresetFormErrors

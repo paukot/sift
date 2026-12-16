@@ -11,7 +11,7 @@ use Illuminate\Contracts\Config\Repository;
 
 /**
  * Builds the `the_protocol` adapter around the registry's policy-bound client
- * and owner-configured keyword/budget settings from `config/sift.php`.
+ * and admin-configured keyword/budget settings from `config/sift.php`.
  */
 final readonly class TheProtocolAdapterFactory implements SourceAdapterFactory
 {

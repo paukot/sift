@@ -9,7 +9,7 @@ use App\Shared\Clock\Clock;
 /**
  * Settles deliveries whose worker died mid-send. Whether the message reached
  * Discord is unknown, so it is never sent again on its own: it becomes a
- * failure the owner can see and retry, which keeps "no duplicate alert"
+ * failure the user can see and retry, which keeps "no duplicate alert"
  * (docs/12, section 6).
  */
 final readonly class RecoverInterruptedDeliveries

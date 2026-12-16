@@ -7,7 +7,7 @@ use App\Shared\Clock\Clock;
 use Psr\Log\LoggerInterface;
 
 /**
- * Owner action to dismiss an open quarantine entry with an optional note.
+ * Admin action to dismiss an open quarantine entry with an optional note.
  */
 final readonly class DiscardQuarantinedRecord
 {

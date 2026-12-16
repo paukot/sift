@@ -1,6 +1,6 @@
 # Source feasibility and compliance
 
-> **Current regime: owner-controlled collection ([ADR-0011](../adr/0011-owner-controlled-collection.md), 2026-12-16).** Sift is the owner's personal tool, so the compliance gating described in the rest of this document no longer applies to the five boards. Every board is `APPROVED` with a host-wide allowlist (`/*`) that refuses only login, registration, account and apply pages, and every permission (descriptions, raw pages, third-party AI, every metadata field) is granted. Review dates no longer stop collection. What the owner controls in **Settings → Job search**, each change published as a new policy version: the request rate (1-30 per minute, default 6) and concurrency (1-5, default 1) per board, the collection window (days, hours, timezone or "any time", for all boards or per board; default Monday to Friday 08:00-18:00 Europe/Warsaw), and how long fetched pages are kept (0-90 days, default 7). What still holds without exception: the policy gate checks every request, the kill switch and circuit breaker work as before, and a challenge, CAPTCHA, login wall or HTTP 403 stops the source (section 8). Sift never solves CAPTCHAs, uses stealth or fingerprint plugins, or rotates proxies. Sections 1-7 and 10 are kept as the original review and the reasoning to return to if Sift is ever used by anyone else.
+> **Current regime: admin-controlled collection ([ADR-0011](../adr/0011-admin-controlled-collection.md), 2026-12-16).** Sift is the admin's personal tool, so the compliance gating described in the rest of this document no longer applies to the five boards. Every board is `APPROVED` with a host-wide allowlist (`/*`) that refuses only login, registration, account and apply pages, and every permission (descriptions, raw pages, third-party AI, every metadata field) is granted. Review dates no longer stop collection. What the admin controls in **Settings → Job search**, each change published as a new policy version: the request rate (1-30 per minute, default 6) and concurrency (1-5, default 1) per board, the collection window (days, hours, timezone or "any time", for all boards or per board; default Monday to Friday 08:00-18:00 Europe/Warsaw), and how long fetched pages are kept (0-90 days, default 7). What still holds without exception: the policy gate checks every request, the kill switch and circuit breaker work as before, and a challenge, CAPTCHA, login wall or HTTP 403 stops the source (section 8). Sift never solves CAPTCHAs, uses stealth or fingerprint plugins, or rotates proxies. Sections 1-7 and 10 are kept as the original review and the reasoning to return to if Sift is ever used by anyone else.
 
 ## 1. Executive finding
 
@@ -79,7 +79,7 @@ Statuses:
 
 ## 5. Policy configuration
 
-Each source policy is data, not code: an immutable, effective-dated version built by `BoardPolicyCatalog` from the owner's settings and recorded per board in `documentation/source-policies/*.yaml` at the defaults. Since ADR-0011 a board's policy reads, in short:
+Each source policy is data, not code: an immutable, effective-dated version built by `BoardPolicyCatalog` from the admin's settings and recorded per board in `documentation/source-policies/*.yaml` at the defaults. Since ADR-0011 a board's policy reads, in short:
 
 ```yaml
 source: just_join_it

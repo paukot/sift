@@ -34,7 +34,7 @@ final class QuarantineController
         DiscardQuarantinedItem $discard,
         string $record,
     ): RedirectResponse {
-        $actorId = (string) ($request->user()?->getKey() ?? 'owner');
+        $actorId = (string) ($request->user()?->getKey() ?? 'admin');
 
         try {
             $discarded = $discard($record, $request->note(), $actorId);

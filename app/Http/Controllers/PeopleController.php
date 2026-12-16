@@ -13,7 +13,7 @@ use Inertia\Response;
 use InvalidArgumentException;
 
 /**
- * The owner's accounts page. A generated password is flashed to the next view
+ * The admin's accounts page. A generated password is flashed to the next view
  * of the page and nowhere else.
  */
 class PeopleController extends Controller
@@ -25,9 +25,9 @@ class PeopleController extends Controller
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
-                'isOwner' => $user->isOwner(),
+                'isAdmin' => $user->isAdmin(),
                 'isDeactivated' => $user->trashed(),
-                'urls' => $user->isOwner() || $user->trashed() ? null : [
+                'urls' => $user->isAdmin() || $user->trashed() ? null : [
                     'password' => route('people.password', $user->id, absolute: false),
                     'destroy' => route('people.destroy', $user->id, absolute: false),
                 ],
@@ -39,11 +39,11 @@ class PeopleController extends Controller
 
     public function store(StoreMemberRequest $request, UserAccounts $accounts): RedirectResponse
     {
-        /** @var User $owner */
-        $owner = $request->user();
+        /** @var User $admin */
+        $admin = $request->user();
 
         try {
-            $created = $accounts->create($request->string('name')->toString(), $request->string('email')->toString(), UserRole::Member, $owner->timezone);
+            $created = $accounts->create($request->string('name')->toString(), $request->string('email')->toString(), UserRole::Member, $admin->timezone);
         } catch (InvalidArgumentException $refused) {
             return back()->withErrors(['email' => $refused->getMessage()]);
         }
@@ -66,7 +66,7 @@ class PeopleController extends Controller
     }
 
     /**
-     * Only an active member can be changed here; the owner changes their own
+     * Only an active member can be changed here; the admin changes their own
      * password on the account page.
      */
     private function member(string $userId): User

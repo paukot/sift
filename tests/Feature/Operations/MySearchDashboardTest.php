@@ -20,9 +20,9 @@ class MySearchDashboardTest extends TestCase
 {
     use RecordsListings, RefreshDatabase;
 
-    private const OWNER_EMAIL = 'owner@sift.test';
+    private const ADMIN_EMAIL = 'admin@sift.test';
 
-    private User $owner;
+    private User $admin;
 
     protected function setUp(): void
     {
@@ -30,9 +30,9 @@ class MySearchDashboardTest extends TestCase
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->setUpListings();
-        config(['sift.owner.email' => self::OWNER_EMAIL]);
-        $this->owner = User::factory()->owner()->create(['email' => self::OWNER_EMAIL]);
-        $this->actingAs($this->owner);
+        config(['sift.admin.email' => self::ADMIN_EMAIL]);
+        $this->admin = User::factory()->admin()->create(['email' => self::ADMIN_EMAIL]);
+        $this->actingAs($this->admin);
     }
 
     /**
@@ -48,7 +48,7 @@ class MySearchDashboardTest extends TestCase
      */
     private function entry(array $attributes): ExternalApplicationRecord
     {
-        return ExternalApplicationRecord::factory()->create(['user_id' => $this->owner->id, ...$attributes]);
+        return ExternalApplicationRecord::factory()->create(['user_id' => $this->admin->id, ...$attributes]);
     }
 
     public function test_follow_ups_that_are_late_or_due_within_a_week_are_listed_earliest_first(): void
@@ -96,7 +96,7 @@ class MySearchDashboardTest extends TestCase
 
     public function test_new_matches_are_what_the_feed_would_show_as_new_and_looking_does_not_count_as_a_visit(): void
     {
-        $version = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, [
+        $version = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, [
             'name' => 'PHP backend',
             'roles' => ['backend'],
             'skills' => ['requiredAny' => ['php']],
@@ -119,7 +119,7 @@ class MySearchDashboardTest extends TestCase
             $this->assertSame(route('feed.index', ['new' => '1'], absolute: false), $matches['url']);
         }
 
-        $this->assertNull($this->owner->refresh()->feed_previous_visited_at);
+        $this->assertNull($this->admin->refresh()->feed_previous_visited_at);
         $this->assertSame(['Platform Engineer'], array_column($this->get($matches['url'])->viewData('page')['props']['items'], 'title'));
     }
 }

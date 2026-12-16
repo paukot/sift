@@ -11,7 +11,7 @@ use App\Shared\Clock\Clock;
 use Illuminate\Support\Str;
 
 /**
- * Registers a Discord Webhook or Discord DM channel for the owner.
+ * Registers a Discord Webhook or Discord DM channel for a user.
  */
 final readonly class CreateNotificationChannel
 {

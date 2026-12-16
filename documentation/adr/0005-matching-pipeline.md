@@ -5,13 +5,13 @@
 
 ## Context
 
-Phase 3 turns stored snapshots into a personal feed the owner can trust and manage. Three promises had to hold without any AI: the same snapshot and preset version always give the same evaluation, every inclusion and exclusion can be explained from stored evidence, and job state can be managed with Gemini switched off ([ADR-0002](0002-deterministic-core-optional-ai.md)). The feed also had to stay fast at the 100,000-listing target and had to keep the owner's own decisions (saved, applied, dismissed) separate from shared market data, so a listing that changes, moves between sources or disappears never rewrites what the owner decided.
+Phase 3 turns stored snapshots into a personal feed the admin can trust and manage. Three promises had to hold without any AI: the same snapshot and preset version always give the same evaluation, every inclusion and exclusion can be explained from stored evidence, and job state can be managed with Gemini switched off ([ADR-0002](0002-deterministic-core-optional-ai.md)). The feed also had to stay fast at the 100,000-listing target and had to keep the admin's own decisions (saved, applied, dismissed) separate from shared market data, so a listing that changes, moves between sources or disappears never rewrites what the admin decided.
 
 ## Decision
 
 ### 1. Preset versions are immutable and validated before they exist
 
-A preset is a name and a stable identity; its content lives in numbered, immutable versions. A version stores the parsed configuration, its hash, the matcher version and the ranking version it was written under. Editing creates a new version; nothing updates one in place. Exactly one version per preset is active, and activating one (also as a rollback) only moves the pointer. The document is validated by a typed parser, which rejects unknown keys, out-of-range numbers and terms that are not in the taxonomy, and reports every violation at once. Two templates (PHP/Laravel, Playwright/TypeScript) are installed per owner from code against the `core-2` dictionary.
+A preset is a name and a stable identity; its content lives in numbered, immutable versions. A version stores the parsed configuration, its hash, the matcher version and the ranking version it was written under. Editing creates a new version; nothing updates one in place. Exactly one version per preset is active, and activating one (also as a rollback) only moves the pointer. The document is validated by a typed parser, which rejects unknown keys, out-of-range numbers and terms that are not in the taxonomy, and reports every violation at once. Two templates (PHP/Laravel, Playwright/TypeScript) are installed per admin from code against the `core-2` dictionary.
 
 ### 2. Evaluation is a pure function, and the result is stored once
 
@@ -28,21 +28,21 @@ A preset is a name and a stable identity; its content lives in numbered, immutab
 
 ### 4. Clusters start as exact source identity
 
-Every source listing is its own vacancy: a `job_cluster` with one member and the decision type `exact` (`exact-1`). The cluster, not the listing, is what the owner sees, links to and decides about, so the later merge of the same vacancy across boards (Phase 4) changes who belongs to a cluster without changing any page or any workflow state. Clusters close when their last member is removed and reopen when one returns.
+Every source listing is its own vacancy: a `job_cluster` with one member and the decision type `exact` (`exact-1`). The cluster, not the listing, is what the user sees, links to and decides about, so the later merge of the same vacancy across boards (Phase 4) changes who belongs to a cluster without changing any page or any workflow state. Clusters close when their last member is removed and reopen when one returns.
 
 ### 5. The feed is a projection with a total order
 
-`cluster_feed_items` holds one row per owner and cluster, written by `ProjectFeed` (`feed-1`) from the stored evaluations: the best eligible evaluation across the owner's presets and the cluster's members decides the row. The order is score, then publication time (unpublished last), then first-seen time, then cluster id, so two rows never tie and no result depends on row order. Paging is keyset-based with an opaque, validated cursor, so a deep page costs the same as the first. Rebuilding the feed from evaluations reproduces the same rows.
+`cluster_feed_items` holds one row per user and cluster, written by `ProjectFeed` (`feed-1`) from the stored evaluations: the best eligible evaluation across the user's presets and the cluster's members decides the row. The order is score, then publication time (unpublished last), then first-seen time, then cluster id, so two rows never tie and no result depends on row order. Paging is keyset-based with an opaque, validated cursor, so a deep page costs the same as the first. Rebuilding the feed from evaluations reproduces the same rows.
 
-### 6. Personal workflow belongs to the owner and the cluster
+### 6. Personal workflow belongs to the user and the cluster
 
 Job state is stored per user and cluster, created lazily (no row means `new`), and never per source listing.
 
 - There are eleven statuses with an explicit transition table. `dismissed` and `archived` are holding states: nothing leaves them except a restore, which returns the vacancy to the status it had before (read from the timeline, not stored a second time).
 - Every move writes an immutable event with an origin (`manual`, `bulk`, `restore`), a reason and a database-assigned sequence. A trigger refuses updates and direct deletes of events; deleting a user still cascades.
 - Notes, tags (at most ten per vacancy, case-insensitive), a follow-up date and a next action live next to the state. Bulk actions are limited to "seen" and "dismiss", at most 200 vacancies, all or nothing.
-- The status is mirrored into `cluster_feed_items.workflow_status` in the same transaction. The projection's upsert never overwrites it, and a new feed row starts with the status the owner already set. The default feed hides `dismissed` and `archived`.
-- `workflow:export {user}` prints the owner's states, events, notes and tags as versioned JSON.
+- The status is mirrored into `cluster_feed_items.workflow_status` in the same transaction. The projection's upsert never overwrites it, and a new feed row starts with the status the user already set. The default feed hides `dismissed` and `archived`.
+- `workflow:export {user}` prints the user's states, events, notes and tags as versioned JSON.
 
 Matching and Workflow call each other only through application contracts (`JobStatusReader` read by Matching, `FeedWorkflowStatusWriter` implemented in Matching), and presentation layers see no types of the other module.
 
@@ -56,7 +56,7 @@ No use case in this decision calls Gemini. The gate test switches the fake off (
 
 - An evaluation can be replayed from its stored snapshot and version and compared byte for byte; a surprising result is explained by its stored evidence, not reconstructed.
 - Activation, rollback and dictionary changes never rewrite history; they add evaluations under new identities.
-- Owner decisions survive source churn because they hang off the cluster.
+- Admin decisions survive source churn because they hang off the cluster.
 - Measured on the test profile with 100,000 rows: feed p95 is about 6 ms against a 500 ms budget; a preview over 100,000 current snapshots took about 6.4 seconds against a 10 second budget (29.5 seconds before the snapshot reader stopped hydrating models).
 
 ### Negative
@@ -66,7 +66,7 @@ No use case in this decision calls Gemini. The gate test switches the fake off (
 - The preview is synchronous and has about 3.6 seconds of margin on a development laptop; a much larger stock or a slower host needs a queued preview.
 - Scores are fixed when evaluated. Activating a new dictionary version does not recalculate by itself.
 - Text search in the feed is a case-insensitive substring match, page size is fixed, and the preset editor edits the JSON document as text.
-- Follow-up dates are stored but nothing reminds the owner of them until notifications exist.
+- Follow-up dates are stored but nothing reminds the admin of them until notifications exist.
 
 ## Alternatives considered
 
@@ -74,7 +74,7 @@ No use case in this decision calls Gemini. The gate test switches the fake off (
 - **Mutable presets with an audit log:** rejected; "same preset version" would not name a fixed thing, and a replay would need the log.
 - **Compute the feed per request from evaluations:** rejected; the join across presets, members and workflow state is the part that grows with the stock, and a projection with a total order is simpler to page and to test.
 - **Workflow state on the source listing:** rejected; cross-source merging would then have to merge decisions.
-- **Offset paging:** rejected; deep pages cost more and shift while the owner works.
+- **Offset paging:** rejected; deep pages cost more and shift while the admin works.
 - **Float scoring and currency conversion:** rejected; rounding and exchange-rate drift would break determinism, so comparison happens only between comparable money.
 
 ## Revisit when

@@ -23,7 +23,7 @@ class EvaluationOnIngestionTest extends TestCase
 {
     use RecordsListings, RefreshDatabase;
 
-    private User $owner;
+    private User $admin;
 
     protected function setUp(): void
     {
@@ -31,12 +31,12 @@ class EvaluationOnIngestionTest extends TestCase
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->setUpListings();
-        $this->owner = User::factory()->create();
+        $this->admin = User::factory()->create();
     }
 
     private function activate(string $name = 'PHP backend'): PresetVersion
     {
-        $version = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, [
+        $version = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, [
             'name' => $name,
             'roles' => ['backend'],
             'skills' => ['requiredAny' => ['php']],

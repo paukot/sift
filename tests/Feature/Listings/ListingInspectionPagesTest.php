@@ -45,14 +45,14 @@ class ListingInspectionPagesTest extends TestCase
         $this->seedSources();
     }
 
-    public function test_guests_and_non_owners_cannot_access_listing_pages(): void
+    public function test_guests_and_non_admins_cannot_access_listing_pages(): void
     {
         $listing = $this->createListingWithSnapshot($this->source('fake_source')->id);
 
         $this->get(route('listings.index'))->assertRedirect(route('login'));
         $this->get(route('listings.show', $listing->id))->assertRedirect(route('login'));
 
-        config(['sift.owner.email' => self::OWNER_EMAIL]);
+        config(['sift.admin.email' => self::ADMIN_EMAIL]);
         $this->actingAs(User::factory()->create(['email' => 'intruder@sift.test']));
 
         $this->get(route('listings.index'))->assertForbidden();
@@ -120,7 +120,7 @@ class ListingInspectionPagesTest extends TestCase
             'work_mode' => ListingWorkMode::Hybrid,
         ]);
 
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
 
         $this->get(route('listings.index'))
             ->assertOk()
@@ -181,7 +181,7 @@ class ListingInspectionPagesTest extends TestCase
             ]);
         }
 
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
 
         DB::flushQueryLog();
         DB::enableQueryLog();
@@ -202,7 +202,7 @@ class ListingInspectionPagesTest extends TestCase
         );
         DB::disableQueryLog();
 
-        // Includes the one lookup of the companies the owner has blocked.
+        // Includes the one lookup of the companies the admin has blocked.
         $this->assertLessThanOrEqual(9, count($queries));
 
         /** @var array<string, mixed> $firstPageData */
@@ -338,7 +338,7 @@ class ListingInspectionPagesTest extends TestCase
             ]);
         }
 
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
 
         $this->get(route('listings.show', $listing->id))
             ->assertOk()
@@ -367,7 +367,7 @@ class ListingInspectionPagesTest extends TestCase
 
     public function test_unknown_or_malformed_listing_id_returns_404(): void
     {
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
 
         $this->get(route('listings.show', (string) Str::uuid7()))->assertNotFound();
         $this->get('/listings/not-a-uuid')->assertNotFound();

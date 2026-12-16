@@ -118,7 +118,7 @@ export default function People({ people, oneTimePassword, urls }: PeoplePageProp
                             <td className="font-medium">{person.name}</td>
                             <td>{person.email}</td>
                             <td>
-                                {person.isOwner ? 'Owner' : 'Member'}
+                                {person.isAdmin ? 'Admin' : 'Member'}
                                 {person.isDeactivated && <span className="text-muted-foreground"> · deactivated</span>}
                             </td>
                             <td>

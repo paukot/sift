@@ -8,7 +8,7 @@ use App\Modules\Sources\Domain\SourceHealth;
 use Psr\Log\LoggerInterface;
 
 /**
- * Owner recovery action: resets a source's circuit breaker to closed and
+ * Admin recovery action: resets a source's circuit breaker to closed and
  * clears any circuit-triggered Incident state.
  */
 final readonly class ResetSourceCircuit

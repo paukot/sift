@@ -16,7 +16,7 @@ Build a **modular Laravel monolith** with:
 - A Discord bot for direct messages. Channel webhooks may be offered as the simpler fallback.
 - Docker Compose for local development and the first self-hosted deployment.
 
-Laravel is the lower-risk choice because the intended owner already knows it. Django is also capable, but Python does not materially improve this workload until advanced data science becomes a central requirement. The difficult work is source access, normalization, history, deduplication, and reliable background processing rather than framework syntax.
+Laravel is the lower-risk choice because the intended developer already knows it. Django is also capable, but Python does not materially improve this workload until advanced data science becomes a central requirement. The difficult work is source access, normalization, history, deduplication, and reliable background processing rather than framework syntax.
 
 ## Product boundary
 

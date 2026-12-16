@@ -39,7 +39,7 @@ class FeedProjectionTest extends TestCase
 {
     use RecordsListings, RefreshDatabase, RunsArtisanCommands;
 
-    private User $owner;
+    private User $admin;
 
     protected function setUp(): void
     {
@@ -47,7 +47,7 @@ class FeedProjectionTest extends TestCase
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->setUpListings();
-        $this->owner = User::factory()->create();
+        $this->admin = User::factory()->create();
     }
 
     /**
@@ -68,10 +68,10 @@ class FeedProjectionTest extends TestCase
     /**
      * @param  array<string, mixed>  $overrides
      */
-    private function activate(array $overrides = [], ?User $owner = null, int $priority = 100): PresetVersion
+    private function activate(array $overrides = [], ?User $admin = null, int $priority = 100): PresetVersion
     {
-        $owner ??= $this->owner;
-        $version = app(CreatePreset::class)($owner->tenant_id, $owner->id, $this->document($overrides), priority: $priority);
+        $admin ??= $this->admin;
+        $version = app(CreatePreset::class)($admin->tenant_id, $admin->id, $this->document($overrides), priority: $priority);
 
         return app(ActivatePresetVersion::class)($version->presetId, $version->id);
     }
@@ -108,7 +108,7 @@ class FeedProjectionTest extends TestCase
         $row = ClusterFeedItemRecord::query()->firstOrFail();
         $listing = SourceListing::query()->firstOrFail();
 
-        $this->assertSame($this->owner->id, $row->user_id);
+        $this->assertSame($this->admin->id, $row->user_id);
         $this->assertSame($listing->id, $row->representative_listing_id);
         $this->assertSame($listing->current_snapshot_id, $row->representative_snapshot_id);
         $this->assertSame($preset->presetId, $row->preset_id);
@@ -190,11 +190,11 @@ class FeedProjectionTest extends TestCase
     {
         $other = User::factory()->create();
         $this->activate();
-        $this->activate(['name' => 'Other user preset'], owner: $other);
+        $this->activate(['name' => 'Other user preset'], admin: $other);
 
         $this->listing('offer-1');
 
-        $this->assertEqualsCanonicalizing([$this->owner->id, $other->id], ClusterFeedItemRecord::query()->pluck('user_id')->all());
+        $this->assertEqualsCanonicalizing([$this->admin->id, $other->id], ClusterFeedItemRecord::query()->pluck('user_id')->all());
         $this->assertSame('Other user preset', ClusterFeedItemRecord::query()->where('user_id', $other->id)->firstOrFail()->preset_name);
     }
 
@@ -269,7 +269,7 @@ class FeedProjectionTest extends TestCase
         $this->listing('offer-1');
         $this->assertSame($first->id, ClusterFeedItemRecord::query()->firstOrFail()->preset_version_id);
 
-        $second = app(CreatePresetVersion::class)($first->presetId, $this->owner->id, $this->document(['workModes' => ['remote']]));
+        $second = app(CreatePresetVersion::class)($first->presetId, $this->admin->id, $this->document(['workModes' => ['remote']]));
         app(ActivatePresetVersion::class)($first->presetId, $second->id);
 
         $this->assertSame(0, ClusterFeedItemRecord::query()->count(), 'the hybrid listing no longer matches the new version');

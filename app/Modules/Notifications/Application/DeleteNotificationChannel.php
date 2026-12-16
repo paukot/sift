@@ -5,7 +5,7 @@ namespace App\Modules\Notifications\Application;
 use App\Modules\Notifications\Application\Contracts\NotificationChannelRepository;
 
 /**
- * Removes an owner's notification channel.
+ * Removes a user's notification channel.
  */
 final readonly class DeleteNotificationChannel
 {

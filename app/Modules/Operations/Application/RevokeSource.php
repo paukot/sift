@@ -23,7 +23,7 @@ use App\Shared\Clock\Clock;
  * The order matters: the source is switched off and its policy revoked first,
  * so nothing new is fetched or queued while its stored text is deleted. Every
  * step is idempotent, so a revocation that failed half way is simply run again.
- * Titles, structured facts, daily aggregates and the owner's own notes and
+ * Titles, structured facts, daily aggregates and users' own notes and
  * statuses are kept.
  */
 final readonly class RevokeSource

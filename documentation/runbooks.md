@@ -62,7 +62,7 @@ A message is sent at most once per idempotency key. A send that was interrupted 
 | Discord webhook | Delete it in Discord, create a new one, update the channel on **Notifications**. |
 | Discord bot token | Reset it in the Discord developer portal, then save the new one on **Settings**. |
 | Gemini API key | Revoke it in Google AI Studio, create a new one, then save it on **Settings**. |
-| Owner password | Set `OWNER_PASSWORD`, run `php artisan db:seed --class=OwnerSeeder`, then delete the rows of the `sessions` table. |
+| Admin password | Set `ADMIN_PASSWORD`, run `php artisan db:seed --class=AdminSeeder`, then delete the rows of the `sessions` table. |
 | `APP_KEY` | Put the old value in `APP_PREVIOUS_KEYS`, set a new `APP_KEY`, then save each webhook channel and each secret on **Settings** again. |
 | `SIFT_BACKUP_KEY` | Set a new key, run `php artisan backup:create`, then delete the backups made with the old key. |
 
@@ -123,6 +123,8 @@ The old database is left as it was. Drop it only when the restored one is confir
 
 ## 11. A deployment or migration went wrong
 
+For the Docker laptop, see "Going back to an earlier version" in [DEPLOYMENT.md](../DEPLOYMENT.md). The steps below are for `composer deploy`.
+
 `composer deploy` makes a backup first and stops at the first failing step, leaving the site in maintenance mode.
 
 1. Read the failing step's output.
@@ -130,6 +132,8 @@ The old database is left as it was. Drop it only when the restored one is confir
 3. A migration ran and failed or damaged data: check out the previous commit, then restore the pre-deploy backup (runbook 10). Prefer that over `migrate:rollback`, which drops columns and their data.
 
 ## 12. Reach Sift over Tailscale and let a friend in
+
+On the Docker laptop, steps a to c are covered by [DEPLOYMENT.md](../DEPLOYMENT.md); continue here from step d.
 
 Run these yourself; this section was written from the lerd and Tailscale documentation and has not been executed. The only traffic meant to reach Sift is HTTPS from your tailnet. **Never use `tailscale funnel`** or forward a port on your router.
 

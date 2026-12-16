@@ -33,7 +33,7 @@ class SettingsTest extends TestCase
 
         $this->freezeClockAt('2026-12-11 10:00:00');
         $this->seedSources();
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
     }
 
     /**
@@ -57,7 +57,7 @@ class SettingsTest extends TestCase
         return $this->app->make(GetEffectivePolicy::class)($sourceCode)->version ?? 0;
     }
 
-    public function test_only_the_owner_sees_and_changes_the_settings(): void
+    public function test_only_the_admin_sees_and_changes_the_settings(): void
     {
         $this->actingAs(User::factory()->create());
         $this->get(route('settings.index'))->assertForbidden();
@@ -259,23 +259,23 @@ class SettingsTest extends TestCase
         );
     }
 
-    public function test_the_owner_timezone_is_saved_and_the_window_follows_it_while_they_were_the_same(): void
+    public function test_the_admin_timezone_is_saved_and_the_window_follows_it_while_they_were_the_same(): void
     {
-        $owner = auth()->user();
-        $this->assertNotNull($owner);
-        $owner->forceFill(['timezone' => 'Europe/Warsaw'])->save();
+        $admin = auth()->user();
+        $this->assertNotNull($admin);
+        $admin->forceFill(['timezone' => 'Europe/Warsaw'])->save();
         $version = $this->policyVersion('pracuj_pl');
 
         $this->put(route('settings.timezone'), ['timezone' => 'Europe/Lisbon'])->assertSessionHasNoErrors()->assertRedirect();
 
-        $this->assertSame('Europe/Lisbon', $owner->refresh()->timezone);
+        $this->assertSame('Europe/Lisbon', $admin->refresh()->timezone);
         $this->assertSame('Europe/Lisbon', config('sift.collection.window.timezone'));
         $this->assertSame($version + 1, $this->policyVersion('pracuj_pl'));
 
         $this->save('collection', ['collection_window_timezone' => 'Asia/Tokyo']);
         $this->put(route('settings.timezone'), ['timezone' => 'Europe/Berlin'])->assertSessionHasNoErrors();
 
-        $this->assertSame('Europe/Berlin', $owner->refresh()->timezone);
+        $this->assertSame('Europe/Berlin', $admin->refresh()->timezone);
         $this->assertSame('Asia/Tokyo', config('sift.collection.window.timezone'), 'A window set apart on purpose stays.');
     }
 

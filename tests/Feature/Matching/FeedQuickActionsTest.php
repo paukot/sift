@@ -26,9 +26,9 @@ class FeedQuickActionsTest extends TestCase
 {
     use RecordsListings, RefreshDatabase;
 
-    private const OWNER_EMAIL = 'owner@sift.test';
+    private const ADMIN_EMAIL = 'admin@sift.test';
 
-    private User $owner;
+    private User $admin;
 
     protected function setUp(): void
     {
@@ -36,11 +36,11 @@ class FeedQuickActionsTest extends TestCase
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->setUpListings();
-        config(['sift.owner.email' => self::OWNER_EMAIL]);
-        $this->owner = User::factory()->owner()->create(['email' => self::OWNER_EMAIL]);
-        $this->actingAs($this->owner);
+        config(['sift.admin.email' => self::ADMIN_EMAIL]);
+        $this->admin = User::factory()->admin()->create(['email' => self::ADMIN_EMAIL]);
+        $this->actingAs($this->admin);
 
-        $version = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, [
+        $version = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, [
             'name' => 'PHP backend',
             'roles' => ['backend'],
             'skills' => ['requiredAny' => ['php']],
@@ -166,8 +166,8 @@ class FeedQuickActionsTest extends TestCase
                 ->where('items.0.isChanged', false)
             );
 
-        $this->assertNotNull($this->owner->refresh()->feed_last_visited_at);
-        $this->assertNull($this->owner->feed_previous_visited_at);
+        $this->assertNotNull($this->admin->refresh()->feed_last_visited_at);
+        $this->assertNull($this->admin->feed_previous_visited_at);
     }
 
     public function test_a_vacancy_first_seen_since_the_previous_visit_is_marked_new_for_the_whole_visit(): void

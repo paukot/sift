@@ -2,13 +2,13 @@
 
 Date: 2026-12-16. Required by [acceptance criteria, section 12](docs/12-acceptance-criteria.md).
 
-**Release status: signed off on 2026-12-16.** Every acceptance item is verified except the four under [Deferred](#deferred-approved-by-the-owner), which the owner approved deferring. The Phase 8 exit gate is met.
+**Release status: signed off on 2026-12-16.** Every acceptance item is verified except the four under [Deferred](#deferred-approved-by-the-admin), which the admin approved deferring. The Phase 8 exit gate is met.
 
 ## Sources
 
 Enabled: `fake_source` only (policy version 2, `APPROVED`, fixture data, local and testing environments).
 
-All five real boards are **disabled** until the owner switches them on. Each has a `RESTRICTED` metadata-only policy: no raw bodies, no descriptions, no third-party AI, 2 requests a minute, Monday to Friday 08:00-18:00 Europe/Warsaw, next review 2027-03-11.
+All five real boards are **disabled** until the admin switches them on. Each has a `RESTRICTED` metadata-only policy: no raw bodies, no descriptions, no third-party AI, 2 requests a minute, Monday to Friday 08:00-18:00 Europe/Warsaw, next review 2027-03-11.
 
 | Source | Policy version | Notes |
 |---|---|---|
@@ -18,7 +18,7 @@ All five real boards are **disabled** until the owner switches them on. Each has
 | `pracuj_pl` | 4 | Keyword list pages only. |
 | `the_protocol` | 3 | Sitemap and public offer pages. |
 
-Access to all five rests on the owner's attestation of their terms, not on written permission from the boards. Other sites are unsupported because they have no adapter and no reviewed policy.
+Access to all five rests on the admin's attestation of their terms, not on written permission from the boards. Other sites are unsupported because they have no adapter and no reviewed policy.
 
 ## Versions
 
@@ -53,7 +53,7 @@ Test names are classes under `tests/`.
 | 2. Normalization and history (7) | verified | `ListingFacetNormalizerTest`, `ContentHasherTest`, `RecordListingObservationTest`, `PresetEvaluatorTest` (salary contexts) |
 | 3. Presets, matching, ranking (10) | verified | `Phase3ExitGateTest`, `PresetEvaluatorTest`, `PresetVersioningTest`, `PreviewPresetTest`, `PresetTemplatesTest`, `FeedQueryTest`, `Phase6ExitGateTest` |
 | 4. Deduplication (8) | verified | `PairSimilarityTest`, `ClusterMergeAndSplitTest`, `ClusterActivityTest`, `Phase4ExitGateTest`, `DashboardFiguresTest` |
-| 5. Personal workflow (6) | verified | `JobWorkflowTest`, `WorkflowPagesTest`, `ExportTest`. The feed export is the owner's own list and includes each vacancy's status; notes and tags are only in `workflow:export`. |
+| 5. Personal workflow (6) | verified | `JobWorkflowTest`, `WorkflowPagesTest`, `ExportTest`. The feed export is the user's own list and includes each vacancy's status; notes and tags are only in `workflow:export`. |
 | 6. Discord (8) | verified against fakes and HTTP contracts | `Phase5ExitGateTest`, `NotificationPipelineTest`, `DiscordTransportsTest`, `LogRedactionTest`. No message has been sent to a live Discord server. |
 | 7. Gemini (9) | verified | `SummaryPipelineTest`, `GeminiSummaryProviderTest`, `SummaryOutputValidatorTest`, `PersonalDataRedactorTest`, `SummaryPagesTest`, `Phase6ExitGateTest` |
 | 8. Analytics (8) | verified | `Phase7ExitGateTest`, `DashboardFiguresTest`, `AnalyticsDomainTest` |
@@ -63,13 +63,13 @@ Test names are classes under `tests/`.
 
 No item is failed.
 
-## Deferred (approved by the owner)
+## Deferred (approved by the admin)
 
 Approved on 2026-12-16. None of these is verified: each stays open until the work in the last column is done, and the first two must be done before a network deployment or a second account.
 
 | Item | Why | What would verify it |
 |---|---|---|
-| 9: a network-accessible deployment requires HTTPS | No deployment was made. `ops:preflight` refuses a non-HTTPS URL or insecure cookie, and HSTS is sent over HTTPS. | The owner runs [runbook 12](runbooks.md#12-reach-sift-over-tailscale-and-let-a-friend-in) and checks the certificate and preflight. |
+| 9: a network-accessible deployment requires HTTPS | No deployment was made. `ops:preflight` refuses a non-HTTPS URL or insecure cookie, and HSTS is sent over HTTPS. | The admin runs [runbook 12](runbooks.md#12-reach-sift-over-tailscale-and-let-a-friend-in) and checks the certificate and preflight. |
 | 9: cross-user isolation before multi-user release | **Verified** after release (ADR-0012): `CrossUserIsolationTest` covers every route, `AccountsTest` the account lifecycle. | Done. |
 | 11: a new listing reaches the feed within 10 minutes of its poll | Not measured; needs a live source. Detail-fetch boards at 2 requests a minute take longer than 10 minutes for more than about 20 new offers in one run. | Enable a board and compare poll and feed times. |
 | 11: an alert is enqueued within one minute of the match | Event driven on the queue, but not timed. | Time it on a live run. |

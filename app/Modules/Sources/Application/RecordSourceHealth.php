@@ -8,7 +8,7 @@ use App\Modules\Sources\Domain\UnknownSource;
 
 /**
  * Records what ingestion observed about a source. It never changes the kill
- * switch or the policy: an incident is a signal for the owner, who decides.
+ * switch or the policy: an incident is a signal for the admin, who decides.
  */
 final readonly class RecordSourceHealth
 {

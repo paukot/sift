@@ -12,7 +12,7 @@ interface AiSettingsRepository
 
     /**
      * Listings are shared market data, so work on one is allowed while any user
-     * has AI switched on. Sift has a single owner.
+     * has AI switched on. Sift has a single admin.
      */
     public function isEnabledForAnyUser(): bool;
 

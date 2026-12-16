@@ -9,8 +9,8 @@ use Illuminate\Http\RedirectResponse;
 
 /**
  * Saves the timezone the user reads times in. The collection window moves with
- * the owner's while the two were the same, so "08:00" keeps meaning the
- * owner's 08:00.
+ * the admin's while the two were the same, so "08:00" keeps meaning the
+ * admin's 08:00.
  */
 class TimezoneController extends Controller
 {

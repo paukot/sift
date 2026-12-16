@@ -47,7 +47,7 @@ const decisionLabels: Record<string, string> = {
 
 function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMember; canSplit: boolean; onRequestSplit: (member: ClusterMember) => void }) {
     const present = (text: string | null, fallback = 'not stated') => text ?? fallback;
-    const isOwner = usePage().props.auth.user?.isOwner === true;
+    const isAdmin = usePage().props.auth.user?.isAdmin === true;
 
     return (
         <li className="rounded-xl border bg-card p-5">
@@ -77,13 +77,13 @@ function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMembe
                     ) : (
                         <span className="text-muted-foreground">{member.isLive ? 'No link available' : 'No longer listed by this source'}</span>
                     )}
-                    {isOwner && (
+                    {isAdmin && (
                         <Link href={member.urls.listing} className="link">
                             Snapshot history
                             <span className="sr-only"> of the listing on {member.sourceName}</span>
                         </Link>
                     )}
-                    {isOwner && canSplit && (
+                    {isAdmin && canSplit && (
                         <button type="button" onClick={() => onRequestSplit(member)} className={buttonVariants({ variant: 'outline' })}>
                             Split this listing out
                         </button>

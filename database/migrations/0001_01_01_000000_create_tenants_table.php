@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('tenants', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('name');
-            $table->string('mode')->default('single_owner');
+            $table->string('mode')->default('single_admin');
             $table->timestamps();
             $table->softDeletes();
         });

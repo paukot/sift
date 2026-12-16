@@ -32,7 +32,7 @@ class SourceActionsTest extends TestCase
 
         $this->freezeClockAt('2026-12-11 12:00:30');
         $this->seedSources();
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
     }
 
     public function test_enabling_a_board_under_review_is_rejected_with_the_policy_status(): void

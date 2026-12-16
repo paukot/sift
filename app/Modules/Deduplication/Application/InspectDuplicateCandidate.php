@@ -22,7 +22,7 @@ use App\Shared\Presentation\DisplayText;
 
 /**
  * Loads both vacancies of a candidate pair with stored similarity signal
- * evidence and a preview of how merging would reconcile the owner's workflow.
+ * evidence and a preview of how merging would reconcile each user's workflow.
  */
 final readonly class InspectDuplicateCandidate
 {

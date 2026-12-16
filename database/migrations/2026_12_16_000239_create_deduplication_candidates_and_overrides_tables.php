@@ -16,7 +16,7 @@ return new class extends Migration
      *   keeping membership history and `job_cluster_members_one_current_per_listing_idx` intact.
      * - `dedup_candidates` stores scored unordered pairs (`left_listing_id < right_listing_id`)
      *   keyed by rule version and input hash so a changed snapshot keeps history.
-     * - `dedup_overrides` stores owner `same`/`different` decisions with explicit
+     * - `dedup_overrides` stores admin `same`/`different` decisions with explicit
      *   supersede (`superseded_at IS NULL` unique per user + pair) so history stays auditable.
      */
     public function up(): void

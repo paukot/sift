@@ -5,7 +5,7 @@ namespace App\Modules\Notifications\Application;
 use RuntimeException;
 
 /**
- * Raised when a requested notification rule does not exist for the owner.
+ * Raised when a requested notification rule does not exist for the user.
  */
 final class RuleNotFound extends RuntimeException
 {

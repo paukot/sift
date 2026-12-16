@@ -32,7 +32,7 @@ A dashboard is a list of tables, some of them also drawn (ECharts). The page add
 
 ### 5. The personal funnel is read live
 
-The funnel is the owner's cumulative history under each preset's active version. It is small, private and always current, so it is queried from evaluations and workflow events instead of a `daily_preset_funnel` table.
+The funnel is the user's cumulative history under each preset's active version. It is small, private and always current, so it is queried from evaluations and workflow events instead of a `daily_preset_funnel` table.
 
 ### 6. Exports
 

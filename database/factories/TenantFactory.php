@@ -20,7 +20,7 @@ class TenantFactory extends Factory
     {
         return [
             'name' => fake()->company(),
-            'mode' => TenantMode::SingleOwner,
+            'mode' => TenantMode::SingleAdmin,
         ];
     }
 }

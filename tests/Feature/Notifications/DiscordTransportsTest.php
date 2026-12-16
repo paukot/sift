@@ -12,7 +12,7 @@ use App\Modules\Notifications\Domain\ChannelType;
 use App\Modules\Notifications\Domain\DeliveryErrorCode;
 use App\Modules\Notifications\Infrastructure\Discord\DiscordChannelTransportRouter;
 use App\Modules\Notifications\Infrastructure\Fake\FakeChannelDeliveryTransport;
-use Database\Seeders\OwnerSeeder;
+use Database\Seeders\AdminSeeder;
 use DateTimeImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -26,7 +26,7 @@ final class DiscordTransportsTest extends TestCase
 
     public function test_webhook_transport_sends_mentions_disabled_and_redacts_secret_on_429(): void
     {
-        $this->seed(OwnerSeeder::class);
+        $this->seed(AdminSeeder::class);
         $user = User::query()->sole();
         config()->set('sift.fakes.discord', false);
 
@@ -80,7 +80,7 @@ final class DiscordTransportsTest extends TestCase
 
     public function test_bot_dm_transport_opens_dm_channel_persists_id_and_classifies_50007_as_permanent(): void
     {
-        $this->seed(OwnerSeeder::class);
+        $this->seed(AdminSeeder::class);
         $user = User::query()->sole();
         config()->set('sift.fakes.discord', false);
         config()->set('sift.discord.bot_token', 'BotSecretTokenValue987654');
@@ -90,7 +90,7 @@ final class DiscordTransportsTest extends TestCase
             id: (string) Str::uuid7(),
             userId: (string) $user->getKey(),
             type: ChannelType::DiscordDm,
-            name: 'Owner DM',
+            name: 'Admin DM',
             discordUserId: '555666777888999000',
             verifiedAt: new DateTimeImmutable('2026-12-16T01:00:00Z'),
         ));

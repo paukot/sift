@@ -23,7 +23,7 @@ class ListingSortingTest extends TestCase
         parent::setUp();
 
         $this->freezeClockAt('2026-12-11 12:00:30');
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
     }
 
     /**

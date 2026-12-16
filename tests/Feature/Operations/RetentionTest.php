@@ -141,13 +141,13 @@ final class RetentionTest extends TestCase
         if ($channelId === null) {
             $channelId = (string) Str::uuid7();
             DB::table('notification_channels')->insert([
-                'id' => $channelId, 'user_id' => $this->owner->id, 'type' => 'discord_webhook', 'name' => 'Alerts',
+                'id' => $channelId, 'user_id' => $this->admin->id, 'type' => 'discord_webhook', 'name' => 'Alerts',
                 'created_at' => now(), 'updated_at' => now(),
             ]);
         }
 
         DB::table('notification_outbox')->insert([
-            'id' => (string) Str::uuid7(), 'user_id' => $this->owner->id, 'channel_id' => $channelId,
+            'id' => (string) Str::uuid7(), 'user_id' => $this->admin->id, 'channel_id' => $channelId,
             'event_type' => 'new_match', 'event_version' => 'v1', 'idempotency_key' => $key, 'status' => $status,
             'payload' => json_encode($payload, JSON_UNESCAPED_SLASHES), 'created_at' => $createdAt, 'updated_at' => $createdAt,
         ]);

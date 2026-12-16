@@ -77,7 +77,7 @@ final class BackupTest extends TestCase
 
         config([
             'app.env' => 'production', 'app.debug' => false, 'app.url' => 'https://laptop.example.ts.net',
-            'sift.owner.password' => 'a-long-passphrase', 'session.secure' => true, 'session.http_only' => true,
+            'sift.admin.password' => 'a-long-passphrase', 'session.secure' => true, 'session.http_only' => true,
             'session.same_site' => 'lax', 'queue.default' => 'redis',
         ]);
 

@@ -3,7 +3,7 @@
 namespace App\Modules\Settings\Application\Contracts;
 
 /**
- * The values the owner saved in the app, keyed by configuration key.
+ * The values the admin saved in the app, keyed by configuration key.
  */
 interface SettingsStore
 {

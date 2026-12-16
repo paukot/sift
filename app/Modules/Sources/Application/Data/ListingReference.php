@@ -14,7 +14,7 @@ use InvalidArgumentException;
  * category slug. Hints are JSON-safe (scalars, null and nested arrays of
  * them), never a page body and never personal data.
  *
- * `inScope` is false when the reference belongs to something the owner does
+ * `inScope` is false when the reference belongs to something the admin does
  * not track (a category the adapter is configured to skip). Ingestion creates
  * nothing for an out-of-scope reference; an already tracked one only gets a
  * discovery sighting.

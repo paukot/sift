@@ -32,7 +32,7 @@ trait AnalyticsFixtures
 {
     use RecordsListings;
 
-    protected User $owner;
+    protected User $admin;
 
     protected Source $boardB;
 
@@ -45,9 +45,9 @@ trait AnalyticsFixtures
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->source = $this->board('board_a', 'Board A');
         $this->boardB = $this->board('board_b', 'Board B');
-        config(['sift.owner.email' => 'owner@sift.test']);
-        $this->owner = User::factory()->owner()->create(['email' => 'owner@sift.test']);
-        $this->actingAs($this->owner);
+        config(['sift.admin.email' => 'admin@sift.test']);
+        $this->admin = User::factory()->admin()->create(['email' => 'admin@sift.test']);
+        $this->actingAs($this->admin);
     }
 
     protected function recordMarket(): void

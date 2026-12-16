@@ -10,7 +10,7 @@ use App\Modules\Sources\Domain\UnknownSource;
 use Psr\Log\LoggerInterface;
 
 /**
- * The owner's switch for a source. Disabling always works and applies to the
+ * The admin's switch for a source. Disabling always works and applies to the
  * next poll, queued ones included, because the poll reads the switch fresh.
  * Active fetch tasks are also cancelled immediately. Enabling needs an
  * approving, unexpired policy.

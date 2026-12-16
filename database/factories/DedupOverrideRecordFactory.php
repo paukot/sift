@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
 /**
- * An active owner override on a listing pair.
+ * An active admin override on a listing pair.
  *
  * @extends Factory<DedupOverrideRecord>
  */

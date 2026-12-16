@@ -8,7 +8,7 @@ use Laravel\Horizon\Horizon;
 use Laravel\Horizon\HorizonApplicationServiceProvider;
 
 /**
- * Horizon is an operations tool for the single owner. Unlike the package
+ * Horizon is an operations tool for the single admin. Unlike the package
  * default, the gate also applies in the local environment, so a guest never
  * reaches the dashboard.
  */
@@ -25,10 +25,10 @@ class HorizonServiceProvider extends HorizonApplicationServiceProvider
     }
 
     /**
-     * Only the configured owner may view Horizon.
+     * Only an admin may view Horizon.
      */
     protected function gate(): void
     {
-        Gate::define('viewHorizon', static fn (?User $user = null): bool => $user !== null && $user->isOwner());
+        Gate::define('viewHorizon', static fn (?User $user = null): bool => $user !== null && $user->isAdmin());
     }
 }

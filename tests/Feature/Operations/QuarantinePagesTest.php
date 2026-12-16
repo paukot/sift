@@ -32,7 +32,7 @@ class QuarantinePagesTest extends TestCase
         $this->seedSources();
     }
 
-    public function test_guests_and_non_owners_cannot_view_or_discard_quarantine_records(): void
+    public function test_guests_and_non_admins_cannot_view_or_discard_quarantine_records(): void
     {
         $run = $this->runOf('fake_source', IngestionRunStatus::Succeeded, '2026-12-11 12:00:00+00');
         $record = QuarantinedRecord::factory()->create([
@@ -43,7 +43,7 @@ class QuarantinePagesTest extends TestCase
         $this->get(route('operations.quarantine.index'))->assertRedirect(route('login'));
         $this->post(route('operations.quarantine.discard', $record->id), ['note' => 'Ignore'])->assertRedirect(route('login'));
 
-        config(['sift.owner.email' => self::OWNER_EMAIL]);
+        config(['sift.admin.email' => self::ADMIN_EMAIL]);
         $this->actingAs(User::factory()->create(['email' => 'intruder@sift.test']));
 
         $this->get(route('operations.quarantine.index'))->assertForbidden();
@@ -79,7 +79,7 @@ class QuarantinePagesTest extends TestCase
             'resolved_at' => '2026-12-11 12:00:00+00',
         ]);
 
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
 
         $first = $this->get(route('operations.quarantine.index'))
             ->assertOk()
@@ -122,7 +122,7 @@ class QuarantinePagesTest extends TestCase
             'reason_code' => 'missing_title',
         ]);
 
-        $owner = $this->signInAsOwner();
+        $admin = $this->signInAsAdmin();
 
         // Missing or invalid note fails validation.
         $this->post(route('operations.quarantine.discard', $record->id), ['note' => '   '])
@@ -148,7 +148,7 @@ class QuarantinePagesTest extends TestCase
         $this->assertCount(1, $auditRecords);
         $this->assertSame($record->id, $auditRecords[0]->context['quarantine_id'] ?? null);
         $this->assertSame('fake_source', $auditRecords[0]->context['source_code'] ?? null);
-        $this->assertSame((string) $owner->getKey(), $auditRecords[0]->context['actor_id'] ?? null);
+        $this->assertSame((string) $admin->getKey(), $auditRecords[0]->context['actor_id'] ?? null);
 
         // Second discard on the now-closed record fails gracefully with flash error.
         $this->from(route('operations.quarantine.index'))
@@ -171,7 +171,7 @@ class QuarantinePagesTest extends TestCase
             'ingestion_run_id' => $run->id,
         ]);
 
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
 
         $this->app->singleton(PreventRequestForgery::class, static function (Application $app): PreventRequestForgery {
             return new class($app, $app->make(Encrypter::class)) extends PreventRequestForgery
@@ -220,7 +220,7 @@ class QuarantinePagesTest extends TestCase
             'ingestion_run_id' => $run->id,
         ]);
 
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
 
         $this->get(route('dashboard'))
             ->assertOk()

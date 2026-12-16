@@ -12,7 +12,7 @@ use App\Shared\Observability\CorrelationId;
 use Illuminate\Support\Str;
 
 /**
- * The owner's manual poll. Each call has its own slot, so it always gets its
+ * The admin's manual poll. Each call has its own slot, so it always gets its
  * own run. The source policy still decides whether any request is made.
  */
 final readonly class StartManualSourcePoll

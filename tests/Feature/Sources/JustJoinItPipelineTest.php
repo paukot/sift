@@ -140,7 +140,7 @@ class JustJoinItPipelineTest extends TestCase
 
     public function test_a_two_rpm_policy_resumes_cleanly_after_rate_limit_without_re_fetching_index(): void
     {
-        // The seeded rate is 6 rpm since ADR 0011; the owner may lower it to 2 in Settings.
+        // The seeded rate is 6 rpm since ADR 0011; the admin may lower it to 2 in Settings.
         $this->allowHighRateForMultiRunTest(2);
 
         Http::fake([
@@ -316,7 +316,7 @@ class JustJoinItPipelineTest extends TestCase
         $this->pollAndDrain('slot-scope-01');
         $this->assertSame(4, SourceListing::query()->count());
 
-        // Narrow owner scope to `php` only: previously tracked JS listing receives a discovery sighting; a brand-new JS listing is NOT created.
+        // Narrow admin scope to `php` only: previously tracked JS listing receives a discovery sighting; a brand-new JS listing is NOT created.
         config(['sift.sources.just_join_it.categories' => ['php']]);
         $extraJsXml = str_replace(
             '</urlset>',

@@ -90,8 +90,8 @@ final readonly class EloquentNotificationRuleRepository implements NotificationR
             NotificationRuleModel::query()
                 ->whereNull('role_preset_id')
                 ->where('enabled', true)
-                // Source health is the owner's concern only.
-                ->whereIn('user_id', DB::table('users')->where('role', 'owner')->whereNull('deleted_at')->select('id'))
+                // Source health is the admin's concern only.
+                ->whereIn('user_id', DB::table('users')->where('role', 'admin')->whereNull('deleted_at')->select('id'))
                 ->orderBy('created_at')
                 ->orderBy('id')
                 ->get()

@@ -48,7 +48,7 @@ export default function BlockedCompanies({ companies, suggestions, settingsUrl }
     return (
         <>
             <Head title="Blocked companies" />
-            <BackLink href={settingsUrl}>{auth.user?.isOwner === true ? 'Back to settings' : 'Back to account'}</BackLink>
+            <BackLink href={settingsUrl}>{auth.user?.isAdmin === true ? 'Back to settings' : 'Back to account'}</BackLink>
             <PageHeader
                 title="Blocked companies"
                 icon={Ban}

@@ -15,7 +15,7 @@ use DateTimeZone;
 /**
  * Turns operations read models into the props the React pages declare in
  * resources/js/contracts/pages.ts. Times are UTC ISO 8601 strings; the page
- * shows them in the owner's timezone. URLs come from named routes.
+ * shows them in the admin's timezone. URLs come from named routes.
  */
 final class SourceHealthPresenter
 {

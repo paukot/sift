@@ -35,13 +35,13 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Every active account uses Sift for its own search; only the owner
+     * Every active account uses Sift for its own search; only the admin
      * operates the sources, listings, duplicates and global settings (ADR 0012).
      */
     private function configureAuthorization(): void
     {
         Gate::define('use-sift', static fn (User $user): bool => ! $user->trashed());
-        Gate::define('operate-sources', static fn (User $user): bool => $user->isOwner());
+        Gate::define('operate-sources', static fn (User $user): bool => $user->isAdmin());
     }
 
     /**

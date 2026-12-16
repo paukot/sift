@@ -58,7 +58,7 @@ All four implemented adapters work reliably via plain policy-gated HTTP against 
 
 ## Personal-use assumptions and prerequisites for public release
 
-Phase 2 assumes single-owner private deployment over Tailscale, owner-attested `RESTRICTED` metadata-only policies (`enabled: false` by default), and loopback trusted proxies (`127.0.0.1,::1`). Before any multi-user or public deployment, Sift would require:
+Phase 2 assumes single-admin private deployment over Tailscale, admin-attested `RESTRICTED` metadata-only policies (`enabled: false` by default), and loopback trusted proxies (`127.0.0.1,::1`). Before any multi-user or public deployment, Sift would require:
 
 1. Written permission or commercial/API agreements for every enabled source.
 2. Multi-tenant data ownership enforcement, per-user authorization policies, and non-loopback rate limiting.

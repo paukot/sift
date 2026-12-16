@@ -29,3 +29,8 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /storage/framework/phpstan
+
+# Laptop deployment (DEPLOYMENT.md)
+/.deploy.env
+/.deploy.lock
+/backups

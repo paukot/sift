@@ -69,7 +69,7 @@ class HandleInertiaRequests extends Middleware
                     'name' => $user->name,
                     'email' => $user->email,
                     'timezone' => $user->timezone,
-                    'isOwner' => $user->isOwner(),
+                    'isAdmin' => $user->isAdmin(),
                 ],
             ],
             'flash' => [

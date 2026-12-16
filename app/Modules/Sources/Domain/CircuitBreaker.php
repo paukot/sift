@@ -9,7 +9,7 @@ use DateTimeImmutable;
  * section 8).
  *
  * - AccessBlocked opens the breaker immediately with no automatic cooldown
- *   (owner reset required).
+ *   (admin reset required).
  * - Repeated parse/invalid runs above threshold, consecutive failed runs, or
  *   repeated empty discoveries for a source that previously returned listings
  *   open the breaker with an initial cooldown.

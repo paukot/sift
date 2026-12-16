@@ -45,7 +45,7 @@ final class Phase8ExitGateTest extends TestCase
 
     private FrozenClock $clock;
 
-    private User $owner;
+    private User $admin;
 
     protected function setUp(): void
     {
@@ -56,7 +56,7 @@ final class Phase8ExitGateTest extends TestCase
         $this->app->instance(HostResolver::class, new FakeHostResolver);
         $this->seedSources();
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
-        $this->owner = $this->signInAsOwner();
+        $this->admin = $this->signInAsAdmin();
     }
 
     private bool $sourceIsBroken = false;
@@ -199,14 +199,14 @@ final class Phase8ExitGateTest extends TestCase
         if ($channelId === null) {
             $channelId = (string) Str::uuid7();
             DB::table('notification_channels')->insert([
-                'id' => $channelId, 'user_id' => $this->owner->id, 'type' => 'discord_webhook', 'name' => 'Alerts',
+                'id' => $channelId, 'user_id' => $this->admin->id, 'type' => 'discord_webhook', 'name' => 'Alerts',
                 'verified_at' => $this->clock->now(), 'created_at' => $this->clock->now(), 'updated_at' => $this->clock->now(),
             ]);
         }
 
         $id = (string) Str::uuid7();
         DB::table('notification_outbox')->insert([
-            'id' => $id, 'user_id' => $this->owner->id, 'channel_id' => $channelId, 'event_type' => 'new_match',
+            'id' => $id, 'user_id' => $this->admin->id, 'channel_id' => $channelId, 'event_type' => 'new_match',
             'event_version' => 'v1', 'idempotency_key' => $key, 'status' => $status->value, 'payload' => '{"title":"Drill"}',
             'created_at' => $this->clock->now(), 'updated_at' => $this->clock->now(),
         ]);

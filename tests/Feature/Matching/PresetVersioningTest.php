@@ -25,14 +25,14 @@ class PresetVersioningTest extends TestCase
 {
     use RefreshDatabase;
 
-    private User $owner;
+    private User $admin;
 
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
-        $this->owner = User::factory()->create();
+        $this->admin = User::factory()->create();
     }
 
     /**
@@ -60,7 +60,7 @@ class PresetVersioningTest extends TestCase
      */
     private function create(array $overrides = []): PresetVersion
     {
-        return app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, $this->document($overrides));
+        return app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, $this->document($overrides));
     }
 
     private function presetName(string $presetId): string
@@ -86,7 +86,7 @@ class PresetVersioningTest extends TestCase
 
         $this->assertNotNull($preset);
         $this->assertSame('PHP backend', $preset->name);
-        $this->assertSame($this->owner->tenant_id, $preset->tenantId);
+        $this->assertSame($this->admin->tenant_id, $preset->tenantId);
         $this->assertNull($preset->activeVersionId);
     }
 
@@ -106,7 +106,7 @@ class PresetVersioningTest extends TestCase
         $first = $this->create();
         $before = RolePresetVersionRecord::query()->findOrFail($first->id)->getAttributes();
 
-        $second = app(CreatePresetVersion::class)($first->presetId, $this->owner->id, $this->document(['seniority' => ['senior']]));
+        $second = app(CreatePresetVersion::class)($first->presetId, $this->admin->id, $this->document(['seniority' => ['senior']]));
 
         $this->assertSame(2, $second->version);
         $this->assertNotSame($first->id, $second->id);
@@ -119,7 +119,7 @@ class PresetVersioningTest extends TestCase
     {
         $first = $this->create();
 
-        $again = app(CreatePresetVersion::class)($first->presetId, $this->owner->id, array_reverse($this->document(), true));
+        $again = app(CreatePresetVersion::class)($first->presetId, $this->admin->id, array_reverse($this->document(), true));
 
         $this->assertSame($first->id, $again->id);
         $this->assertSame(1, RolePresetVersionRecord::query()->count());
@@ -128,9 +128,9 @@ class PresetVersioningTest extends TestCase
     public function test_reverting_to_old_content_reuses_the_old_version(): void
     {
         $first = $this->create();
-        $second = app(CreatePresetVersion::class)($first->presetId, $this->owner->id, $this->document(['seniority' => ['senior']]));
+        $second = app(CreatePresetVersion::class)($first->presetId, $this->admin->id, $this->document(['seniority' => ['senior']]));
 
-        $reverted = app(CreatePresetVersion::class)($first->presetId, $this->owner->id, $this->document());
+        $reverted = app(CreatePresetVersion::class)($first->presetId, $this->admin->id, $this->document());
 
         $this->assertSame($first->id, $reverted->id);
         $this->assertSame(2, RolePresetVersionRecord::query()->count());
@@ -143,9 +143,9 @@ class PresetVersioningTest extends TestCase
         $other = $this->create(['name' => 'Another']);
 
         $create = app(CreatePresetVersion::class);
-        $v2 = $create($first->presetId, $this->owner->id, $this->document(['maxListingAgeDays' => 30]));
-        $v3 = $create($first->presetId, $this->owner->id, $this->document(['maxListingAgeDays' => 14]));
-        $otherV2 = $create($other->presetId, $this->owner->id, $this->document(['name' => 'Another', 'maxListingAgeDays' => 30]));
+        $v2 = $create($first->presetId, $this->admin->id, $this->document(['maxListingAgeDays' => 30]));
+        $v3 = $create($first->presetId, $this->admin->id, $this->document(['maxListingAgeDays' => 14]));
+        $otherV2 = $create($other->presetId, $this->admin->id, $this->document(['name' => 'Another', 'maxListingAgeDays' => 30]));
 
         $this->assertSame([2, 3, 2], [$v2->version, $v3->version, $otherV2->version]);
     }
@@ -192,7 +192,7 @@ class PresetVersioningTest extends TestCase
         $first = $this->create();
 
         try {
-            app(CreatePresetVersion::class)($first->presetId, $this->owner->id, $this->document(['skills' => ['requiredAny' => ['nope']]]));
+            app(CreatePresetVersion::class)($first->presetId, $this->admin->id, $this->document(['skills' => ['requiredAny' => ['nope']]]));
             $this->fail('The document was accepted.');
         } catch (InvalidPresetConfiguration) {
             $this->addToAssertionCount(1);
@@ -205,7 +205,7 @@ class PresetVersioningTest extends TestCase
     {
         $this->expectException(LogicException::class);
 
-        app(CreatePresetVersion::class)('00000000-0000-7000-8000-000000000000', $this->owner->id, $this->document());
+        app(CreatePresetVersion::class)('00000000-0000-7000-8000-000000000000', $this->admin->id, $this->document());
     }
 
     public function test_activation_points_the_preset_at_the_version_and_stamps_it_once(): void
@@ -241,7 +241,7 @@ class PresetVersioningTest extends TestCase
         Event::fake([PresetVersionActivated::class]);
 
         $first = $this->create();
-        $second = app(CreatePresetVersion::class)($first->presetId, $this->owner->id, $this->document(['seniority' => ['senior']]));
+        $second = app(CreatePresetVersion::class)($first->presetId, $this->admin->id, $this->document(['seniority' => ['senior']]));
         $activate = app(ActivatePresetVersion::class);
         $activate($first->presetId, $first->id);
         $firstStamp = RolePresetVersionRecord::query()->findOrFail($first->id)->activated_at;
@@ -269,11 +269,11 @@ class PresetVersioningTest extends TestCase
     {
         $first = $this->create();
         $names = [];
-        $second = app(CreatePresetVersion::class)($first->presetId, $this->owner->id, $this->document(['name' => 'PHP backend v2']));
+        $second = app(CreatePresetVersion::class)($first->presetId, $this->admin->id, $this->document(['name' => 'PHP backend v2']));
         $names[] = $this->presetName($first->presetId);
 
         app(ActivatePresetVersion::class)($first->presetId, $second->id);
-        app(CreatePresetVersion::class)($first->presetId, $this->owner->id, $this->document(['name' => 'Draft only', 'maxListingAgeDays' => 7]));
+        app(CreatePresetVersion::class)($first->presetId, $this->admin->id, $this->document(['name' => 'Draft only', 'maxListingAgeDays' => 7]));
         $names[] = $this->presetName($first->presetId);
 
         $this->assertSame(['PHP backend v2', 'PHP backend v2'], $names);
@@ -320,7 +320,7 @@ class PresetVersioningTest extends TestCase
             'preset_id' => $version->presetId,
             'version' => 2,
             'configuration_hash' => $version->configurationHash,
-            'created_by' => $this->owner->id,
+            'created_by' => $this->admin->id,
         ]);
     }
 
@@ -328,8 +328,8 @@ class PresetVersioningTest extends TestCase
     {
         $first = $this->create();
         $create = app(CreatePresetVersion::class);
-        $create($first->presetId, $this->owner->id, $this->document(['maxListingAgeDays' => 30]));
-        $create($first->presetId, $this->owner->id, $this->document(['maxListingAgeDays' => 14]));
+        $create($first->presetId, $this->admin->id, $this->document(['maxListingAgeDays' => 30]));
+        $create($first->presetId, $this->admin->id, $this->document(['maxListingAgeDays' => 14]));
 
         $numbers = array_map(static fn ($version): int => $version->version, app(PresetRepository::class)->versionsOf($first->presetId));
 

@@ -7,7 +7,7 @@ use App\Modules\Sources\Application\ResetSourceCircuit;
 use Psr\Log\LoggerInterface;
 
 /**
- * Owner action: reset a source's tripped circuit breaker back to closed.
+ * Admin action: reset a source's tripped circuit breaker back to closed.
  */
 final readonly class ResetCircuitBreaker
 {

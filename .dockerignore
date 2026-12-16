@@ -1,0 +1,61 @@
+# VCS, editor and AI tooling
+.git
+.gitignore
+.gitattributes
+.github
+.idea
+.vscode
+.claude
+.agents
+.ai
+.cursor
+.gemini
+.junie
+.kiro
+.mcp.json
+boost.json
+opencode.json
+skills-lock.json
+.lerd.yaml
+
+# Secrets and local environment: never baked into the image
+.env
+.env.*
+.deploy.env*
+auth.json
+storage/*.key
+
+# lerd worktrees live inside the project folder
+sift-feat-*
+
+# Rebuilt inside the image
+vendor
+node_modules
+public/build
+public/hot
+public/storage
+
+# Local runtime state (storage/ is a volume on the laptop)
+bootstrap/cache/*.php
+storage/app/*
+storage/framework/*
+storage/logs/*
+storage/pail
+.deptrac.cache
+.phpunit.cache
+.phpunit.result.cache
+
+# Not needed in the running app
+backups
+tests
+documentation
+phpunit.xml
+phpstan.neon
+deptrac.yaml
+Dockerfile
+compose.yaml
+.dockerignore
+.deploy.lock
+deploy.sh
+docker
+*.md

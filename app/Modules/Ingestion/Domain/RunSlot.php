@@ -12,7 +12,7 @@ use InvalidArgumentException;
  * `source:{code}:{slot}`. A scheduled slot is the UTC minute bucket of the
  * scheduler tick, so one source gets at most one scheduled run per minute no
  * matter how often the tick or the job is delivered. A manual slot is unique
- * per invocation. A forced slot is a manual one the owner asked for from the
+ * per invocation. A forced slot is a manual one the admin asked for from the
  * dashboard: it may run outside the polling window, and because the slot is
  * part of the stored run, its detail fetches may too.
  */

@@ -8,7 +8,7 @@ use Illuminate\Console\Command;
 
 /**
  * Publishes the policy catalog as new immutable policy versions. It is how the
- * owner applies an updated catalog on a database that was seeded earlier: the
+ * admin applies an updated catalog on a database that was seeded earlier: the
  * seeder keeps an existing policy outside the local and testing environments.
  * Only sources whose policy differs from the catalog get a new version, so
  * running it twice changes nothing the second time, and the kill switch is

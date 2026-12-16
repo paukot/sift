@@ -81,7 +81,7 @@ function UserMenu() {
                                     Account
                                 </Link>
                             </DropdownMenuItem>
-                            {user.isOwner && (
+                            {user.isAdmin && (
                                 <DropdownMenuItem asChild>
                                     <Link href={nav.settings}>
                                         <Settings aria-hidden="true" />
@@ -140,7 +140,7 @@ export default function AppSidebar() {
 
             <SidebarContent>
                 <nav aria-label="Main" className="contents">
-                    {navigationGroups(nav, auth.user?.isOwner === true).map((group) => (
+                    {navigationGroups(nav, auth.user?.isAdmin === true).map((group) => (
                         <SidebarGroup key={group.label}>
                             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
                             <SidebarGroupContent>

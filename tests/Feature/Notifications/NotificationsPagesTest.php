@@ -23,15 +23,15 @@ final class NotificationsPagesTest extends TestCase
 {
     use RefreshDatabase;
 
-    private User $owner;
+    private User $admin;
 
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
-        config(['sift.owner.email' => 'owner@sift.test']);
-        $this->owner = User::factory()->owner()->create(['email' => 'owner@sift.test']);
+        config(['sift.admin.email' => 'admin@sift.test']);
+        $this->admin = User::factory()->admin()->create(['email' => 'admin@sift.test']);
     }
 
     public function test_guests_are_blocked_and_a_member_starts_with_nothing(): void
@@ -49,10 +49,10 @@ final class NotificationsPagesTest extends TestCase
 
     public function test_notifications_page_never_exposes_secrets_and_supports_channel_rule_and_retry_flows(): void
     {
-        $this->actingAs($this->owner);
+        $this->actingAs($this->admin);
         config()->set('sift.discord.bot_token', 'SUPER_SECRET_BOT_TOKEN_NEVER_LEAK');
 
-        $presetVersion = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, [
+        $presetVersion = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, [
             'name' => 'PHP/Laravel',
             'roles' => ['backend'],
             'skills' => ['requiredAny' => ['php']],
@@ -74,12 +74,12 @@ final class NotificationsPagesTest extends TestCase
         // 2. Create Discord DM channel with explicit fallback, verify it, and test delivery.
         $this->post(route('notifications.channels.store'), [
             'type' => 'discord_dm',
-            'name' => 'Owner DM',
+            'name' => 'Admin DM',
             'discord_user_id' => '123456789012345678',
             'fallback_channel_id' => $webhookModel->id,
         ])->assertRedirect(route('notifications.index'));
 
-        $dmModel = NotificationChannelModel::query()->where('name', 'Owner DM')->firstOrFail();
+        $dmModel = NotificationChannelModel::query()->where('name', 'Admin DM')->firstOrFail();
         $deliveredVerification = app(FakeChannelDeliveryTransport::class)->deliveredForChannel($dmModel->id);
         $this->assertCount(1, $deliveredVerification);
         $this->assertSame(1, preg_match('/Verification code: ([A-Z0-9]{6})/', $deliveredVerification[0]->lines[1] ?? '', $matches));
@@ -116,7 +116,7 @@ final class NotificationsPagesTest extends TestCase
         $outboxRepo = app(NotificationOutboxRepository::class);
         $failedItem = $outboxRepo->insertIfAbsent(new NewOutboxItem(
             id: (string) Str::uuid7(),
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             channelId: $webhookModel->id,
             ruleId: $ruleModel->id,
             clusterId: null,

@@ -5,11 +5,11 @@
 
 ## Context
 
-Phases 1 to 4 established policy-gated ingestion, exact and fuzzy vacancy clustering (`job_clusters`), deterministic preset matching, and the personal workflow. Phase 5 adds owner notifications over Discord without weakening Sift's determinism, security, privacy, or source-isolation invariants:
+Phases 1 to 4 established policy-gated ingestion, exact and fuzzy vacancy clustering (`job_clusters`), deterministic preset matching, and the personal workflow. Phase 5 adds admin notifications over Discord without weakening Sift's determinism, security, privacy, or source-isolation invariants:
 
 1. **Cluster-level identity:** Notifications must represent one deduplicated vacancy cluster with every active source link rather than emitting duplicate alerts per board copy.
 2. **Durability without ingestion coupling:** Transient Discord outages or `429` rate limits must never roll back listing ingestion or match evaluation commits, and losing Redis must not lose pending or failed alert records.
-3. **Consent and secret hygiene:** Discord DMs require explicit verification; bot tokens and webhook URLs must stay encrypted at rest and redacted from exceptions, delivery attempts, logs, and Inertia props; private owner workflow notes must never enter outbound messages.
+3. **Consent and secret hygiene:** Discord DMs require explicit verification; bot tokens and webhook URLs must stay encrypted at rest and redacted from exceptions, delivery attempts, logs, and Inertia props; private admin workflow notes must never enter outbound messages.
 4. **Outbound HTTP isolation:** `Tests\Unit\Architecture\HttpAccessTest` enforces that outbound HTTP stays strictly audited rather than scattered across application code.
 
 ## Decision
@@ -24,7 +24,7 @@ Phases 1 to 4 established policy-gated ingestion, exact and fuzzy vacancy cluste
 ### 2. Discord DM verification, explicit webhook fallback, and isolated outbound HTTP
 
 - Webhook URLs (`https://discord.com/api/webhooks/{id}/{token}` on allowed Discord hosts) are encrypted at rest with Laravel `Crypt::encryptString` inside `EloquentNotificationChannelRepository` and decrypted only at send time inside `DiscordWebhookTransport`.
-- Discord Bot DM channels validate the recipient's numeric snowflake ID, hash a short-lived 6-character challenge code with SHA-256 (`verification_expires_at` +15 minutes), and mark `verified_at` only after owner confirmation.
+- Discord Bot DM channels validate the recipient's numeric snowflake ID, hash a short-lived 6-character challenge code with SHA-256 (`verification_expires_at` +15 minutes), and mark `verified_at` only after admin confirmation.
 - `DiscordBotDmTransport` opens and caches the DM channel ID via `/users/@me/channels`, classifies Discord JSON error `50007` (recipient DMs blocked) and `10013`/`50001`/`401`/`403`/`404` as `PERMANENT_FAILURE`, and surfaces sanitized diagnostics on both the channel and the `/notifications` page.
 - Permanent DM failures never silently reroute. An item routes to a `:fb:{fallbackChannelId}` outbox entry only when the channel explicitly references an enabled, verified webhook channel owned by the same user.
 - All Discord HTTP traffic is consolidated into a single audited `DiscordHttpClient` (HTTPS + Discord host allowlist + `withoutRedirecting()` + `SecretRedactor`), allowlisted in `HttpAccessTest`, while local development and tests default `sift.fakes.discord=true` (`FakeChannelDeliveryTransport`) with `NotificationGateway` preserving `NotificationGatewayContractTest`.
@@ -41,12 +41,12 @@ Phases 1 to 4 established policy-gated ingestion, exact and fuzzy vacancy cluste
 
 - Multi-board vacancies produce a single notification containing every live board link and deterministic match rationale.
 - Transient Discord failures recover cleanly via `not_before` + `RetryBackoff` without duplicating accepted deliveries, and permanent `50007` DM errors are immediately visible and recoverable via explicit fallback or UI retry.
-- Secrets (`SIFT_DISCORD_BOT_TOKEN`, webhook URLs) and private owner notes never appear in logs, outbox rows, delivery attempts, or Inertia props.
+- Secrets (`SIFT_DISCORD_BOT_TOKEN`, webhook URLs) and private user notes never appear in logs, outbox rows, delivery attempts, or Inertia props.
 
 ### Negative
 
 - Immediate-mode notifications under hourly/daily caps defer via `not_before` and rely on the `notifications:dispatch` scheduler running every minute.
-- Linking a Discord Bot DM requires creating a Discord application with a `SIFT_DISCORD_BOT_TOKEN` sharing at least one server with the owner, whereas private server webhooks require zero bot configuration.
+- Linking a Discord Bot DM requires creating a Discord application with a `SIFT_DISCORD_BOT_TOKEN` sharing at least one server with the admin, whereas private server webhooks require zero bot configuration.
 
 ## Alternatives considered
 

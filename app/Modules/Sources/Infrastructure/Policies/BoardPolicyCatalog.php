@@ -20,11 +20,11 @@ use InvalidArgumentException;
  * environments. It is the single place these values live; the seeder,
  * `sources:publish-policy` and the settings page all publish from it.
  *
- * Sift is for the owner's personal use (ADR 0011), so a board's policy no
+ * Sift is for the admin's personal use (ADR 0011), so a board's policy no
  * longer narrows what is collected: every board is APPROVED, every path of its
  * hosts is allowed except login, account and apply pages, and every permission
  * is granted. What stays are the limits that keep a board from being hammered,
- * all set by the owner in Settings: the request rate and concurrency, the
+ * all set by the admin in Settings: the request rate and concurrency, the
  * collection window (one for all boards, or a board's own, or none at all) and
  * how long fetched pages are kept for debugging. The kill switch, the circuit
  * breaker and the challenge detector work as before.
@@ -62,7 +62,7 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
 
     private const MAX_RAW_BODY_RETENTION_DAYS = 90;
 
-    private const DECISION_NOTES = 'Owner decision 2026-12-16 (ADR 0011): Sift is for personal use, so the board is approved without a path allowlist or field restrictions. Every page of its hosts may be read except login, account and apply pages. Rate, concurrency, collection window and raw-page retention come from Settings. A challenge, CAPTCHA, login wall or HTTP 403 still stops the source; nothing evades it.';
+    private const DECISION_NOTES = 'Admin decision 2026-12-16 (ADR 0011): Sift is for personal use, so the board is approved without a path allowlist or field restrictions. Every page of its hosts may be read except login, account and apply pages. Rate, concurrency, collection window and raw-page retention come from Settings. A challenge, CAPTCHA, login wall or HTTP 403 still stops the source; nothing evades it.';
 
     public function __construct(
         private bool $includeFakeSource,
@@ -123,7 +123,7 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
     }
 
     /**
-     * One board under the owner-controlled terms. Robots signals are kept as
+     * One board under the admin-controlled terms. Robots signals are kept as
      * the evidence recorded at review; they are informational and gate nothing.
      *
      * @param  list<string>  $hosts
@@ -162,7 +162,7 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
                 robotsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
                 termsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
                 nextReviewAt: new DateTimeImmutable(self::NEXT_REVIEW_AT),
-                reviewer: 'owner',
+                reviewer: 'admin',
                 decisionNotes: self::DECISION_NOTES,
                 pollingWindow: $this->pollingWindow($code),
             ),

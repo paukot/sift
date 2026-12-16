@@ -27,7 +27,7 @@ use Psr\Log\LoggerInterface;
  * per enabled source whose policy allows network access, which has an adapter
  * and whose next due time has passed. Disabled, unapproved and expired
  * sources are never dispatched. Two more states hold a source back until the
- * owner acts or the hint expires, so a source that just refused access is not
+ * admin acts or the hint expires, so a source that just refused access is not
  * asked again (docs/04, section 9; docs/09, section 5):
  *
  * - its latest finished run was blocked, or its health is an incident: only a

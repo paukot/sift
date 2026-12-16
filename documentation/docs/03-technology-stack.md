@@ -4,7 +4,7 @@
 
 Use **Laravel 13 as a modular monolith**. Use Python later only for a bounded analytical service if measured needs justify it.
 
-The owner’s Laravel experience is decisive. Both Laravel and Django can support this system, while Laravel reduces framework learning and operational uncertainty. The project’s hard problems are source contracts, parsing, normalization, idempotency, history, and policy enforcement. Rewriting those problems in an unfamiliar framework does not improve the outcome.
+The developer’s Laravel experience is decisive. Both Laravel and Django can support this system, while Laravel reduces framework learning and operational uncertainty. The project’s hard problems are source contracts, parsing, normalization, idempotency, history, and policy enforcement. Rewriting those problems in an unfamiliar framework does not improve the outcome.
 
 [Laravel 13](https://laravel.com/docs/13.x/releases) was released on 2026-03-17, supports PHP 8.3–8.5, and receives security fixes through 2028-03-17. Reconfirm the supported release when implementation starts.
 
@@ -12,7 +12,7 @@ The owner’s Laravel experience is decisive. Both Laravel and Django can suppor
 
 | Criterion | Laravel | Django | Decision |
 |---|---|---|---|
-| Owner productivity | Existing experience | Learning cost | Laravel |
+| Developer productivity | Existing experience | Learning cost | Laravel |
 | Scheduled polling | First-party scheduler | Usually cron/Celery Beat | Laravel |
 | Queues and operations | First-party queues + Horizon | Celery is mature but adds configuration | Laravel |
 | Admin UI | Build app UI; optional admin package | Excellent built-in admin | Slight Django advantage |
@@ -64,7 +64,7 @@ Why Inertia + React:
 - clear page props/actions for agents to trace;
 - React ecosystem for tables and visualizations.
 
-A Livewire implementation is a valid lower-complexity alternative. Select it instead if the owner strongly prefers an all-PHP UI. Do not use both for equivalent product screens.
+A Livewire implementation is a valid lower-complexity alternative. Select it instead if the admin strongly prefers an all-PHP UI. Do not use both for equivalent product screens.
 
 ### Data
 

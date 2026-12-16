@@ -155,7 +155,7 @@ Route::middleware('auth')->group(function (): void {
         });
     });
 
-    // The owner alone: sources, collected listings, duplicates, global settings and accounts.
+    // The admin alone: sources, collected listings, duplicates, global settings and accounts.
     Route::middleware('can:operate-sources')->group(function (): void {
         Route::prefix('listings')->name('listings.')->group(function (): void {
             Route::get('/', [ListingController::class, 'index'])->name('index');

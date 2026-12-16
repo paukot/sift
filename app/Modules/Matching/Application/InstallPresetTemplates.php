@@ -11,7 +11,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
  * Installs the shipped preset templates for a tenant. It is idempotent: a
  * template the tenant already has is left exactly as it is, even when the
  * shipped file has since changed, because an installed preset's history is its
- * own immutable versions. Installed presets are NOT activated; the owner
+ * own immutable versions. Installed presets are NOT activated; the user
  * previews and activates them deliberately.
  */
 final readonly class InstallPresetTemplates

@@ -403,7 +403,7 @@ class JobWorkflowTest extends TestCase
         $this->assertSame(0, UserJobStateRecord::query()->count());
     }
 
-    public function test_notes_are_added_newest_first_and_removed_by_their_owner_only(): void
+    public function test_notes_are_added_newest_first_and_removed_by_their_admin_only(): void
     {
         $clusterId = $this->vacancy();
         $add = app(AddJobNote::class);

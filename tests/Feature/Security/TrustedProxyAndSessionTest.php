@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Security;
 
-use Database\Seeders\OwnerSeeder;
+use Database\Seeders\AdminSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Env;
@@ -28,7 +28,7 @@ class TrustedProxyAndSessionTest extends TestCase
         return null;
     }
 
-    public function test_session_configuration_defaults_fit_single_owner_tailnet_deployment(): void
+    public function test_session_configuration_defaults_fit_single_admin_tailnet_deployment(): void
     {
         $repository = Env::getRepository();
         $savedLifetime = $repository->get('SESSION_LIFETIME');
@@ -100,8 +100,8 @@ class TrustedProxyAndSessionTest extends TestCase
 
     public function test_untrusted_client_cannot_spoof_forwarded_headers_or_bypass_login_throttle(): void
     {
-        $this->seed(OwnerSeeder::class);
-        RateLimiter::clear('owner@sift.test|203.0.113.50');
+        $this->seed(AdminSeeder::class);
+        RateLimiter::clear(config('sift.admin.email').'|203.0.113.50');
 
         $response = $this->withServerVariables([
             'REMOTE_ADDR' => '203.0.113.50',
@@ -123,7 +123,7 @@ class TrustedProxyAndSessionTest extends TestCase
                 'REMOTE_ADDR' => '203.0.113.50',
                 'HTTP_X_FORWARDED_FOR' => '198.51.100.'.$attempt,
             ])->post('http://sift.test/login', [
-                'email' => 'owner@sift.test',
+                'email' => config('sift.admin.email'),
                 'password' => 'wrong-password',
             ])->assertSessionHasErrors('email');
         }
@@ -133,7 +133,7 @@ class TrustedProxyAndSessionTest extends TestCase
             'REMOTE_ADDR' => '203.0.113.50',
             'HTTP_X_FORWARDED_FOR' => '198.51.100.99',
         ])->post('http://sift.test/login', [
-            'email' => 'owner@sift.test',
+            'email' => config('sift.admin.email'),
             'password' => 'wrong-password',
         ]);
 
@@ -147,7 +147,7 @@ class TrustedProxyAndSessionTest extends TestCase
             'HTTP_X_FORWARDED_HOST' => 'radar.tailnet.ts.net',
             'HTTP_X_FORWARDED_FOR' => '100.64.0.77',
         ])->post('http://sift.test/login', [
-            'email' => 'owner@sift.test',
+            'email' => config('sift.admin.email'),
             'password' => 'password',
         ])->assertRedirect('https://radar.tailnet.ts.net');
     }

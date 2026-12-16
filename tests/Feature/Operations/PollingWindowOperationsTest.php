@@ -35,7 +35,7 @@ class PollingWindowOperationsTest extends TestCase
 
         $this->clock = $this->freezeClockAt('2026-12-11 12:00:30');
         $this->seedSources();
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
 
         $policy = $this->app->make(GetEffectivePolicy::class)('fake_source');
         $this->assertNotNull($policy);

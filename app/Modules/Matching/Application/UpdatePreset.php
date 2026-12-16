@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
- * Saves a preset as the owner edits it: the configuration becomes a new version
+ * Saves a preset as the user edits it: the configuration becomes a new version
  * that is activated at once, in one transaction. A configuration identical to
  * the active version adds and activates nothing; one identical to an older
  * version activates that version again.

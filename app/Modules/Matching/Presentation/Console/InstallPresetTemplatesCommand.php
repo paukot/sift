@@ -6,23 +6,23 @@ use App\Modules\Matching\Application\InstallTemplatesForOwner;
 use Illuminate\Console\Command;
 
 /**
- * Installs the shipped preset templates for the owner. Safe to run again: a
+ * Installs the shipped preset templates for one account. Safe to run again: a
  * template that is already installed is left alone. Run `taxonomy:sync` first,
  * because a template refers to taxonomy codes that must exist.
  */
 final class InstallPresetTemplatesCommand extends Command
 {
-    protected $signature = 'presets:install-templates {--owner= : Email of the owner, default the configured owner}';
+    protected $signature = 'presets:install-templates {--email= : Email of the account, default the configured admin}';
 
-    protected $description = 'Install the shipped matching preset templates for the owner, without activating them';
+    protected $description = 'Install the shipped matching preset templates for an account, without activating them';
 
     public function handle(InstallTemplatesForOwner $install): int
     {
-        $email = $this->option('owner');
-        $result = $install(is_string($email) && $email !== '' ? $email : config()->string('sift.owner.email'));
+        $email = $this->option('email');
+        $result = $install(is_string($email) && $email !== '' ? $email : config()->string('sift.admin.email'));
 
         if (! $result->ownerFound) {
-            $this->components->error('There is no owner with that email. Run the owner seeder first.');
+            $this->components->error('There is no account with that email. Run the admin seeder first.');
 
             return self::FAILURE;
         }

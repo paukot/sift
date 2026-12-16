@@ -10,7 +10,7 @@ use Illuminate\Contracts\Config\Repository;
 
 /**
  * Builds the Bulldogjob adapter with its policy-bound HTTP client and
- * owner-configured skill list slugs from `config/sift.php`.
+ * admin-configured skill list slugs from `config/sift.php`.
  */
 final readonly class BulldogjobAdapterFactory implements SourceAdapterFactory
 {

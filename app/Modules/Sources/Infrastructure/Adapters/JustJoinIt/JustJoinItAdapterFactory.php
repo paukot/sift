@@ -11,7 +11,7 @@ use Illuminate\Contracts\Config\Repository;
 
 /**
  * Builds the Just Join IT adapter around the registry's policy-bound client
- * and owner-configured scope/budget options from `config/sift.php`.
+ * and admin-configured scope/budget options from `config/sift.php`.
  */
 final readonly class JustJoinItAdapterFactory implements SourceAdapterFactory
 {

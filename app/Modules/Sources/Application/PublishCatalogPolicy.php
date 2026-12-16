@@ -16,7 +16,7 @@ use App\Modules\Sources\Domain\UnknownSource;
  * effective policy differs from its catalog definition, it publishes the
  * definition as the next immutable version. An unchanged policy creates no
  * version, so it is safe to run again. It never touches the kill switch, so a
- * source stays as enabled or disabled as the owner left it.
+ * source stays as enabled or disabled as the admin left it.
  *
  * This is how an updated catalog reaches a database that was seeded earlier,
  * because the seeder leaves an existing policy alone outside local and testing.
@@ -43,7 +43,7 @@ final readonly class PublishCatalogPolicy
         }
 
         $current = ($this->effectivePolicy)($sourceCode);
-        // A revocation is the owner's decision; an updated catalog must not undo it.
+        // A revocation is the admin's decision; an updated catalog must not undo it.
         if ($current?->terms->status === SourcePolicyStatus::Revoked) {
             return new CatalogPublication($sourceCode, false, $current->version, [], true);
         }

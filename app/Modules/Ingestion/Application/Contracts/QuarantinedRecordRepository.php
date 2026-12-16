@@ -22,7 +22,7 @@ interface QuarantinedRecordRepository
     public function resolveForListing(string $sourceId, string $externalId, string $runId, DateTimeImmutable $now): int;
 
     /**
-     * Mark an open record discarded by the owner. Returns false when not found
+     * Mark an open record discarded by the admin. Returns false when not found
      * or already closed.
      */
     public function discard(string $recordId, ?string $note, DateTimeImmutable $now): bool;

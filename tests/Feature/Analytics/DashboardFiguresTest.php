@@ -68,9 +68,9 @@ final class DashboardFiguresTest extends TestCase
         $this->assertSame(['Hybrid' => 1, 'On-site' => 1], $modes(['source' => 'board_b', 'basis' => 'listing']));
     }
 
-    public function test_the_funnel_follows_each_preset_from_observation_to_the_owners_actions(): void
+    public function test_the_funnel_follows_each_preset_from_observation_to_the_admins_actions(): void
     {
-        $preset = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, [
+        $preset = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, [
             'name' => 'PHP backend',
             'roles' => ['backend'],
             'skills' => ['requiredAny' => ['php']],

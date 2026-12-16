@@ -3,7 +3,7 @@
 namespace App\Models;
 
 use App\Modules\Matching\Application\InstallTemplatesForOwner;
-use App\Modules\Settings\Application\FollowOwnerTimezone;
+use App\Modules\Settings\Application\FollowAdminTimezone;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -18,7 +18,7 @@ final readonly class UserAccounts
 
     public function __construct(
         private InstallTemplatesForOwner $installTemplates,
-        private FollowOwnerTimezone $followOwnerTimezone,
+        private FollowAdminTimezone $followAdminTimezone,
     ) {}
 
     /**
@@ -45,7 +45,7 @@ final readonly class UserAccounts
                 'name' => $name,
                 'email' => $email,
                 'password' => $password,
-                'locale' => config()->string('sift.owner.locale'),
+                'locale' => config()->string('sift.admin.locale'),
                 'timezone' => $timezone,
             ]);
             $user->forceFill(['role' => $role])->save();
@@ -97,15 +97,15 @@ final readonly class UserAccounts
     }
 
     /**
-     * @return bool whether the collection window moved with the owner's timezone
+     * @return bool whether the collection window moved with the admin's timezone
      */
     public function changeTimezone(User $user, string $timezone): bool
     {
         $previous = $user->timezone;
         $user->update(['timezone' => $timezone]);
 
-        // The collection window is a global setting: only the owner's timezone moves it.
-        return $user->isOwner() && ($this->followOwnerTimezone)($previous, $timezone);
+        // The collection window is a global setting: only the admin's timezone moves it.
+        return $user->isAdmin() && ($this->followAdminTimezone)($previous, $timezone);
     }
 
     private function generatePassword(): string

@@ -8,7 +8,7 @@ use App\Modules\Sources\Application\Contracts\SourceCatalog;
 use Psr\Log\LoggerInterface;
 
 /**
- * Owner action: discard an open quarantine entry with an audit log line.
+ * Admin action: discard an open quarantine entry with an audit log line.
  */
 final readonly class DiscardQuarantinedItem
 {

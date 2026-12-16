@@ -10,7 +10,7 @@ return new class extends Migration
      *
      * Allows `origin = 'merge'` on immutable workflow timeline events and
      * permits `old_status = new_status` specifically for merge audit events
-     * (e.g. when both merged clusters carried the same owner status).
+     * (e.g. when both merged clusters carried the same user status).
      */
     public function up(): void
     {

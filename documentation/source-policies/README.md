@@ -1,8 +1,8 @@
 # Source policy drafts
 
-One YAML file per job board. Each file records the policy the application publishes for that board at the default settings, as described in `documentation/docs/02-source-feasibility-and-compliance.md` (section 5) and [ADR-0011](../adr/0011-owner-controlled-collection.md). Key names follow the `source_policies` fields in `documentation/docs/05-data-model.md` (section 4).
+One YAML file per job board. Each file records the policy the application publishes for that board at the default settings, as described in `documentation/docs/02-source-feasibility-and-compliance.md` (section 5) and [ADR-0011](../adr/0011-admin-controlled-collection.md). Key names follow the `source_policies` fields in `documentation/docs/05-data-model.md` (section 4).
 
-Since ADR-0011 Sift is treated as the owner's personal tool: every board is `APPROVED`, every page of its hosts is allowed except login, account and apply pages, and every permission is granted. The owner sets the rate, the collection window and how long fetched pages are kept in **Settings → Job search**; each change there is published as a new policy version, so these files show the defaults, not necessarily what a running system has.
+Since ADR-0011 Sift is treated as the admin's personal tool: every board is `APPROVED`, every page of its hosts is allowed except login, account and apply pages, and every permission is granted. The admin sets the rate, the collection window and how long fetched pages are kept in **Settings → Job search**; each change there is published as a new policy version, so these files show the defaults, not necessarily what a running system has.
 
 ## Reading a record
 
@@ -20,7 +20,7 @@ Since ADR-0011 Sift is treated as the owner's personal tool: every board is `APP
 | `retention` | `raw_body_days` (Settings, "Days to keep fetched pages", 0-90, default 7; 0 keeps none) and `normalized_history_days`. |
 | `attribution` | Link-back requirements. |
 | `robots_reviewed_at`, `terms_reviewed_at`, `next_review_at`, `reviewer` | Review history. Reviews no longer gate collection, so `next_review_at` is 2099-12-31. |
-| `notes` | What the adapter reads, and the owner's decision. |
+| `notes` | What the adapter reads, and the admin's decision. |
 
 ## Status meanings
 
@@ -33,8 +33,8 @@ Since ADR-0011 Sift is treated as the owner's personal tool: every board is `APP
 
 ## Rules
 
-- A record becomes an immutable, effective-dated `source_policies` version only through the Sources module (seeded or created by an owner action). Editing these files does not change a running system.
+- A record becomes an immutable, effective-dated `source_policies` version only through the Sources module (seeded or created by an admin action). Editing these files does not change a running system.
 - The values the application uses live in `App\Modules\Sources\Infrastructure\Policies\BoardPolicyCatalog`, and a test keeps them equal to these files. Change both together. The seeder never replaces an existing policy outside the local and testing environments, so after changing the catalog run `php artisan sources:publish-policy --all` (or give one source code). It publishes a new version only for a source whose policy differs, prints what changed and never touches the kill switch, so a second run reports nothing to publish.
 - A change in Settings to a board's rate, its collection window or the days fetched pages are kept publishes a new policy version of that board (of every board for the shared window and retention). Sources health shows the version as `vN` next to the status.
 - The kill switch, the circuit breaker and the challenge detector are not policy settings: a challenge, CAPTCHA, login wall or HTTP 403 stops the source whatever the policy says. Sift never solves CAPTCHAs, uses stealth or rotates proxies.
-- All five boards stay `enabled: false` by default until the owner enables them in Operations. `phase0-review.md` is the original Phase 0 review, kept as history.
+- All five boards stay `enabled: false` by default until the admin enables them in Operations. `phase0-review.md` is the original Phase 0 review, kept as history.

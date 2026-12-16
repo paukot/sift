@@ -39,14 +39,14 @@ class UserFactory extends Factory
     }
 
     /**
-     * Indicate that the user is the owner of the given tenant.
+     * Indicate that the user is the admin of the given tenant.
      */
-    public function owner(?Tenant $tenant = null): static
+    public function admin(?Tenant $tenant = null): static
     {
         return $this->state(fn (array $attributes): array => [
             'tenant_id' => $tenant ?? Tenant::factory(),
-            'name' => 'Owner',
-            'role' => UserRole::Owner,
+            'name' => 'Admin',
+            'role' => UserRole::Admin,
         ]);
     }
 }

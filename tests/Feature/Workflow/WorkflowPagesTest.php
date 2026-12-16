@@ -31,9 +31,9 @@ class WorkflowPagesTest extends TestCase
 {
     use RecordsListings, RefreshDatabase;
 
-    private const OWNER_EMAIL = 'owner@sift.test';
+    private const ADMIN_EMAIL = 'admin@sift.test';
 
-    private User $owner;
+    private User $admin;
 
     protected function setUp(): void
     {
@@ -41,14 +41,14 @@ class WorkflowPagesTest extends TestCase
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->setUpListings();
-        config(['sift.owner.email' => self::OWNER_EMAIL]);
-        $this->owner = User::factory()->owner()->create(['email' => self::OWNER_EMAIL]);
-        $this->actingAs($this->owner);
+        config(['sift.admin.email' => self::ADMIN_EMAIL]);
+        $this->admin = User::factory()->admin()->create(['email' => self::ADMIN_EMAIL]);
+        $this->actingAs($this->admin);
     }
 
     private function activate(): PresetVersion
     {
-        $version = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, [
+        $version = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, [
             'name' => 'PHP backend',
             'roles' => ['backend'],
             'skills' => ['requiredAny' => ['php'], 'preferred' => ['laravel']],

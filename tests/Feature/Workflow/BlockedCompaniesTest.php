@@ -38,7 +38,7 @@ class BlockedCompaniesTest extends TestCase
 
     private const ANONYMOUS_JOB = 'Laravel API Developer';
 
-    private User $owner;
+    private User $admin;
 
     private string $presetId;
 
@@ -49,9 +49,9 @@ class BlockedCompaniesTest extends TestCase
         Http::preventStrayRequests();
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->setUpListings();
-        $this->owner = $this->signInAsOwner();
+        $this->admin = $this->signInAsAdmin();
 
-        $version = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, [
+        $version = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, [
             'name' => 'PHP backend',
             'roles' => ['backend'],
             'skills' => ['requiredAny' => ['php'], 'preferred' => ['laravel']],
@@ -226,14 +226,14 @@ class BlockedCompaniesTest extends TestCase
     private function rule(DeliveryMode $mode, NotificationEventType $event): void
     {
         $channel = app(CreateNotificationChannel::class)(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             type: ChannelType::DiscordWebhook,
             name: 'Alerts',
             webhookUrl: 'https://discord.com/api/webhooks/123456789012345678/webhookSecretTokenForTest',
         )->channel->id;
 
         app(CreateNotificationRule::class)(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             channelId: $channel,
             rolePresetId: $this->presetId,
             eventTypes: [$event],

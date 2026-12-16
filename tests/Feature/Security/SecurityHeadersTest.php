@@ -29,7 +29,7 @@ final class SecurityHeadersTest extends TestCase
 
     public function test_the_horizon_dashboard_keeps_its_inline_scripts(): void
     {
-        $this->actingAs(User::factory()->owner()->create(['email' => 'owner@sift.test']));
+        $this->actingAs(User::factory()->admin()->create(['email' => 'admin@sift.test']));
 
         $this->get('/horizon')->assertHeaderMissing('Content-Security-Policy')->assertHeader('X-Frame-Options', 'DENY');
     }

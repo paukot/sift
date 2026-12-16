@@ -13,7 +13,7 @@ interface DiagnosticsStore
 {
     /**
      * Deletes errors, settled quarantine records and seen-listing rows older
-     * than the cutoff. Open quarantine records stay until the owner settles
+     * than the cutoff. Open quarantine records stay until the admin settles
      * them.
      *
      * @return array{errors_deleted: int, quarantine_deleted: int, seen_deleted: int}

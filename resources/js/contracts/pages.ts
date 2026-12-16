@@ -8,7 +8,7 @@ export type AuthUser = {
     /** IANA timezone name of the user, used to show times. */
     timezone: string;
     /** Whether this account also operates the sources and global settings. */
-    isOwner: boolean;
+    isAdmin: boolean;
 };
 
 export type FlashMessages = {
@@ -38,7 +38,7 @@ export type SharedNav = {
     login: string;
     /** The blocked companies page; a block is posted to the same address. */
     blockedCompanies: string;
-    /** The owner's accounts page. */
+    /** The admin's accounts page. */
     people: string;
     account: string;
 };
@@ -232,7 +232,7 @@ export type MySearch = {
     };
 };
 
-/** The source and listing figures are sent to the owner only. */
+/** The source and listing figures are sent to the admin only. */
 export type DashboardPageProps = {
     mySearch: MySearch;
     counts?: HealthCounts;
@@ -252,9 +252,9 @@ export type PersonRow = {
     id: string;
     name: string;
     email: string;
-    isOwner: boolean;
+    isAdmin: boolean;
     isDeactivated: boolean;
-    /** Null for the owner and for deactivated accounts, which cannot be changed here. */
+    /** Null for the admin and for deactivated accounts, which cannot be changed here. */
     urls: { password: string; destroy: string } | null;
 };
 
@@ -925,7 +925,7 @@ export type ClusterShowPageProps = {
         firstSeenAt: string;
         lastActiveAt: string;
     };
-    /** Null when no preset of the owner selects this cluster, so it is not in the feed. */
+    /** Null when no preset of the user selects this cluster, so it is not in the feed. */
     feed: {
         score: number;
         presetId: string;
@@ -1287,10 +1287,10 @@ export type SettingsGroup = {
 
 export type SettingsPageProps = {
     groups: SettingsGroup[];
-    /** Sends a test message to each of the owner's Discord channels. */
+    /** Sends a test message to each of the admin's Discord channels. */
     discordTestUrl: string;
     presetsUrl: string;
-    /** Saves the owner's own timezone (users.timezone). */
+    /** Saves the admin's own timezone (users.timezone). */
     timezoneUrl: string;
     /** Every IANA timezone the server accepts. */
     timezones: string[];

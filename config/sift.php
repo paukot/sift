@@ -26,12 +26,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Default tenant and owner
+    | Default tenant and admin
     |--------------------------------------------------------------------------
     |
-    | Sift runs as a single-owner application (docs/05, section 3). The owner
-    | seeder creates one tenant and one owner account from these values. The
-    | password has no default: it must be set with OWNER_PASSWORD, except in the
+    | Sift runs as a single-admin application (docs/05, section 3). The admin
+    | seeder creates one tenant and one admin account from these values. The
+    | password has no default: it must be set with ADMIN_PASSWORD, except in the
     | local and testing environments where the seeder falls back to the
     | documented development password.
     |
@@ -41,12 +41,12 @@ return [
         'name' => env('TENANT_NAME', 'Default'),
     ],
 
-    'owner' => [
-        'name' => env('OWNER_NAME', 'Owner'),
-        'email' => env('OWNER_EMAIL', 'owner@sift.test'),
-        'password' => env('OWNER_PASSWORD'),
-        'locale' => env('OWNER_LOCALE', 'en'),
-        'timezone' => env('OWNER_TIMEZONE', 'UTC'),
+    'admin' => [
+        'name' => env('ADMIN_NAME', 'Admin'),
+        'email' => env('ADMIN_EMAIL', 'admin@example.com'),
+        'password' => env('ADMIN_PASSWORD'),
+        'locale' => env('ADMIN_LOCALE', 'en'),
+        'timezone' => env('ADMIN_TIMEZONE', 'UTC'),
     ],
 
     /*
@@ -179,7 +179,7 @@ return [
     | Collection window, rate and raw-body retention
     |--------------------------------------------------------------------------
     |
-    | When the boards may be contacted, set by the owner (ADR 0011). `window`
+    | When the boards may be contacted, set by the admin (ADR 0011). `window`
     | applies to every board unless the board has its own window turned on
     | under `sources.<code>.window`. `any_time` drops the window altogether.
     | `raw_body_retention_days` keeps fetched pages for debugging parsers; 0
@@ -307,7 +307,7 @@ return [
     | about its normalized history, never looser: the shorter of the two wins.
     | `retention:purge` applies these daily. `interrupted_delivery_minutes` is
     | how long a notification may stay mid-send before its worker is presumed
-    | dead; it is then marked failed for the owner to decide, never resent.
+    | dead; it is then marked failed for the admin to decide, never resent.
     |
     */
 

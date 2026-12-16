@@ -5,7 +5,7 @@ namespace App\Modules\Operations\Presentation\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * The owner switches a source on or off.
+ * The admin switches a source on or off.
  */
 final class UpdateSourceEnabledRequest extends FormRequest
 {

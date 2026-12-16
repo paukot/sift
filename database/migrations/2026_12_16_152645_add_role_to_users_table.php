@@ -17,11 +17,11 @@ return new class extends Migration
             $table->string('role', 16)->default('member');
         });
 
-        DB::statement("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('owner', 'member'))");
+        DB::statement("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'member'))");
 
         DB::table('users')
-            ->whereRaw('lower(email) = ?', [mb_strtolower(config()->string('sift.owner.email'))])
-            ->update(['role' => 'owner']);
+            ->whereRaw('lower(email) = ?', [mb_strtolower(config()->string('sift.admin.email'))])
+            ->update(['role' => 'admin']);
     }
 
     public function down(): void

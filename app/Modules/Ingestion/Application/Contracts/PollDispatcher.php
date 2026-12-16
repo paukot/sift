@@ -6,7 +6,7 @@ use App\Modules\Ingestion\Application\Data\PollRequest;
 
 /**
  * Hands a poll request to the `poll` queue, or runs it inline for the
- * owner's `--now` command. Implemented by the queue job in Infrastructure.
+ * admin's `--now` command. Implemented by the queue job in Infrastructure.
  */
 interface PollDispatcher
 {

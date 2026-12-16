@@ -15,7 +15,7 @@ function Stat({ label, value, detail }: { label: string; value: number | string;
 }
 
 function Sample({ sample }: { sample: PreviewSampleItem }) {
-    const isOwner = usePage().props.auth.user?.isOwner === true;
+    const isAdmin = usePage().props.auth.user?.isAdmin === true;
 
     return (
         <li className="rounded-xl border bg-card">
@@ -37,7 +37,7 @@ function Sample({ sample }: { sample: PreviewSampleItem }) {
                     </ul>
                     <p className="mt-3 text-xs text-muted-foreground">
                         First seen <LocalTime value={sample.firstSeenAt} />.{' '}
-                        {isOwner && (
+                        {isAdmin && (
                             <Link href={sample.listingUrl} className="link">
                                 Open the listing
                             </Link>

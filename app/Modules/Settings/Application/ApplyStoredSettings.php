@@ -13,7 +13,7 @@ use Illuminate\Contracts\Config\Repository;
  * picks up a change on its next job, without a restart.
  *
  * It must be one instance per process: it remembers what it replaced, and puts
- * that back first, so a setting the owner reset falls back to the environment.
+ * that back first, so a setting the admin reset falls back to the environment.
  */
 final class ApplyStoredSettings
 {

@@ -21,7 +21,7 @@ final class DashboardController
         $userId = (string) $request->user()?->getKey();
         $props = ['mySearch' => $mySearchPresenter->present($mySearch($userId))];
 
-        // Sources and collected listings are the owner's to watch.
+        // Sources and collected listings are the admin's to watch.
         if ($request->user()?->can('operate-sources') === true) {
             $summary = $overview($userId);
             $props += [

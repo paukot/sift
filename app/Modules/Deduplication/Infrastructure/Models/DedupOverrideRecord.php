@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Owner override marking a pair of listings as permanently SAME or DIFFERENT.
+ * Admin override marking a pair of listings as permanently SAME or DIFFERENT.
  *
  * @property string $id
  * @property string $user_id

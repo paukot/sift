@@ -5,7 +5,7 @@
 
 ## Context
 
-The product needs web UI, scheduled polling, queues, PostgreSQL, Redis, source adapters, personal workflow, analytics, Gemini enrichment, Discord notifications, and an optional browser worker. The owner has Laravel experience and is open to Python for architectural learning.
+The product needs web UI, scheduled polling, queues, PostgreSQL, Redis, source adapters, personal workflow, analytics, Gemini enrichment, Discord notifications, and an optional browser worker. The admin has Laravel experience and is open to Python for architectural learning.
 
 The expected initial team and load do not justify distributed services. Python’s strongest advantage would be advanced analytical/ML work, which is outside the MVP.
 
@@ -21,7 +21,7 @@ Use Python only later for a bounded service when a measured analytical requireme
 
 ### Positive
 
-- Uses the owner’s strongest framework.
+- Uses the developer’s strongest framework.
 - One source of truth and transactional boundary.
 - Simple deployment and debugging.
 - First-party scheduler/queue operations.
@@ -62,7 +62,7 @@ Recorded at the end of Phase 1 from `composer show --direct`, `package-lock.json
 
 ## Alternatives considered
 
-- Django + Celery: capable but adds owner learning without solving the main risks.
+- Django + Celery: capable but adds developer learning without solving the main risks.
 - FastAPI microservices: too much contract/deployment work for the MVP.
 - Laravel with Livewire: valid simpler UI alternative, but Inertia React was selected for typed complex filter/chart state.
 - Playwright inside the PHP container: rejected due to resource and security isolation needs.
@@ -73,6 +73,6 @@ Recorded at the end of Phase 1 from `composer show --direct`, `package-lock.json
 - independent scaling is supported by measurements;
 - team ownership splits by service;
 - deployment/release coupling creates repeated incidents;
-- the owner decides to replace React with Livewire before substantial UI implementation, documented by a superseding ADR.
+- the admin decides to replace React with Livewire before substantial UI implementation, documented by a superseding ADR.
 
 Reference: [Laravel 13 support policy](https://laravel.com/docs/13.x/releases). External facts were rephrased for licensing compliance.

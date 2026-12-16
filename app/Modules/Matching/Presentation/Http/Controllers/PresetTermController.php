@@ -7,7 +7,7 @@ use App\Modules\Matching\Presentation\Http\Requests\PresetPageRequest;
 use Illuminate\Http\JsonResponse;
 
 /**
- * The taxonomy terms of one type, which the preset form searches as the owner
+ * The taxonomy terms of one type, which the preset form searches as the user
  * types.
  */
 final class PresetTermController

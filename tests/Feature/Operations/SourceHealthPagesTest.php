@@ -45,9 +45,9 @@ class SourceHealthPagesTest extends TestCase
         $this->post(route('operations.sources.runs.store', 'fake_source'))->assertRedirect(route('login'));
     }
 
-    public function test_a_signed_in_user_who_is_not_the_owner_is_forbidden(): void
+    public function test_a_signed_in_user_who_is_not_the_admin_is_forbidden(): void
     {
-        config(['sift.owner.email' => self::OWNER_EMAIL]);
+        config(['sift.admin.email' => self::ADMIN_EMAIL]);
         $this->actingAs(User::factory()->create(['email' => 'someone@sift.test']));
 
         $this->get(route('operations.sources.index'))->assertForbidden();
@@ -62,7 +62,7 @@ class SourceHealthPagesTest extends TestCase
 
     public function test_the_index_lists_every_seeded_source_and_the_real_boards_are_disabled_and_cannot_be_enabled_or_run(): void
     {
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
 
         $this->get(route('operations.sources.index'))
             ->assertOk()
@@ -92,7 +92,7 @@ class SourceHealthPagesTest extends TestCase
 
     public function test_a_fake_source_that_never_ran_is_never_run_and_may_be_run_now(): void
     {
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
 
         $this->get(route('operations.sources.index'))
             ->assertInertia(fn (AssertableInertia $page) => $page
@@ -111,7 +111,7 @@ class SourceHealthPagesTest extends TestCase
 
     public function test_a_recent_succeeded_run_makes_the_fake_source_healthy_and_shows_its_counts(): void
     {
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
         $this->runOf('fake_source', IngestionRunStatus::Succeeded, '2026-12-11 12:00:02', [
             'discovered_count' => 3,
             'requests_count' => 0,
@@ -137,7 +137,7 @@ class SourceHealthPagesTest extends TestCase
 
     public function test_a_success_older_than_twice_the_interval_makes_the_source_degraded(): void
     {
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
         $this->runOf('fake_source', IngestionRunStatus::Succeeded, '2026-12-11 11:57:00');
 
         $this->get(route('operations.sources.index'))
@@ -148,7 +148,7 @@ class SourceHealthPagesTest extends TestCase
 
     public function test_an_enabled_board_under_review_is_blocked_with_zero_requests(): void
     {
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
         $this->app->make(PublishSourcePolicyVersion::class)(
             'pracuj_pl',
             PolicyFixtures::terms(status: SourcePolicyStatus::Reviewing, automatedAccess: false, allowedHosts: ['www.pracuj.pl']),
@@ -171,7 +171,7 @@ class SourceHealthPagesTest extends TestCase
 
     public function test_a_queued_run_is_shown_as_in_progress_without_changing_the_health_state(): void
     {
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
         $this->runOf('fake_source', IngestionRunStatus::Queued, '2026-12-11 12:00:20');
 
         $this->get(route('operations.sources.index'))
@@ -188,7 +188,7 @@ class SourceHealthPagesTest extends TestCase
 
     public function test_the_index_query_count_does_not_grow_with_sources_or_runs(): void
     {
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
 
         $baseline = $this->queryCountOfOverview();
 
@@ -210,7 +210,7 @@ class SourceHealthPagesTest extends TestCase
 
     public function test_the_dashboard_shows_the_health_counts(): void
     {
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
         $this->runOf('fake_source', IngestionRunStatus::Succeeded, '2026-12-11 12:00:02');
 
         $this->get(route('dashboard'))
@@ -221,10 +221,10 @@ class SourceHealthPagesTest extends TestCase
             );
     }
 
-    public function test_the_shared_props_carry_server_built_urls_and_the_owner_timezone(): void
+    public function test_the_shared_props_carry_server_built_urls_and_the_admin_timezone(): void
     {
-        $owner = $this->signInAsOwner();
-        $owner->forceFill(['timezone' => 'Europe/Warsaw'])->save();
+        $admin = $this->signInAsAdmin();
+        $admin->forceFill(['timezone' => 'Europe/Warsaw'])->save();
 
         $this->get(route('operations.sources.index'))
             ->assertInertia(fn (AssertableInertia $page) => $page
@@ -253,7 +253,7 @@ class SourceHealthPagesTest extends TestCase
 
     public function test_the_show_page_has_the_policy_runs_and_errors_of_the_source(): void
     {
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
         $failed = $this->runOf('fake_source', IngestionRunStatus::Failed, '2026-12-11 12:00:10', ['error_count' => 1]);
         $this->runOf('fake_source', IngestionRunStatus::Succeeded, '2026-12-11 12:00:02');
         IngestionErrorRecord::factory()->create([
@@ -287,7 +287,7 @@ class SourceHealthPagesTest extends TestCase
 
     public function test_run_history_is_paged_by_cursor_and_never_loaded_in_full(): void
     {
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
 
         for ($minute = 10; $minute < 15; $minute++) {
             $this->runOf('fake_source', IngestionRunStatus::Succeeded, "2026-12-11 11:{$minute}:00");
@@ -323,7 +323,7 @@ class SourceHealthPagesTest extends TestCase
 
     public function test_the_page_size_is_validated_and_capped(): void
     {
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
 
         $this->get(route('operations.sources.show', ['sourceCode' => 'fake_source', 'limit' => 500]))
             ->assertSessionHasErrors('limit');
@@ -333,7 +333,7 @@ class SourceHealthPagesTest extends TestCase
 
     public function test_an_unknown_source_or_a_malformed_code_is_not_found(): void
     {
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
 
         $this->get(route('operations.sources.show', 'no_such_board'))->assertNotFound();
         $this->get('/operations/sources/Bad-Code')->assertNotFound();

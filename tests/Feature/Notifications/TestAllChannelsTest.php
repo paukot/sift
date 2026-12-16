@@ -16,22 +16,22 @@ final class TestAllChannelsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private User $owner;
+    private User $admin;
 
     protected function setUp(): void
     {
         parent::setUp();
 
         config(['sift.fakes.discord' => false]);
-        $this->owner = User::factory()->owner()->create();
+        $this->admin = User::factory()->admin()->create();
     }
 
     public function test_sends_nothing_and_says_so_while_test_mode_is_on(): void
     {
         config(['sift.fakes.discord' => true]);
-        $this->webhook($this->owner, 'Alerts', 'first');
+        $this->webhook($this->admin, 'Alerts', 'first');
 
-        $this->actingAs($this->owner)
+        $this->actingAs($this->admin)
             ->from(route('settings.index'))
             ->post(route('settings.discord.test'))
             ->assertRedirect(route('settings.index'))
@@ -42,7 +42,7 @@ final class TestAllChannelsTest extends TestCase
 
     public function test_asks_for_a_channel_when_there_is_none(): void
     {
-        $this->actingAs($this->owner)
+        $this->actingAs($this->admin)
             ->post(route('settings.discord.test'))
             ->assertSessionHas('error', 'No channel to test. Add and verify a Discord channel on the Notifications page.');
     }
@@ -50,13 +50,13 @@ final class TestAllChannelsTest extends TestCase
     public function test_sends_to_every_usable_channel_of_the_signed_in_user_only(): void
     {
         Http::fake(['https://discord.com/api/webhooks/*' => Http::response(['id' => 'message-1'])]);
-        $this->webhook($this->owner, 'Alerts', 'first');
-        $this->webhook($this->owner, 'Backup', 'second');
-        $this->webhook($this->owner, 'Muted', 'muted', enabled: false);
-        $this->webhook($this->owner, 'New', 'unverified', verified: false);
+        $this->webhook($this->admin, 'Alerts', 'first');
+        $this->webhook($this->admin, 'Backup', 'second');
+        $this->webhook($this->admin, 'Muted', 'muted', enabled: false);
+        $this->webhook($this->admin, 'New', 'unverified', verified: false);
         $this->webhook(User::factory()->create(), 'Member channel', 'member');
 
-        $this->actingAs($this->owner)
+        $this->actingAs($this->admin)
             ->post(route('settings.discord.test'))
             ->assertSessionHas('success', 'Test message sent to Alerts, Backup. Skipped: Muted (disabled), New (not verified).');
 
@@ -69,10 +69,10 @@ final class TestAllChannelsTest extends TestCase
             'https://discord.com/api/webhooks/*/working-*' => Http::response(['id' => 'message-1']),
             'https://discord.com/api/webhooks/*/gone-*' => Http::response(['code' => 10015], 404),
         ]);
-        $this->webhook($this->owner, 'Alerts', 'working');
-        $this->webhook($this->owner, 'Old', 'gone');
+        $this->webhook($this->admin, 'Alerts', 'working');
+        $this->webhook($this->admin, 'Old', 'gone');
 
-        $this->actingAs($this->owner)
+        $this->actingAs($this->admin)
             ->post(route('settings.discord.test'))
             ->assertSessionHas('error', 'Test message sent to Alerts. Old failed: Discord webhook or channel was not found.');
     }

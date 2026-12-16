@@ -22,14 +22,14 @@ class PresetTemplatesTest extends TestCase
 {
     use RefreshDatabase, RunsArtisanCommands;
 
-    private User $owner;
+    private User $admin;
 
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
-        $this->owner = User::factory()->create();
+        $this->admin = User::factory()->create();
     }
 
     public function test_the_shipped_templates_are_the_two_documented_presets(): void
@@ -76,13 +76,13 @@ class PresetTemplatesTest extends TestCase
 
     public function test_installing_creates_inactive_presets_and_marks_their_template(): void
     {
-        $result = app(InstallPresetTemplates::class)($this->owner->tenant_id, $this->owner->id);
+        $result = app(InstallPresetTemplates::class)($this->admin->tenant_id, $this->admin->id);
 
         $this->assertSame(['php-laravel-poland-remote', 'playwright-typescript'], $result->created);
         $this->assertSame([], $result->existing);
         $this->assertSame(2, RolePresetRecord::query()->count());
 
-        $preset = app(PresetRepository::class)->findByTemplate($this->owner->tenant_id, 'php-laravel-poland-remote');
+        $preset = app(PresetRepository::class)->findByTemplate($this->admin->tenant_id, 'php-laravel-poland-remote');
 
         $this->assertNotNull($preset);
         $this->assertSame('PHP / Laravel Poland Remote', $preset->name);
@@ -93,8 +93,8 @@ class PresetTemplatesTest extends TestCase
     public function test_installing_twice_changes_nothing(): void
     {
         $install = app(InstallPresetTemplates::class);
-        $install($this->owner->tenant_id, $this->owner->id);
-        $again = $install($this->owner->tenant_id, $this->owner->id);
+        $install($this->admin->tenant_id, $this->admin->id);
+        $again = $install($this->admin->tenant_id, $this->admin->id);
 
         $this->assertSame([], $again->created);
         $this->assertSame(['php-laravel-poland-remote', 'playwright-typescript'], $again->existing);
@@ -106,7 +106,7 @@ class PresetTemplatesTest extends TestCase
         $other = User::factory()->create();
         $install = app(InstallPresetTemplates::class);
 
-        $install($this->owner->tenant_id, $this->owner->id);
+        $install($this->admin->tenant_id, $this->admin->id);
         $result = $install($other->tenant_id, $other->id);
 
         $this->assertCount(2, $result->created);
@@ -115,27 +115,27 @@ class PresetTemplatesTest extends TestCase
 
     public function test_the_database_allows_one_preset_per_template_and_tenant(): void
     {
-        app(InstallPresetTemplates::class)($this->owner->tenant_id, $this->owner->id);
+        app(InstallPresetTemplates::class)($this->admin->tenant_id, $this->admin->id);
 
         $this->expectException(QueryException::class);
 
         RolePresetRecord::factory()->create([
-            'owner_user_id' => $this->owner->id,
-            'tenant_id' => $this->owner->tenant_id,
+            'owner_user_id' => $this->admin->id,
+            'tenant_id' => $this->admin->tenant_id,
             'template_code' => 'playwright-typescript',
         ]);
     }
 
     public function test_hand_made_presets_are_not_limited_by_the_template_index(): void
     {
-        RolePresetRecord::factory()->count(2)->create(['owner_user_id' => $this->owner->id, 'tenant_id' => $this->owner->tenant_id]);
+        RolePresetRecord::factory()->count(2)->create(['owner_user_id' => $this->admin->id, 'tenant_id' => $this->admin->tenant_id]);
 
         $this->assertSame(2, RolePresetRecord::query()->count());
     }
 
-    public function test_the_command_installs_for_the_configured_owner_and_is_repeatable(): void
+    public function test_the_command_installs_for_the_configured_admin_and_is_repeatable(): void
     {
-        config()->set('sift.owner.email', $this->owner->email);
+        config()->set('sift.admin.email', $this->admin->email);
 
         $this->command('presets:install-templates')
             ->expectsOutputToContain('Installed php-laravel-poland-remote (inactive).')
@@ -147,10 +147,10 @@ class PresetTemplatesTest extends TestCase
         $this->assertSame(2, RolePresetRecord::query()->count());
     }
 
-    public function test_the_command_fails_clearly_without_an_owner(): void
+    public function test_the_command_fails_clearly_without_an_admin(): void
     {
-        $this->command('presets:install-templates', ['--owner' => 'nobody@example.test'])
-            ->expectsOutputToContain('There is no owner with that email.')
+        $this->command('presets:install-templates', ['--email' => 'nobody@example.test'])
+            ->expectsOutputToContain('There is no account with that email.')
             ->assertFailed();
     }
 
@@ -159,14 +159,14 @@ class PresetTemplatesTest extends TestCase
         DB::table('taxonomy_aliases')->delete();
         DB::table('taxonomy_terms')->delete();
 
-        $this->command('presets:install-templates', ['--owner' => $this->owner->email])
+        $this->command('presets:install-templates', ['--email' => $this->admin->email])
             ->expectsOutputToContain('Run taxonomy:sync and try again.')
             ->assertFailed();
 
         $this->assertSame(0, RolePresetRecord::query()->count());
     }
 
-    public function test_the_database_seeder_installs_the_templates_for_the_owner(): void
+    public function test_the_database_seeder_installs_the_templates_for_the_admin(): void
     {
         $this->seed(DatabaseSeeder::class);
 

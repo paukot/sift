@@ -22,8 +22,8 @@ use Illuminate\Cache\RateLimiter;
  * expiry, circuit breaker, polling window, method, host, forbidden paths,
  * allowlist, rate.
  *
- * `$ignorePollingWindow` is for a run the owner started from the dashboard. The
- * polling window is the owner's own rule about unattended traffic, so it is the
+ * `$ignorePollingWindow` is for a run the admin started from the dashboard. The
+ * polling window is the admin's own rule about unattended traffic, so it is the
  * only check such a run skips; every other one, the rate limit included, stays.
  */
 final readonly class PolicyGate

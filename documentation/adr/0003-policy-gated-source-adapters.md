@@ -1,9 +1,9 @@
 # ADR-0003: Policy-gated source adapters
 
-- Status: Accepted; its restrictive parts superseded by [ADR-0011](0011-owner-controlled-collection.md)
+- Status: Accepted; its restrictive parts superseded by [ADR-0011](0011-admin-controlled-collection.md)
 - Date: 2026-12-11
 
-> Since ADR-0011 (2026-12-16) every board is approved with a host-wide allowlist and all permissions; the owner sets the rate and the collection window in Settings. The gate, immutable policy versions and the stop on challenges described here still apply.
+> Since ADR-0011 (2026-12-16) every board is approved with a host-wide allowlist and all permissions; the admin sets the rate and the collection window in Settings. The gate, immutable policy versions and the stop on challenges described here still apply.
 
 ## Context
 
@@ -28,7 +28,7 @@ A failed/blocked source run cannot mark listings missing or removed.
 
 ## Known limits of the Phase 1 HTTP guard
 
-- **DNS rebinding is an accepted risk.** `UrlGuard` resolves the host and rejects non-public answers (including IPv4 addresses wrapped in IPv4-mapped, IPv4-compatible, NAT64 and 6to4 IPv6 forms, and Teredo and local-use NAT64 ranges), but the request is then sent by host name, so the HTTP client resolves again and the connection is not bound to the validated address. `SafeUrl::resolvedAddresses` holds the data to pin a connection with `CURLOPT_RESOLVE`. The host allowlist of the effective policy bounds the exposure today, because only approved hosts are ever requested. Pin the connection before a source is approved for a host the owner does not control.
+- **DNS rebinding is an accepted risk.** `UrlGuard` resolves the host and rejects non-public answers (including IPv4 addresses wrapped in IPv4-mapped, IPv4-compatible, NAT64 and 6to4 IPv6 forms, and Teredo and local-use NAT64 ranges), but the request is then sent by host name, so the HTTP client resolves again and the connection is not bound to the validated address. `SafeUrl::resolvedAddresses` holds the data to pin a connection with `CURLOPT_RESOLVE`. The host allowlist of the effective policy bounds the exposure today, because only approved hosts are ever requested. Pin the connection before a source is approved for a host the admin does not control.
 - **Response size is enforced after download when `Content-Length` is missing.** The `on_headers` hook rejects an oversized declared length and a wrong content type before the body is read. A chunked response is bounded only by the request timeout until `assertBodyAcceptable` runs. A streaming size cap (and a decompression ratio check) belongs with the first real adapter.
 - **Blocked sources are held, not retried.** The scheduler skips a source whose latest finished run was blocked or whose health is an incident until a manual run succeeds, and skips a source until the `Retry-After` time stored on its latest run (`retry_not_before`) has passed. The full circuit breaker is Phase 2.
 

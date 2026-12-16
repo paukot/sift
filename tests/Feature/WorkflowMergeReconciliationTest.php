@@ -170,7 +170,7 @@ final class WorkflowMergeReconciliationTest extends TestCase
 
         app(ScoreListingCandidates::class)->forListing($listingB->id);
 
-        // clusterB had the more recent owner event (Dismissed), so clusterB survives and stays Dismissed!
+        // clusterB had the more recent admin event (Dismissed), so clusterB survives and stays Dismissed!
         $this->assertSame($clusterB, JobClusterRecord::query()->findOrFail($clusterA)->merged_into_cluster_id);
         $this->assertSame(JobStatus::Dismissed, app(ViewJobWorkflow::class)($user->id, $clusterB)->state?->status);
     }

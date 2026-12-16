@@ -10,7 +10,7 @@ use Illuminate\Console\Command;
 /**
  * Starts one manual poll of a source. Without --now the poll is queued on the
  * `poll` queue; with --now it runs in this process through the same job, which
- * is how the owner checks a source without a worker.
+ * is how the admin checks a source without a worker.
  */
 final class PollSourceCommand extends Command
 {

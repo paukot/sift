@@ -1,4 +1,4 @@
-# Owner-controlled policy (ADR 0011). These are the values the application
+# Admin-controlled policy (ADR 0011). These are the values the application
 # publishes at the default settings; the rate, the collection window and the
 # raw-page retention follow Settings, and every change there is published as a
 # new policy version. SourcePolicyDraftParityTest keeps this file and
@@ -75,12 +75,12 @@ robots_reviewed_at: 2026-12-11
 terms_reviewed_at: 2026-12-11
 # Reviews no longer gate collection; the far date keeps the expiry check quiet.
 next_review_at: 2099-12-31
-reviewer: owner
+reviewer: admin
 
 notes: |
-  Owner decision 2026-12-16 (ADR 0011): Sift is for personal use, so the board
+  Admin decision 2026-12-16 (ADR 0011): Sift is for personal use, so the board
   is approved without a path allowlist or field restrictions. Reads public skill list pages (`/pl/{skill}` with `?page=*`) inline; job pages
   may be read too once an adapter needs them.
   A challenge, CAPTCHA, login wall or HTTP 403 still stops the source; nothing
   evades it (no CAPTCHA solving, stealth or proxy rotation). The source stays
-  disabled until the owner enables it in Operations.
+  disabled until the admin enables it in Operations.

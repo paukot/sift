@@ -31,7 +31,7 @@ final class MultiMemberClusterFeedTest extends TestCase
 
     public function test_merge_and_split_keep_one_row_per_vacancy_and_feed_rebuild_is_idempotent(): void
     {
-        $owner = User::factory()->owner()->create(['email' => config('sift.owner.email')]);
+        $admin = User::factory()->admin()->create(['email' => config('sift.admin.email')]);
         $sourceA = Source::factory()->create(['code' => 'just_join_it', 'name' => 'Just Join IT']);
         $sourceB = Source::factory()->create(['code' => 'no_fluff_jobs', 'name' => 'No Fluff Jobs']);
         $employer = Employer::factory()->create(['canonical_name' => 'Acme Direct', 'normalized_name' => 'acme direct', 'is_agency' => false]);
@@ -48,7 +48,7 @@ final class MultiMemberClusterFeedTest extends TestCase
         $this->assertNotNull($clusterB);
         $this->assertNotNull($clusterC);
 
-        $preset = RolePresetRecord::factory()->create(['owner_user_id' => $owner->id, 'enabled' => true]);
+        $preset = RolePresetRecord::factory()->create(['owner_user_id' => $admin->id, 'enabled' => true]);
         $version = RolePresetVersionRecord::factory()->create(['preset_id' => $preset->id, 'activated_at' => '2026-12-10 12:00:00+00']);
         $preset->update(['active_version_id' => $version->id]);
 
@@ -81,7 +81,7 @@ final class MultiMemberClusterFeedTest extends TestCase
         $this->assertSame(3, ClusterFeedItemRecord::query()->count());
 
         // Capture a keyset cursor pointing right after clusterB (score 91) before merging it away.
-        $pageOne = app(FeedQuery::class)($owner->id, new FeedCriteria, null, 1);
+        $pageOne = app(FeedQuery::class)($admin->id, new FeedCriteria, null, 1);
         $this->assertCount(1, $pageOne->items);
         $staleCursor = $pageOne->nextCursor;
         $this->assertNotNull($staleCursor);
@@ -92,7 +92,7 @@ final class MultiMemberClusterFeedTest extends TestCase
             absorbedClusterId: $clusterB,
             origin: MergeOrigin::SuggestedConfirmed,
             reason: 'Same role on both boards.',
-            userId: $owner->id,
+            userId: $admin->id,
             score: 80,
         );
 
@@ -104,7 +104,7 @@ final class MultiMemberClusterFeedTest extends TestCase
         $this->assertEqualsCanonicalizing(['just_join_it', 'no_fluff_jobs'], $feedRow->source_codes);
 
         // Stale cursor after merge returns a valid page without throwing.
-        $afterStaleCursor = app(FeedQuery::class)($owner->id, new FeedCriteria, $staleCursor, 25);
+        $afterStaleCursor = app(FeedQuery::class)($admin->id, new FeedCriteria, $staleCursor, 25);
         $this->assertCount(1, $afterStaleCursor->items);
         $this->assertSame($clusterC, $afterStaleCursor->items[0]->clusterId);
 
@@ -113,7 +113,7 @@ final class MultiMemberClusterFeedTest extends TestCase
         $this->assertSame(2, ClusterFeedItemRecord::query()->count());
 
         // Cluster detail shows both member listings with source, links, status, dates, decision type, and score.
-        $detailResponse = $this->actingAs($owner)->get(route('clusters.show', $clusterA));
+        $detailResponse = $this->actingAs($admin)->get(route('clusters.show', $clusterA));
         $detailResponse->assertOk();
         $props = $detailResponse->inertiaProps();
         $this->assertCount(2, $props['members']);
@@ -124,7 +124,7 @@ final class MultiMemberClusterFeedTest extends TestCase
         $this->assertContains(80, $scores);
 
         // Feed index renders without error and displays the merged item once.
-        $feedResponse = $this->actingAs($owner)->get(route('feed.index'));
+        $feedResponse = $this->actingAs($admin)->get(route('feed.index'));
         $feedResponse->assertOk();
         $feedProps = $feedResponse->inertiaProps();
         $this->assertCount(2, $feedProps['items']);
@@ -139,7 +139,7 @@ final class MultiMemberClusterFeedTest extends TestCase
         $this->assertSame(['no_fluff_jobs'], $afterClose->source_codes);
 
         // Split listingB back out: feed shows three rows again.
-        app(SplitListing::class)($listingB->id, $owner->id, 'Actually separate.', $clusterA);
+        app(SplitListing::class)($listingB->id, $admin->id, 'Actually separate.', $clusterA);
         $this->assertSame(3, ClusterFeedItemRecord::query()->count());
         $this->assertSame(0, Artisan::call('feed:rebuild'));
         $this->assertSame(3, ClusterFeedItemRecord::query()->count());

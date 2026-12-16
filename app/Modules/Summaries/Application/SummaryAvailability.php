@@ -27,7 +27,7 @@ final readonly class SummaryAvailability
     }
 
     /**
-     * The first condition the policy fails, in words for the owner, or null
+     * The first condition the policy fails, in words for the admin, or null
      * when it permits AI processing.
      */
     public function refusal(?SourcePolicy $policy): ?string

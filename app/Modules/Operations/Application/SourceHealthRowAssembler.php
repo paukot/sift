@@ -112,7 +112,7 @@ final readonly class SourceHealthRowAssembler
     }
 
     /**
-     * Whether the policy refuses the source for a reason that needs the owner.
+     * Whether the policy refuses the source for a reason that needs the admin.
      * A closed polling window is the normal state outside working hours, and an
      * open circuit breaker has its own explicit health judgement.
      */

@@ -5,16 +5,16 @@
 
 ## Context
 
-Sift was built for one owner: one user, one tenant, and a single `operate-sources` gate that compared the signed-in email with `OWNER_EMAIL`. The owner wants to give a friend their own account: own presets, feed, workflow, applications, blocked companies, notifications and AI setting, reading the same collected market data, without being able to touch the sources, the installation's settings or the owner's private data.
+Sift was built for one admin: one user, one tenant, and a single `operate-sources` gate that compared the signed-in email with `ADMIN_EMAIL`. The admin wants to give a friend their own account: own presets, feed, workflow, applications, blocked companies, notifications and AI setting, reading the same collected market data, without being able to touch the sources, the installation's settings or the admin's private data.
 
 ## Decision
 
-1. **Two roles, stored on the user.** `users.role` is `owner` or `member` (database check). The migration gives the account matching `OWNER_EMAIL` the owner role; afterwards that variable is only input to `OwnerSeeder`. `role` is not mass assignable.
+1. **Two roles, stored on the user.** `users.role` is `admin` or `member` (database check). The migration gives the account matching `ADMIN_EMAIL` the admin role; afterwards that variable is only input to `AdminSeeder`. `role` is not mass assignable.
 2. **A tenant per person.** Each account gets its own `personal` tenant, so ownership columns separate people without new ones.
 3. **Shared and private data.** Shared, readable by every account: sources, listings, snapshots, job clusters, employers, taxonomy, market analytics. Private, owned by one user: presets and their versions, feed items, job states, notes, tags, external applications, blocked companies, notification channels, rules and outbox, AI setting and timezone, the personal funnel, feed visit times.
-4. **Two gates.** `use-sift` allows any account that is not deactivated. `operate-sources` allows the owner only.
+4. **Two gates.** `use-sift` allows any account that is not deactivated. `operate-sources` allows the admin only.
 
-   | Area | Owner | Member |
+   | Area | Admin | Member |
    |---|---|---|
    | Dashboard | with source health and counts | "My search" only |
    | Feed, vacancy page, workflow, applications, presets | yes | yes, own rows |
@@ -25,7 +25,7 @@ Sift was built for one owner: one user, one tenant, and a single `operate-source
    | Global settings (collection window, AI key and budgets), People | yes | 403 |
 
    Another account's record answers 404, as if it did not exist.
-5. **No public signup.** The owner creates, resets and deactivates members on **Settings → People** or with `php artisan users:create <email> --member`. The password is generated, shown once, and changed by the member on **Account**; there is no email infrastructure and no reset link.
+5. **No public signup.** The admin creates, resets and deactivates members on **Settings → People** or with `php artisan users:create <email> --member`. The password is generated, shown once, and changed by the member on **Account**; there is no email infrastructure and no reset link.
 6. **Deactivation is a soft delete.** It ends the sessions, disables the person's channels and stops matching, alerts and summaries for them. Their rows stay.
 7. **Background work covers everyone.** Matching, feed projection, notifications, summaries and the personal funnel run for every active account with active presets.
 
@@ -38,8 +38,8 @@ Sift was built for one owner: one user, one tenant, and a single `operate-source
 
 ### Negative
 
-- The owner can read any account's data through the database; this is not isolation from the operator.
-- Collection is shared: each board has one request budget and one set of search terms, set by the owner. If search terms are later taken from presets (FEAT-904, not merged at the time of writing), they must combine the active presets of all accounts, and a member's searches will then change what is collected.
+- The admin can read any account's data through the database; this is not isolation from the operator.
+- Collection is shared: each board has one request budget and one set of search terms, set by the admin. If search terms are later taken from presets (FEAT-904, not merged at the time of writing), they must combine the active presets of all accounts, and a member's searches will then change what is collected.
 - A deactivated member cannot be reactivated from the page; that takes a database change.
 - AI budgets are one pool for all accounts.
 

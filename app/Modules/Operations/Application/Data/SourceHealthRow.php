@@ -5,7 +5,7 @@ namespace App\Modules\Operations\Application\Data;
 use DateTimeImmutable;
 
 /**
- * One source on the health page. Every judgement (state, whether the owner may
+ * One source on the health page. Every judgement (state, whether the admin may
  * enable or run it, and why not) is made on the server; the page only shows it.
  */
 final readonly class SourceHealthRow

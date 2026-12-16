@@ -13,7 +13,7 @@ use App\Modules\Taxonomy\Application\Data\TermRef;
 use App\Modules\Taxonomy\Domain\TaxonomyType;
 
 /**
- * Query service for paginated owner listing inspection with taxonomy term
+ * Query service for paginated admin listing inspection with taxonomy term
  * resolution, keeping repository queries bounded to 50 items per page.
  */
 final readonly class ListingInspectionQuery

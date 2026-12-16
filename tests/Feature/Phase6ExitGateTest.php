@@ -58,9 +58,9 @@ final class Phase6ExitGateTest extends TestCase
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->setUpSummaries();
-        $this->actingAs($this->owner);
+        $this->actingAs($this->admin);
 
-        $preset = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, [
+        $preset = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, [
             'name' => 'PHP backend',
             'roles' => ['backend'],
             'skills' => ['requiredAny' => ['php'], 'preferred' => ['laravel']],
@@ -77,12 +77,12 @@ final class Phase6ExitGateTest extends TestCase
 
     public function test_ai_adds_summaries_for_feed_vacancies_and_changes_nothing_else(): void
     {
-        app(AiSettingsRepository::class)->setEnabled($this->owner->id, false);
+        app(AiSettingsRepository::class)->setEnabled($this->admin->id, false);
         $this->sweep();
         $this->assertSame([], $this->sent);
         $before = $this->coreState();
 
-        app(AiSettingsRepository::class)->setEnabled($this->owner->id, true);
+        app(AiSettingsRepository::class)->setEnabled($this->admin->id, true);
         $this->sweep();
         $this->sweep();
 

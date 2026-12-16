@@ -10,7 +10,7 @@ use Illuminate\Contracts\Config\Repository;
 
 /**
  * Builds the Pracuj.pl adapter with its policy-bound HTTP client and
- * owner-configured keyword list settings from `config/sift.php`.
+ * admin-configured keyword list settings from `config/sift.php`.
  */
 final readonly class PracujPlAdapterFactory implements SourceAdapterFactory
 {

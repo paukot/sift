@@ -10,7 +10,7 @@ use App\Modules\Matching\Application\ActivatePresetVersion;
 use App\Modules\Matching\Application\Contracts\PresetRepository;
 use App\Modules\Matching\Application\CreatePreset;
 use App\Modules\Matching\Infrastructure\Models\RolePresetRecord;
-use Database\Seeders\OwnerSeeder;
+use Database\Seeders\AdminSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -27,14 +27,14 @@ class AccountsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private User $owner;
+    private User $admin;
 
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
-        $this->owner = User::factory()->owner()->create(['email' => 'owner@sift.test', 'timezone' => 'Europe/Warsaw']);
+        $this->admin = User::factory()->admin()->create(['email' => 'admin@sift.test', 'timezone' => 'Europe/Warsaw']);
     }
 
     /**
@@ -42,7 +42,7 @@ class AccountsTest extends TestCase
      */
     private function addMember(string $email = 'friend@sift.test'): array
     {
-        $this->actingAs($this->owner)
+        $this->actingAs($this->admin)
             ->post(route('people.store'), ['name' => 'Friend', 'email' => $email])
             ->assertRedirect(route('people.index'));
 
@@ -54,7 +54,7 @@ class AccountsTest extends TestCase
         return User::withTrashed()->where('email', $email)->firstOrFail();
     }
 
-    public function test_the_owner_adds_a_member_with_a_tenant_templates_and_a_password_shown_once(): void
+    public function test_the_admin_adds_a_member_with_a_tenant_templates_and_a_password_shown_once(): void
     {
         $shown = $this->addMember('Friend@Sift.test');
         $member = $this->member();
@@ -63,7 +63,7 @@ class AccountsTest extends TestCase
         $this->assertTrue(Hash::check($shown['password'], $member->password));
         $this->assertSame(UserRole::Member, $member->role);
         $this->assertSame(TenantMode::Personal, Tenant::query()->findOrFail($member->tenant_id)->mode);
-        $this->assertNotSame($this->owner->tenant_id, $member->tenant_id);
+        $this->assertNotSame($this->admin->tenant_id, $member->tenant_id);
         $this->assertSame('Europe/Warsaw', $member->timezone);
         $this->assertGreaterThan(0, RolePresetRecord::query()->where('owner_user_id', $member->id)->count());
         $this->assertSame(0, RolePresetRecord::query()->where('owner_user_id', $member->id)->whereNotNull('active_version_id')->count());
@@ -126,13 +126,13 @@ class AccountsTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_the_owner_account_cannot_be_reset_or_deactivated_from_the_people_page(): void
+    public function test_the_admin_account_cannot_be_reset_or_deactivated_from_the_people_page(): void
     {
-        $this->actingAs($this->owner);
+        $this->actingAs($this->admin);
 
-        $this->post(route('people.password', $this->owner->id))->assertNotFound();
-        $this->delete(route('people.destroy', $this->owner->id))->assertNotFound();
-        $this->assertNotSoftDeleted($this->owner);
+        $this->post(route('people.password', $this->admin->id))->assertNotFound();
+        $this->delete(route('people.destroy', $this->admin->id))->assertNotFound();
+        $this->assertNotSoftDeleted($this->admin);
     }
 
     public function test_a_user_changes_their_own_password_only_with_the_current_one(): void
@@ -171,24 +171,24 @@ class AccountsTest extends TestCase
         $this->assertTrue(Hash::check($matches[1] ?? '', $member->password));
     }
 
-    public function test_the_command_asks_before_creating_another_owner(): void
+    public function test_the_command_asks_before_creating_another_admin(): void
     {
         $command = $this->artisan('users:create', ['email' => 'second@sift.test']);
         $this->assertInstanceOf(PendingCommand::class, $command);
-        $command->expectsConfirmation('Without --member this account can operate sources and global settings. Create another owner?', 'no')
+        $command->expectsConfirmation('Without --member this account can operate sources and global settings. Create another admin?', 'no')
             ->assertFailed()
             ->run();
 
         $this->assertDatabaseMissing('users', ['email' => 'second@sift.test']);
     }
 
-    public function test_seeding_the_configured_owner_gives_the_owner_role(): void
+    public function test_seeding_the_configured_admin_gives_the_admin_role(): void
     {
-        config(['sift.owner.email' => 'seeded@sift.test']);
+        config(['sift.admin.email' => 'seeded@sift.test']);
 
-        $this->seed(OwnerSeeder::class);
+        $this->seed(AdminSeeder::class);
 
-        $this->assertSame(UserRole::Owner, $this->member('seeded@sift.test')->role);
+        $this->assertSame(UserRole::Admin, $this->member('seeded@sift.test')->role);
     }
 
     /**

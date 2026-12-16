@@ -36,9 +36,9 @@ class FeedAndClusterPagesTest extends TestCase
 {
     use RecordsListings, RefreshDatabase;
 
-    private const OWNER_EMAIL = 'owner@sift.test';
+    private const ADMIN_EMAIL = 'admin@sift.test';
 
-    private User $owner;
+    private User $admin;
 
     protected function setUp(): void
     {
@@ -46,9 +46,9 @@ class FeedAndClusterPagesTest extends TestCase
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->setUpListings();
-        config(['sift.owner.email' => self::OWNER_EMAIL]);
-        $this->owner = User::factory()->owner()->create(['email' => self::OWNER_EMAIL]);
-        $this->actingAs($this->owner);
+        config(['sift.admin.email' => self::ADMIN_EMAIL]);
+        $this->admin = User::factory()->admin()->create(['email' => self::ADMIN_EMAIL]);
+        $this->actingAs($this->admin);
     }
 
     /**
@@ -69,10 +69,10 @@ class FeedAndClusterPagesTest extends TestCase
     /**
      * @param  array<string, mixed>  $overrides
      */
-    private function activate(array $overrides = [], ?User $owner = null, int $priority = 100): PresetVersion
+    private function activate(array $overrides = [], ?User $admin = null, int $priority = 100): PresetVersion
     {
-        $owner ??= $this->owner;
-        $version = app(CreatePreset::class)($owner->tenant_id, $owner->id, $this->document($overrides), priority: $priority);
+        $admin ??= $this->admin;
+        $version = app(CreatePreset::class)($admin->tenant_id, $admin->id, $this->document($overrides), priority: $priority);
 
         return app(ActivatePresetVersion::class)($version->presetId, $version->id);
     }
@@ -383,7 +383,7 @@ class FeedAndClusterPagesTest extends TestCase
 
     public function test_presets_without_an_active_version_or_without_evaluations_are_said_so(): void
     {
-        $draft = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, $this->document(['name' => 'Draft only']));
+        $draft = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, $this->document(['name' => 'Draft only']));
         $this->listing('offer-1');
         Queue::fake();
         $this->activate(['name' => 'Late one']);
@@ -397,7 +397,7 @@ class FeedAndClusterPagesTest extends TestCase
         $this->assertSame('not_evaluated', $byName['Late one']['status']);
     }
 
-    public function test_the_explanation_only_covers_the_presets_of_the_signed_in_owner(): void
+    public function test_the_explanation_only_covers_the_presets_of_the_signed_in_admin(): void
     {
         $other = User::factory()->create();
         $this->activate(['name' => 'Not mine'], $other);

@@ -3,8 +3,8 @@
 namespace App\Modules\Matching\Application\Data;
 
 /**
- * The outcome of installing the templates for an owner found by email. Either
- * the owner does not exist, or a template was rejected (`violations`, typically
+ * The outcome of installing the templates for an account found by email. Either
+ * the account does not exist, or a template was rejected (`violations`, typically
  * because the taxonomy has not been synced), or the installation ran.
  */
 final readonly class OwnerTemplateInstallation

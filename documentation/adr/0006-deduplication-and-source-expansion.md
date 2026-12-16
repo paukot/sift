@@ -5,7 +5,7 @@
 
 ## Context
 
-Phase 3 introduced `job_clusters` as exact source identity: one source listing per cluster (`exact-1`). When multiple permitted boards publish the same vacancy, the owner sees duplicate rows in the feed and would otherwise track notes, tags and status separately per copy. Phase 4 adds cross-source deduplication and audits all four existing source adapters against the per-source exit gate.
+Phase 3 introduced `job_clusters` as exact source identity: one source listing per cluster (`exact-1`). When multiple permitted boards publish the same vacancy, the admin sees duplicate rows in the feed and would otherwise track notes, tags and status separately per copy. Phase 4 adds cross-source deduplication and audits all four existing source adapters against the per-source exit gate.
 
 Three constraints shaped the design:
 
@@ -50,13 +50,13 @@ Three constraints shaped the design:
 
 - The 10-tag per-vacancy cap is checked across the union of tags first; any breach rejects the merge atomically.
 - Notes and unique tags move to the survivor; the earliest follow-up date wins.
-- When only one cluster has owner state, that cluster survives (`preferredSurvivor`); when both have owner state, the cluster with the more recent owner event survives (`dismissed` is never silently resurrected).
+- When only one cluster has user state, that cluster survives (`preferredSurvivor`); when both have user state, the cluster with the more recent user event survives (`dismissed` is never silently resurrected).
 - Absorbed `user_job_state_events` stay untouched on the absorbed cluster; an immutable `origin='merge'` event is appended to the survivor (`old_status <> new_status OR origin = 'merge'`), and `ViewJobWorkflow` / `RestoreJobState` read across `ClusterDirectory::lineageClusterIds()`.
 - On split, workflow remains on the original cluster and the split-off listing starts as `new`.
 
 ### 5. Source expansion and exit-gate scope (Decisions D3, D4, D5)
 
-- **D3 (`pracuj_pl`):** Initially deferred (`reviewing`, `automated_access=false`, no adapter), then cleared by the owner on 2026-12-16 for personal low-volume use on public keyword list pages (`/praca/{keyword};kw`, `?pn=*`). Implemented under a `RESTRICTED` metadata-only policy (`enabled=false` by default, `store_description=false`, `third_party_ai=false`, no detail fetches, immediate stop on Cloudflare challenge/403) reading inline `__NEXT_DATA__` `groupedOffers`, and verified against `SourceExitGateTest` and `SourceIsolationTest`.
+- **D3 (`pracuj_pl`):** Initially deferred (`reviewing`, `automated_access=false`, no adapter), then cleared by the admin on 2026-12-16 for personal low-volume use on public keyword list pages (`/praca/{keyword};kw`, `?pn=*`). Implemented under a `RESTRICTED` metadata-only policy (`enabled=false` by default, `store_description=false`, `third_party_ai=false`, no detail fetches, immediate stop on Cloudflare challenge/403) reading inline `__NEXT_DATA__` `groupedOffers`, and verified against `SourceExitGateTest` and `SourceIsolationTest`.
 - **D4 (Playwright worker):** Not added. Per-source audit (`SourceExitGateTest`, `SourceIsolationTest`) confirms all five adapters (`just_join_it`, `no_fluff_jobs`, `bulldogjob`, `the_protocol`, `pracuj_pl`) read public XML sitemaps or HTML/embedded JSON over plain HTTP only.
 - **D5 (Fixtures):** Cross-source tests use synthetic fixtures (`tests/Fixtures/CrossSource/`) and per-source fixtures (`tests/Fixtures/Sources/pracuj_pl/`) derived from sanitized schemas; zero live board requests occur.
 
@@ -71,7 +71,7 @@ Three constraints shaped the design:
 
 ### Negative
 
-- Without description fingerprints, cross-board duplicates on metadata-only sources rely on owner confirmation in `/duplicates`; automatic merging triggers only when description fingerprints are permitted and match.
+- Without description fingerprints, cross-board duplicates on metadata-only sources rely on admin confirmation in `/duplicates`; automatic merging triggers only when description fingerprints are permitted and match.
 - `blocking-1` and `similarity-1` rules do not use semantic embeddings, so radically reworded titles with different normalized tokens and unaliased employer names will not match without an employer alias or manual merge.
 - Splitting a multi-member cluster marks the split listing `different` from every remaining member; re-joining them later requires clearing the override via `Same`.
 
@@ -84,25 +84,25 @@ Three constraints shaped the design:
 
 ## Revisit when
 
-- Real review-queue volume shows metadata-only pairs at score 80 have negligible false positives and the owner chooses to adjust `similarity_auto_threshold` or grant description-fingerprint permission.
+- Real review-queue volume shows metadata-only pairs at score 80 have negligible false positives and the admin chooses to adjust `similarity_auto_threshold` or grant description-fingerprint permission.
 - A source genuinely requires browser rendering (Playwright worker) or changes terms beyond metadata-only list/sitemap access.
 - Stock size exceeds the 5.0 s / 1,000-lookup blocking budget or requires token-shingle / MinHash fingerprints.
 
 ## Addendum (2026-12-16 — Decision D3 / `FEAT-011`)
 
-On 2026-12-16 the owner approved adding `pracuj_pl` for personal low-volume polling. Policy parity (`documentation/source-policies/pracuj_pl.yaml` and `BoardPolicyCatalog`), inline `__NEXT_DATA__` adapter (`App\Modules\Sources\Infrastructure\Adapters\PracujPl`), sanitized fixtures, parser/adapter/pipeline tests, and all five boards in `SourceExitGateTest` and `SourceIsolationTest` are now in place; `pracuj_pl` remains disabled (`enabled=false`) until explicitly switched on in `/operations/sources`.
+On 2026-12-16 the admin approved adding `pracuj_pl` for personal low-volume polling. Policy parity (`documentation/source-policies/pracuj_pl.yaml` and `BoardPolicyCatalog`), inline `__NEXT_DATA__` adapter (`App\Modules\Sources\Infrastructure\Adapters\PracujPl`), sanitized fixtures, parser/adapter/pipeline tests, and all five boards in `SourceExitGateTest` and `SourceIsolationTest` are now in place; `pracuj_pl` remains disabled (`enabled=false`) until explicitly switched on in `/operations/sources`.
 
 ## Addendum (2026-12-16 — `similarity-2` / `FEAT-905`)
 
 Real data showed D1 costing more than it protected. Of 565 listings on five metadata-only boards, 23 same-employer, same-title groups spanned two or more boards; none was merged and only 2 pairs reached the review queue, because without a comparable salary or a publication date a pair scores 55–65. The feed showed these vacancies twice.
 
-The owner decided that the same employer with an identical title merges automatically, with splitting as the correction.
+The admin decided that the same employer with an identical title merges automatically, with splitting as the correction.
 
 - **Strong identity rule.** Same employer record, identical normalized title, no agency-like employer, no contradicting location/work mode or salary, and no differing seniority → `automatic`. The stored evidence carries `matchKind: strong_identity`, which the cluster and comparison pages show. A match by normalized name or alias is not enough.
 - **Review bar for unknown descriptions.** The 75-point bar is applied to the 80 points still reachable (`score × 100 ≥ 75 × 80`). The scorer stays a pure integer function.
 - **Cluster-level guard.** With many more automatic merges, a third listing could rejoin two that were split apart. `RealClusterAutoMerger` now refuses an automatic merge of clusters that hold a `different` pair.
 - **Review queue.** It shows one row per pair: the newest scoring, and none once both listings share a vacancy.
 
-**Trade-off.** Two genuinely different openings with one employer and one title in the same place will merge. The owner sees both source links on the vacancy and can split them, which records a permanent `different` override.
+**Trade-off.** Two genuinely different openings with one employer and one title in the same place will merge. The admin sees both source links on the vacancy and can split them, which records a permanent `different` override.
 
 **Unchanged.** `blocking-1`, the signal weights, the 90-point automatic score threshold, the agency cap and employer compatibility.

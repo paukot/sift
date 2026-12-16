@@ -24,7 +24,7 @@ class PreviewPresetTest extends TestCase
 {
     use RecordsListings, RefreshDatabase;
 
-    private User $owner;
+    private User $admin;
 
     protected function setUp(): void
     {
@@ -32,7 +32,7 @@ class PreviewPresetTest extends TestCase
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->setUpListings();
-        $this->owner = User::factory()->create();
+        $this->admin = User::factory()->create();
     }
 
     /**
@@ -115,7 +115,7 @@ class PreviewPresetTest extends TestCase
     public function test_previewing_a_stored_version_leaves_the_preset_inactive_and_unevaluated(): void
     {
         $this->listing('remote-1', ['workMode' => ListingWorkMode::Remote]);
-        $version = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, $this->document());
+        $version = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, $this->document());
         $before = $this->rowCounts();
 
         $preview = app(PreviewPreset::class)->forVersion($version->id);
@@ -222,7 +222,7 @@ class PreviewPresetTest extends TestCase
         $this->listing('python-1', ['workMode' => ListingWorkMode::Remote, 'technologies' => []]);
         $preview = app(PreviewPreset::class)->forDocument($this->document());
 
-        $version = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, $this->document());
+        $version = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, $this->document());
         app(ActivatePresetVersion::class)($version->presetId, $version->id);
 
         $stored = MatchEvaluationRecord::query()->where('preset_version_id', $version->id)->get();

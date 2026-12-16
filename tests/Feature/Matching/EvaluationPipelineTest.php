@@ -44,7 +44,7 @@ class EvaluationPipelineTest extends TestCase
 {
     use RecordsListings, RefreshDatabase;
 
-    private User $owner;
+    private User $admin;
 
     private DateTimeImmutable $at;
 
@@ -55,7 +55,7 @@ class EvaluationPipelineTest extends TestCase
         Queue::fake();
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->setUpListings();
-        $this->owner = User::factory()->create();
+        $this->admin = User::factory()->create();
         $this->at = new DateTimeImmutable('2026-12-15 12:00:00+00:00');
     }
 
@@ -82,7 +82,7 @@ class EvaluationPipelineTest extends TestCase
      */
     private function activePreset(array $overrides = []): PresetVersion
     {
-        $version = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, $this->document($overrides));
+        $version = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, $this->document($overrides));
 
         return app(ActivatePresetVersion::class)($version->presetId, $version->id);
     }
@@ -177,7 +177,7 @@ class EvaluationPipelineTest extends TestCase
     {
         $first = $this->activePreset();
         $second = $this->activePreset(['name' => 'Remote only', 'workModes' => ['remote']]);
-        $draft = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, $this->document(['name' => 'Draft']));
+        $draft = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, $this->document(['name' => 'Draft']));
         $snapshotId = $this->snapshotOf();
 
         $outcome = app(EvaluateSnapshots::class)([$snapshotId], null, $this->at);
@@ -219,7 +219,7 @@ class EvaluationPipelineTest extends TestCase
         app(EvaluateSnapshots::class)([$snapshotId], null, $this->at);
         $before = MatchEvaluationRecord::query()->firstOrFail()->getAttributes();
 
-        $second = app(CreatePresetVersion::class)($first->presetId, $this->owner->id, $this->document(['seniority' => ['junior']]));
+        $second = app(CreatePresetVersion::class)($first->presetId, $this->admin->id, $this->document(['seniority' => ['junior']]));
         app(ActivatePresetVersion::class)($first->presetId, $second->id);
 
         $outcome = app(EvaluateSnapshots::class)([$snapshotId], $second->id, $this->at);
@@ -235,7 +235,7 @@ class EvaluationPipelineTest extends TestCase
     public function test_a_version_that_is_no_longer_active_is_skipped_after_a_rollback(): void
     {
         $first = $this->activePreset();
-        $second = app(CreatePresetVersion::class)($first->presetId, $this->owner->id, $this->document(['seniority' => ['junior']]));
+        $second = app(CreatePresetVersion::class)($first->presetId, $this->admin->id, $this->document(['seniority' => ['junior']]));
         app(ActivatePresetVersion::class)($first->presetId, $second->id);
         app(ActivatePresetVersion::class)($first->presetId, $first->id);
         $snapshotId = $this->snapshotOf();

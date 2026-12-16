@@ -25,22 +25,22 @@ class CircuitAndMetricsTest extends TestCase
         $this->seedSources();
     }
 
-    public function test_circuit_reset_endpoint_requires_owner_authentication_and_authorization(): void
+    public function test_circuit_reset_endpoint_requires_admin_authentication_and_authorization(): void
     {
         $this->post(route('operations.sources.circuit.reset', 'fake_source'))
             ->assertRedirect(route('login'));
 
-        config(['sift.owner.email' => self::OWNER_EMAIL]);
-        $this->actingAs(User::factory()->create(['email' => 'not-owner@sift.test']));
+        config(['sift.admin.email' => self::ADMIN_EMAIL]);
+        $this->actingAs(User::factory()->create(['email' => 'not-admin@sift.test']));
 
         $this->post(route('operations.sources.circuit.reset', 'fake_source'))
             ->assertForbidden();
     }
 
-    public function test_open_circuit_and_adapter_metrics_surface_on_operations_pages_and_owner_can_reset(): void
+    public function test_open_circuit_and_adapter_metrics_surface_on_operations_pages_and_admin_can_reset(): void
     {
         $this->captureLogs();
-        $this->signInAsOwner();
+        $this->signInAsAdmin();
 
         $source = $this->source('fake_source');
         $source->forceFill([

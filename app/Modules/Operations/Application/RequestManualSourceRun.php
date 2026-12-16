@@ -11,7 +11,7 @@ use App\Shared\Observability\LogContext;
 use Psr\Log\LoggerInterface;
 
 /**
- * The owner's "Run now". A poll is queued only when the policy gate allows the
+ * The admin's "Run now". A poll is queued only when the policy gate allows the
  * source as a whole and an adapter exists; the poll job checks the policy again
  * when it runs, so a change in between still wins. The polling window does not
  * hold such a run back, a cooldown per source does.
@@ -64,7 +64,7 @@ final readonly class RequestManualSourceRun
      * The poll job is unique per source for ACTIVE_RUN_WINDOW_SECONDS, so a
      * second job would be dropped without a trace. A run still queued or
      * running inside that window is the visible sign of such a job. An older
-     * unfinished run is a leftover and does not block the owner.
+     * unfinished run is a leftover and does not block the admin.
      */
     private function hasPollInProgress(string $sourceId): bool
     {

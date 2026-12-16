@@ -20,7 +20,7 @@ use App\Modules\Notifications\Domain\NotificationEventType;
 use App\Modules\Notifications\Domain\OutboxStatus;
 use App\Modules\Notifications\Infrastructure\Fake\FakeChannelDeliveryTransport;
 use Carbon\CarbonImmutable;
-use Database\Seeders\OwnerSeeder;
+use Database\Seeders\AdminSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -38,7 +38,7 @@ final class NotificationsManagementTest extends TestCase
 
     public function test_webhook_validation_and_creation(): void
     {
-        $this->seed(OwnerSeeder::class);
+        $this->seed(AdminSeeder::class);
         $userId = (string) User::query()->sole()->getKey();
         $createChannel = app(CreateNotificationChannel::class);
 
@@ -63,7 +63,7 @@ final class NotificationsManagementTest extends TestCase
 
     public function test_dm_verification_handles_wrong_expired_resend_and_valid_code(): void
     {
-        $this->seed(OwnerSeeder::class);
+        $this->seed(AdminSeeder::class);
         $userId = (string) User::query()->sole()->getKey();
         $fakeTransport = app(FakeChannelDeliveryTransport::class);
 
@@ -119,7 +119,7 @@ final class NotificationsManagementTest extends TestCase
 
     public function test_explicit_fallback_validation_and_channel_update_delete(): void
     {
-        $this->seed(OwnerSeeder::class);
+        $this->seed(AdminSeeder::class);
         $userId = (string) User::query()->sole()->getKey();
         $createChannel = app(CreateNotificationChannel::class);
 
@@ -169,14 +169,14 @@ final class NotificationsManagementTest extends TestCase
 
     public function test_rule_crud_and_validation_and_test_notification_delivery(): void
     {
-        $this->seed(OwnerSeeder::class);
-        $owner = User::query()->sole();
-        $userId = (string) $owner->getKey();
+        $this->seed(AdminSeeder::class);
+        $admin = User::query()->sole();
+        $userId = (string) $admin->getKey();
 
         $presetId = (string) Str::uuid7();
         DB::table('role_presets')->insert([
             'id' => $presetId,
-            'tenant_id' => $owner->tenant_id,
+            'tenant_id' => $admin->tenant_id,
             'owner_user_id' => $userId,
             'name' => 'PHP/Laravel',
             'enabled' => true,

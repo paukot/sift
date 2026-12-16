@@ -30,9 +30,9 @@ class CreateUserCommand extends Command
             return self::FAILURE;
         }
 
-        $role = $this->option('member') ? UserRole::Member : UserRole::Owner;
+        $role = $this->option('member') ? UserRole::Member : UserRole::Admin;
 
-        if ($role === UserRole::Owner && ! $this->confirm('Without --member this account can operate sources and global settings. Create another owner?')) {
+        if ($role === UserRole::Admin && ! $this->confirm('Without --member this account can operate sources and global settings. Create another admin?')) {
             $this->line('Nothing was created. Add --member to create a member.');
 
             return self::FAILURE;
@@ -41,7 +41,7 @@ class CreateUserCommand extends Command
         $name = trim((string) $this->option('name'));
 
         try {
-            $created = $accounts->create($name !== '' ? $name : (string) strstr($email, '@', true), $email, $role, config()->string('sift.owner.timezone'));
+            $created = $accounts->create($name !== '' ? $name : (string) strstr($email, '@', true), $email, $role, config()->string('sift.admin.timezone'));
         } catch (InvalidArgumentException $refused) {
             $this->error($refused->getMessage());
 

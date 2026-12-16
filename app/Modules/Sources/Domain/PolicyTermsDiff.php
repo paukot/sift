@@ -4,7 +4,7 @@ namespace App\Modules\Sources\Domain;
 
 /**
  * A short, readable list of what differs between two policy versions, for the
- * owner to check before and after publishing a catalog update. It reports the
+ * admin to check before and after publishing a catalog update. It reports the
  * fields that decide what may be requested and how often; any other difference
  * is summed up in one line, so a change is never reported as no change.
  */

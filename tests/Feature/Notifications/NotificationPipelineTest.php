@@ -42,7 +42,7 @@ final class NotificationPipelineTest extends TestCase
     use OperatesSources;
     use RefreshDatabase;
 
-    private User $owner;
+    private User $admin;
 
     private string $presetId;
 
@@ -54,14 +54,14 @@ final class NotificationPipelineTest extends TestCase
 
         Http::preventStrayRequests();
         CarbonImmutable::setTestNow('2026-12-16T12:00:00Z');
-        config(['sift.owner.email' => 'owner@sift.test']);
+        config(['sift.admin.email' => 'admin@sift.test']);
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->seedSources();
-        $this->owner = User::factory()->owner()->create(['email' => 'owner@sift.test']);
-        $this->actingAs($this->owner);
+        $this->admin = User::factory()->admin()->create(['email' => 'admin@sift.test']);
+        $this->actingAs($this->admin);
 
-        $created = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, [
+        $created = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, [
             'name' => 'PHP/Laravel',
             'roles' => ['backend'],
             'skills' => ['requiredAny' => ['php'], 'preferred' => ['laravel']],
@@ -93,20 +93,20 @@ final class NotificationPipelineTest extends TestCase
         $this->assertNotNull($clusterB);
 
         // Merge second source listing into first cluster and attach a private note before alerts fire.
-        app(AddJobNote::class)($this->owner->id, $clusterA, 'Private owner note that must never reach Discord');
+        app(AddJobNote::class)($this->admin->id, $clusterA, 'Private admin note that must never reach Discord');
         app(MergeClusters::class)(
             survivorClusterId: $clusterA,
             absorbedClusterId: $clusterB,
             origin: MergeOrigin::Manual,
             reason: 'Confirmed cross-source vacancy duplicate',
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             score: 80,
             evidence: ['test' => true],
         );
 
         $webhook = $this->createVerifiedWebhook('Alerts Webhook');
         app(CreateNotificationRule::class)(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             channelId: $webhook,
             rolePresetId: $this->presetId,
             eventTypes: [NotificationEventType::NewMatch, NotificationEventType::MaterialChange],
@@ -128,7 +128,7 @@ final class NotificationPipelineTest extends TestCase
 
         $this->assertStringContainsString('justjoin.it', $body);
         $this->assertStringContainsString('nofluffjobs.com', $body);
-        $this->assertStringNotContainsString('Private owner note', $body);
+        $this->assertStringNotContainsString('Private admin note', $body);
     }
 
     public function test_quiet_hours_defers_alerts_and_dispatch_command_releases_when_window_ends(): void
@@ -136,7 +136,7 @@ final class NotificationPipelineTest extends TestCase
         CarbonImmutable::setTestNow('2026-12-16T21:30:00Z'); // 22:30 Europe/Warsaw (quiet).
         $webhook = $this->createVerifiedWebhook('Quiet Webhook');
         app(CreateNotificationRule::class)(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             channelId: $webhook,
             rolePresetId: $this->presetId,
             eventTypes: [NotificationEventType::NewMatch],
@@ -176,7 +176,7 @@ final class NotificationPipelineTest extends TestCase
     {
         $transport = app(FakeChannelDeliveryTransport::class);
 
-        $dm = $this->createVerifiedDm('Owner DM');
+        $dm = $this->createVerifiedDm('Admin DM');
         $fallbackWebhook = $this->createVerifiedWebhook('Private Server Webhook');
 
         // Configure retryable rate limit on DM for all 3 initial deliveries.
@@ -185,7 +185,7 @@ final class NotificationPipelineTest extends TestCase
         }
 
         app(CreateNotificationRule::class)(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             channelId: $dm,
             rolePresetId: $this->presetId,
             eventTypes: [NotificationEventType::NewMatch],
@@ -217,15 +217,15 @@ final class NotificationPipelineTest extends TestCase
 
         // Now explicitly configure fallback webhook and replay the failed DM item.
         app(UpdateNotificationChannel::class)(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             channelId: $dm,
-            name: 'Owner DM',
+            name: 'Admin DM',
             enabled: true,
             fallbackChannelId: $fallbackWebhook,
         );
         $transport->failNextForChannel($dm, DeliveryErrorCode::DmForbidden, retryable: false, message: 'Recipient blocks DMs (50007)');
 
-        app(NotificationOutboxRepository::class)->resetForRetry($this->owner->id, $dmOutbox->id);
+        app(NotificationOutboxRepository::class)->resetForRetry($this->admin->id, $dmOutbox->id);
         app(DeliverOutboxItem::class)->deliver($dmOutbox->id);
 
         $fallbackRows = NotificationOutboxModel::query()->where('channel_id', $fallbackWebhook)->get();
@@ -239,7 +239,7 @@ final class NotificationPipelineTest extends TestCase
     {
         $webhook = $this->createVerifiedWebhook('Rate Limited Webhook');
         $rule = app(CreateNotificationRule::class)(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             channelId: $webhook,
             rolePresetId: $this->presetId,
             eventTypes: [NotificationEventType::NewMatch, NotificationEventType::MaterialChange],
@@ -264,7 +264,7 @@ final class NotificationPipelineTest extends TestCase
         $enqueuer = app(MatchNotificationEnqueuer::class);
 
         $enqueuer->enqueueForMatch(new MatchNotificationTrigger(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             clusterId: $sentClusterId,
             presetId: $this->presetId,
             presetVersionId: $this->presetVersionId,
@@ -276,7 +276,7 @@ final class NotificationPipelineTest extends TestCase
         ));
 
         $enqueuer->enqueueForMatch(new MatchNotificationTrigger(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             clusterId: $sentClusterId,
             presetId: $this->presetId,
             presetVersionId: $this->presetVersionId,
@@ -302,7 +302,7 @@ final class NotificationPipelineTest extends TestCase
         $webhook = $this->createVerifiedWebhook('Digest & Ops Webhook');
 
         app(CreateNotificationRule::class)(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             channelId: $webhook,
             rolePresetId: $this->presetId,
             eventTypes: [NotificationEventType::DailyDigest],
@@ -313,7 +313,7 @@ final class NotificationPipelineTest extends TestCase
         );
 
         app(CreateNotificationRule::class)(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             channelId: $webhook,
             rolePresetId: null,
             eventTypes: [NotificationEventType::SourceHealth],
@@ -358,7 +358,7 @@ final class NotificationPipelineTest extends TestCase
     private function createVerifiedWebhook(string $name): string
     {
         return app(CreateNotificationChannel::class)(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             type: ChannelType::DiscordWebhook,
             name: $name,
             webhookUrl: 'https://discord.com/api/webhooks/123456789012345678/webhookSecretTokenForTest',
@@ -369,7 +369,7 @@ final class NotificationPipelineTest extends TestCase
     {
         $transport = app(FakeChannelDeliveryTransport::class);
         $created = app(CreateNotificationChannel::class)(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             type: ChannelType::DiscordDm,
             name: $name,
             discordUserId: '555666777888999000',
@@ -381,7 +381,7 @@ final class NotificationPipelineTest extends TestCase
         $code = $matches[1] ?? '';
         $this->assertNotSame('', $code);
 
-        app(VerifyDiscordChannel::class)($this->owner->id, $created->channel->id, $code);
+        app(VerifyDiscordChannel::class)($this->admin->id, $created->channel->id, $code);
 
         return $created->channel->id;
     }

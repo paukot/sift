@@ -3,7 +3,7 @@
 namespace App\Modules\Settings\Domain;
 
 /**
- * One value the owner may change in the app. `key` is the configuration key a
+ * One value the admin may change in the app. `key` is the configuration key a
  * saved value replaces; `env` is the variable that supplies it otherwise.
  */
 final readonly class SettingDefinition

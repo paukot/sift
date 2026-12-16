@@ -8,7 +8,7 @@ use App\Modules\Sources\Application\SetSourceEnabled;
 use App\Modules\Sources\Application\SourceAdapterRegistry;
 
 /**
- * Explains why the owner may not enable or manually run a source. It applies
+ * Explains why the admin may not enable or manually run a source. It applies
  * the same rules as the kill switch and the policy gate, so a disabled button
  * and a refused request always give the same reason.
  */
@@ -35,8 +35,8 @@ final readonly class SourceActionGuard
     }
 
     /**
-     * Null when the owner may start a poll of the source. The polling window
-     * does not count: a run the owner asks for ignores it.
+     * Null when the admin may start a poll of the source. The polling window
+     * does not count: a run the admin asks for ignores it.
      */
     public function runBlockedReason(SourceOverview $source): ?string
     {

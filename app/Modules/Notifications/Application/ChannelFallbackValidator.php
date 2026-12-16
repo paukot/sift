@@ -6,7 +6,7 @@ use App\Modules\Notifications\Application\Contracts\NotificationChannelRepositor
 use App\Modules\Notifications\Domain\ChannelType;
 
 /**
- * Validates that an explicit fallback channel exists, belongs to the owner, and is a verified webhook channel.
+ * Validates that an explicit fallback channel exists, belongs to the user, and is a verified webhook channel.
  */
 final readonly class ChannelFallbackValidator
 {

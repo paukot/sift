@@ -67,7 +67,7 @@ class SourceSeederTest extends TestCase
             $this->assertSame(SourcePolicyStatus::Approved, $restrictedSource->policy_status, $restrictedCode);
             $this->assertSame(SourcePolicyStatus::Approved, $restrictedPolicy->terms->status, $restrictedCode);
             $this->assertTrue($restrictedPolicy->terms->permissions->automatedAccess, $restrictedCode);
-            $this->assertSame('owner', $restrictedPolicy->terms->reviewer, $restrictedCode);
+            $this->assertSame('admin', $restrictedPolicy->terms->reviewer, $restrictedCode);
             $this->assertNotNull($restrictedPolicy->terms->termsReviewedAt, $restrictedCode);
             $this->assertTrue($restrictedPolicy->terms->permissions->storeDescription, $restrictedCode);
             $this->assertTrue($restrictedPolicy->terms->permissions->thirdPartyAi, $restrictedCode);
@@ -87,7 +87,7 @@ class SourceSeederTest extends TestCase
         $this->assertSame(['fake-source.test'], $this->policyOf('fake_source')->terms->allowedHosts);
     }
 
-    public function test_the_seeded_policies_carry_the_owner_controlled_values(): void
+    public function test_the_seeded_policies_carry_the_admin_controlled_values(): void
     {
         $this->seed(SourceSeeder::class);
 
@@ -189,7 +189,7 @@ class SourceSeederTest extends TestCase
     public function test_in_local_and_testing_reseeding_publishes_a_new_version_when_the_values_changed(): void
     {
         $this->seed(SourceSeeder::class);
-        $this->app->make(PublishSourcePolicyVersion::class)('pracuj_pl', PolicyFixtures::terms(decisionNotes: 'owner edit'));
+        $this->app->make(PublishSourcePolicyVersion::class)('pracuj_pl', PolicyFixtures::terms(decisionNotes: 'admin edit'));
         $this->assertSame(2, $this->policyOf('pracuj_pl')->version);
 
         $this->seed(SourceSeeder::class);
@@ -207,7 +207,7 @@ class SourceSeederTest extends TestCase
         $this->assertSame(5, Source::query()->count());
         $this->assertFalse(Source::query()->where('code', 'fake_source')->exists());
 
-        $reviewed = PolicyFixtures::terms(decisionNotes: 'owner approved');
+        $reviewed = PolicyFixtures::terms(decisionNotes: 'admin approved');
         $this->app->make(PublishSourcePolicyVersion::class)('pracuj_pl', $reviewed);
 
         $this->runSeederDirectly();

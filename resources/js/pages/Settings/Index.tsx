@@ -272,7 +272,7 @@ function GroupForm({ group, testUrl }: { group: SettingsGroup; testUrl: string |
 }
 
 /**
- * The owner's own timezone: every time in the app is shown in it, and the collection window follows it while the two
+ * The admin's own timezone: every time in the app is shown in it, and the collection window follows it while the two
  * are the same.
  */
 function TimezoneForm({ url, timezone }: { url: string; timezone: string }) {

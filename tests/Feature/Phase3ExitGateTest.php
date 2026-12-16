@@ -33,19 +33,19 @@ use Tests\TestCase;
 
 /**
  * Phase 3 exit gate (docs/10, section 6): given the same snapshot and preset
- * version, evaluation is deterministic; the owner can explain every inclusion
+ * version, evaluation is deterministic; the admin can explain every inclusion
  * and exclusion; and job state is managed without Gemini.
  *
  * Nothing is faked. Listings are recorded through the real ingestion use case,
  * the synchronous test queue runs the evaluation, clustering and feed
- * projection that recording triggers, and the owner then reads and changes the
+ * projection that recording triggers, and the admin then reads and changes the
  * result through the same pages and routes the browser uses.
  */
 class Phase3ExitGateTest extends TestCase
 {
     use RecordsListings, RefreshDatabase;
 
-    private const OWNER_EMAIL = 'owner@sift.test';
+    private const ADMIN_EMAIL = 'admin@sift.test';
 
     /** The four vacancies the scenario records, by external id. */
     private const REMOTE_LARAVEL = 'remote-laravel';
@@ -56,7 +56,7 @@ class Phase3ExitGateTest extends TestCase
 
     private const JAVA_ONLY = 'java-only';
 
-    private User $owner;
+    private User $admin;
 
     private PresetVersion $version;
 
@@ -66,12 +66,12 @@ class Phase3ExitGateTest extends TestCase
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->setUpListings();
-        config(['sift.owner.email' => self::OWNER_EMAIL, 'sift.fakes.gemini' => false]);
+        config(['sift.admin.email' => self::ADMIN_EMAIL, 'sift.fakes.gemini' => false]);
         Http::fake();
-        $this->owner = User::factory()->owner()->create(['email' => self::OWNER_EMAIL]);
-        $this->actingAs($this->owner);
+        $this->admin = User::factory()->admin()->create(['email' => self::ADMIN_EMAIL]);
+        $this->actingAs($this->admin);
 
-        $created = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, [
+        $created = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, [
             'name' => 'PHP backend',
             'roles' => ['backend'],
             'skills' => ['requiredAny' => ['php'], 'preferred' => ['laravel']],
@@ -129,7 +129,7 @@ class Phase3ExitGateTest extends TestCase
         $cursor = null;
 
         do {
-            $page = app(FeedQuery::class)($this->owner->id, new FeedCriteria, $cursor, 25);
+            $page = app(FeedQuery::class)($this->admin->id, new FeedCriteria, $cursor, 25);
             array_push($ids, ...array_map(static fn ($item): string => $item->clusterId, $page->items));
             $cursor = $page->nextCursor;
         } while ($cursor !== null);

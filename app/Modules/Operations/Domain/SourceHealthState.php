@@ -3,7 +3,7 @@
 namespace App\Modules\Operations\Domain;
 
 /**
- * The state the owner sees for one source on the operations page.
+ * The state the admin sees for one source on the operations page.
  *
  * It is derived from the kill switch, the policy and the run history, and is
  * not stored. It differs from the Sources module's SourceHealth, which only

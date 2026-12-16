@@ -8,7 +8,7 @@ use DateTimeZone;
 use InvalidArgumentException;
 
 /**
- * The hours in which a source may be contacted (owner requirement: no request
+ * The hours in which a source may be contacted (admin requirement: no request
  * at night or outside working hours). A window is a set of ISO-8601 weekdays
  * and one local time range in one IANA timezone, for example Monday to Friday
  * 08:00-18:00 Europe/Warsaw.

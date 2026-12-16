@@ -13,7 +13,7 @@ use App\Modules\Summaries\Infrastructure\Models\AiSummaryJobRecord;
 
 /**
  * A source whose policy permits AI, listings with a description on it, and an
- * owner who switched AI on. No real board permits AI, so these tests grant it
+ * admin who switched AI on. No real board permits AI, so these tests grant it
  * to a factory source. Uses RecordsListings; call setUpSummaries() in setUp().
  */
 trait SummaryFixtures
@@ -22,15 +22,15 @@ trait SummaryFixtures
 
     private const DESCRIPTION = "We build billing software in Laravel.\nYou will design APIs and review code.\nContact person: Jan Kowalski, jan.kowalski@acme.test\nQuestions? Call +48 600 700 800 or see https://acme.test/team.";
 
-    protected User $owner;
+    protected User $admin;
 
     protected function setUpSummaries(): void
     {
         $this->setUpListings();
         $this->allowAi($this->source->id);
-        config(['sift.owner.email' => 'owner@sift.test']);
-        $this->owner = User::factory()->owner()->create(['email' => 'owner@sift.test']);
-        app(AiSettingsRepository::class)->setEnabled($this->owner->id, true);
+        config(['sift.admin.email' => 'admin@sift.test']);
+        $this->admin = User::factory()->admin()->create(['email' => 'admin@sift.test']);
+        app(AiSettingsRepository::class)->setEnabled($this->admin->id, true);
     }
 
     protected function allowAi(string $sourceId): void

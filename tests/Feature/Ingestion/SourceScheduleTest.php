@@ -263,7 +263,7 @@ class SourceScheduleTest extends TestCase
         ]);
     }
 
-    public function test_a_source_whose_latest_run_was_blocked_is_not_polled_again_until_the_owner_acts(): void
+    public function test_a_source_whose_latest_run_was_blocked_is_not_polled_again_until_the_admin_acts(): void
     {
         Queue::fake();
         $this->fakeSourceRun(IngestionRunStatus::Blocked, '2026-12-11 10:00:00+00');

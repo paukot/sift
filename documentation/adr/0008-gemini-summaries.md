@@ -11,9 +11,9 @@ At the time of this decision **no real source policy permits it**: all five boar
 
 ## Decision
 
-### 1. Two permissions plus the owner's switch
+### 1. Two permissions plus the admin's switch
 
-A listing is sent only when all of these hold: the owner switched AI on (off by default); the open source policy is `APPROVED` or `RESTRICTED`, its review has not lapsed, and it sets both `store_description` and `third_party_ai`; a description is stored; and the listing is not removed. `GateSummary` is the only place that decides, and it runs when work is requested and again just before the call. The source's kill switch stops collection, not processing of already stored text; use `SUSPENDED` or `third_party_ai: false` to stop AI use.
+A listing is sent only when all of these hold: the admin switched AI on (off by default); the open source policy is `APPROVED` or `RESTRICTED`, its review has not lapsed, and it sets both `store_description` and `third_party_ai`; a description is stored; and the listing is not removed. `GateSummary` is the only place that decides, and it runs when work is requested and again just before the call. The source's kill switch stops collection, not processing of already stored text; use `SUSPENDED` or `third_party_ai: false` to stop AI use.
 
 ### 2. Minimized, labeled input
 
@@ -21,13 +21,13 @@ A listing is sent only when all of these hold: the owner switched AI on (off by 
 
 ### 3. One schema for decoding and validation
 
-The prompt and schema are files under `app/Modules/Summaries/Resources/`, versioned by `SummaryContract`. The schema constrains Gemini's decoding and is applied again by `SummaryOutputValidator`, which also requires every factual claim to cite a line that was actually sent. A failing answer is discarded whole. There is no repair and no automatic retry, so a model that keeps failing cannot keep spending; the owner can ask again.
+The prompt and schema are files under `app/Modules/Summaries/Resources/`, versioned by `SummaryContract`. The schema constrains Gemini's decoding and is applied again by `SummaryOutputValidator`, which also requires every factual claim to cite a line that was actually sent. A failing answer is discarded whole. There is no repair and no automatic retry, so a model that keeps failing cannot keep spending; the admin can ask again.
 
 ### 4. Durable work, cache and budget in PostgreSQL
 
 - `ai_summary_jobs` is unique on `(snapshot_id, cache_key)`, where the key covers provider, model, prompt version, schema version, policy version and input hash. An identical input under the same release is copied, not paid for again.
 - `ai_usage_days` books one request and its estimated tokens and cost under a row lock before each call, then settles to the reported figures. Purging summaries does not give budget back.
-- `summaries:dispatch` (every five minutes) picks up vacancies that are in the feed and not dismissed or archived, so cost is bounded to listings the owner would look at. It also retries due work and deletes output a source no longer permits.
+- `summaries:dispatch` (every five minutes) picks up vacancies that are in the feed and not dismissed or archived, so cost is bounded to listings a user would look at. It also retries due work and deletes output a source no longer permits.
 
 ### 5. Deletion
 

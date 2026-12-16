@@ -19,7 +19,7 @@ use Tests\Support\RecordsListings;
 use Tests\TestCase;
 
 /**
- * What a member can reach of the owner's data and controls: nothing. Every
+ * What a member can reach of the admin's data and controls: nothing. Every
  * registered route has to be listed here under what protects it, so a new
  * route fails this test until somebody has decided.
  */
@@ -31,7 +31,7 @@ class CrossUserIsolationTest extends TestCase
     private const PUBLIC_ROUTES = ['login', 'login.store', 'logout', 'up'];
 
     /** Operating the sources and the installation: a member is refused. */
-    private const OWNER_ROUTES = [
+    private const ADMIN_ROUTES = [
         'listings.index', 'listings.show', 'clusters.split',
         'duplicates.index', 'duplicates.show', 'duplicates.same', 'duplicates.different', 'duplicates.skip',
         'settings.index', 'settings.update', 'settings.discord.test',
@@ -42,7 +42,7 @@ class CrossUserIsolationTest extends TestCase
         'storage.local', 'storage.local.upload',
     ];
 
-    /** Aimed at one of the owner's records: a member finds nothing there. */
+    /** Aimed at one of the admin's records: a member finds nothing there. */
     private const FOREIGN_RECORD_ROUTES = [
         'applications.update', 'applications.stage', 'applications.destroy',
         'workflow.notes.destroy', 'workflow.tags.destroy',
@@ -69,19 +69,19 @@ class CrossUserIsolationTest extends TestCase
         'account.password', 'summaries.settings.update', 'summaries.generate',
     ];
 
-    /** Words that only the owner's private data contains. */
+    /** Words that only the admin's private data contains. */
     private const SECRETS = [
-        'OwnerSecretPreset', 'OwnerSecretNote', 'owner-secret-tag', 'OwnerSecretNextAction', 'OwnerSecretCorp',
-        'OwnerSecretChannel', 'OwnerSecretReason', 'OwnerSecretBlocked',
+        'AdminSecretPreset', 'AdminSecretNote', 'admin-secret-tag', 'AdminSecretNextAction', 'AdminSecretCorp',
+        'AdminSecretChannel', 'AdminSecretReason', 'AdminSecretBlocked',
     ];
 
     private const UNKNOWN_ID = '01a00000-0000-7000-8000-000000000000';
 
-    private User $owner;
+    private User $admin;
 
     private User $member;
 
-    /** @var array<string, string> ids of the owner's records */
+    /** @var array<string, string> ids of the admin's records */
     private array $owned = [];
 
     protected function setUp(): void
@@ -90,16 +90,16 @@ class CrossUserIsolationTest extends TestCase
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->setUpListings();
-        $this->owner = User::factory()->owner()->create(['email' => 'owner@sift.test']);
+        $this->admin = User::factory()->admin()->create(['email' => 'admin@sift.test']);
         $this->member = User::factory()->create(['email' => 'friend@sift.test']);
-        $this->seedOwnersData();
+        $this->seedAdminsData();
         $this->actingAs($this->member);
     }
 
     public function test_every_route_is_accounted_for(): void
     {
         $listed = [
-            ...self::PUBLIC_ROUTES, ...self::OWNER_ROUTES, ...self::FOREIGN_RECORD_ROUTES,
+            ...self::PUBLIC_ROUTES, ...self::ADMIN_ROUTES, ...self::FOREIGN_RECORD_ROUTES,
             ...self::OWN_DATA_PAGES, ...self::OWN_DATA_WRITES,
         ];
         $registered = [];
@@ -115,15 +115,15 @@ class CrossUserIsolationTest extends TestCase
         $this->assertSame($listed, $registered);
     }
 
-    public function test_owner_routes_refuse_a_member(): void
+    public function test_admin_routes_refuse_a_member(): void
     {
         $parameters = [
             'listing' => SourceListing::query()->firstOrFail()->id, 'cluster' => $this->owned['cluster'],
-            'candidate' => self::UNKNOWN_ID, 'record' => self::UNKNOWN_ID, 'user' => $this->owner->id,
+            'candidate' => self::UNKNOWN_ID, 'record' => self::UNKNOWN_ID, 'user' => $this->admin->id,
             'sourceCode' => $this->source->code, 'group' => 'collection', 'path' => 'private.txt',
         ];
 
-        foreach (self::OWNER_ROUTES as $name) {
+        foreach (self::ADMIN_ROUTES as $name) {
             $route = Route::getRoutes()->getByName($name);
             $this->assertNotNull($route, $name);
             $url = route($name, array_intersect_key($parameters, array_flip($route->parameterNames())), false);
@@ -131,8 +131,8 @@ class CrossUserIsolationTest extends TestCase
             $this->call($route->methods()[0], $url)->assertForbidden();
         }
 
-        $this->assertSame('owner@sift.test', $this->owner->refresh()->email);
-        $this->assertNull($this->owner->deleted_at);
+        $this->assertSame('admin@sift.test', $this->admin->refresh()->email);
+        $this->assertNull($this->admin->deleted_at);
     }
 
     public function test_the_horizon_dashboard_refuses_a_member(): void
@@ -148,7 +148,7 @@ class CrossUserIsolationTest extends TestCase
         }
     }
 
-    public function test_a_member_cannot_touch_the_owners_records(): void
+    public function test_a_member_cannot_touch_the_admins_records(): void
     {
         $preset = $this->owned['preset'];
         $version = $this->owned['version'];
@@ -159,7 +159,7 @@ class CrossUserIsolationTest extends TestCase
         $application = [
             'company' => 'Hijacked', 'title' => 'Hijacked', 'applied_on' => '2026-12-01', 'status' => 'offer',
         ];
-        $before = $this->ownersRows();
+        $before = $this->adminsRows();
 
         $requests = [
             'applications.update' => ['put', [$this->owned['application']], $application],
@@ -197,10 +197,10 @@ class CrossUserIsolationTest extends TestCase
             $this->assertContains($response->getStatusCode(), str_starts_with($name, 'workflow.') ? [302, 404] : [404], $name);
         }
 
-        $this->assertSame($before, $this->ownersRows());
+        $this->assertSame($before, $this->adminsRows());
     }
 
-    public function test_a_member_cannot_borrow_the_owners_channel_or_preset(): void
+    public function test_a_member_cannot_borrow_the_admins_channel_or_preset(): void
     {
         $this->post(route('notifications.rules.store'), $this->ruleFields($this->owned['channel'], $this->owned['preset']));
         $this->post(route('notifications.channels.store'), [
@@ -224,7 +224,7 @@ class CrossUserIsolationTest extends TestCase
             ->assertSessionHasErrors('event_types.0');
     }
 
-    public function test_pages_and_exports_show_a_member_none_of_the_owners_data(): void
+    public function test_pages_and_exports_show_a_member_none_of_the_admins_data(): void
     {
         $urls = $this->ownDataUrls();
 
@@ -240,9 +240,9 @@ class CrossUserIsolationTest extends TestCase
     }
 
     /** The control for the test above: the words it looks for really are on these pages. */
-    public function test_the_owner_sees_each_secret_on_those_pages(): void
+    public function test_the_admin_sees_each_secret_on_those_pages(): void
     {
-        $this->actingAs($this->owner);
+        $this->actingAs($this->admin);
         $seen = '';
 
         foreach ($this->ownDataUrls() as $name => $url) {
@@ -254,10 +254,10 @@ class CrossUserIsolationTest extends TestCase
         }
     }
 
-    public function test_a_members_work_on_a_shared_vacancy_leaves_the_owners_as_it_was(): void
+    public function test_a_members_work_on_a_shared_vacancy_leaves_the_admins_as_it_was(): void
     {
         $cluster = $this->owned['cluster'];
-        $before = $this->ownersRows();
+        $before = $this->adminsRows();
 
         $this->post(route('workflow.status', $cluster), ['status' => 'dismissed'])->assertSessionHasNoErrors();
         $this->post(route('workflow.restore', $cluster));
@@ -267,7 +267,7 @@ class CrossUserIsolationTest extends TestCase
         $this->post(route('workflow.bulk'), ['cluster_ids' => [$cluster], 'action' => 'dismiss']);
         $this->post(route('settings.blocked-companies.store'), ['name' => 'Acme Sp. z o.o.']);
 
-        $this->assertSame($before, $this->ownersRows());
+        $this->assertSame($before, $this->adminsRows());
     }
 
     /**
@@ -316,11 +316,11 @@ class CrossUserIsolationTest extends TestCase
     }
 
     /**
-     * The owner's private rows as they are stored.
+     * The admin's private rows as they are stored.
      *
      * @return array<string, string>
      */
-    private function ownersRows(): array
+    private function adminsRows(): array
     {
         $tables = [
             'user_job_states' => 'user_id', 'user_job_notes' => 'user_id', 'tags' => 'user_id',
@@ -330,7 +330,7 @@ class CrossUserIsolationTest extends TestCase
         $rows = [];
 
         foreach ($tables as $table => $column) {
-            $found = DB::table($table)->where($column, $this->owner->id)->orderBy('created_at')->get();
+            $found = DB::table($table)->where($column, $this->admin->id)->orderBy('created_at')->get();
             $this->assertNotEmpty($found, "The test seeds nothing into {$table}.");
             $rows[$table] = $found->toJson();
         }
@@ -375,27 +375,27 @@ class CrossUserIsolationTest extends TestCase
         ];
     }
 
-    private function seedOwnersData(): void
+    private function seedAdminsData(): void
     {
-        $this->actingAs($this->owner);
-        $version = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, $this->presetDocument('OwnerSecretPreset'), priority: 100);
+        $this->actingAs($this->admin);
+        $version = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, $this->presetDocument('AdminSecretPreset'), priority: 100);
         app(ActivatePresetVersion::class)($version->presetId, $version->id);
         $this->record($this->newRun(), ['externalId' => 'offer-1']);
         $cluster = JobClusterRecord::query()->firstOrFail()->id;
 
         $this->post(route('workflow.status', $cluster), ['status' => 'applied']);
-        $this->post(route('workflow.notes.store', $cluster), ['body' => 'OwnerSecretNote']);
-        $this->post(route('workflow.tags.store', $cluster), ['name' => 'owner-secret-tag']);
-        $this->put(route('workflow.follow-up', $cluster), ['follow_up_on' => '2026-12-12', 'next_action' => 'OwnerSecretNextAction']);
+        $this->post(route('workflow.notes.store', $cluster), ['body' => 'AdminSecretNote']);
+        $this->post(route('workflow.tags.store', $cluster), ['name' => 'admin-secret-tag']);
+        $this->put(route('workflow.follow-up', $cluster), ['follow_up_on' => '2026-12-12', 'next_action' => 'AdminSecretNextAction']);
         $this->post(route('applications.store'), [
-            'company' => 'OwnerSecretCorp', 'title' => 'Engineer', 'applied_on' => '2026-12-01', 'status' => 'applied', 'follow_up_on' => '2026-12-12',
+            'company' => 'AdminSecretCorp', 'title' => 'Engineer', 'applied_on' => '2026-12-01', 'status' => 'applied', 'follow_up_on' => '2026-12-12',
         ]);
-        $this->post(route('settings.blocked-companies.store'), ['name' => 'OwnerSecretBlocked', 'reason' => 'OwnerSecretReason']);
+        $this->post(route('settings.blocked-companies.store'), ['name' => 'AdminSecretBlocked', 'reason' => 'AdminSecretReason']);
         $this->post(route('notifications.channels.store'), [
-            'type' => 'discord_webhook', 'name' => 'OwnerSecretChannel',
-            'webhook_url' => 'https://discord.com/api/webhooks/123456789012345678/owner-token',
+            'type' => 'discord_webhook', 'name' => 'AdminSecretChannel',
+            'webhook_url' => 'https://discord.com/api/webhooks/123456789012345678/admin-token',
         ]);
-        $channel = NotificationChannelModel::query()->where('name', 'OwnerSecretChannel')->firstOrFail()->id;
+        $channel = NotificationChannelModel::query()->where('name', 'AdminSecretChannel')->firstOrFail()->id;
         $this->post(route('notifications.channels.test', $channel));
         $this->post(route('notifications.rules.store'), $this->ruleFields($channel, $version->presetId));
 
@@ -403,8 +403,8 @@ class CrossUserIsolationTest extends TestCase
             'preset' => $version->presetId,
             'version' => $version->id,
             'cluster' => $cluster,
-            'note' => (string) DB::table('user_job_notes')->where('user_id', $this->owner->id)->value('id'),
-            'tag' => (string) DB::table('tags')->where('user_id', $this->owner->id)->value('id'),
+            'note' => (string) DB::table('user_job_notes')->where('user_id', $this->admin->id)->value('id'),
+            'tag' => (string) DB::table('tags')->where('user_id', $this->admin->id)->value('id'),
             'application' => (string) DB::table('user_external_applications')->value('id'),
             'channel' => $channel,
             'rule' => (string) DB::table('notification_rules')->value('id'),

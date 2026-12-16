@@ -10,7 +10,7 @@ use Illuminate\Contracts\Config\Repository;
 /**
  * Combines the three places that bound detail fetching: what the adapter
  * declares (SourceCapabilities), what the effective policy allows (requests
- * per minute) and the owner's configuration (config/sift.php,
+ * per minute) and the admin's configuration (config/sift.php,
  * `sources.<code>.max_fetches_per_run` and `.recheck_after_days`, which win
  * over the adapter, and `ingestion.fetch.max_attempts`). The pipeline never
  * knows a board by name.

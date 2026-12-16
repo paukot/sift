@@ -194,7 +194,7 @@ final class SourceExitGateTest extends TestCase
         Queue::fake();
         $this->configureSingleListScope($code);
 
-        // The seeded default rate is gentle (ADR 0011: 6 rpm, concurrency 1; the owner may change it in Settings).
+        // The seeded default rate is gentle (ADR 0011: 6 rpm, concurrency 1; the admin may change it in Settings).
         $defaultPolicy = $this->app->make(GetEffectivePolicy::class)($code)?->terms;
         $this->assertNotNull($defaultPolicy);
         $this->assertSame(1, $defaultPolicy->maxConcurrency);

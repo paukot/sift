@@ -13,7 +13,7 @@ use DateTimeImmutable;
  *
  * The alert estimate counts listings that would pass the notification
  * threshold; `alertsLastSevenDays` narrows it to those first seen in the week
- * before the evaluation, which is the volume the owner would have received.
+ * before the evaluation, which is the volume the user would have received.
  */
 final readonly class PresetPreview
 {

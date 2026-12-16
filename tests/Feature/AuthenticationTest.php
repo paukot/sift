@@ -14,26 +14,26 @@ class AuthenticationTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const OWNER_EMAIL = 'owner@example.test';
+    private const ADMIN_EMAIL = 'admin@example.test';
 
-    private const OWNER_PASSWORD = 'correct-horse-battery';
+    private const ADMIN_PASSWORD = 'correct-horse-battery';
 
-    private function createOwner(): User
+    private function createAdmin(): User
     {
-        config(['sift.owner.email' => self::OWNER_EMAIL]);
+        config(['sift.admin.email' => self::ADMIN_EMAIL]);
 
-        return User::factory()->owner()->create([
-            'email' => self::OWNER_EMAIL,
-            'password' => self::OWNER_PASSWORD,
+        return User::factory()->admin()->create([
+            'email' => self::ADMIN_EMAIL,
+            'password' => self::ADMIN_PASSWORD,
         ]);
     }
 
     /**
      * @return array{email: string, password: string}
      */
-    private function ownerCredentials(): array
+    private function adminCredentials(): array
     {
-        return ['email' => self::OWNER_EMAIL, 'password' => self::OWNER_PASSWORD];
+        return ['email' => self::ADMIN_EMAIL, 'password' => self::ADMIN_PASSWORD];
     }
 
     public function test_guest_is_redirected_from_the_dashboard_to_login(): void
@@ -81,19 +81,19 @@ class AuthenticationTest extends TestCase
 
     public function test_authenticated_user_is_redirected_away_from_the_login_page(): void
     {
-        $this->actingAs($this->createOwner())
+        $this->actingAs($this->createAdmin())
             ->get(route('login'))
             ->assertRedirect();
     }
 
-    public function test_owner_logs_in_and_session_id_is_regenerated(): void
+    public function test_admin_logs_in_and_session_id_is_regenerated(): void
     {
-        $this->createOwner();
+        $this->createAdmin();
 
         $this->get(route('login'));
         $sessionIdBeforeLogin = session()->getId();
 
-        $this->post(route('login.store'), $this->ownerCredentials())
+        $this->post(route('login.store'), $this->adminCredentials())
             ->assertRedirect(route('dashboard'));
 
         $this->assertAuthenticated();
@@ -102,11 +102,11 @@ class AuthenticationTest extends TestCase
 
     public function test_login_accepts_the_email_in_any_letter_case(): void
     {
-        $this->createOwner();
+        $this->createAdmin();
 
         $this->post(route('login.store'), [
-            'email' => '  Owner@Example.TEST ',
-            'password' => self::OWNER_PASSWORD,
+            'email' => '  Admin@Example.TEST ',
+            'password' => self::ADMIN_PASSWORD,
         ])->assertRedirect(route('dashboard'));
 
         $this->assertAuthenticated();
@@ -114,20 +114,20 @@ class AuthenticationTest extends TestCase
 
     public function test_dashboard_renders_through_inertia_with_only_safe_user_fields(): void
     {
-        $owner = $this->createOwner();
+        $admin = $this->createAdmin();
 
-        $this->actingAs($owner)
+        $this->actingAs($admin)
             ->get(route('dashboard'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('Dashboard')
                 ->where('appName', config('app.name'))
                 ->where('auth.user', [
-                    'id' => $owner->id,
-                    'name' => $owner->name,
-                    'email' => self::OWNER_EMAIL,
-                    'timezone' => $owner->timezone,
-                    'isOwner' => true,
+                    'id' => $admin->id,
+                    'name' => $admin->name,
+                    'email' => self::ADMIN_EMAIL,
+                    'timezone' => $admin->timezone,
+                    'isAdmin' => true,
                 ])
                 ->where('flash.success', null)
                 ->where('flash.error', null)
@@ -136,11 +136,11 @@ class AuthenticationTest extends TestCase
 
     public function test_wrong_password_shows_an_error_and_does_not_authenticate(): void
     {
-        $this->createOwner();
+        $this->createAdmin();
 
         $this->from(route('login'))
             ->post(route('login.store'), [
-                'email' => self::OWNER_EMAIL,
+                'email' => self::ADMIN_EMAIL,
                 'password' => 'not-the-password',
             ])
             ->assertRedirect(route('login'))
@@ -159,11 +159,11 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_soft_deleted_owner_cannot_log_in(): void
+    public function test_soft_deleted_admin_cannot_log_in(): void
     {
-        $this->createOwner()->delete();
+        $this->createAdmin()->delete();
 
-        $this->post(route('login.store'), $this->ownerCredentials())
+        $this->post(route('login.store'), $this->adminCredentials())
             ->assertSessionHasErrors(['email' => trans('auth.failed')]);
 
         $this->assertGuest();
@@ -180,16 +180,16 @@ class AuthenticationTest extends TestCase
     public function test_login_is_throttled_after_the_configured_number_of_attempts(): void
     {
         config()->set('sift.login.max_attempts', 3);
-        $this->createOwner();
+        $this->createAdmin();
 
         foreach (range(1, 3) as $attempt) {
             $this->post(route('login.store'), [
-                'email' => self::OWNER_EMAIL,
+                'email' => self::ADMIN_EMAIL,
                 'password' => 'wrong-password-'.$attempt,
             ])->assertSessionHasErrors(['email' => trans('auth.failed')]);
         }
 
-        $this->post(route('login.store'), $this->ownerCredentials())
+        $this->post(route('login.store'), $this->adminCredentials())
             ->assertSessionHasErrors('email');
 
         $this->assertStringContainsString(
@@ -202,12 +202,12 @@ class AuthenticationTest extends TestCase
     public function test_throttling_one_email_does_not_block_another_email(): void
     {
         config()->set('sift.login.max_attempts', 1);
-        $this->createOwner();
+        $this->createAdmin();
 
         $this->post(route('login.store'), ['email' => 'other@example.test', 'password' => 'first-attempt']);
         $this->post(route('login.store'), ['email' => 'other@example.test', 'password' => 'second-attempt']);
 
-        $this->post(route('login.store'), $this->ownerCredentials())
+        $this->post(route('login.store'), $this->adminCredentials())
             ->assertRedirect(route('dashboard'));
 
         $this->assertAuthenticated();
@@ -215,9 +215,9 @@ class AuthenticationTest extends TestCase
 
     public function test_logout_invalidates_the_session_and_rotates_the_csrf_token(): void
     {
-        $owner = $this->createOwner();
+        $admin = $this->createAdmin();
 
-        $this->actingAs($owner)->get(route('dashboard'));
+        $this->actingAs($admin)->get(route('dashboard'));
         $sessionIdBeforeLogout = session()->getId();
         $tokenBeforeLogout = csrf_token();
 

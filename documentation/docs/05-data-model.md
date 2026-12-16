@@ -43,16 +43,16 @@ erDiagram
 ### `users`
 
 - `id` UUID
-- `tenant_id`: each account has its own tenant of mode `personal` (the first owner's keeps `single_owner`)
+- `tenant_id`: each account has its own tenant of mode `personal` (the first admin's keeps `single_admin`)
 - local identity/email
-- `role`: `owner` or `member`, check constraint, default `member` ([ADR-0012](../adr/0012-multiple-personal-accounts.md))
+- `role`: `admin` or `member`, check constraint, default `member` ([ADR-0012](../adr/0012-multiple-personal-accounts.md))
 - display name
 - locale
 - timezone
 - `feed_last_visited_at`, `feed_previous_visited_at` (nullable): the running feed visit and the one before it. A visit ends after 30 minutes without opening the feed; vacancies first seen or materially changed after the previous one are marked on the card
 - timestamps and soft-delete timestamp
 
-`OwnerSeeder` creates the first tenant and the owner; further accounts are members the owner creates. All private records carry ownership. A deactivated member is soft deleted and keeps their rows.
+`AdminSeeder` creates the first tenant and the admin; further accounts are members the admin creates. All private records carry ownership. A deactivated member is soft deleted and keeps their rows.
 
 ## 4. Sources and policy
 
@@ -133,7 +133,7 @@ Durable detail-fetch work items for two-stage adapters (`just_join_it`, `the_pro
 
 ### `quarantined_records` (Phase 2)
 
-Stores rejected candidates (`InvalidDomainData`) and isolated parse failures for owner review or discard without aborting the run:
+Stores rejected candidates (`InvalidDomainData`) and isolated parse failures for admin review or discard without aborting the run:
 
 - `id`, `ingestion_run_id`, `source_id`, `external_id`, `canonical_url`
 - `failure_category`, `reason_code`, `message`, `raw_payload` (`jsonb`, scrubbed), `status`, `discarded_at`
@@ -328,7 +328,7 @@ A manual `DIFFERENT` override prevents future automatic merges.
 
 ### `role_presets`
 
-- tenant and owner
+- tenant and user
 - name/description
 - enabled and priority
 - active version

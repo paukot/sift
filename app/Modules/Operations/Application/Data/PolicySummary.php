@@ -5,7 +5,7 @@ namespace App\Modules\Operations\Application\Data;
 use DateTimeImmutable;
 
 /**
- * The effective policy version of a source, reduced to what the owner reads.
+ * The effective policy version of a source, reduced to what the admin reads.
  */
 final readonly class PolicySummary
 {

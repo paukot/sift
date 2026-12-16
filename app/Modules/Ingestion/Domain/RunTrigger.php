@@ -3,7 +3,7 @@
 namespace App\Modules\Ingestion\Domain;
 
 /**
- * What started a run: the scheduler, or the owner through a command.
+ * What started a run: the scheduler, or the admin through a command.
  */
 enum RunTrigger: string
 {

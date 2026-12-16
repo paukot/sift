@@ -45,7 +45,7 @@ use Tests\TestCase;
  *   review queue (never auto-merged below 90, decision D1) with stored,
  *   explainable signal evidence.
  * - Confirming merges clusters into one feed row with every source link and
- *   preserves owner workflow state, notes, tags and timeline events.
+ *   preserves admin workflow state, notes, tags and timeline events.
  * - Splitting restores two vacancies without deleting listings, snapshots,
  *   evaluations or workflow history, and records a DIFFERENT override that
  *   blocks future automatic merges even after a new snapshot.
@@ -56,21 +56,21 @@ final class Phase4ExitGateTest extends TestCase
 {
     use OperatesSources, RefreshDatabase;
 
-    private User $owner;
+    private User $admin;
 
     protected function setUp(): void
     {
         parent::setUp();
 
         Http::preventStrayRequests();
-        config(['sift.owner.email' => 'owner@sift.test', 'sift.fakes.gemini' => false]);
+        config(['sift.admin.email' => 'admin@sift.test', 'sift.fakes.gemini' => false]);
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->seedSources();
-        $this->owner = User::factory()->owner()->create(['email' => 'owner@sift.test']);
-        $this->actingAs($this->owner);
+        $this->admin = User::factory()->admin()->create(['email' => 'admin@sift.test']);
+        $this->actingAs($this->admin);
 
-        $created = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, [
+        $created = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, [
             'name' => 'PHP backend',
             'roles' => ['backend'],
             'skills' => ['requiredAny' => ['php'], 'preferred' => ['laravel']],
@@ -125,16 +125,16 @@ final class Phase4ExitGateTest extends TestCase
         $this->assertGreaterThanOrEqual(75, $candidate->score);
         $this->assertArrayHasKey('signals', $candidate->evidence);
 
-        // Owner records workflow state, notes, tags and follow-up dates on both before merging.
-        app(TransitionJobState::class)($this->owner->id, $clusterJji, JobStatus::Saved->value, 'Saved from Just Join IT');
-        app(AddJobNote::class)($this->owner->id, $clusterJji, 'Strong Laravel fit');
-        app(TagJob::class)($this->owner->id, $clusterJji, 'laravel');
-        app(ScheduleFollowUp::class)($this->owner->id, $clusterJji, '2026-12-20', 'Apply via site');
+        // Admin records workflow state, notes, tags and follow-up dates on both before merging.
+        app(TransitionJobState::class)($this->admin->id, $clusterJji, JobStatus::Saved->value, 'Saved from Just Join IT');
+        app(AddJobNote::class)($this->admin->id, $clusterJji, 'Strong Laravel fit');
+        app(TagJob::class)($this->admin->id, $clusterJji, 'laravel');
+        app(ScheduleFollowUp::class)($this->admin->id, $clusterJji, '2026-12-20', 'Apply via site');
 
-        app(TransitionJobState::class)($this->owner->id, $clusterNfj, JobStatus::Shortlisted->value, 'Shortlisted on NoFluff');
-        app(AddJobNote::class)($this->owner->id, $clusterNfj, 'Check B2B terms');
-        app(TagJob::class)($this->owner->id, $clusterNfj, 'remote');
-        app(ScheduleFollowUp::class)($this->owner->id, $clusterNfj, '2026-12-25', 'Later reminder');
+        app(TransitionJobState::class)($this->admin->id, $clusterNfj, JobStatus::Shortlisted->value, 'Shortlisted on NoFluff');
+        app(AddJobNote::class)($this->admin->id, $clusterNfj, 'Check B2B terms');
+        app(TagJob::class)($this->admin->id, $clusterNfj, 'remote');
+        app(ScheduleFollowUp::class)($this->admin->id, $clusterNfj, '2026-12-25', 'Later reminder');
 
         // Confirm via the real HTTP review route.
         $this->post(route('duplicates.same', $candidate->id), ['confirm' => true])
@@ -145,7 +145,7 @@ final class Phase4ExitGateTest extends TestCase
         $this->assertSame($mergedClusterId, $directory->clusterIdOfListing($nfjListing));
 
         // Feed shows ONE row for the merged JJI+NFJ vacancy (plus the unmerged the_protocol row = 2 rows total).
-        $feedRows = ClusterFeedItemRecord::query()->where('user_id', $this->owner->id)->get();
+        $feedRows = ClusterFeedItemRecord::query()->where('user_id', $this->admin->id)->get();
         $this->assertCount(2, $feedRows);
         $mergedFeed = $feedRows->firstWhere('cluster_id', $mergedClusterId);
         $this->assertNotNull($mergedFeed);
@@ -158,7 +158,7 @@ final class Phase4ExitGateTest extends TestCase
         $urls = array_column($detailProps['members'], 'externalUrl');
         $this->assertCount(2, array_filter($urls));
 
-        $wf = app(ViewJobWorkflow::class)($this->owner->id, $mergedClusterId);
+        $wf = app(ViewJobWorkflow::class)($this->admin->id, $mergedClusterId);
         $this->assertNotNull($wf->state);
         $this->assertCount(2, $wf->notes);
         $this->assertCount(2, $wf->tags);
@@ -168,7 +168,7 @@ final class Phase4ExitGateTest extends TestCase
         $eventCountBeforeSplit = UserJobStateEventRecord::query()->count();
         $evalCountBeforeSplit = MatchEvaluationRecord::query()->count();
 
-        // Owner splits NoFluff listing back out via HTTP route.
+        // Admin splits NoFluff listing back out via HTTP route.
         $this->post(route('clusters.split', $mergedClusterId), [
             'listing_id' => $nfjListing,
             'reason' => 'Testing split preserves history and blocks re-merge.',
@@ -183,9 +183,9 @@ final class Phase4ExitGateTest extends TestCase
         $this->assertSame(3, ListingSnapshot::query()->count());
         $this->assertSame($evalCountBeforeSplit, MatchEvaluationRecord::query()->count());
         $this->assertSame($eventCountBeforeSplit, UserJobStateEventRecord::query()->count());
-        $this->assertSame(3, ClusterFeedItemRecord::query()->where('user_id', $this->owner->id)->count());
+        $this->assertSame(3, ClusterFeedItemRecord::query()->where('user_id', $this->admin->id)->count());
         $this->assertSame(0, Artisan::call('feed:rebuild'));
-        $this->assertSame(3, ClusterFeedItemRecord::query()->where('user_id', $this->owner->id)->count());
+        $this->assertSame(3, ClusterFeedItemRecord::query()->where('user_id', $this->admin->id)->count());
 
         // Active DIFFERENT override exists between JJI and NFJ listings.
         $override = app(DedupOverrideRepository::class)->activeForPair($pair);

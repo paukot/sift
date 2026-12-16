@@ -102,9 +102,9 @@ interface JobStateRepository
     public function usersTouchingClusters(array $clusterIds): array;
 
     /**
-     * Returns the preferred survivor between two clusters based on owner
+     * Returns the preferred survivor between two clusters based on user
      * workflow state (D2): if only one has state, it wins; if both do, the
-     * one with the more recent owner event/state update wins; else null.
+     * one with the more recent user event/state update wins; else null.
      */
     public function preferredSurvivorBetween(string $clusterA, string $clusterB): ?string;
 

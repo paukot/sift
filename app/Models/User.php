@@ -14,7 +14,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 /**
- * Framework identity model that authenticates the owner and members (docs/05, section 3).
+ * Framework identity model that authenticates the admin and members (docs/05, section 3).
  *
  * It lives in app/Models next to Tenant because authentication is an application
  * concern shared by all modules. Modules reference users only by UUID.
@@ -51,9 +51,9 @@ class User extends Authenticatable
         ];
     }
 
-    public function isOwner(): bool
+    public function isAdmin(): bool
     {
-        return $this->role === UserRole::Owner;
+        return $this->role === UserRole::Admin;
     }
 
     /**

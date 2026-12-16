@@ -4,7 +4,7 @@ namespace App\Modules\Sources\Infrastructure\Adapters\TheProtocol;
 
 /**
  * Extracts offer slugs and GUID identifiers from `theprotocol.it` offer URLs
- * and matches slugs against owner-configured scope keywords.
+ * and matches slugs against admin-configured scope keywords.
  */
 final class SlugScope
 {

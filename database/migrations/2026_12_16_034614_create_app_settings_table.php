@@ -9,7 +9,7 @@ return new class extends Migration
     /**
      * Run the migrations.
      *
-     * The values the owner saved on the settings page, one row per
+     * The values the admin saved on the settings page, one row per
      * configuration key, as JSON. A secret's JSON is encrypted with APP_KEY.
      */
     public function up(): void

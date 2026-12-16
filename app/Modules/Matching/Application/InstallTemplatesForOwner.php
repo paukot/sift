@@ -7,8 +7,8 @@ use App\Modules\Matching\Application\Data\OwnerTemplateInstallation;
 use App\Modules\Matching\Domain\InvalidPresetConfiguration;
 
 /**
- * Installs the shipped templates for the owner with the given email. It turns
- * the two expected failures, an unknown owner and a template that the current
+ * Installs the shipped templates for the account with the given email. It turns
+ * the two expected failures, an unknown account and a template that the current
  * taxonomy rejects, into a result a command can report without handling
  * domain exceptions itself.
  */

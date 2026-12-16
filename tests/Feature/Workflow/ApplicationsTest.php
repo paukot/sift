@@ -22,9 +22,9 @@ class ApplicationsTest extends TestCase
 {
     use RecordsListings, RefreshDatabase;
 
-    private const OWNER_EMAIL = 'owner@sift.test';
+    private const ADMIN_EMAIL = 'admin@sift.test';
 
-    private User $owner;
+    private User $admin;
 
     protected function setUp(): void
     {
@@ -32,9 +32,9 @@ class ApplicationsTest extends TestCase
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->setUpListings();
-        config(['sift.owner.email' => self::OWNER_EMAIL]);
-        $this->owner = User::factory()->owner()->create(['email' => self::OWNER_EMAIL]);
-        $this->actingAs($this->owner);
+        config(['sift.admin.email' => self::ADMIN_EMAIL]);
+        $this->admin = User::factory()->admin()->create(['email' => self::ADMIN_EMAIL]);
+        $this->actingAs($this->admin);
     }
 
     /**
@@ -173,7 +173,7 @@ class ApplicationsTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->get(route('applications.index'))->assertRedirect(route('login'));
 
-        $this->actingAs($this->owner);
+        $this->actingAs($this->admin);
         $this->post(route('applications.store'), $this->entry());
         $this->actingAs(User::factory()->create(['email' => 'member@sift.test']));
 
@@ -204,7 +204,7 @@ class ApplicationsTest extends TestCase
 
     public function test_entering_a_vacancy_already_in_the_feed_points_to_it(): void
     {
-        $version = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, [
+        $version = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, [
             'name' => 'PHP backend',
             'roles' => ['backend'],
             'skills' => ['requiredAny' => ['php']],
@@ -241,7 +241,7 @@ class ApplicationsTest extends TestCase
         $this->post(route('applications.store'), $this->entry());
         ExternalApplicationRecord::factory()->create(['company' => 'Somebody Else']);
 
-        $this->assertSame(0, Artisan::call('workflow:export', ['user' => $this->owner->id]));
+        $this->assertSame(0, Artisan::call('workflow:export', ['user' => $this->admin->id]));
         $export = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
 
         $this->assertSame(['Initech'], array_column($export['applications'], 'company'));

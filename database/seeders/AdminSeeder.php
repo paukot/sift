@@ -10,17 +10,17 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
-class OwnerSeeder extends Seeder
+class AdminSeeder extends Seeder
 {
     /**
-     * Password used when OWNER_PASSWORD is empty in the local and testing environments only.
+     * Password used when ADMIN_PASSWORD is empty in the local and testing environments only.
      */
     public const DEVELOPMENT_PASSWORD = 'password';
 
     /**
-     * Create the default tenant and its owner. Safe to run repeatedly.
+     * Create the default tenant and its admin. Safe to run repeatedly.
      *
-     * @throws RuntimeException When no owner password is configured outside local and testing.
+     * @throws RuntimeException When no admin password is configured outside local and testing.
      */
     public function run(): void
     {
@@ -30,32 +30,32 @@ class OwnerSeeder extends Seeder
             $tenant = Tenant::query()->firstOrCreate(
                 [
                     'name' => config()->string('sift.tenant.name'),
-                    'mode' => TenantMode::SingleOwner,
+                    'mode' => TenantMode::SingleAdmin,
                 ],
             );
 
-            $owner = User::withTrashed()->updateOrCreate(
-                ['email' => mb_strtolower(config()->string('sift.owner.email'))],
+            $admin = User::withTrashed()->updateOrCreate(
+                ['email' => mb_strtolower(config()->string('sift.admin.email'))],
                 [
                     'tenant_id' => $tenant->id,
-                    'name' => config()->string('sift.owner.name'),
+                    'name' => config()->string('sift.admin.name'),
                     'password' => $password,
-                    'locale' => config()->string('sift.owner.locale'),
-                    'timezone' => config()->string('sift.owner.timezone'),
+                    'locale' => config()->string('sift.admin.locale'),
+                    'timezone' => config()->string('sift.admin.timezone'),
                 ],
             );
 
-            $owner->forceFill(['role' => UserRole::Owner])->save();
+            $admin->forceFill(['role' => UserRole::Admin])->save();
 
-            if ($owner->trashed()) {
-                $owner->restore();
+            if ($admin->trashed()) {
+                $admin->restore();
             }
         });
     }
 
     private function resolvePassword(): string
     {
-        $configured = config('sift.owner.password');
+        $configured = config('sift.admin.password');
 
         if (is_string($configured) && $configured !== '') {
             return $configured;
@@ -65,6 +65,6 @@ class OwnerSeeder extends Seeder
             return self::DEVELOPMENT_PASSWORD;
         }
 
-        throw new RuntimeException('OWNER_PASSWORD must be set to seed the owner account outside the local and testing environments.');
+        throw new RuntimeException('ADMIN_PASSWORD must be set to seed the admin account outside the local and testing environments.');
     }
 }

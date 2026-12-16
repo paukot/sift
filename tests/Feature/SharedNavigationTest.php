@@ -48,11 +48,11 @@ class SharedNavigationTest extends TestCase
     {
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->setUpListings();
-        config(['sift.owner.email' => 'owner@sift.test']);
-        $owner = User::factory()->owner()->create(['email' => 'owner@sift.test']);
-        $this->actingAs($owner);
+        config(['sift.admin.email' => 'admin@sift.test']);
+        $admin = User::factory()->admin()->create(['email' => 'admin@sift.test']);
+        $this->actingAs($admin);
 
-        $version = app(CreatePreset::class)($owner->tenant_id, $owner->id, [
+        $version = app(CreatePreset::class)($admin->tenant_id, $admin->id, [
             'name' => 'PHP backend',
             'roles' => ['backend'],
             'skills' => ['requiredAny' => ['php']],

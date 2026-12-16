@@ -10,8 +10,8 @@ use Illuminate\Contracts\Events\Dispatcher;
 
 /**
  * Applies the normalized-history retention of one source (docs/09, section 6).
- * Rows are redacted rather than deleted: listings carry the owner's notes,
- * statuses and merge history, which live until the owner deletes them. Old
+ * Rows are redacted rather than deleted: listings carry users' notes,
+ * statuses and merge history, which live until a user deletes them. Old
  * observations are deleted, since the daily facts already aggregate them.
  */
 final readonly class ExpireListingContent

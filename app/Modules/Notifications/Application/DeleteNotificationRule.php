@@ -5,7 +5,7 @@ namespace App\Modules\Notifications\Application;
 use App\Modules\Notifications\Application\Contracts\NotificationRuleRepository;
 
 /**
- * Deletes an owner's notification rule.
+ * Deletes a user's notification rule.
  */
 final readonly class DeleteNotificationRule
 {

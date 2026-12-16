@@ -20,7 +20,7 @@ class SummaryPagesTest extends TestCase
         parent::setUp();
 
         $this->setUpSummaries();
-        $this->actingAs($this->owner);
+        $this->actingAs($this->admin);
     }
 
     public function test_the_vacancy_page_offers_a_summary_then_shows_it_with_its_evidence(): void
@@ -48,7 +48,7 @@ class SummaryPagesTest extends TestCase
     public function test_the_vacancy_page_has_no_ai_panel_while_ai_is_off(): void
     {
         $listing = $this->describedListing();
-        app(AiSettingsRepository::class)->setEnabled($this->owner->id, false);
+        app(AiSettingsRepository::class)->setEnabled($this->admin->id, false);
 
         $this->get(route('clusters.show', $this->clusterOf($listing->listingId)))
             ->assertInertia(fn (AssertableInertia $page) => $page->where('members.0.ai', null));
@@ -90,13 +90,13 @@ class SummaryPagesTest extends TestCase
         $this->assertStringNotContainsString('SECRET_GEMINI_KEY', (string) $response->getContent());
     }
 
-    public function test_the_owner_can_switch_ai_off_and_on(): void
+    public function test_the_admin_can_switch_ai_off_and_on(): void
     {
         $this->put(route('summaries.settings.update'), ['enabled' => false])->assertRedirect(route('summaries.index'));
-        $this->assertFalse(app(AiSettingsRepository::class)->isEnabled($this->owner->id));
+        $this->assertFalse(app(AiSettingsRepository::class)->isEnabled($this->admin->id));
 
         $this->put(route('summaries.settings.update'), ['enabled' => true])->assertRedirect(route('summaries.index'));
-        $this->assertTrue(app(AiSettingsRepository::class)->isEnabled($this->owner->id));
+        $this->assertTrue(app(AiSettingsRepository::class)->isEnabled($this->admin->id));
     }
 
     public function test_the_switch_needs_a_boolean(): void
@@ -124,7 +124,7 @@ class SummaryPagesTest extends TestCase
     {
         $this->publishPolicy(thirdPartyAi: false, displayDescription: true);
         config(['sift.fakes.gemini' => false, 'sift.ai.api_key' => null]);
-        app(AiSettingsRepository::class)->setEnabled($this->owner->id, false);
+        app(AiSettingsRepository::class)->setEnabled($this->admin->id, false);
         $words = implode(' ', array_map(static fn (int $number): string => "word{$number}", range(1, 70)));
         $listing = $this->describedListing(['description' => "Latency <100ms.\n\n{$words}"]);
 

@@ -28,7 +28,7 @@ final class ExportTest extends TestCase
         parent::setUp();
 
         $this->setUpMarket();
-        $preset = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, [
+        $preset = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, [
             'name' => 'PHP backend',
             'roles' => ['backend'],
             'skills' => ['requiredAny' => ['php']],
@@ -92,7 +92,7 @@ final class ExportTest extends TestCase
         $this->assertSame([], $this->get(route('feed.export', ['format' => 'json']))->assertOk()->json());
     }
 
-    public function test_a_preset_downloads_as_json_for_its_owner_only(): void
+    public function test_a_preset_downloads_as_json_for_its_admin_only(): void
     {
         $this->get(route('presets.export', $this->presetId))
             ->assertOk()
@@ -101,7 +101,7 @@ final class ExportTest extends TestCase
             ->assertJsonPath('configuration.notificationThreshold', 40);
 
         $stranger = User::factory()->create();
-        config(['sift.owner.email' => $stranger->email]);
+        config(['sift.admin.email' => $stranger->email]);
 
         $this->actingAs($stranger)->get(route('presets.export', $this->presetId))->assertNotFound();
     }

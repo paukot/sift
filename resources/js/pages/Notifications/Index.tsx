@@ -359,7 +359,7 @@ export default function NotificationsIndex({
     urls,
 }: NotificationsIndexPageProps) {
     const [ruleKind, setRuleKind] = useState<'match' | 'source_health'>('match');
-    const isOwner = usePage().props.auth.user?.isOwner === true;
+    const isAdmin = usePage().props.auth.user?.isAdmin === true;
 
     const channelForm = useForm<{
         type: NotificationChannelType;
@@ -604,7 +604,7 @@ export default function NotificationsIndex({
                                     className="mt-1 block w-full field"
                                 >
                                     <option value="match">Job match alerts</option>
-                                    {isOwner && <option value="source_health">Source health warnings</option>}
+                                    {isAdmin && <option value="source_health">Source health warnings</option>}
                                 </select>
                             </label>
 

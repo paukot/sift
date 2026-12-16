@@ -5,7 +5,7 @@ namespace App\Modules\Matching\Presentation\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * The owner switches a preset on or off.
+ * The user switches a preset on or off.
  */
 final class SetPresetEnabledRequest extends FormRequest
 {

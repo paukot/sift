@@ -26,9 +26,9 @@ final class DuplicateReviewUiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_unauthenticated_and_non_owner_are_rejected(): void
+    public function test_unauthenticated_and_non_admin_are_rejected(): void
     {
-        $nonOwner = User::factory()->create(['email' => 'other@sift.test']);
+        $nonAdmin = User::factory()->create(['email' => 'other@sift.test']);
         $candidate = DedupCandidateRecord::factory()->create();
         $clusterId = app(AssignListingToCluster::class)($candidate->left_listing_id)?->clusterId;
 
@@ -38,16 +38,16 @@ final class DuplicateReviewUiTest extends TestCase
         $this->post(route('duplicates.different', $candidate->id), ['reason' => 'No'])->assertRedirect(route('login'));
         $this->post(route('duplicates.skip', $candidate->id))->assertRedirect(route('login'));
 
-        $this->actingAs($nonOwner)->get(route('duplicates.index'))->assertForbidden();
-        $this->actingAs($nonOwner)->get(route('duplicates.show', $candidate->id))->assertForbidden();
-        $this->actingAs($nonOwner)->post(route('duplicates.same', $candidate->id), ['confirm' => true])->assertForbidden();
-        $this->actingAs($nonOwner)->post(route('duplicates.different', $candidate->id), ['reason' => 'Not owner'])->assertForbidden();
-        $this->actingAs($nonOwner)->post(route('duplicates.skip', $candidate->id))->assertForbidden();
+        $this->actingAs($nonAdmin)->get(route('duplicates.index'))->assertForbidden();
+        $this->actingAs($nonAdmin)->get(route('duplicates.show', $candidate->id))->assertForbidden();
+        $this->actingAs($nonAdmin)->post(route('duplicates.same', $candidate->id), ['confirm' => true])->assertForbidden();
+        $this->actingAs($nonAdmin)->post(route('duplicates.different', $candidate->id), ['reason' => 'Not admin'])->assertForbidden();
+        $this->actingAs($nonAdmin)->post(route('duplicates.skip', $candidate->id))->assertForbidden();
 
         if ($clusterId !== null) {
-            $this->actingAs($nonOwner)->post(route('clusters.split', $clusterId), [
+            $this->actingAs($nonAdmin)->post(route('clusters.split', $clusterId), [
                 'listing_id' => $candidate->left_listing_id,
-                'reason' => 'Not owner',
+                'reason' => 'Not admin',
                 'confirm' => true,
             ])->assertForbidden();
         }
@@ -55,7 +55,7 @@ final class DuplicateReviewUiTest extends TestCase
 
     public function test_review_queue_compare_confirm_merge_and_split_round_trip(): void
     {
-        $owner = User::factory()->owner()->create(['email' => config('sift.owner.email')]);
+        $admin = User::factory()->admin()->create(['email' => config('sift.admin.email')]);
         $sourceA = Source::factory()->create(['code' => 'just_join_it', 'name' => 'Just Join IT']);
         $sourceB = Source::factory()->create(['code' => 'no_fluff_jobs', 'name' => 'No Fluff Jobs']);
         $employer = Employer::factory()->create(['canonical_name' => 'Acme Direct', 'normalized_name' => 'acme direct', 'is_agency' => true]);
@@ -69,14 +69,14 @@ final class DuplicateReviewUiTest extends TestCase
         $this->assertNotNull($clusterA);
         $this->assertNotNull($clusterB);
 
-        app(TransitionJobState::class)($owner->id, $clusterA, JobStatus::Saved->value, 'Saved on A');
-        app(AddJobNote::class)($owner->id, $clusterA, 'Strong fit');
+        app(TransitionJobState::class)($admin->id, $clusterA, JobStatus::Saved->value, 'Saved on A');
+        app(AddJobNote::class)($admin->id, $clusterA, 'Strong fit');
 
         app(ScoreListingCandidates::class)->forListing($listingA->id);
         $candidate = DedupCandidateRecord::query()->firstOrFail();
 
         // Index shows the open candidate with score and both sources.
-        $index = $this->actingAs($owner)->get(route('duplicates.index'));
+        $index = $this->actingAs($admin)->get(route('duplicates.index'));
         $index->assertOk();
         $index->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->component('Duplicates/Index'));
         $indexProps = $index->inertiaProps();
@@ -85,7 +85,7 @@ final class DuplicateReviewUiTest extends TestCase
         $this->assertSame(80, $indexProps['items'][0]['score']);
 
         // Compare shows side-by-side details, 6 signals with unknowns marked, and workflow preview.
-        $compare = $this->actingAs($owner)->get(route('duplicates.show', $candidate->id));
+        $compare = $this->actingAs($admin)->get(route('duplicates.show', $candidate->id));
         $compare->assertOk();
         $compare->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->component('Duplicates/Compare'));
         $compareProps = $compare->inertiaProps();
@@ -100,12 +100,12 @@ final class DuplicateReviewUiTest extends TestCase
         $this->assertTrue($compareProps['candidate']['canMerge']);
 
         // Confirm requires explicit confirmation flag.
-        $this->actingAs($owner)
+        $this->actingAs($admin)
             ->post(route('duplicates.same', $candidate->id), [])
             ->assertSessionHasErrors('confirm');
 
-        // Confirming merges into surviving cluster (clusterA, which had owner workflow).
-        $this->actingAs($owner)
+        // Confirming merges into surviving cluster (clusterA, which had admin workflow).
+        $this->actingAs($admin)
             ->post(route('duplicates.same', $candidate->id), ['confirm' => true])
             ->assertRedirect(route('clusters.show', $clusterA));
 
@@ -113,20 +113,20 @@ final class DuplicateReviewUiTest extends TestCase
         $this->assertSame($clusterA, $directory->clusterIdOfListing($listingB->id));
 
         // Queue is now empty.
-        $afterMergeIndex = $this->actingAs($owner)->get(route('duplicates.index'))->assertOk()->inertiaProps();
+        $afterMergeIndex = $this->actingAs($admin)->get(route('duplicates.index'))->assertOk()->inertiaProps();
         $this->assertSame(0, $afterMergeIndex['openCount']);
 
         // Stale candidate view shows clear explanation instead of allowing merge.
-        $staleCompare = $this->actingAs($owner)->get(route('duplicates.show', $candidate->id))->assertOk()->inertiaProps();
+        $staleCompare = $this->actingAs($admin)->get(route('duplicates.show', $candidate->id))->assertOk()->inertiaProps();
         $this->assertFalse($staleCompare['candidate']['canMerge']);
         $this->assertNotNull($staleCompare['candidate']['staleReason']);
 
         // Split requires confirmation and reason.
-        $this->actingAs($owner)
+        $this->actingAs($admin)
             ->post(route('clusters.split', $clusterA), ['listing_id' => $listingB->id, 'reason' => 'Separate'])
             ->assertSessionHasErrors('confirm');
 
-        $this->actingAs($owner)
+        $this->actingAs($admin)
             ->post(route('clusters.split', $clusterA), [
                 'listing_id' => $listingB->id,
                 'reason' => 'Distinct role scope on second review.',
@@ -142,7 +142,7 @@ final class DuplicateReviewUiTest extends TestCase
 
     public function test_different_and_skip_actions_remove_candidates_from_queue(): void
     {
-        $owner = User::factory()->owner()->create(['email' => config('sift.owner.email')]);
+        $admin = User::factory()->admin()->create(['email' => config('sift.admin.email')]);
         $sourceA = Source::factory()->create(['code' => 'just_join_it']);
         $sourceB = Source::factory()->create(['code' => 'no_fluff_jobs']);
         $employer = Employer::factory()->create(['canonical_name' => 'Beta Corp', 'normalized_name' => 'beta corp', 'is_agency' => false]);
@@ -162,27 +162,27 @@ final class DuplicateReviewUiTest extends TestCase
         $this->assertCount(2, $candidates);
 
         // Marking first candidate different requires a reason.
-        $this->actingAs($owner)
+        $this->actingAs($admin)
             ->post(route('duplicates.different', $candidates[0]->id), ['reason' => ''])
             ->assertSessionHasErrors('reason');
 
-        $this->actingAs($owner)
+        $this->actingAs($admin)
             ->post(route('duplicates.different', $candidates[0]->id), ['reason' => 'Different teams.'])
             ->assertRedirect(route('duplicates.index'));
 
         // Skipping the second candidate removes it from the open queue without recording an override.
-        $this->actingAs($owner)
+        $this->actingAs($admin)
             ->post(route('duplicates.skip', $candidates[1]->id))
             ->assertRedirect(route('duplicates.index'));
 
-        $props = $this->actingAs($owner)->get(route('duplicates.index'))->assertOk()->inertiaProps();
+        $props = $this->actingAs($admin)->get(route('duplicates.index'))->assertOk()->inertiaProps();
         $this->assertSame(0, $props['openCount']);
         $this->assertSame(1, app(DedupOverrideRepository::class)->activeCount());
     }
 
     public function test_stale_candidate_merge_attempt_flashes_error_without_merging(): void
     {
-        $owner = User::factory()->owner()->create(['email' => config('sift.owner.email')]);
+        $admin = User::factory()->admin()->create(['email' => config('sift.admin.email')]);
         $sourceA = Source::factory()->create(['code' => 'just_join_it']);
         $sourceB = Source::factory()->create(['code' => 'no_fluff_jobs']);
         $employer = Employer::factory()->create(['canonical_name' => 'Gamma Corp', 'normalized_name' => 'gamma corp', 'is_agency' => false]);
@@ -197,9 +197,9 @@ final class DuplicateReviewUiTest extends TestCase
         $candidate = DedupCandidateRecord::query()->firstOrFail();
 
         // Mark candidate different behind the scenes first, then try posting /same.
-        $this->actingAs($owner)->post(route('duplicates.different', $candidate->id), ['reason' => 'Different role.']);
+        $this->actingAs($admin)->post(route('duplicates.different', $candidate->id), ['reason' => 'Different role.']);
 
-        $this->actingAs($owner)
+        $this->actingAs($admin)
             ->from(route('duplicates.show', $candidate->id))
             ->post(route('duplicates.same', $candidate->id), ['confirm' => true])
             ->assertRedirect(route('duplicates.show', $candidate->id))

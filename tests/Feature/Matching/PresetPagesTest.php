@@ -26,9 +26,9 @@ class PresetPagesTest extends TestCase
 {
     use RecordsListings, RefreshDatabase;
 
-    private const OWNER_EMAIL = 'owner@sift.test';
+    private const ADMIN_EMAIL = 'admin@sift.test';
 
-    private User $owner;
+    private User $admin;
 
     protected function setUp(): void
     {
@@ -36,9 +36,9 @@ class PresetPagesTest extends TestCase
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->setUpListings();
-        config(['sift.owner.email' => self::OWNER_EMAIL]);
-        $this->owner = User::factory()->owner()->create(['email' => self::OWNER_EMAIL]);
-        $this->actingAs($this->owner);
+        config(['sift.admin.email' => self::ADMIN_EMAIL]);
+        $this->admin = User::factory()->admin()->create(['email' => self::ADMIN_EMAIL]);
+        $this->actingAs($this->admin);
     }
 
     /**
@@ -82,9 +82,9 @@ class PresetPagesTest extends TestCase
         return User::factory()->create(['email' => 'intruder@sift.test']);
     }
 
-    public function test_guests_cannot_use_presets_and_a_member_cannot_reach_the_owners(): void
+    public function test_guests_cannot_use_presets_and_a_member_cannot_reach_the_admins(): void
     {
-        $version = $this->presetOf($this->owner);
+        $version = $this->presetOf($this->admin);
         $routes = [
             ['get', route('presets.index')],
             ['get', route('presets.create')],
@@ -121,10 +121,10 @@ class PresetPagesTest extends TestCase
         $this->assertTrue($preset->enabled);
     }
 
-    public function test_the_list_shows_the_owners_presets_with_their_state_and_match_counts(): void
+    public function test_the_list_shows_the_admins_presets_with_their_state_and_match_counts(): void
     {
-        $active = $this->presetOf($this->owner, ['name' => 'Active one']);
-        $this->presetOf($this->owner, ['name' => 'Draft one']);
+        $active = $this->presetOf($this->admin, ['name' => 'Active one']);
+        $this->presetOf($this->admin, ['name' => 'Draft one']);
         app(ActivatePresetVersion::class)($active->presetId, $active->id);
         $this->listing('offer-1');
         $other = User::factory()->create();
@@ -150,7 +150,7 @@ class PresetPagesTest extends TestCase
     {
         $other = User::factory()->create();
         $theirs = $this->presetOf($other);
-        $own = $this->presetOf($this->owner);
+        $own = $this->presetOf($this->admin);
 
         $this->get(route('presets.show', $theirs->presetId))->assertNotFound();
         $this->get(route('presets.versions.create', $theirs->presetId))->assertNotFound();
@@ -212,8 +212,8 @@ class PresetPagesTest extends TestCase
         $this->assertSame('PHP backend', $preset->name);
         $this->assertSame('Backend roles', $preset->description);
         $this->assertSame(30, $preset->priority);
-        $this->assertSame($this->owner->id, $preset->owner_user_id);
-        $this->assertSame($this->owner->tenant_id, $preset->tenant_id);
+        $this->assertSame($this->admin->id, $preset->owner_user_id);
+        $this->assertSame($this->admin->tenant_id, $preset->tenant_id);
         $version = RolePresetVersionRecord::query()->where('preset_id', $preset->id)->sole();
         $this->assertSame($version->id, $preset->active_version_id);
         Queue::assertPushed(RecalculatePresetVersionJob::class, fn (RecalculatePresetVersionJob $job): bool => $job->presetVersionId === $version->id);
@@ -255,8 +255,8 @@ class PresetPagesTest extends TestCase
 
     public function test_the_show_page_gives_the_history_with_the_rollback_and_active_flags(): void
     {
-        $first = $this->presetOf($this->owner);
-        $second = app(CreatePresetVersion::class)($first->presetId, $this->owner->id, $this->document(['workModes' => ['remote']]));
+        $first = $this->presetOf($this->admin);
+        $second = app(CreatePresetVersion::class)($first->presetId, $this->admin->id, $this->document(['workModes' => ['remote']]));
         app(ActivatePresetVersion::class)($first->presetId, $second->id);
 
         $this->get(route('presets.show', $first->presetId))
@@ -281,8 +281,8 @@ class PresetPagesTest extends TestCase
 
     public function test_the_version_form_starts_from_the_chosen_version_or_the_active_one(): void
     {
-        $first = $this->presetOf($this->owner);
-        $second = app(CreatePresetVersion::class)($first->presetId, $this->owner->id, $this->document(['workModes' => ['remote']]));
+        $first = $this->presetOf($this->admin);
+        $second = app(CreatePresetVersion::class)($first->presetId, $this->admin->id, $this->document(['workModes' => ['remote']]));
         app(ActivatePresetVersion::class)($first->presetId, $second->id);
 
         $this->get(route('presets.versions.create', $first->presetId))
@@ -302,7 +302,7 @@ class PresetPagesTest extends TestCase
 
     public function test_saving_a_changed_configuration_adds_the_next_version_without_touching_the_others(): void
     {
-        $first = $this->presetOf($this->owner);
+        $first = $this->presetOf($this->admin);
         Queue::fake();
 
         $this->post(route('presets.versions.store', $first->presetId), ['configuration' => $this->configurationText($this->document(['workModes' => ['remote']]))])
@@ -316,7 +316,7 @@ class PresetPagesTest extends TestCase
 
     public function test_saving_the_same_configuration_again_says_so_and_adds_nothing(): void
     {
-        $first = $this->presetOf($this->owner);
+        $first = $this->presetOf($this->admin);
 
         $this->post(route('presets.versions.store', $first->presetId), ['configuration' => $this->configurationText($this->document())])
             ->assertSessionHas('success', 'That configuration is already version 1, so nothing new was saved.');
@@ -326,7 +326,7 @@ class PresetPagesTest extends TestCase
 
     public function test_an_invalid_new_version_lists_the_problems_and_stores_nothing(): void
     {
-        $first = $this->presetOf($this->owner);
+        $first = $this->presetOf($this->admin);
 
         $this->post(route('presets.versions.store', $first->presetId), ['configuration' => $this->configurationText($this->document(['roles' => ['no-such-role'], 'bogus' => true]))])
             ->assertSessionHasErrors(['configuration.bogus']);
@@ -424,7 +424,7 @@ class PresetPagesTest extends TestCase
 
     public function test_a_stored_version_can_be_previewed_without_activating_it(): void
     {
-        $version = $this->presetOf($this->owner);
+        $version = $this->presetOf($this->admin);
         $this->listing('remote-1');
         Queue::fake();
 
@@ -439,7 +439,7 @@ class PresetPagesTest extends TestCase
 
     public function test_activation_needs_the_confirmation_the_page_asks_for(): void
     {
-        $version = $this->presetOf($this->owner);
+        $version = $this->presetOf($this->admin);
         Event::fake([PresetVersionActivated::class]);
 
         $this->post(route('presets.versions.activate', [$version->presetId, $version->id]))->assertSessionHasErrors('confirm');
@@ -451,7 +451,7 @@ class PresetPagesTest extends TestCase
 
     public function test_activation_switches_the_version_and_schedules_the_recalculation(): void
     {
-        $version = $this->presetOf($this->owner);
+        $version = $this->presetOf($this->admin);
         $this->listing('remote-1');
         Queue::fake();
 
@@ -466,7 +466,7 @@ class PresetPagesTest extends TestCase
 
     public function test_activating_the_already_active_version_does_nothing_more(): void
     {
-        $version = $this->presetOf($this->owner);
+        $version = $this->presetOf($this->admin);
         app(ActivatePresetVersion::class)($version->presetId, $version->id);
         Queue::fake();
 
@@ -478,8 +478,8 @@ class PresetPagesTest extends TestCase
 
     public function test_rolling_back_activates_the_older_version_and_recalculates_it(): void
     {
-        $first = $this->presetOf($this->owner);
-        $second = app(CreatePresetVersion::class)($first->presetId, $this->owner->id, $this->document(['workModes' => ['remote']]));
+        $first = $this->presetOf($this->admin);
+        $second = app(CreatePresetVersion::class)($first->presetId, $this->admin->id, $this->document(['workModes' => ['remote']]));
         app(ActivatePresetVersion::class)($first->presetId, $second->id);
         $this->listing('hybrid-1', ListingWorkMode::Hybrid);
         Queue::fake();

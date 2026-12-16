@@ -55,7 +55,7 @@ final class Phase5ExitGateTest extends TestCase
 
     private const WEBHOOK_URL = 'https://discord.com/api/webhooks/123456789012345678/PHASE5_EXIT_WEBHOOK_SECRET';
 
-    private User $owner;
+    private User $admin;
 
     private string $presetId;
 
@@ -68,7 +68,7 @@ final class Phase5ExitGateTest extends TestCase
         Http::preventStrayRequests();
         CarbonImmutable::setTestNow('2026-12-16T12:00:00Z');
         config([
-            'sift.owner.email' => 'owner@sift.test',
+            'sift.admin.email' => 'admin@sift.test',
             'sift.fakes.discord' => false,
             'sift.discord.bot_token' => self::BOT_TOKEN,
             'sift.discord.api_base' => 'https://discord.com/api/v10',
@@ -76,10 +76,10 @@ final class Phase5ExitGateTest extends TestCase
 
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
         $this->seedSources();
-        $this->owner = User::factory()->owner()->create(['email' => 'owner@sift.test']);
-        $this->actingAs($this->owner);
+        $this->admin = User::factory()->admin()->create(['email' => 'admin@sift.test']);
+        $this->actingAs($this->admin);
 
-        $created = app(CreatePreset::class)($this->owner->tenant_id, $this->owner->id, [
+        $created = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, [
             'name' => 'PHP/Laravel',
             'roles' => ['backend'],
             'skills' => ['requiredAny' => ['php'], 'preferred' => ['laravel']],
@@ -142,22 +142,22 @@ final class Phase5ExitGateTest extends TestCase
 
         // 1. Link webhook (for test + explicit fallback) and verify DM channel via HTTP.
         $webhook = app(CreateNotificationChannel::class)(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             type: ChannelType::DiscordWebhook,
             name: 'Fallback Webhook',
             webhookUrl: self::WEBHOOK_URL,
         )->channel;
 
         $dm = app(CreateNotificationChannel::class)(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             type: ChannelType::DiscordDm,
-            name: 'Owner DM',
+            name: 'Admin DM',
             discordUserId: '555666777888999000',
         )->channel;
 
         $this->assertCount(1, $sentDmBodies);
         $this->assertSame(1, preg_match('/Verification code: ([A-Z0-9]{6})/', $sentDmBodies[0], $matches));
-        $dm = app(VerifyDiscordChannel::class)($this->owner->id, $dm->id, $matches[1] ?? '');
+        $dm = app(VerifyDiscordChannel::class)($this->admin->id, $dm->id, $matches[1] ?? '');
         $this->assertTrue($dm->isVerified());
 
         // 2. Test-delivery action on UI verifies webhook channel.
@@ -174,19 +174,19 @@ final class Phase5ExitGateTest extends TestCase
         $this->assertNotNull($clusterA);
         $this->assertNotNull($clusterB);
 
-        app(AddJobNote::class)($this->owner->id, $clusterA, 'OWNER_PRIVATE_NOTE_NEVER_SEND');
+        app(AddJobNote::class)($this->admin->id, $clusterA, 'ADMIN_PRIVATE_NOTE_NEVER_SEND');
         app(MergeClusters::class)(
             survivorClusterId: $clusterA,
             absorbedClusterId: $clusterB,
             origin: MergeOrigin::Manual,
             reason: 'Merged before notifications',
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             score: 80,
         );
 
         // 4. Configure immediate DM rule and source_health rule.
         app(CreateNotificationRule::class)(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             channelId: $dm->id,
             rolePresetId: $this->presetId,
             eventTypes: [NotificationEventType::NewMatch, NotificationEventType::MaterialChange],
@@ -202,7 +202,7 @@ final class Phase5ExitGateTest extends TestCase
         );
 
         app(CreateNotificationRule::class)(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             channelId: $webhook->id,
             rolePresetId: null,
             eventTypes: [NotificationEventType::SourceHealth],
@@ -236,7 +236,7 @@ final class Phase5ExitGateTest extends TestCase
 
         // Configure explicit fallback via UI PATCH and retry from UI POST.
         $this->patch(route('notifications.channels.update', $dm->id), [
-            'name' => 'Owner DM',
+            'name' => 'Admin DM',
             'enabled' => true,
             'fallback_channel_id' => $webhook->id,
         ])->assertRedirect(route('notifications.index'));
@@ -249,11 +249,11 @@ final class Phase5ExitGateTest extends TestCase
         $deliveredAlert = $sentWebhookBodies[1];
         $this->assertStringContainsString('justjoin.it', $deliveredAlert);
         $this->assertStringContainsString('nofluffjobs.com', $deliveredAlert);
-        $this->assertStringNotContainsString('OWNER_PRIVATE_NOTE_NEVER_SEND', $deliveredAlert);
+        $this->assertStringNotContainsString('ADMIN_PRIVATE_NOTE_NEVER_SEND', $deliveredAlert);
 
         // 5. Rate limit and material-change cooldown on an active healthy webhook rule.
         $webhookMatchRule = app(CreateNotificationRule::class)(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             channelId: $webhook->id,
             rolePresetId: $this->presetId,
             eventTypes: [NotificationEventType::NewMatch, NotificationEventType::MaterialChange],
@@ -265,7 +265,7 @@ final class Phase5ExitGateTest extends TestCase
         );
         $enqueuer = app(MatchNotificationEnqueuer::class);
         $enqueuer->enqueueForMatch(new MatchNotificationTrigger(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             clusterId: $clusterA,
             presetId: $this->presetId,
             presetVersionId: $this->presetVersionId,
@@ -276,7 +276,7 @@ final class Phase5ExitGateTest extends TestCase
             changeEventVersion: 'mc-exit-1',
         ));
         $enqueuer->enqueueForMatch(new MatchNotificationTrigger(
-            userId: $this->owner->id,
+            userId: $this->admin->id,
             clusterId: $clusterA,
             presetId: $this->presetId,
             presetVersionId: $this->presetVersionId,
@@ -330,7 +330,7 @@ final class Phase5ExitGateTest extends TestCase
             $this->assertStringNotContainsString(self::BOT_TOKEN, $blob);
             $this->assertStringNotContainsString(self::WEBHOOK_URL, $blob);
             $this->assertStringNotContainsString('PHASE5_EXIT_WEBHOOK_SECRET', $blob);
-            $this->assertStringNotContainsString('OWNER_PRIVATE_NOTE_NEVER_SEND', $blob);
+            $this->assertStringNotContainsString('ADMIN_PRIVATE_NOTE_NEVER_SEND', $blob);
         }
     }
 }

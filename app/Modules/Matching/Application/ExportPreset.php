@@ -6,7 +6,7 @@ use App\Modules\Matching\Application\Data\PresetVersion;
 
 /**
  * A preset's configuration as a document to download (docs/08, section 9): the
- * active version, or the newest when none is active. Only the owner gets it.
+ * active version, or the newest when none is active. Only the account it belongs to gets it.
  */
 final readonly class ExportPreset
 {

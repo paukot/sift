@@ -5,12 +5,12 @@ namespace App\Modules\Settings\Application;
 use Illuminate\Contracts\Config\Repository;
 
 /**
- * Keeps the collection window in the owner's timezone: when the owner's
+ * Keeps the collection window in the admin's timezone: when the admin's
  * timezone changes and the window was in the old one, the window moves to the
- * new one, which publishes new policy versions. A window the owner set to
+ * new one, which publishes new policy versions. A window the admin set to
  * another timezone on purpose is left alone.
  */
-final readonly class FollowOwnerTimezone
+final readonly class FollowAdminTimezone
 {
     private const WINDOW_TIMEZONE_FIELD = 'collection_window_timezone';
 

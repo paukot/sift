@@ -33,8 +33,8 @@ final class DashboardPerformanceTest extends TestCase
     {
         $this->app->instance(Clock::class, new FrozenClock('2026-12-11 18:00:00'));
         $this->assertSame(0, Artisan::call('taxonomy:sync'));
-        config(['sift.owner.email' => 'owner@sift.test']);
-        $this->actingAs(User::factory()->owner()->create(['email' => 'owner@sift.test']));
+        config(['sift.admin.email' => 'admin@sift.test']);
+        $this->actingAs(User::factory()->admin()->create(['email' => 'admin@sift.test']));
         $this->seedStock(Source::factory()->create()->id);
 
         $start = hrtime(true);

@@ -30,7 +30,7 @@ final readonly class SourceAdapterRegistry
     /**
      * @param  array<string, scalar|null>  $logContext  Run and correlation identifiers for log lines.
      * @param  RequestCounter|null  $counter  Counts the requests the adapter attempts through its client.
-     * @param  bool  $ignorePollingWindow  True only for a run the owner asked for; see PolicyGate.
+     * @param  bool  $ignorePollingWindow  True only for a run the admin asked for; see PolicyGate.
      *
      * @throws NoAdapterRegistered
      */
