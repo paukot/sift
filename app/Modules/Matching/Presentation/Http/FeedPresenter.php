@@ -153,6 +153,7 @@ final readonly class FeedPresenter
                 'isLive' => $board->isLive,
             ], $actions === null ? [] : $actions->boards),
             'representativeListingId' => $item->representativeListingId,
+            'applied' => $actions?->appliedOn === null ? null : ['on' => $actions->appliedOn, 'via' => $actions->appliedVia],
             'board' => $actions?->url === null || DisplayText::safeUrl($actions->url) === null
                 ? null
                 : ['url' => $actions->url, 'name' => $actions->boardName],

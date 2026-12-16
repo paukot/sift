@@ -4,12 +4,14 @@ namespace App\Modules\Workflow\Infrastructure;
 
 use App\Modules\Workflow\Application\Contracts\BlockedEmployers;
 use App\Modules\Workflow\Application\Contracts\ClusterWorkflowReconciler;
+use App\Modules\Workflow\Application\Contracts\ExternalApplicationRepository;
 use App\Modules\Workflow\Application\Contracts\JobNoteRepository;
 use App\Modules\Workflow\Application\Contracts\JobStateRepository;
 use App\Modules\Workflow\Application\Contracts\JobStatusReader;
 use App\Modules\Workflow\Application\Contracts\JobTagRepository;
 use App\Modules\Workflow\Application\ReconcileWorkflowOnClusterMerge;
 use App\Modules\Workflow\Infrastructure\Persistence\EloquentBlockedEmployers;
+use App\Modules\Workflow\Infrastructure\Persistence\EloquentExternalApplicationRepository;
 use App\Modules\Workflow\Infrastructure\Persistence\EloquentJobNoteRepository;
 use App\Modules\Workflow\Infrastructure\Persistence\EloquentJobStateRepository;
 use App\Modules\Workflow\Infrastructure\Persistence\EloquentJobTagRepository;
@@ -29,5 +31,6 @@ final class WorkflowServiceProvider extends ServiceProvider
         $this->app->bind(JobNoteRepository::class, EloquentJobNoteRepository::class);
         $this->app->bind(JobTagRepository::class, EloquentJobTagRepository::class);
         $this->app->bind(ClusterWorkflowReconciler::class, ReconcileWorkflowOnClusterMerge::class);
+        $this->app->bind(ExternalApplicationRepository::class, EloquentExternalApplicationRepository::class);
     }
 }

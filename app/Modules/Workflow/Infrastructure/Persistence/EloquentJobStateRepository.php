@@ -26,6 +26,28 @@ final class EloquentJobStateRepository implements JobStateRepository, JobStatusR
         return $record === null ? null : $this->state($record);
     }
 
+    public function inStatuses(string $userId, array $statuses): array
+    {
+        return array_values(UserJobStateRecord::query()
+            ->where('user_id', $userId)
+            ->whereIn('status', array_map(static fn (JobStatus $status): string => $status->value, $statuses))
+            ->orderBy('cluster_id')
+            ->get()
+            ->map(fn (UserJobStateRecord $record): JobState => $this->state($record))
+            ->all());
+    }
+
+    public function ofClusters(string $userId, array $clusterIds): array
+    {
+        $states = [];
+
+        foreach (UserJobStateRecord::query()->where('user_id', $userId)->whereIn('cluster_id', $clusterIds)->get() as $record) {
+            $states[$record->cluster_id] = $this->state($record);
+        }
+
+        return $states;
+    }
+
     public function lock(string $userId, string $clusterId): ?JobState
     {
         $record = UserJobStateRecord::query()->where('user_id', $userId)->where('cluster_id', $clusterId)->lockForUpdate()->first();

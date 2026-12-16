@@ -8,6 +8,7 @@ import {
     LayoutDashboard,
     type LucideIcon,
     Rss,
+    Send,
     Settings,
     ShieldAlert,
     SlidersHorizontal,
@@ -43,6 +44,7 @@ export function navigationGroups(nav: SharedNav): NavGroup[] {
             items: [
                 { title: 'Dashboard', href: nav.dashboard, icon: LayoutDashboard, matches: (path) => path === nav.dashboard },
                 { title: 'Feed', href: nav.feed, icon: Rss, matches: (path) => feed(path) || clusters(path) },
+                { title: 'Applications', href: nav.applications, icon: Send, matches: startsWith(nav.applications) },
                 { title: 'Analytics', href: nav.analytics, icon: ChartColumn, matches: startsWith(nav.analytics) },
             ],
         },

@@ -6,6 +6,7 @@ import { CircleCheck, CircleDashed, CircleMinus, CircleX, Clock, Layers, type Lu
 import BackLink from '@/components/BackLink';
 import EmptyState from '@/components/EmptyState';
 import PageHeader from '@/components/PageHeader';
+import AppliedMarker from '@/components/AppliedMarker';
 import BlockCompanyControl from '@/components/BlockCompanyControl';
 import BlockedBadge from '@/components/BlockedBadge';
 import { Alert, AlertTitle } from '@/components/ui/alert';
@@ -422,6 +423,13 @@ export default function ClusterShow({ cluster, feed, members, explanations, work
             </PageHeader>
 
             <div className="flex flex-col gap-3">
+                {workflow.appliedAt !== null && (
+                    <AppliedMarker
+                        on={workflow.appliedAt.slice(0, 10)}
+                        via={members.find((member) => member.listingId === workflow.appliedListingId)?.sourceName ?? null}
+                    />
+                )}
+
                 {cluster.isClosed && (
                     <Alert role="status">
                         <CircleMinus aria-hidden="true" />

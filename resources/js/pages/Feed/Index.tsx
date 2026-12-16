@@ -2,6 +2,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { ArrowUp, ChevronRight, CircleMinus, Download, ListFilter, Rss, SearchX } from 'lucide-react';
 import { type FormEvent, useEffect, useId, useState } from 'react';
 import EmptyState from '@/components/EmptyState';
+import AppliedMarker from '@/components/AppliedMarker';
 import BlockCompanyControl from '@/components/BlockCompanyControl';
 import BlockedBadge from '@/components/BlockedBadge';
 import FeedQuickActions from '@/components/FeedQuickActions';
@@ -197,6 +198,8 @@ function FeedCard({ item, today, selected, onToggle, onActed }: FeedCardProps) {
                             </>
                         )}
                     </p>
+
+                    {item.applied !== null && <AppliedMarker on={item.applied.on} via={item.applied.via} />}
 
                     <FeedQuickActions item={item} today={today} onDone={onActed} />
 

@@ -22,6 +22,7 @@ export type SharedNav = {
     dashboard: string;
     sources: string;
     feed: string;
+    applications: string;
     analytics: string;
     duplicates: string;
     listings: string;
@@ -653,6 +654,8 @@ export type FeedRow = {
     moves: FeedQuickMove[];
     boards: ApplicationSource[];
     representativeListingId: string;
+    /** When and through which board the user applied, once they have. */
+    applied: { on: string; via: string | null } | null;
     /** The representative listing on its board, while it is still listed. */
     board: { url: string; name: string } | null;
     urls: { show: string; status: string; employer: string | null };
@@ -696,6 +699,39 @@ export type FeedIndexPageProps = {
     today: string;
     paging: { isFirstPage: boolean; firstUrl: string | null; nextUrl: string | null };
     urls: { feed: string; withoutEmployer: string; bulk: string; exportCsv: string; exportJson: string };
+};
+
+/**
+ * Applications (App\Modules\Workflow\Presentation\Http\ApplicationPresenter). Dates are YYYY-MM-DD.
+ */
+export type ApplicationRow = {
+    kind: 'sift' | 'manual';
+    id: string;
+    title: string;
+    company: string | null;
+    /** Where a hand-entered vacancy can be read. */
+    externalUrl: string | null;
+    appliedOn: string | null;
+    stage: string;
+    followUpOn: string | null;
+    nextAction: string | null;
+    /** The board applied through, or what the user typed. */
+    channel: string | null;
+    note: string | null;
+    /** The other stages this application can be moved to. */
+    moves: string[];
+    urls: { show: string | null; stage: string; update: string | null; destroy: string | null };
+};
+
+export type ApplicationsIndexPageProps = {
+    filters: { stage: string; kind: string };
+    sort: SortState;
+    stages: FeedOption[];
+    rows: ApplicationRow[];
+    /** A feed vacancy that looks like the one being typed. */
+    lookalike: { title: string; company: string; url: string } | null;
+    today: string;
+    urls: { index: string; store: string };
 };
 
 /**

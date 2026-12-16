@@ -42,6 +42,22 @@ final class EloquentJobNoteRepository implements JobNoteRepository
             ->all());
     }
 
+    public function latestByCluster(string $userId, array $clusterIds): array
+    {
+        $latest = [];
+
+        foreach (UserJobNoteRecord::query()
+            ->where('user_id', $userId)
+            ->whereIn('cluster_id', $clusterIds)
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get(['cluster_id', 'body']) as $record) {
+            $latest[$record->cluster_id] = $record->body;
+        }
+
+        return $latest;
+    }
+
     public function allOfUser(string $userId): array
     {
         return array_values(UserJobNoteRecord::query()

@@ -51,6 +51,18 @@ interface JobStateRepository
     public function allOfUser(string $userId): array;
 
     /**
+     * @param  list<JobStatus>  $statuses
+     * @return list<JobState> in cluster id order
+     */
+    public function inStatuses(string $userId, array $statuses): array;
+
+    /**
+     * @param  list<string>  $clusterIds
+     * @return array<string, JobState> by cluster id, only for the vacancies with a stored state
+     */
+    public function ofClusters(string $userId, array $clusterIds): array;
+
+    /**
      * @return list<JobStateChange> oldest first
      */
     public function allChangesOfUser(string $userId): array;

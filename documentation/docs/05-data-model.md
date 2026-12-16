@@ -391,6 +391,18 @@ Read projection:
 
 User-owned labels. No private note or status may be copied into a shared listing or cluster.
 
+### `user_external_applications`
+
+Applications to vacancies Sift never listed, entered by hand:
+
+- user
+- company, title, optional `http`/`https` link
+- application date and stage (`applied`, `interviewing`, `offer`, `rejected`, `withdrawn`)
+- optional channel, follow-up date, next action and notes
+- timestamps
+
+The applications page lists these together with the `user_job_states` rows at an application stage, and the personal workflow export includes them.
+
 ## 10. AI and notifications
 
 ### `ai_summary_jobs`

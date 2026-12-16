@@ -24,6 +24,12 @@ interface JobNoteRepository
     public function ofCluster(string $userId, string $clusterId): array;
 
     /**
+     * @param  list<string>  $clusterIds
+     * @return array<string, string> the text of the newest note by cluster id
+     */
+    public function latestByCluster(string $userId, array $clusterIds): array;
+
+    /**
      * @return list<JobNote> oldest first
      */
     public function allOfUser(string $userId): array;

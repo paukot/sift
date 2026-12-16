@@ -33,6 +33,7 @@ use App\Modules\Operations\Presentation\Http\Controllers\SourceRunController;
 use App\Modules\Settings\Presentation\Http\Controllers\SettingsController;
 use App\Modules\Summaries\Presentation\Http\Controllers\AiSettingsController;
 use App\Modules\Summaries\Presentation\Http\Controllers\ListingSummaryController;
+use App\Modules\Workflow\Presentation\Http\Controllers\ApplicationController;
 use App\Modules\Workflow\Presentation\Http\Controllers\BlockedCompanyController;
 use App\Modules\Workflow\Presentation\Http\Controllers\BulkJobController;
 use App\Modules\Workflow\Presentation\Http\Controllers\JobNoteController;
@@ -79,6 +80,16 @@ Route::middleware('auth')->group(function (): void {
         });
 
         Route::post('/workflow/bulk', [BulkJobController::class, 'store'])->name('workflow.bulk');
+
+        Route::prefix('applications')->name('applications.')->group(function (): void {
+            Route::get('/', [ApplicationController::class, 'index'])->name('index');
+            Route::post('/', [ApplicationController::class, 'store'])->name('store');
+            Route::prefix('/{application}')->whereUuid('application')->group(function (): void {
+                Route::put('/', [ApplicationController::class, 'update'])->name('update');
+                Route::post('/stage', [ApplicationController::class, 'stage'])->name('stage');
+                Route::delete('/', [ApplicationController::class, 'destroy'])->name('destroy');
+            });
+        });
 
         Route::prefix('/clusters/{cluster}/workflow')->whereUuid(['cluster', 'note', 'tag'])->name('workflow.')->group(function (): void {
             Route::post('/status', [JobStateController::class, 'transition'])->name('status');

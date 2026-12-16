@@ -129,7 +129,7 @@ final class WorkflowMergeReconciliationTest extends TestCase
 
         // Export stays coherent with states, notes, unioned tags, and all events.
         $export = app(ExportPersonalWorkflow::class)($user->id);
-        $this->assertSame(1, $export['formatVersion']);
+        $this->assertSame(2, $export['formatVersion']);
         $this->assertCount(1, $export['states']);
         $this->assertCount(2, $export['notes']);
         $this->assertCount(3, $export['tags']);

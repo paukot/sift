@@ -72,7 +72,7 @@ final readonly class BrowseFeed
 
         return new FeedView(
             page: $page,
-            actions: ($this->actions)($page->items, $sources),
+            actions: ($this->actions)($userId, $page->items, $sources),
             presets: array_map(static fn (PresetSummary $preset): FilterOption => new FilterOption($preset->id, $preset->name), $this->presets->forOwner($userId)),
             sources: array_map(static fn (SourceOverview $source): FilterOption => new FilterOption($source->code, $source->name), $sources),
             seniorities: array_map(static fn (TermRef $term): FilterOption => new FilterOption($term->code, $term->displayName), $this->terms->termsOfType(TaxonomyType::Seniority)),

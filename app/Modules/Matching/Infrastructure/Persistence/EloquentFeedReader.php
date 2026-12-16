@@ -52,6 +52,19 @@ final class EloquentFeedReader implements FeedReader
             ->all());
     }
 
+    public function titled(string $userId, string $title): array
+    {
+        $records = ClusterFeedItemRecord::query()
+            ->where('user_id', $userId)
+            ->whereRaw("lower(regexp_replace(btrim(title), '\s+', ' ', 'g')) = ?", [mb_strtolower($title)])
+            ->orderByDesc('first_seen_at')
+            ->orderBy('cluster_id')
+            ->limit(20)
+            ->get();
+
+        return array_values($records->map(fn (ClusterFeedItemRecord $record): FeedItem => $this->item($record))->all());
+    }
+
     public function topValues(string $userId, string $column, int $limit): array
     {
         $column = match ($column) {

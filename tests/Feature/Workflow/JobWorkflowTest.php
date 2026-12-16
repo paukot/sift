@@ -672,7 +672,7 @@ class JobWorkflowTest extends TestCase
 
         $export = app(ExportPersonalWorkflow::class)($this->user->id);
 
-        $this->assertSame(1, $export['formatVersion']);
+        $this->assertSame(2, $export['formatVersion']);
         $this->assertSame('2026-12-11T12:00:00+00:00', $export['exportedAt']);
         $this->assertCount(1, $export['states']);
         $this->assertSame($clusterId, $export['states'][0]['clusterId']);

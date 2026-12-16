@@ -13,7 +13,7 @@ final class ExportWorkflowCommand extends Command
 {
     protected $signature = 'workflow:export {user : The id of the user whose workflow to export}';
 
-    protected $description = 'Export one user\'s private workflow (states, timeline, notes, tags) as JSON';
+    protected $description = 'Export one user\'s private workflow (states, timeline, notes, tags, applications) as JSON';
 
     public function handle(ExportPersonalWorkflow $export): int
     {

@@ -41,6 +41,13 @@ interface FeedReader
     public function workflowStatusesInUse(string $userId): array;
 
     /**
+     * The user's feed items with this title, ignoring case and doubled spaces.
+     *
+     * @return list<FeedItem> newest first, at most twenty
+     */
+    public function titled(string $userId, string $title): array;
+
+    /**
      * The values the user's open vacancies list most often, most frequent first.
      *
      * @param  'technologies'|'cities'|'contract_types'  $column

@@ -25,6 +25,7 @@ class SharedNavigationTest extends TestCase
         'dashboard' => '/',
         'sources' => '/operations/sources',
         'feed' => '/feed',
+        'applications' => '/applications',
         'analytics' => '/analytics',
         'duplicates' => '/duplicates',
         'listings' => '/listings',
@@ -61,6 +62,7 @@ class SharedNavigationTest extends TestCase
         return [
             'dashboard' => route('dashboard'),
             'feed' => route('feed.index'),
+            'applications' => route('applications.index'),
             'analytics' => route('analytics.index'),
             'duplicates' => route('duplicates.index'),
             'vacancy' => route('clusters.show', $cluster),

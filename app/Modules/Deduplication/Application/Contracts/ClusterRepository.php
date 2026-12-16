@@ -112,6 +112,12 @@ interface ClusterRepository extends ClusterDirectory
 
     /**
      * @param  list<string>  $clusterIds
+     * @return array<string, string> representative listing id by cluster id
+     */
+    public function representativeListingIds(array $clusterIds): array;
+
+    /**
+     * @param  list<string>  $clusterIds
      * @return array<string, list<string>> current member listing ids by cluster id, in id order
      */
     public function memberListingIdsByCluster(array $clusterIds): array;
