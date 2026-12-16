@@ -1,17 +1,22 @@
+# Owner-controlled policy (ADR 0011). These are the values the application
+# publishes at the default settings; the rate, the collection window and the
+# raw-page retention follow Settings, and every change there is published as a
+# new policy version. SourcePolicyDraftParityTest keeps this file and
+# BoardPolicyCatalog equal.
 source: no_fluff_jobs
 name: No Fluff Jobs
 base_url: https://nofluffjobs.com
-status: RESTRICTED
+status: APPROVED
 acquisition_method: public_list_pages
 effective_from: 2026-12-11
 effective_to: null
 
 permissions:
   automated_access: true
-  store_raw_body: false
-  store_description: false
-  display_description_locally: false
-  third_party_ai: false
+  store_raw_body: true
+  store_description: true
+  display_description_locally: true
+  third_party_ai: true
   store_metadata:
     url: allowed
     title: allowed
@@ -19,66 +24,47 @@ permissions:
     location: allowed
     salary: allowed
     technologies: allowed
-    published_at: denied
+    published_at: allowed
 
 allowed_hosts:
   - nofluffjobs.com
 
+# Every page of each host; only the forbidden paths below are refused.
 allowed_paths:
   - host: nofluffjobs.com
-    path: /pl/php
-  - host: nofluffjobs.com
-    path: '/pl/php?page=*'
-  - host: nofluffjobs.com
-    path: /pl/laravel
-  - host: nofluffjobs.com
-    path: '/pl/laravel?page=*'
-  - host: nofluffjobs.com
-    path: /pl/typescript
-  - host: nofluffjobs.com
-    path: '/pl/typescript?page=*'
-  - host: nofluffjobs.com
-    path: /pl/playwright
-  - host: nofluffjobs.com
-    path: '/pl/playwright?page=*'
-  - host: nofluffjobs.com
-    path: /pl/testing
-  - host: nofluffjobs.com
-    path: '/pl/testing?page=*'
-  - host: nofluffjobs.com
-    path: /pl/javascript
-  - host: nofluffjobs.com
-    path: '/pl/javascript?page=*'
+    path: /*
 
+# Login, account and apply pages only: Sift never signs in or applies.
 forbidden_paths:
-  - /pdf/
-  - /not-found*
-  - '*/job/job/*'
-  - /api/
-  - /posting/
-  - /pl/posting/
-  - /hu/posting/
-  - /ua/posting/
-  - /cz/posting/
-  - /sk/posting/
-  - /nl/posting/
-  - /ua-ru/posting/
-  - /signal
+  - /login
+  - /logowanie
+  - /register
+  - /rejestracja
+  - /auth
+  - /account
+  - /konto
+  - /profile
+  - '*/apply'
+  - '*/aplikuj'
+  - '*/aplikowanie'
 
 robots_signals: {}
 
+# Settings: "Requests per minute" (1-30) and "Requests at the same time" (1-5).
 rate:
-  requests_per_minute: 2
+  requests_per_minute: 6
   max_concurrency: 1
 
+# Settings: "Collection window", or the board's own window. "Any time" drops it.
 polling_window:
   timezone: Europe/Warsaw
   days: [1, 2, 3, 4, 5]
   start: '08:00'
   end: '18:00'
 
+# Settings: "Days to keep fetched pages" (0-90).
 retention:
-  raw_body_days: 0
+  raw_body_days: 7
   normalized_history_days: 730
 
 attribution:
@@ -87,26 +73,14 @@ attribution:
 
 robots_reviewed_at: 2026-12-11
 terms_reviewed_at: 2026-12-11
-next_review_at: 2027-03-11
+# Reviews no longer gate collection; the far date keeps the expiry check quiet.
+next_review_at: 2099-12-31
 reviewer: owner
 
 notes: |
-  Owner reviewed and accepted the terms for personal use (owner attestation).
-  robots.txt re-read on 2026-12-15 confirms the 13 Disallow rules (/pdf/, /not-found*,
-  */job/job/*, /api/, /posting/, /pl/posting/, /hu/posting/, /ua/posting/, /cz/posting/,
-  /sk/posting/, /nl/posting/, /ua-ru/posting/, /signal) remain unchanged, with no sitemap
-  or content signals published.
-
-  Acquisition findings:
-  - No sitemap and no official public API exist; /api/ and /posting/* remain disallowed.
-  - All six technology/category slugs (/pl/php, /pl/laravel, /pl/typescript, /pl/playwright,
-    /pl/testing, /pl/javascript) were confirmed live as HTTP 200 SSR pages returning 20
-    cards on page 1. Only these confirmed slugs plus cumulative `?page=*` are allowlisted;
-    `?criteria=*` query filters and `/pl/job/*` detail pages are intentionally excluded.
-  - List cards provide title, company, contract, salary range (or hidden salary text),
-    category + technology chips, and location/work mode inline; `published_at` is absent on
-    cards (`denied`) and embedded `serverApp-state` transfer JSON is never parsed.
-  - Recommendations after heading "Mogą Cię też zainteresować" are excluded.
-  - Policy keeps rate at 2 rpm, concurrency 1, Mon-Fri 08:00-18:00 Europe/Warsaw, with
-    store_raw_body, store_description, display_description_locally, and third_party_ai off.
-  - Source stays disabled (`enabled: false`) in the seeder until enabled by the owner.
+  Owner decision 2026-12-16 (ADR 0011): Sift is for personal use, so the board
+  is approved without a path allowlist or field restrictions. Reads public skill list pages (`/pl/{skill}` with `?page=*`) inline; job pages
+  may be read too once an adapter needs them.
+  A challenge, CAPTCHA, login wall or HTTP 403 still stops the source; nothing
+  evades it (no CAPTCHA solving, stealth or proxy rotation). The source stays
+  disabled until the owner enables it in Operations.

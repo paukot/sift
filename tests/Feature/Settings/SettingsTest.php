@@ -11,6 +11,7 @@ use App\Modules\Sources\Application\GetEffectivePolicy;
 use App\Modules\Sources\Application\PolicyGate;
 use App\Modules\Sources\Application\SetSourceEnabled;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -23,6 +24,8 @@ class SettingsTest extends TestCase
     use OperatesSources, RefreshDatabase, RunsArtisanCommands;
 
     private const KEY = 'test-gemini-key-0123456789';
+
+    private const BOARDS = ['no_fluff_jobs', 'just_join_it', 'the_protocol', 'bulldogjob', 'pracuj_pl'];
 
     protected function setUp(): void
     {
@@ -141,22 +144,147 @@ class SettingsTest extends TestCase
         $this->assertSame(0, DB::table('app_settings')->count());
     }
 
-    public function test_a_new_skill_is_allowed_by_a_new_policy_version_and_reset_withdraws_it(): void
+    public function test_a_new_skill_needs_no_new_policy_version_because_every_board_page_is_allowed(): void
     {
         $this->app->make(SetSourceEnabled::class)('no_fluff_jobs', true);
-        $this->assertFalse($this->mayRequest('no_fluff_jobs', 'https://nofluffjobs.com/pl/python'));
         $version = $this->policyVersion('no_fluff_jobs');
+        $this->assertTrue($this->mayRequest('no_fluff_jobs', 'https://nofluffjobs.com/pl/python'));
 
         $this->save('collection', ['no_fluff_jobs_lists' => 'php, python']);
 
-        $this->assertSame($version + 1, $this->policyVersion('no_fluff_jobs'));
-        $this->assertTrue($this->mayRequest('no_fluff_jobs', 'https://nofluffjobs.com/pl/python'));
+        $this->assertSame($version, $this->policyVersion('no_fluff_jobs'));
         $this->assertTrue($this->mayRequest('no_fluff_jobs', 'https://nofluffjobs.com/pl/python?page=2'));
-        $this->assertFalse($this->mayRequest('no_fluff_jobs', 'https://nofluffjobs.com/pl/job/python-developer'));
+        $this->assertFalse($this->mayRequest('no_fluff_jobs', 'https://nofluffjobs.com/account/settings'));
+    }
 
-        $this->save('collection', ['reset' => ['no_fluff_jobs_lists']]);
+    public function test_a_new_rate_is_published_as_a_new_policy_version_of_that_board_only(): void
+    {
+        $pracuj = $this->policyVersion('pracuj_pl');
+        $bulldog = $this->policyVersion('bulldogjob');
 
-        $this->assertFalse($this->mayRequest('no_fluff_jobs', 'https://nofluffjobs.com/pl/python'));
+        $this->save('collection', ['pracuj_pl_requests_per_minute' => '12', 'pracuj_pl_max_concurrency' => '2']);
+
+        $policy = $this->app->make(GetEffectivePolicy::class)('pracuj_pl');
+        $this->assertNotNull($policy);
+        $this->assertSame($pracuj + 1, $policy->version);
+        $this->assertSame(12, $policy->terms->requestsPerMinute);
+        $this->assertSame(2, $policy->terms->maxConcurrency);
+        $this->assertSame($bulldog, $this->policyVersion('bulldogjob'));
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function refusedCollectionControls(): array
+    {
+        return [
+            'more than 30 requests a minute' => [['pracuj_pl_requests_per_minute' => '31'], 'pracuj_pl_requests_per_minute'],
+            'no request at all' => [['pracuj_pl_requests_per_minute' => '0'], 'pracuj_pl_requests_per_minute'],
+            'more than 5 at once' => [['bulldogjob_max_concurrency' => '6'], 'bulldogjob_max_concurrency'],
+            'no day' => [['collection_window_days' => []], 'collection_window_days'],
+            'a day that does not exist' => [['collection_window_days' => [1, 8]], 'collection_window_days.1'],
+            'a time that is not HH:MM' => [['collection_window_start' => '8:00'], 'collection_window_start'],
+            'an end before the start' => [['collection_window_start' => '18:00', 'collection_window_end' => '08:00'], 'collection_window_end'],
+            'an end before the start in force' => [['collection_window_end' => '07:00'], 'collection_window_end'],
+            'a timezone that does not exist' => [['collection_window_timezone' => 'Europe/Atlantis'], 'collection_window_timezone'],
+            'a board window that crosses midnight' => [['no_fluff_jobs_window_start' => '22:00', 'no_fluff_jobs_window_end' => '02:00'], 'no_fluff_jobs_window_end'],
+            'more than 90 days of fetched pages' => [['raw_body_retention_days' => '91'], 'raw_body_retention_days'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    #[DataProvider('refusedCollectionControls')]
+    public function test_a_rate_window_or_retention_that_cannot_work_is_refused(array $input, string $error): void
+    {
+        $this->put(route('settings.update', 'collection'), $input)->assertSessionHasErrors($error);
+
+        $this->assertSame(0, DB::table('app_settings')->count());
+    }
+
+    public function test_the_collection_window_is_published_to_every_board_and_a_board_may_keep_its_own(): void
+    {
+        $versions = array_map($this->policyVersion(...), self::BOARDS);
+
+        $this->save('collection', [
+            'collection_window_days' => [7, 6],
+            'collection_window_start' => '09:00',
+            'collection_window_end' => '13:30',
+            'collection_window_timezone' => 'America/New_York',
+            'bulldogjob_window_own' => true,
+            'bulldogjob_window_any_time' => true,
+        ]);
+
+        $this->assertSame([6, 7], config('sift.collection.window.days'));
+
+        foreach (self::BOARDS as $index => $code) {
+            $this->assertSame($versions[$index] + 1, $this->policyVersion($code), $code);
+            $window = $this->app->make(GetEffectivePolicy::class)($code)?->terms->pollingWindow;
+            $this->assertSame($code === 'bulldogjob' ? null : 'Sat,Sun 09:00-13:30 America/New_York', $window?->describe(), $code);
+        }
+
+        $this->assertSame(1, $this->policyVersion('fake_source'), 'The fake source keeps no window.');
+    }
+
+    public function test_any_time_drops_the_window_and_turning_it_off_brings_it_back(): void
+    {
+        $this->app->make(SetSourceEnabled::class)('pracuj_pl', true);
+        $this->freezeClockAt('2026-12-12 23:00:00');
+        $this->assertFalse($this->mayRequest('pracuj_pl', 'https://www.pracuj.pl/praca/php;kw'), 'Saturday night is outside working hours.');
+
+        $this->save('collection', ['collection_window_any_time' => true]);
+        $this->assertTrue($this->mayRequest('pracuj_pl', 'https://www.pracuj.pl/praca/php;kw'));
+
+        $this->save('collection', ['reset' => ['collection_window_any_time']]);
+        $this->assertFalse($this->mayRequest('pracuj_pl', 'https://www.pracuj.pl/praca/php;kw'));
+    }
+
+    public function test_the_page_describes_the_new_fields_and_when_they_show(): void
+    {
+        $this->get(route('settings.index'))->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('timezoneUrl', '/settings/timezone')
+            ->where('timezones', fn (Collection $timezones): bool => $timezones->contains('Europe/Warsaw'))
+            ->where('groups.0.settings', function (Collection $settings): bool {
+                $byField = $settings->keyBy('field');
+
+                return $byField['collection_window_days']['type'] === 'weekdays'
+                    && $byField['collection_window_days']['value'] === [1, 2, 3, 4, 5]
+                    && $byField['collection_window_start']['type'] === 'time_of_day'
+                    && $byField['collection_window_timezone']['type'] === 'timezone'
+                    && $byField['collection_window_days']['visibleWhen'] === ['collection_window_any_time' => false]
+                    && $byField['pracuj_pl_window_days']['visibleWhen'] === ['pracuj_pl_window_own' => true, 'pracuj_pl_window_any_time' => false]
+                    && $byField['pracuj_pl_requests_per_minute']['value'] === 6;
+            })
+        );
+    }
+
+    public function test_the_owner_timezone_is_saved_and_the_window_follows_it_while_they_were_the_same(): void
+    {
+        $owner = auth()->user();
+        $this->assertNotNull($owner);
+        $owner->forceFill(['timezone' => 'Europe/Warsaw'])->save();
+        $version = $this->policyVersion('pracuj_pl');
+
+        $this->put(route('settings.timezone'), ['timezone' => 'Europe/Lisbon'])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertSame('Europe/Lisbon', $owner->refresh()->timezone);
+        $this->assertSame('Europe/Lisbon', config('sift.collection.window.timezone'));
+        $this->assertSame($version + 1, $this->policyVersion('pracuj_pl'));
+
+        $this->save('collection', ['collection_window_timezone' => 'Asia/Tokyo']);
+        $this->put(route('settings.timezone'), ['timezone' => 'Europe/Berlin'])->assertSessionHasNoErrors();
+
+        $this->assertSame('Europe/Berlin', $owner->refresh()->timezone);
+        $this->assertSame('Asia/Tokyo', config('sift.collection.window.timezone'), 'A window set apart on purpose stays.');
+    }
+
+    public function test_an_unknown_timezone_is_refused_and_only_the_owner_may_set_it(): void
+    {
+        $this->put(route('settings.timezone'), ['timezone' => 'Mars/Olympus'])->assertSessionHasErrors('timezone');
+
+        $this->actingAs(User::factory()->create());
+        $this->put(route('settings.timezone'), ['timezone' => 'Europe/Lisbon'])->assertForbidden();
     }
 
     public function test_a_new_bulldogjob_skill_is_allowed_as_the_adapter_will_spell_it(): void

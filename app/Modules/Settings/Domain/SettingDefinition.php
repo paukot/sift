@@ -8,9 +8,14 @@ namespace App\Modules\Settings\Domain;
  */
 final readonly class SettingDefinition
 {
+    /** The policySource of a setting that every source's policy is built from. */
+    public const ALL_SOURCES = '*';
+
     /**
      * @param  string|null  $pattern  For text, secrets and each search term.
-     * @param  string|null  $policySource  The source whose policy allowlist is built from this list.
+     * @param  string|null  $policySource  The source whose policy is built from this value, or ALL_SOURCES.
+     * @param  array<string, bool>  $visibleWhen  Toggle field => the value it must have for this field to be shown.
+     * @param  string|null  $laterThan  For a time of day: the field of the same section it must come after.
      */
     public function __construct(
         public string $field,
@@ -26,5 +31,7 @@ final readonly class SettingDefinition
         public ?string $pattern = null,
         public bool $lowercase = false,
         public ?string $policySource = null,
+        public array $visibleWhen = [],
+        public ?string $laterThan = null,
     ) {}
 }

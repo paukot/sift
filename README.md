@@ -6,7 +6,7 @@ It replaces manual tab-checking across Polish and remote tech job boards with po
 
 ## What Sift Does
 
-- **Policy-gated source ingestion:** Every board has a versioned, inspectable policy (`documentation/source-policies/*.yaml` and `BoardPolicyCatalog`), enforced before every HTTP request (`PolicyGate`, `PolicyEnforcingHttpClient`), rate/concurrency limits, working-hours polling windows, circuit breakers, and an immediate kill switch.
+- **Policy-gated source ingestion:** Every board has a versioned, inspectable policy (`documentation/source-policies/*.yaml` and `BoardPolicyCatalog`), enforced before every HTTP request (`PolicyGate`, `PolicyEnforcingHttpClient`), with rate/concurrency limits and a collection window you set in Settings, circuit breakers, an immediate kill switch and a hard stop on any challenge or CAPTCHA. Sift is for personal use, so every board is approved for every page except login, account and apply pages ([ADR-0011](documentation/adr/0011-owner-controlled-collection.md)).
 - **Supported boards:**
   - `just_join_it` — Just Join IT (official active-jobs sitemap + public offer pages)
   - `no_fluff_jobs` — No Fluff Jobs (public list pages, inline cards)
@@ -18,7 +18,7 @@ It replaces manual tab-checking across Polish and remote tech job boards with po
 - **Canonical normalization & taxonomy:** Parses listings into normalized titles, employers, locations, work modes, seniorities, contracts, technologies, and minor-unit salaries without storing raw HTML bodies or descriptions when policies disallow them.
 - **Deterministic matching & ranked feed (`/feed`):** Versioned search presets (`/presets`) with hard gates, weighted scoring, match explanations, and fast projected feed reads (`cluster_feed_items`).
 - **Cross-source deduplication (`/duplicates`):** Bounded blocking keys (`listing_blocking_keys`) and conservative pure integer similarity scoring (`similarity-1`) collapse confirmed cross-board copies into one vacancy row while never deleting listings, snapshots, evaluations, or immutable workflow history. Multi-member clusters can be reviewed (`Same` / `Different` / `Skip`) or split (`/clusters/{cluster}`).
-- **Optional AI summaries (`/summaries`):** Off by default. Sends a listing to Gemini only when its source policy permits both description storage and third-party AI, which no real board does today (ADR-0008). Without a Gemini key, a vacancy shows the start of its description instead, where the policy allows showing it.
+- **Optional AI summaries (`/summaries`):** Off by default. Sends a listing to Gemini only when its source policy permits both description storage and third-party AI, which every board's policy does since ADR-0011 (ADR-0008); a summary still needs a description the board's adapter reads. Without a Gemini key, a vacancy shows the start of its description instead, where the policy allows showing it.
 - **Analytics (`/analytics`):** Market, salary, source-coverage, funnel and data-quality dashboards from daily facts built from snapshot history, counted per vacancy or per posting, with CSV/JSON exports (ADR-0009).
 - **Private job workflow & Operations UI:** Track statuses (`New`, `Shortlisted`, `Applied`, etc.), notes, tags, follow-up dates, quarantine records (`/operations/quarantine`), and source health (`/operations/sources`).
 
@@ -115,8 +115,8 @@ lerd php artisan workflow:export <user-id>
 Before enabling a real board in production/local dev:
 
 1. Run `sources:publish-policy --all` after any catalog update.
-2. Open `/operations/sources` to inspect policy status, rate limit, and polling window.
-3. Enable a board there (or run `sources:probe <code>` first). Real boards only run during `Mon–Fri 08:00–18:00 Europe/Warsaw` unless their policy changes.
+2. Open `/operations/sources` to inspect policy status, rate limit, and collection window. Hover any badge, or open "What these labels mean", for what it says.
+3. Enable a board there (or run `sources:probe <code>` first). Boards only run inside the collection window, `Mon–Fri 08:00–18:00 Europe/Warsaw` unless you change it in Settings.
 
 Operations (see the [runbooks](documentation/runbooks.md)):
 
@@ -132,6 +132,13 @@ lerd composer deploy                  # production only
 ## Settings
 
 Search terms per board, run intervals, the Gemini key and limits, and the Discord bot token and test mode are edited on **Settings** (`/settings`). A value saved there replaces the one from `.env` and applies from the next run, without restarting workers. Secrets are stored encrypted with `APP_KEY` and are never shown again.
+
+Settings also holds what limits collection, each change published as a new policy version of the boards (shown as `vN` on Sources health):
+
+- **Your timezone**: every time in the app is shown in it. The collection window's timezone moves with it while the two are the same.
+- **Collection window**: the days and hours, and timezone, in which boards may be asked, or "Any time". Default Monday to Friday 08:00–18:00 Europe/Warsaw. Each board can turn on its own window instead.
+- **Requests per minute** (1–30, default 6) and **requests at the same time** (1–5, default 1), per board.
+- **Days to keep fetched pages** (0–90, default 7), for debugging a board whose pages changed.
 
 To move values you already have in `.env` into the app, run this once, then delete the lines it names:
 

@@ -4,8 +4,10 @@ namespace Tests\Feature\Sources;
 
 use App\Modules\Sources\Application\Contracts\SourcePolicyCatalog;
 use App\Modules\Sources\Domain\PollingWindow;
+use App\Modules\Sources\Domain\RequestTarget;
 use App\Modules\Sources\Domain\SourcePolicyStatus;
 use App\Modules\Sources\Infrastructure\Policies\BoardPolicyCatalog;
+use Illuminate\Config\Repository;
 use Tests\TestCase;
 
 class BoardPolicyCatalogTest extends TestCase
@@ -30,21 +32,81 @@ class BoardPolicyCatalogTest extends TestCase
         $this->assertNull($this->app->make(SourcePolicyCatalog::class)->find('fake_source'));
     }
 
-    public function test_every_real_board_is_disabled_restricted_and_limited_to_working_hours(): void
+    public function test_every_real_board_is_disabled_approved_and_limited_to_working_hours_by_default(): void
     {
         $catalog = new BoardPolicyCatalog(false);
 
-        foreach (self::BOARDS as $restrictedCode) {
-            $restricted = $catalog->find($restrictedCode);
-            $this->assertNotNull($restricted, $restrictedCode);
-            $this->assertFalse($restricted->enabled, $restrictedCode);
-            $this->assertSame(SourcePolicyStatus::Restricted, $restricted->terms->status, $restrictedCode);
-            $this->assertTrue($restricted->terms->permissions->automatedAccess, $restrictedCode);
-            $this->assertFalse($restricted->terms->permissions->storeDescription, $restrictedCode);
-            $this->assertFalse($restricted->terms->permissions->thirdPartyAi, $restrictedCode);
-            $this->assertEquals(PollingWindow::workingHours(), $restricted->terms->pollingWindow, $restrictedCode);
-            $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $restricted->terms->pollingWindow?->describe(), $restrictedCode);
+        foreach (self::BOARDS as $code) {
+            $board = $catalog->find($code);
+            $this->assertNotNull($board, $code);
+            $this->assertFalse($board->enabled, $code);
+            $this->assertSame(SourcePolicyStatus::Approved, $board->terms->status, $code);
+            $this->assertTrue($board->terms->permissions->automatedAccess, $code);
+            $this->assertTrue($board->terms->permissions->storeDescription, $code);
+            $this->assertTrue($board->terms->permissions->thirdPartyAi, $code);
+            $this->assertTrue($board->terms->permissions->allowsMetadata('published_at'), $code);
+            $this->assertSame(6, $board->terms->requestsPerMinute, $code);
+            $this->assertSame(7, $board->terms->rawBodyRetentionDays, $code);
+            $this->assertEquals(PollingWindow::workingHours(), $board->terms->pollingWindow, $code);
+            $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $board->terms->pollingWindow?->describe(), $code);
         }
+    }
+
+    public function test_the_rate_window_and_retention_come_from_configuration_within_bounds(): void
+    {
+        $config = new Repository([
+            'sift' => [
+                'collection' => [
+                    'window' => ['any_time' => false, 'days' => [6, 7], 'start' => '09:30', 'end' => '12:00', 'timezone' => 'America/New_York'],
+                    'raw_body_retention_days' => 500,
+                ],
+                'sources' => [
+                    'pracuj_pl' => [
+                        'requests_per_minute' => 99,
+                        'max_concurrency' => 0,
+                        'window' => ['own' => true, 'any_time' => true, 'days' => [1], 'start' => '08:00', 'end' => '09:00', 'timezone' => 'UTC'],
+                    ],
+                    'bulldogjob' => [
+                        'requests_per_minute' => 12,
+                        'window' => ['own' => false, 'any_time' => true, 'days' => [1], 'start' => '08:00', 'end' => '09:00', 'timezone' => 'UTC'],
+                    ],
+                    'no_fluff_jobs' => [
+                        'window' => ['own' => true, 'any_time' => false, 'days' => [1], 'start' => '18:00', 'end' => '08:00', 'timezone' => 'UTC'],
+                    ],
+                ],
+            ],
+        ]);
+        $catalog = new BoardPolicyCatalog(false, $config);
+
+        $pracuj = $catalog->find('pracuj_pl');
+        $this->assertNotNull($pracuj);
+        $this->assertSame(30, $pracuj->terms->requestsPerMinute, 'Capped at 30 rpm.');
+        $this->assertSame(1, $pracuj->terms->maxConcurrency, 'At least one request at a time.');
+        $this->assertSame(90, $pracuj->terms->rawBodyRetentionDays, 'Capped at 90 days.');
+        $this->assertNull($pracuj->terms->pollingWindow, 'Its own window says any time.');
+
+        $bulldog = $catalog->find('bulldogjob');
+        $this->assertNotNull($bulldog);
+        $this->assertSame(12, $bulldog->terms->requestsPerMinute);
+        $this->assertSame('Sat,Sun 09:30-12:00 America/New_York', $bulldog->terms->pollingWindow?->describe(), 'An own window that is off is ignored.');
+
+        $this->assertEquals(PollingWindow::workingHours(), $catalog->find('no_fluff_jobs')?->terms->pollingWindow, 'A window that cannot be built falls back to working hours.');
+    }
+
+    public function test_every_page_of_a_board_is_allowed_except_login_account_and_apply_pages(): void
+    {
+        $terms = (new BoardPolicyCatalog(false))->find('no_fluff_jobs')?->terms;
+        $this->assertNotNull($terms);
+
+        $allowed = fn (string $url): bool => ($target = RequestTarget::fromUrl($url)) !== null
+            && $terms->allowsPath($target) && ! $terms->forbidsPath($target);
+
+        $this->assertTrue($allowed('https://nofluffjobs.com/pl/php?page=2'));
+        $this->assertTrue($allowed('https://nofluffjobs.com/pl/job/senior-php-developer'));
+        $this->assertTrue($allowed('https://nofluffjobs.com/api/search'));
+        $this->assertFalse($allowed('https://nofluffjobs.com/login'));
+        $this->assertFalse($allowed('https://nofluffjobs.com/account/settings'));
+        $this->assertFalse($allowed('https://nofluffjobs.com/pl/job/senior-php-developer/apply'));
     }
 
     public function test_the_fake_source_is_enabled_approved_and_has_no_window(): void

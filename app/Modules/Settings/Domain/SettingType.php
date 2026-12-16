@@ -18,4 +18,13 @@ enum SettingType: string
 
     /** Typed in US dollars, held in configuration as whole micro-dollars. */
     case Dollars = 'dollars';
+
+    /** ISO-8601 weekday numbers, 1 (Monday) to 7 (Sunday), held as a sorted list. */
+    case Weekdays = 'weekdays';
+
+    /** A local time of day in the 24-hour format `HH:MM`. */
+    case TimeOfDay = 'time_of_day';
+
+    /** An IANA timezone identifier such as Europe/Warsaw. */
+    case Timezone = 'timezone';
 }

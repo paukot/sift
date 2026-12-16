@@ -12,29 +12,57 @@ use App\Modules\Sources\Domain\SourcePolicyStatus;
 use App\Modules\Sources\Domain\SourcePolicyTerms;
 use DateTimeImmutable;
 use Illuminate\Contracts\Config\Repository;
+use InvalidArgumentException;
 
 /**
  * The policy definition of every source the application knows: the five target
- * boards (all seeded disabled under RESTRICTED metadata-only policies), plus
- * the fake source in the local and testing environments. It is the single place
- * these values live; the seeder and `sources:publish-policy` both read it.
+ * boards (all seeded disabled), plus the fake source in the local and testing
+ * environments. It is the single place these values live; the seeder,
+ * `sources:publish-policy` and the settings page all publish from it.
  *
- * The values mirror documentation/source-policies/*.yaml; the YAML is not
- * parsed at runtime and a parity test keeps the two equal. Every board may only
- * be contacted during working hours (Monday to Friday 08:00-18:00
- * Europe/Warsaw); the fake source has no polling window.
+ * Sift is for the owner's personal use (ADR 0011), so a board's policy no
+ * longer narrows what is collected: every board is APPROVED, every path of its
+ * hosts is allowed except login, account and apply pages, and every permission
+ * is granted. What stays are the limits that keep a board from being hammered,
+ * all set by the owner in Settings: the request rate and concurrency, the
+ * collection window (one for all boards, or a board's own, or none at all) and
+ * how long fetched pages are kept for debugging. The kill switch, the circuit
+ * breaker and the challenge detector work as before.
  *
- * No Fluff Jobs and Bulldogjob allow one list page per skill, so their
- * allowlists are the reviewed pages plus one of the same shape for every skill
- * the owner configured.
+ * The values mirror documentation/source-policies/*.yaml at the default
+ * settings; the YAML is not parsed at runtime and a parity test keeps the two
+ * equal. The fake source has no polling window.
  */
 final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
 {
     private const EFFECTIVE_FROM = '2026-12-11T00:00:00Z';
 
-    private const NEXT_REVIEW_AT = '2027-03-11T00:00:00Z';
+    /** Reviews are no longer a gate (ADR 0011); the date only keeps the gate's expiry check from firing. */
+    private const NEXT_REVIEW_AT = '2099-12-31T00:00:00Z';
 
     private const METADATA_FIELDS = ['url', 'title', 'employer', 'location', 'salary', 'technologies', 'published_at'];
+
+    /**
+     * Pages tied to a login: Sift never signs in, applies or touches an account.
+     * Robots-style prefixes, so they also cover what lies below them; the apply
+     * patterns start with `*` because boards put them under each job's address.
+     */
+    private const ACCOUNT_PATHS = [
+        '/login', '/logowanie', '/register', '/rejestracja', '/auth', '/account', '/konto', '/profile',
+        '*/apply', '*/aplikuj', '*/aplikowanie',
+    ];
+
+    private const DEFAULT_REQUESTS_PER_MINUTE = 6;
+
+    private const MAX_REQUESTS_PER_MINUTE = 30;
+
+    private const MAX_CONCURRENCY = 5;
+
+    private const DEFAULT_RAW_BODY_RETENTION_DAYS = 7;
+
+    private const MAX_RAW_BODY_RETENTION_DAYS = 90;
+
+    private const DECISION_NOTES = 'Owner decision 2026-12-16 (ADR 0011): Sift is for personal use, so the board is approved without a path allowlist or field restrictions. Every page of its hosts may be read except login, account and apply pages. Rate, concurrency, collection window and raw-page retention come from Settings. A challenge, CAPTCHA, login wall or HTTP 403 still stops the source; nothing evades it.';
 
     public function __construct(
         private bool $includeFakeSource,
@@ -76,290 +104,58 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
     private function boards(): array
     {
         return [
-            $this->noFluffJobs(),
-            $this->justJoinIt(),
-            $this->theProtocol(),
-            $this->bulldogjob(),
-            $this->pracujPl(),
+            $this->board('no_fluff_jobs', 'No Fluff Jobs', 'https://nofluffjobs.com', 'public_list_pages', ['nofluffjobs.com']),
+            $this->board('just_join_it', 'Just Join IT', 'https://justjoin.it', 'sitemap_then_public_page', ['justjoin.it', 'public.justjoin.com'], ['/devs', '/admin']),
+            $this->board('the_protocol', 'the:protocol', 'https://theprotocol.it', 'sitemap_then_public_page', ['theprotocol.it', 'static.theprotocol.it'], [], [
+                'content_signal' => ['search' => 'yes', 'ai_train' => 'no', 'use' => 'reference'],
+                'ai_input' => 'not_published',
+                'named_ai_crawlers_disallowed' => true,
+                'rights_reservation' => 'EU Directive 2019/790 Article 4',
+            ]),
+            $this->board('bulldogjob', 'Bulldogjob', 'https://bulldogjob.pl', 'public_list_pages', ['bulldogjob.pl']),
+            $this->board('pracuj_pl', 'Pracuj.pl', 'https://www.pracuj.pl', 'public_list_pages', ['www.pracuj.pl'], ['/e-pracodawcy/'], [
+                'content_signal' => ['search' => 'yes', 'ai_train' => 'no', 'use' => 'reference'],
+                'ai_input' => 'not_published',
+                'named_ai_crawlers_disallowed' => true,
+                'rights_reservation' => 'EU Directive 2019/790 Article 4',
+            ]),
         ];
     }
 
     /**
-     * Approved restricted metadata policy for Pracuj.pl, reading configured
-     * public keyword list pages inline from SSR `__NEXT_DATA__` (`groupedOffers`).
-     */
-    private function pracujPl(): SourceDefinition
-    {
-        return new SourceDefinition(
-            code: 'pracuj_pl',
-            name: 'Pracuj.pl',
-            baseUrl: 'https://www.pracuj.pl',
-            enabled: false,
-            initialEffectiveFrom: new DateTimeImmutable(self::EFFECTIVE_FROM),
-            terms: new SourcePolicyTerms(
-                status: SourcePolicyStatus::Restricted,
-                acquisitionMethod: 'public_list_pages',
-                permissions: new SourcePermissions(
-                    automatedAccess: true,
-                    metadata: array_fill_keys(self::METADATA_FIELDS, MetadataPermission::Allowed),
-                ),
-                allowedHosts: ['www.pracuj.pl'],
-                allowedPaths: [
-                    new AllowedPath('www.pracuj.pl', '/praca/*;kw'),
-                    new AllowedPath('www.pracuj.pl', '/praca/*;kw?pn=*'),
-                ],
-                forbiddenPaths: [
-                    '/_styles/', '/_scripts/', '/_images/', '/_images-app/', '/templates/', '/_includes/', '/_files/',
-                    '/L/', '/l/', '/konto/', '/mpimages/', '/oferty-loga-firm/', '/kompendium-hr/', '/e-pracodawcy/',
-                    '/e-praktyki/', '/aplikowanie/', '/aplikuj/',
-                ],
-                robotsSignals: [
-                    'content_signal' => ['search' => 'yes', 'ai_train' => 'no', 'use' => 'reference'],
-                    'ai_input' => 'not_published',
-                    'named_ai_crawlers_disallowed' => true,
-                    'rights_reservation' => 'EU Directive 2019/790 Article 4',
-                ],
-                requestsPerMinute: 2,
-                maxConcurrency: 1,
-                rawBodyRetentionDays: 0,
-                normalizedHistoryRetentionDays: 730,
-                linkBackRequired: true,
-                showSourceName: true,
-                robotsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
-                termsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
-                nextReviewAt: new DateTimeImmutable(self::NEXT_REVIEW_AT),
-                reviewer: 'owner',
-                decisionNotes: 'Owner D3 clearance recorded 2026-12-16 for personal low-volume use on public keyword list pages (/praca/{keyword};kw and ?pn=*) inline from __NEXT_DATA__ groupedOffers only. robots.txt declares Content-Signal: search=yes, ai-train=no, use=reference and reserves EU Directive 2019/790 Article 4 rights, so detail-page fetches, raw bodies, description storage (store_description: false), and third-party AI (third_party_ai: false) stay strictly off. Any Cloudflare challenge or HTTP 403 stops the source immediately with no evasion. Source stays disabled by default until explicitly enabled by the owner.',
-                pollingWindow: PollingWindow::workingHours(),
-            ),
-        );
-    }
-
-    /**
-     * Approved restricted metadata policy for the:protocol (`use=reference`,
-     * EU Directive 2019/790 Article 4 respected; owner attestation) reading
-     * CurrentOffers sitemaps and light public offer pages while remaining
-     * disabled until explicitly enabled by the owner.
-     */
-    private function theProtocol(): SourceDefinition
-    {
-        return new SourceDefinition(
-            code: 'the_protocol',
-            name: 'the:protocol',
-            baseUrl: 'https://theprotocol.it',
-            enabled: false,
-            initialEffectiveFrom: new DateTimeImmutable(self::EFFECTIVE_FROM),
-            terms: new SourcePolicyTerms(
-                status: SourcePolicyStatus::Restricted,
-                acquisitionMethod: 'sitemap_then_public_page',
-                permissions: new SourcePermissions(
-                    automatedAccess: true,
-                    metadata: array_fill_keys(self::METADATA_FIELDS, MetadataPermission::Allowed),
-                ),
-                allowedHosts: ['theprotocol.it', 'static.theprotocol.it'],
-                allowedPaths: [
-                    new AllowedPath('theprotocol.it', '/sitemap_index.xml'),
-                    new AllowedPath('theprotocol.it', '/sitemaps/CurrentOffers/*'),
-                    new AllowedPath('theprotocol.it', '/szczegoly/praca/*'),
-                    new AllowedPath('static.theprotocol.it', '/sitemaps/CurrentOffers/*'),
-                ],
-                forbiddenPaths: ['/_next/'],
-                robotsSignals: [
-                    'content_signal' => ['search' => 'yes', 'ai_train' => 'no', 'use' => 'reference'],
-                    'ai_input' => 'not_published',
-                    'named_ai_crawlers_disallowed' => true,
-                    'rights_reservation' => 'EU Directive 2019/790 Article 4',
-                ],
-                requestsPerMinute: 2,
-                maxConcurrency: 1,
-                rawBodyRetentionDays: 0,
-                normalizedHistoryRetentionDays: 730,
-                linkBackRequired: true,
-                showSourceName: true,
-                robotsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
-                termsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
-                nextReviewAt: new DateTimeImmutable(self::NEXT_REVIEW_AT),
-                reviewer: 'owner',
-                decisionNotes: 'Owner reviewed and accepted the terms for personal use (owner attestation). robots.txt declares Content-Signal: search=yes, ai-train=no, use=reference and reserves EU Directive 2019/790 Article 4 TDM rights, so raw bodies, description storage (store_description: false), and third-party AI (third_party_ai: false) remain strictly off. Sitemap discovery walks /sitemaps/CurrentOffers/sitemap_index.xml -> static.theprotocol.it sitemap parts (~5,900 offer URLs without lastmod), keyword-filtered by slug before light public offer-page fetches (/szczegoly/praca/*) at 2 rpm, concurrency 1 inside Mon-Fri 08:00-18:00 Europe/Warsaw.',
-                pollingWindow: PollingWindow::workingHours(),
-            ),
-        );
-    }
-
-    /**
-     * Approved restricted metadata policy for Bulldogjob, reading confirmed
-     * public skill list pages inline from SSR `__NEXT_DATA__` (`pageProps.jobs`).
-     */
-    private function bulldogjob(): SourceDefinition
-    {
-        $metadata = array_fill_keys(self::METADATA_FIELDS, MetadataPermission::Allowed);
-        $metadata['published_at'] = MetadataPermission::Denied;
-
-        return new SourceDefinition(
-            code: 'bulldogjob',
-            name: 'Bulldogjob',
-            baseUrl: 'https://bulldogjob.pl',
-            enabled: false,
-            initialEffectiveFrom: new DateTimeImmutable(self::EFFECTIVE_FROM),
-            terms: new SourcePolicyTerms(
-                status: SourcePolicyStatus::Restricted,
-                acquisitionMethod: 'public_list_pages',
-                permissions: new SourcePermissions(
-                    automatedAccess: true,
-                    metadata: $metadata,
-                ),
-                allowedHosts: ['bulldogjob.pl'],
-                allowedPaths: $this->bulldogjobPaths(),
-                forbiddenPaths: [
-                    '/Pzit*', '/auth', '/page', '/feeds', '/authors', '/withSalary,true', '/salaryBrackets',
-                    '/account', '/faq', '/files', '/index',
-                ],
-                robotsSignals: [],
-                requestsPerMinute: 2,
-                maxConcurrency: 1,
-                rawBodyRetentionDays: 0,
-                normalizedHistoryRetentionDays: 730,
-                linkBackRequired: true,
-                showSourceName: true,
-                robotsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
-                termsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
-                nextReviewAt: new DateTimeImmutable(self::NEXT_REVIEW_AT),
-                reviewer: 'owner',
-                decisionNotes: 'Owner reviewed and accepted the terms for personal use (owner attestation; Regulamin returned HTTP 404 to tooling at Phase 0). No official API exists; /feeds, /api/, /account, and salary-filter routes (/withSalary,true, /salaryBrackets) are never used, and the gzip sitemap (/sitemap.xml.gz) is intentionally unused. Reads public skill list pages (/companies/jobs/s/skills,{Skill}) inline from embedded Next.js SSR pageProps.jobs state (ignoring __APOLLO_STATE__); no detail-page fetches, published_at stays denied, and raw bodies, descriptions, and third-party AI stay off.',
-                pollingWindow: PollingWindow::workingHours(),
-            ),
-        );
-    }
-
-    /**
-     * @return list<AllowedPath>
-     */
-    private function noFluffJobsPaths(): array
-    {
-        $paths = [];
-
-        foreach ($this->skills('sift.sources.no_fluff_jobs.lists', ['php', 'laravel', 'typescript', 'playwright', 'testing', 'javascript']) as $slug) {
-            $page = '/pl/'.$slug;
-            $paths[] = new AllowedPath('nofluffjobs.com', $page);
-            $paths[] = new AllowedPath('nofluffjobs.com', $page.'?page=*');
-        }
-
-        return $paths;
-    }
-
-    /**
-     * @return list<AllowedPath>
-     */
-    private function bulldogjobPaths(): array
-    {
-        return array_map(
-            static fn (string $skill): AllowedPath => new AllowedPath('bulldogjob.pl', '/companies/jobs/s/skills,'.$skill),
-            $this->skills('sift.sources.bulldogjob.lists', ['PHP', 'Laravel', 'TypeScript', 'Playwright', 'JavaScript']),
-        );
-    }
-
-    /**
-     * The reviewed skills, then the configured ones that are not among them.
-     * A value that could widen the pattern, or would be percent-encoded and so
-     * never match, is not turned into a path.
+     * One board under the owner-controlled terms. Robots signals are kept as
+     * the evidence recorded at review; they are informational and gate nothing.
      *
-     * @param  list<string>  $reviewed
-     * @return list<string>
+     * @param  list<string>  $hosts
+     * @param  list<string>  $extraForbiddenPaths  Login or account areas only this board has.
+     * @param  array<string, mixed>  $robotsSignals
      */
-    private function skills(string $key, array $reviewed): array
+    private function board(string $code, string $name, string $baseUrl, string $acquisitionMethod, array $hosts, array $extraForbiddenPaths = [], array $robotsSignals = []): SourceDefinition
     {
-        $configured = $this->config?->get($key);
-        $skills = $reviewed;
-
-        foreach (is_array($configured) ? $configured : [] as $skill) {
-            if (is_string($skill) && preg_match('/^\.?[A-Za-z0-9][A-Za-z0-9._-]{0,49}$/', $skill) === 1) {
-                $skills[] = $skill;
-            }
-        }
-
-        return array_values(array_unique($skills));
-    }
-
-    /**
-     * Approved restricted metadata policy for No Fluff Jobs, reading public
-     * list pages inline (no detail-page fetches, no transfer-state JSON, no /api/).
-     */
-    private function noFluffJobs(): SourceDefinition
-    {
-        $metadata = array_fill_keys(self::METADATA_FIELDS, MetadataPermission::Allowed);
-        $metadata['published_at'] = MetadataPermission::Denied;
-
         return new SourceDefinition(
-            code: 'no_fluff_jobs',
-            name: 'No Fluff Jobs',
-            baseUrl: 'https://nofluffjobs.com',
+            code: $code,
+            name: $name,
+            baseUrl: $baseUrl,
             enabled: false,
             initialEffectiveFrom: new DateTimeImmutable(self::EFFECTIVE_FROM),
             terms: new SourcePolicyTerms(
-                status: SourcePolicyStatus::Restricted,
-                acquisitionMethod: 'public_list_pages',
+                status: SourcePolicyStatus::Approved,
+                acquisitionMethod: $acquisitionMethod,
                 permissions: new SourcePermissions(
                     automatedAccess: true,
-                    metadata: $metadata,
-                ),
-                allowedHosts: ['nofluffjobs.com'],
-                allowedPaths: $this->noFluffJobsPaths(),
-                forbiddenPaths: [
-                    '/pdf/', '/not-found*', '*/job/job/*', '/api/', '/posting/', '/pl/posting/', '/hu/posting/',
-                    '/ua/posting/', '/cz/posting/', '/sk/posting/', '/nl/posting/', '/ua-ru/posting/', '/signal',
-                ],
-                robotsSignals: [],
-                requestsPerMinute: 2,
-                maxConcurrency: 1,
-                rawBodyRetentionDays: 0,
-                normalizedHistoryRetentionDays: 730,
-                linkBackRequired: true,
-                showSourceName: true,
-                robotsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
-                termsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
-                nextReviewAt: new DateTimeImmutable(self::NEXT_REVIEW_AT),
-                reviewer: 'owner',
-                decisionNotes: 'Owner reviewed and accepted the terms for personal use (owner attestation). No sitemap or official public API exists; /api/ and /posting/ are disallowed in robots.txt and never used. Server-rendered public list pages for confirmed slugs (/pl/php, /pl/laravel, /pl/typescript, /pl/playwright, /pl/testing, /pl/javascript with ?page=*) carry inline result cards (excluding recommendations and ignoring embedded serverApp-state JSON), so /pl/job/* detail pages are intentionally not allowlisted and published_at stays disabled. Raw bodies, descriptions, and third-party AI stay off.',
-                pollingWindow: PollingWindow::workingHours(),
-            ),
-        );
-    }
-
-    /**
-     * Approved restricted metadata policy for Just Join IT, backed by the
-     * owner's terms review while staying disabled until the owner turns it on.
-     */
-    private function justJoinIt(): SourceDefinition
-    {
-        return new SourceDefinition(
-            code: 'just_join_it',
-            name: 'Just Join IT',
-            baseUrl: 'https://justjoin.it',
-            enabled: false,
-            initialEffectiveFrom: new DateTimeImmutable(self::EFFECTIVE_FROM),
-            terms: new SourcePolicyTerms(
-                status: SourcePolicyStatus::Restricted,
-                acquisitionMethod: 'sitemap_then_public_page',
-                permissions: new SourcePermissions(
-                    automatedAccess: true,
+                    storeRawBody: true,
+                    storeDescription: true,
+                    displayDescriptionLocally: true,
+                    thirdPartyAi: true,
                     metadata: array_fill_keys(self::METADATA_FIELDS, MetadataPermission::Allowed),
                 ),
-                allowedHosts: ['justjoin.it', 'public.justjoin.com'],
-                allowedPaths: [
-                    new AllowedPath('justjoin.it', '/sitemaps/active-jobs.xml'),
-                    new AllowedPath('justjoin.it', '/sitemaps/active-jobs/*'),
-                    new AllowedPath('justjoin.it', '/job-offer/*'),
-                    new AllowedPath('public.justjoin.com', '/justjoinit/sitemaps/*'),
-                ],
-                forbiddenPaths: [
-                    '/oferty-pracy/*,*', '/api/', '/profile', '/shared-gfx/', '/_styles', '/_scripts', '/_images',
-                    '/_images-app', '/templates', '/_includes', '/_files', '/terms-and-privacy-policies', '/pdf/',
-                    '/devs', '/admin/',
-                ],
-                robotsSignals: [],
-                requestsPerMinute: 2,
-                maxConcurrency: 1,
-                rawBodyRetentionDays: 0,
+                allowedHosts: $hosts,
+                allowedPaths: array_map(static fn (string $host): AllowedPath => new AllowedPath($host, '/*'), $hosts),
+                forbiddenPaths: [...self::ACCOUNT_PATHS, ...$extraForbiddenPaths],
+                robotsSignals: $robotsSignals,
+                requestsPerMinute: $this->integer("sift.sources.{$code}.requests_per_minute", self::DEFAULT_REQUESTS_PER_MINUTE, 1, self::MAX_REQUESTS_PER_MINUTE),
+                maxConcurrency: $this->integer("sift.sources.{$code}.max_concurrency", 1, 1, self::MAX_CONCURRENCY),
+                rawBodyRetentionDays: $this->integer('sift.collection.raw_body_retention_days', self::DEFAULT_RAW_BODY_RETENTION_DAYS, 0, self::MAX_RAW_BODY_RETENTION_DAYS),
                 normalizedHistoryRetentionDays: 730,
                 linkBackRequired: true,
                 showSourceName: true,
@@ -367,10 +163,48 @@ final readonly class BoardPolicyCatalog implements SourcePolicyCatalog
                 termsReviewedAt: new DateTimeImmutable(self::EFFECTIVE_FROM),
                 nextReviewAt: new DateTimeImmutable(self::NEXT_REVIEW_AT),
                 reviewer: 'owner',
-                decisionNotes: 'Owner reviewed and accepted the terms for personal use (owner attestation; /terms-and-privacy-policies is robots-disallowed and was not read by tooling). No official public API found; /api/ is never used. Sitemap discovery (/sitemaps/active-jobs.xml -> parts) yields URL, lastmod, and slug hints only, so public offer pages (/job-offer/*) are fetched lightly inside Mon-Fri 08:00-18:00 Europe/Warsaw at 2 rpm, concurrency 1, for new and stale in-scope offers only. Descriptions, raw bodies, and third-party AI stay disabled.',
-                pollingWindow: PollingWindow::workingHours(),
+                decisionNotes: self::DECISION_NOTES,
+                pollingWindow: $this->pollingWindow($code),
             ),
         );
+    }
+
+    /**
+     * The board's own window when it has one turned on, otherwise the window
+     * for all boards; null when the one that applies is "any time". A value
+     * that cannot form a window (only possible through a hand-edited
+     * environment, as Settings validates) falls back to working hours.
+     */
+    private function pollingWindow(string $code): ?PollingWindow
+    {
+        $own = $this->config?->get("sift.sources.{$code}.window");
+        $window = is_array($own) && ($own['own'] ?? false) === true ? $own : $this->config?->get('sift.collection.window');
+
+        if (! is_array($window)) {
+            return PollingWindow::workingHours();
+        }
+
+        if (($window['any_time'] ?? false) === true) {
+            return null;
+        }
+
+        try {
+            return PollingWindow::fromArray([
+                'timezone' => $window['timezone'] ?? null,
+                'days' => $window['days'] ?? null,
+                'start' => $window['start'] ?? null,
+                'end' => $window['end'] ?? null,
+            ]);
+        } catch (InvalidArgumentException) {
+            return PollingWindow::workingHours();
+        }
+    }
+
+    private function integer(string $key, int $default, int $min, int $max): int
+    {
+        $value = $this->config?->get($key);
+
+        return is_numeric($value) ? max($min, min($max, (int) $value)) : $default;
     }
 
     /**

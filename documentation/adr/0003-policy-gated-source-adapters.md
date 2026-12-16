@@ -1,7 +1,9 @@
 # ADR-0003: Policy-gated source adapters
 
-- Status: Accepted
+- Status: Accepted; its restrictive parts superseded by [ADR-0011](0011-owner-controlled-collection.md)
 - Date: 2026-12-11
+
+> Since ADR-0011 (2026-12-16) every board is approved with a host-wide allowlist and all permissions; the owner sets the rate and the collection window in Settings. The gate, immutable policy versions and the stop on challenges described here still apply.
 
 ## Context
 

@@ -70,7 +70,7 @@ class SourceHealthPagesTest extends TestCase
 
                         return $row['enabled'] === false
                             && $row['state'] === 'disabled'
-                            && $row['policy']['status'] === 'RESTRICTED'
+                            && $row['policy']['status'] === 'APPROVED'
                             && $row['policy']['version'] === 1
                             && $row['lastAttemptedRun'] === null
                             && $row['enable']['allowed'] === true

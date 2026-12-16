@@ -247,4 +247,55 @@ class PollingWindowOperationsTest extends TestCase
                 ->where('sources', fn ($sources): bool => $this->rowOf($sources, 'fake_source')['state'] === 'never_run')
             );
     }
+
+    public function test_a_window_saved_in_settings_decides_when_the_scheduler_polls_a_board(): void
+    {
+        Queue::fake();
+        $this->app->make(SetSourceEnabled::class)('pracuj_pl', true);
+        $this->put(route('settings.update', 'collection'), [
+            'pracuj_pl_window_own' => true,
+            'pracuj_pl_window_days' => [6],
+            'pracuj_pl_window_start' => '20:00',
+            'pracuj_pl_window_end' => '23:00',
+            'pracuj_pl_window_timezone' => 'UTC',
+        ])->assertSessionHasNoErrors();
+
+        // Friday noon: inside working hours, but outside the board's own window.
+        $this->command('sources:schedule')->assertSuccessful()->run();
+        Queue::assertNotPushed(PollSource::class, fn (PollSource $job): bool => $this->polls($job, 'pracuj_pl'));
+
+        $this->clock->travelTo('2026-12-12 21:00:00');
+        $this->command('sources:schedule')->assertSuccessful()->run();
+        Queue::assertPushed(PollSource::class, fn (PollSource $job): bool => $this->polls($job, 'pracuj_pl'));
+
+        $this->get(route('operations.sources.index'))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('sources', fn ($sources): bool => $this->rowOf($sources, 'pracuj_pl')['pollingWindow'] === [
+                    'description' => 'Sat 20:00-23:00 UTC',
+                    'open' => true,
+                    'nextOpeningAt' => null,
+                ] && $this->rowOf($sources, 'pracuj_pl')['policy']['version'] === 2)
+            );
+    }
+
+    public function test_any_time_lets_the_scheduler_poll_a_board_at_night_and_shows_no_window(): void
+    {
+        Queue::fake();
+        $this->app->make(SetSourceEnabled::class)('pracuj_pl', true);
+        $this->put(route('settings.update', 'collection'), ['collection_window_any_time' => true])->assertSessionHasNoErrors();
+        $this->clock->travelTo('2026-12-13 03:00:00');
+
+        $this->command('sources:schedule')->assertSuccessful()->run();
+
+        Queue::assertPushed(PollSource::class, fn (PollSource $job): bool => $this->polls($job, 'pracuj_pl'));
+        $this->get(route('operations.sources.index'))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('sources', fn ($sources): bool => $this->rowOf($sources, 'pracuj_pl')['pollingWindow'] === null)
+            );
+    }
+
+    private function polls(PollSource $job, string $sourceCode): bool
+    {
+        return $job->sourceCode === $sourceCode;
+    }
 }

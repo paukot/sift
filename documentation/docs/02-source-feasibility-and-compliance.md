@@ -1,5 +1,7 @@
 # Source feasibility and compliance
 
+> **Current regime: owner-controlled collection ([ADR-0011](../adr/0011-owner-controlled-collection.md), 2026-12-16).** Sift is the owner's personal tool, so the compliance gating described in the rest of this document no longer applies to the five boards. Every board is `APPROVED` with a host-wide allowlist (`/*`) that refuses only login, registration, account and apply pages, and every permission (descriptions, raw pages, third-party AI, every metadata field) is granted. Review dates no longer stop collection. What the owner controls in **Settings → Job search**, each change published as a new policy version: the request rate (1-30 per minute, default 6) and concurrency (1-5, default 1) per board, the collection window (days, hours, timezone or "any time", for all boards or per board; default Monday to Friday 08:00-18:00 Europe/Warsaw), and how long fetched pages are kept (0-90 days, default 7). What still holds without exception: the policy gate checks every request, the kill switch and circuit breaker work as before, and a challenge, CAPTCHA, login wall or HTTP 403 stops the source (section 8). Sift never solves CAPTCHAs, uses stealth or fingerprint plugins, or rotates proxies. Sections 1-7 and 10 are kept as the original review and the reasoning to return to if Sift is ever used by anyone else.
+
 ## 1. Executive finding
 
 The five target boards are technically plausible inputs, but none should be treated as a guaranteed stable public API. The realistic design is a replaceable adapter per source and an explicit compliance gate before any automated network access.
@@ -32,6 +34,8 @@ Never use login automation, private credentials, CAPTCHA solving, proxy rotation
 | Pracuj.pl | [`robots.txt`](https://www.pracuj.pl/robots.txt) currently mirrors the:protocol content signals: `search=yes`, `ai-train=no`, `use=reference`. | Begin with links and short factual metadata only after terms review. Keep full descriptions and Gemini off by default. | Large general market, content/database rights, personal-data risk, and AI-use restrictions. |
 
 ### Phase 2 acquisition findings per board
+
+These were the reviewed restrictions until ADR-0011. The channels are unchanged; the restrictions on pages, descriptions, raw bodies and AI no longer apply, and the rate and window come from Settings.
 
 - **Just Join IT (`just_join_it`):** Approved `RESTRICTED` (`sitemap_then_public_page`, disabled by default). Sitemap index redirects 307 to `public.justjoin.com`, followed by public `/job-offer/*` pages for new and stale (`recheck_after_days: 3`) in-scope categories (`php`, `javascript`, `testing`), keeping descriptions, raw bodies, and third-party AI disabled.
 - **No Fluff Jobs (`no_fluff_jobs`):** Approved `RESTRICTED` (`public_list_pages`, disabled by default). Confirmed public list slugs (`/pl/php`, `/pl/laravel`, `/pl/typescript`, `/pl/playwright`, `/pl/testing`, `/pl/javascript` with `?page=*`) yield inline HTML cards without touching `/api/` or `/posting/`; recommendations and `published_at` stay excluded, with list thresholds `3` / `6`.
@@ -75,39 +79,42 @@ Statuses:
 
 ## 5. Policy configuration
 
-Each source policy should be data, not code:
+Each source policy is data, not code: an immutable, effective-dated version built by `BoardPolicyCatalog` from the owner's settings and recorded per board in `documentation/source-policies/*.yaml` at the defaults. Since ADR-0011 a board's policy reads, in short:
 
 ```yaml
 source: just_join_it
-status: restricted
+status: APPROVED
 acquisition_method: sitemap_then_public_page
 allowed_paths:
-  - /sitemaps/active-jobs/*.xml
-forbidden_paths:
-  - /api/*
-store:
-  url: true
-  title: true
-  employer: true
-  salary: pending_review
-  description: false
-third_party_ai: false
-rate:
-  requests_per_minute: 2
+  - host: justjoin.it
+    path: /*
+  - host: public.justjoin.com
+    path: /*
+forbidden_paths:          # login, account and apply pages only
+  - /login
+  - /account
+  - '*/apply'
+permissions:              # all granted
+  store_description: true
+  third_party_ai: true
+rate:                     # Settings, per board
+  requests_per_minute: 6
   max_concurrency: 1
+polling_window:           # Settings: shared, per board, or "any time"
+  timezone: Europe/Warsaw
+  days: [1, 2, 3, 4, 5]
+  start: '08:00'
+  end: '18:00'
 retention:
-  raw_body_days: 0
+  raw_body_days: 7        # Settings, 0-90
   normalized_history_days: 730
-reviewed_at: 2026-12-11
-next_review_at: 2027-03-11
-notes: Example only; replace with an actual terms decision.
 ```
 
-The runtime must reject a request that violates this policy, even if an adapter tries to issue it.
+A change to the rate, window or retention in Settings publishes the next version of the affected boards. The runtime still rejects a request that violates the effective policy (another host, a forbidden path, over the rate, outside the window, a disabled source), even if an adapter tries to issue it.
 
 ## 6. Minimal-data strategy
 
-Where full-content use is unclear, store only:
+Not applied to the five boards since ADR-0011, which stores whatever the adapters read. Kept for a source whose use is unclear. Where full-content use is unclear, store only:
 
 - source identifier and canonical URL;
 - factual title, company, location, work mode, seniority, contract, salary, and technology labels when permitted;
@@ -119,6 +126,8 @@ Where full-content use is unclear, store only:
 Always link to the source for the complete offer. Do not cache logos or images without permission.
 
 ## 7. AI-specific rule
+
+Since ADR-0011 every board's policy permits third-party AI; the steps below (minimised input, removed personal data, recorded provenance, deletion) still apply to every summary.
 
 Gemini processing is a distinct purpose and outbound disclosure. `store_description_allowed=true` must not imply `third_party_ai_allowed=true`.
 
@@ -158,6 +167,8 @@ If automated collection is not approved, retain product value through:
 These options should be considered before abandoning a source or attempting brittle browser automation.
 
 ## 10. Review cadence and audit
+
+Since ADR-0011 reviews are not a gate and `next_review_at` is 2099-12-31; the audit points (policy version per run, suspension, deletion) still hold.
 
 - Re-check robots and terms at least quarterly and before every adapter rewrite.
 - Store the exact reviewed URLs, date, reviewer, conclusion, and content hash where permitted.

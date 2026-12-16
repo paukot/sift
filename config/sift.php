@@ -1,5 +1,27 @@
 <?php
 
+/**
+ * A collection window read from the environment under one prefix: whether it
+ * is ignored ("any time"), its ISO weekdays, local start and end, and timezone.
+ * Saved settings replace these values (docs/02, section 5; ADR 0011).
+ *
+ * @return array{own?: bool, any_time: bool, days: list<int>, start: string, end: string, timezone: string}
+ */
+$collectionWindow = static function (string $prefix, bool $withOwnToggle = false): array {
+    $window = [
+        'any_time' => (bool) env($prefix.'_ANY_TIME', false),
+        'days' => array_values(array_map(
+            intval(...),
+            array_filter(explode(',', (string) env($prefix.'_DAYS', '1,2,3,4,5')), static fn (string $day): bool => trim($day) !== ''),
+        )),
+        'start' => (string) env($prefix.'_START', '08:00'),
+        'end' => (string) env($prefix.'_END', '18:00'),
+        'timezone' => (string) env($prefix.'_TIMEZONE', 'Europe/Warsaw'),
+    ];
+
+    return $withOwnToggle ? ['own' => (bool) env($prefix.'_OWN', false), ...$window] : $window;
+};
+
 return [
 
     /*
@@ -152,6 +174,24 @@ return [
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | Collection window, rate and raw-body retention
+    |--------------------------------------------------------------------------
+    |
+    | When the boards may be contacted, set by the owner (ADR 0011). `window`
+    | applies to every board unless the board has its own window turned on
+    | under `sources.<code>.window`. `any_time` drops the window altogether.
+    | `raw_body_retention_days` keeps fetched pages for debugging parsers; 0
+    | keeps none. A change publishes new policy versions of the boards.
+    |
+    */
+
+    'collection' => [
+        'window' => $collectionWindow('SIFT_COLLECTION_WINDOW'),
+        'raw_body_retention_days' => (int) env('SIFT_RAW_BODY_RETENTION_DAYS', 7),
+    ],
+
     'sources' => [
         'just_join_it' => [
             'categories' => array_values(array_filter(array_map(
@@ -161,6 +201,9 @@ return [
             'max_fetches_per_run' => (int) env('SIFT_JUST_JOIN_IT_MAX_FETCHES', 40),
             'recheck_after_days' => (int) env('SIFT_JUST_JOIN_IT_RECHECK_DAYS', 3),
             'max_parts_per_run' => (int) env('SIFT_JUST_JOIN_IT_MAX_PARTS', 10),
+            'requests_per_minute' => (int) env('SIFT_JUST_JOIN_IT_REQUESTS_PER_MINUTE', 6),
+            'max_concurrency' => (int) env('SIFT_JUST_JOIN_IT_MAX_CONCURRENCY', 1),
+            'window' => $collectionWindow('SIFT_JUST_JOIN_IT_WINDOW', withOwnToggle: true),
         ],
         'no_fluff_jobs' => [
             'lists' => array_values(array_filter(array_map(
@@ -168,12 +211,18 @@ return [
                 explode(',', (string) env('SIFT_NO_FLUFF_JOBS_LISTS', 'php,laravel,typescript,playwright,testing')),
             ), static fn (string $slug): bool => $slug !== '')),
             'pages_per_list' => (int) env('SIFT_NO_FLUFF_JOBS_PAGES_PER_LIST', 3),
+            'requests_per_minute' => (int) env('SIFT_NO_FLUFF_JOBS_REQUESTS_PER_MINUTE', 6),
+            'max_concurrency' => (int) env('SIFT_NO_FLUFF_JOBS_MAX_CONCURRENCY', 1),
+            'window' => $collectionWindow('SIFT_NO_FLUFF_JOBS_WINDOW', withOwnToggle: true),
         ],
         'bulldogjob' => [
             'lists' => array_values(array_filter(array_map(
                 static fn (string $skill): string => trim($skill),
                 explode(',', (string) env('SIFT_BULLDOGJOB_LISTS', 'PHP,Laravel,TypeScript,Playwright')),
             ), static fn (string $skill): bool => $skill !== '')),
+            'requests_per_minute' => (int) env('SIFT_BULLDOGJOB_REQUESTS_PER_MINUTE', 6),
+            'max_concurrency' => (int) env('SIFT_BULLDOGJOB_MAX_CONCURRENCY', 1),
+            'window' => $collectionWindow('SIFT_BULLDOGJOB_WINDOW', withOwnToggle: true),
         ],
         'the_protocol' => [
             'slug_keywords' => array_values(array_filter(array_map(
@@ -183,6 +232,9 @@ return [
             'max_fetches_per_run' => (int) env('SIFT_THE_PROTOCOL_MAX_FETCHES', 40),
             'recheck_after_days' => (int) env('SIFT_THE_PROTOCOL_RECHECK_DAYS', 3),
             'max_parts_per_run' => (int) env('SIFT_THE_PROTOCOL_MAX_PARTS', 10),
+            'requests_per_minute' => (int) env('SIFT_THE_PROTOCOL_REQUESTS_PER_MINUTE', 6),
+            'max_concurrency' => (int) env('SIFT_THE_PROTOCOL_MAX_CONCURRENCY', 1),
+            'window' => $collectionWindow('SIFT_THE_PROTOCOL_WINDOW', withOwnToggle: true),
         ],
         'pracuj_pl' => [
             'keywords' => array_values(array_filter(array_map(
@@ -190,6 +242,9 @@ return [
                 explode(',', (string) env('SIFT_PRACUJ_PL_KEYWORDS', 'php,laravel,typescript,playwright,javascript')),
             ), static fn (string $keyword): bool => $keyword !== '')),
             'pages_per_keyword' => (int) env('SIFT_PRACUJ_PL_PAGES_PER_KEYWORD', 2),
+            'requests_per_minute' => (int) env('SIFT_PRACUJ_PL_REQUESTS_PER_MINUTE', 6),
+            'max_concurrency' => (int) env('SIFT_PRACUJ_PL_MAX_CONCURRENCY', 1),
+            'window' => $collectionWindow('SIFT_PRACUJ_PL_WINDOW', withOwnToggle: true),
         ],
     ],
 

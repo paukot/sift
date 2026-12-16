@@ -99,8 +99,8 @@ class TheProtocolAdapterTest extends TestCase
         $this->assertSame(200, $client->get('https://static.theprotocol.it/sitemaps/CurrentOffers/sitemap1.xml')->status);
 
         foreach ([
-            'https://theprotocol.it/_next/static/app.js' => DenialReason::PathForbidden,
-            'https://theprotocol.it/api/offers' => DenialReason::PathNotAllowed,
+            'https://theprotocol.it/konto/ustawienia' => DenialReason::PathForbidden,
+            'https://theprotocol.it/szczegoly/praca/php,oferta,1/aplikuj' => DenialReason::PathForbidden,
             'https://evil.example/szczegoly/praca/php,oferta,1' => DenialReason::HostNotAllowed,
         ] as $url => $expectedReason) {
             try {
@@ -141,7 +141,7 @@ class TheProtocolAdapterTest extends TestCase
         $this->app->make(SetSourceEnabled::class)('the_protocol', true);
         Http::fake([
             TheProtocolAdapter::SITEMAP_INDEX_URL => Http::response('', 302, [
-                'Location' => 'https://theprotocol.it/_next/static/blocked.xml',
+                'Location' => 'https://theprotocol.it/login?next=sitemap',
             ]),
         ]);
 
@@ -149,7 +149,7 @@ class TheProtocolAdapterTest extends TestCase
 
         try {
             $client->get(TheProtocolAdapter::SITEMAP_INDEX_URL);
-            $this->fail('Expected redirect to forbidden /_next/ path to be denied.');
+            $this->fail('Expected redirect to the login page to be denied.');
         } catch (PolicyBlocked $failure) {
             $this->assertSame(DenialReason::PathForbidden, $failure->reason);
         }

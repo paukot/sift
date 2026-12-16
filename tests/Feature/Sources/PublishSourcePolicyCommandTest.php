@@ -84,7 +84,7 @@ class PublishSourcePolicyCommandTest extends TestCase
             $this->assertNotNull($policy);
             $this->assertSame(2, $policy->version);
             $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $policy->terms->pollingWindow?->describe());
-            $this->assertSame(SourcePolicyStatus::Restricted, $policy->terms->status);
+            $this->assertSame(SourcePolicyStatus::Approved, $policy->terms->status);
         }
 
         $this->assertStringContainsString('polling window none -> Mon-Fri 08:00-18:00 Europe/Warsaw', $output);
@@ -107,7 +107,7 @@ class PublishSourcePolicyCommandTest extends TestCase
     {
         $this->seedSources();
         $this->app->make(PublishSourcePolicyVersion::class)('just_join_it', PolicyFixtures::terms(
-            status: SourcePolicyStatus::Approved,
+            status: SourcePolicyStatus::Restricted,
             allowedHosts: ['justjoin.it', 'old.justjoin.test'],
             allowedPaths: [],
             forbiddenPaths: ['/api/', '/legacy/'],
@@ -119,13 +119,13 @@ class PublishSourcePolicyCommandTest extends TestCase
 
         $this->assertSame(0, $exitCode);
         $this->assertStringContainsString('published version 3', $output);
-        $this->assertStringContainsString('status APPROVED -> RESTRICTED', $output);
+        $this->assertStringContainsString('status RESTRICTED -> APPROVED', $output);
         $this->assertStringContainsString('polling window none -> Mon-Fri 08:00-18:00 Europe/Warsaw', $output);
-        $this->assertStringContainsString('rate 30 -> 2 requests per minute', $output);
+        $this->assertStringContainsString('rate 30 -> 6 requests per minute', $output);
         $this->assertStringContainsString('concurrency 2 -> 1', $output);
         $this->assertStringContainsString('allowed host added: public.justjoin.com', $output);
         $this->assertStringContainsString('allowed host removed: old.justjoin.test', $output);
-        $this->assertStringContainsString('allowed path added: justjoin.it /sitemaps/active-jobs.xml', $output);
+        $this->assertStringContainsString('allowed path added: justjoin.it /*', $output);
         $this->assertStringContainsString('forbidden path removed: /legacy/', $output);
         $this->assertStringContainsString('forbidden path added: /profile', $output);
     }

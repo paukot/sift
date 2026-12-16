@@ -138,8 +138,11 @@ class JustJoinItPipelineTest extends TestCase
         return IngestionRunRecord::query()->findOrFail($outcome->runId);
     }
 
-    public function test_real_seeded_two_rpm_policy_resumes_cleanly_after_rate_limit_without_re_fetching_index(): void
+    public function test_a_two_rpm_policy_resumes_cleanly_after_rate_limit_without_re_fetching_index(): void
     {
+        // The seeded rate is 6 rpm since ADR 0011; the owner may lower it to 2 in Settings.
+        $this->allowHighRateForMultiRunTest(2);
+
         Http::fake([
             'https://justjoin.it/sitemaps/active-jobs.xml' => Http::response('', 307, [
                 'Location' => 'https://public.justjoin.com/justjoinit/sitemaps/active-jobs.xml',
@@ -207,10 +210,12 @@ class JustJoinItPipelineTest extends TestCase
         $this->assertSame(IngestionRunStatus::Succeeded, $run1->status);
         $this->assertSame(4, SourceListing::query()->count());
         $this->assertSame(4, ListingSnapshot::query()->count());
-        $this->assertSame(0, RawSourceRecord::query()->count());
+        // Fetched offer pages are kept for debugging (ADR 0011: 7 days by default).
+        $this->assertSame(4, RawSourceRecord::query()->count());
 
         $salaryListing = SourceListing::query()->where('external_id', $slugSalary)->firstOrFail();
         $snapshot1 = $salaryListing->snapshots()->latest('observed_at')->firstOrFail();
+        // Allowed since ADR 0011, but this adapter reads no description yet.
         $this->assertNull($snapshot1->description);
         $this->assertNotNull($snapshot1->description_hash);
         $this->assertSame(1, $snapshot1->salaryRanges()->count());

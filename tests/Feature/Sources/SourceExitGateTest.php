@@ -194,11 +194,11 @@ final class SourceExitGateTest extends TestCase
         Queue::fake();
         $this->configureSingleListScope($code);
 
-        // Seeded default policy enforces conservative rate & concurrency (2 rpm, concurrency 1).
+        // The seeded default rate is gentle (ADR 0011: 6 rpm, concurrency 1; the owner may change it in Settings).
         $defaultPolicy = $this->app->make(GetEffectivePolicy::class)($code)?->terms;
         $this->assertNotNull($defaultPolicy);
         $this->assertSame(1, $defaultPolicy->maxConcurrency);
-        $this->assertLessThanOrEqual(5, $defaultPolicy->requestsPerMinute);
+        $this->assertSame(6, $defaultPolicy->requestsPerMinute);
 
         $this->app->make(SetSourceEnabled::class)($code, true);
         $this->publishPolicy($code, status: SourcePolicyStatus::Restricted, automatedAccess: true, rpm: 60);

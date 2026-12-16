@@ -7,6 +7,7 @@ use App\Modules\Settings\Application\GetSettingsOverview;
 use App\Modules\Settings\Application\SettingsForm;
 use App\Modules\Settings\Application\UpdateSettings;
 use App\Modules\Settings\Presentation\Http\Requests\UpdateSettingsRequest;
+use DateTimeZone;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -22,6 +23,8 @@ final class SettingsController
                 'url' => route('settings.update', $group->key, false),
             ], $overview()),
             'presetsUrl' => route('presets.index', absolute: false),
+            'timezoneUrl' => route('settings.timezone', absolute: false),
+            'timezones' => DateTimeZone::listIdentifiers(),
         ]);
     }
 

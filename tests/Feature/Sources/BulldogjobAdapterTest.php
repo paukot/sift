@@ -94,26 +94,25 @@ class BulldogjobAdapterTest extends TestCase
         $this->assertSame(4, $capabilities->maxDiscoveryPagesPerRun);
     }
 
-    public function test_gate_allows_confirmed_comma_paths_and_denies_forbidden_and_unlisted_routes_with_zero_requests(): void
+    public function test_gate_allows_every_public_page_and_denies_account_pages_and_other_hosts_with_zero_requests(): void
     {
         $this->app->make(SetSourceEnabled::class)('bulldogjob', true);
         $this->policy(60);
         Http::fake([
             'https://bulldogjob.pl/companies/jobs/s/skills,PHP' => Http::response('ok', 200, ['Content-Type' => 'text/html']),
+            'https://bulldogjob.pl/companies/jobs/100001-php-developer' => Http::response('ok', 200, ['Content-Type' => 'text/html']),
         ]);
 
         $client = $this->app->make(SourceHttpClientFactory::class)->forSource('bulldogjob');
+        // ADR 0011: every page of the board's host may be read, not only the skill lists.
         $this->assertSame(200, $client->get('https://bulldogjob.pl/companies/jobs/s/skills,PHP')->status);
+        $this->assertSame(200, $client->get('https://bulldogjob.pl/companies/jobs/100001-php-developer')->status);
 
         foreach ([
-            'https://bulldogjob.pl/feeds' => DenialReason::PathForbidden,
             'https://bulldogjob.pl/account' => DenialReason::PathForbidden,
-            'https://bulldogjob.pl/withSalary,true' => DenialReason::PathForbidden,
-            'https://bulldogjob.pl/salaryBrackets' => DenialReason::PathForbidden,
-            'https://bulldogjob.pl/page/2' => DenialReason::PathForbidden,
-            'https://bulldogjob.pl/api/jobs' => DenialReason::PathNotAllowed,
-            'https://bulldogjob.pl/companies/jobs/100001-php-developer' => DenialReason::PathNotAllowed,
-            'https://bulldogjob.pl/companies/jobs/s/skills,PHP/withSalary,true' => DenialReason::PathNotAllowed,
+            'https://bulldogjob.pl/auth/login' => DenialReason::PathForbidden,
+            'https://bulldogjob.pl/companies/jobs/100001-php-developer/apply' => DenialReason::PathForbidden,
+            'https://api.bulldogjob.pl/jobs' => DenialReason::HostNotAllowed,
         ] as $deniedUrl => $expectedReason) {
             try {
                 $client->get($deniedUrl);
@@ -123,11 +122,11 @@ class BulldogjobAdapterTest extends TestCase
             }
         }
 
-        Http::assertSentCount(1);
-        Http::assertNotSent(fn (Request $req): bool => str_contains($req->url(), '/feeds')
-            || str_contains($req->url(), '/account')
-            || str_contains($req->url(), '/api/')
-            || str_contains($req->url(), 'withSalary'));
+        Http::assertSentCount(2);
+        Http::assertNotSent(fn (Request $req): bool => str_contains($req->url(), '/account')
+            || str_contains($req->url(), '/auth')
+            || str_contains($req->url(), '/apply')
+            || str_contains($req->url(), 'api.bulldogjob.pl'));
     }
 
     public function test_discover_walks_skills_deduplicates_and_inline_fetch_sends_no_request(): void

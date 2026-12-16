@@ -8,7 +8,8 @@ import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
 import PollingWindowBadge from '@/components/PollingWindowBadge';
 import SourceActions from '@/components/SourceActions';
-import { CircuitBadge, HealthBadge, ReviewBadge, RunStatusBadge } from '@/components/StatusBadges';
+import SourcesLegend from '@/components/SourcesLegend';
+import { CircuitBadge, HealthBadge, PolicyBadge, ReviewBadge, RunStatusBadge } from '@/components/StatusBadges';
 import type { IngestionRun, RunError, SourcePolicy, SourcesShowPageProps } from '@/contracts/pages';
 import { secondsBetween } from '@/lib/time';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -35,8 +36,8 @@ function PolicySection({ policy, reviewBadge }: { policy: SourcePolicy; reviewBa
                 Policy
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-                Version {policy.version}, effective since <LocalTime value={policy.effectiveFrom} />. Network access
-                needs an APPROVED or RESTRICTED status.
+                Version {policy.version}, effective since <LocalTime value={policy.effectiveFrom} />. The version goes up
+                every time you change this board's collection window, rate or kept pages in Settings.
             </p>
             <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <Fact term="Status">
@@ -47,7 +48,7 @@ function PolicySection({ policy, reviewBadge }: { policy: SourcePolicy; reviewBa
                 <Fact term="Rate limit">
                     {policy.requestsPerMinute} requests per minute, {policy.maxConcurrency} at a time
                 </Fact>
-                <Fact term="Polling window">{policy.pollingWindow ?? 'No restriction'}</Fact>
+                <Fact term="Collection window">{policy.pollingWindow ?? 'Any time'}</Fact>
                 <Fact term="Store raw body">{yesNo(policy.storeRawBodyAllowed)}</Fact>
                 <Fact term="Store description">{yesNo(policy.storeDescriptionAllowed)}</Fact>
                 <Fact term="Third-party AI">{yesNo(policy.thirdPartyAiAllowed)}</Fact>
@@ -280,6 +281,8 @@ export default function SourcesShow({ source, policy, runs, recentErrors }: Sour
                 </div>
             </PageHeader>
 
+            <SourcesLegend className="mt-6" />
+
             <section aria-labelledby="health-heading" className="mt-6 rounded-xl border bg-card p-5">
                 <h2 id="health-heading" className="text-base font-semibold">
                     Health
@@ -297,17 +300,15 @@ export default function SourcesShow({ source, policy, runs, recentErrors }: Sour
                         <LocalTime value={source.lastSucceededAt} />
                     </Fact>
                     <Fact term="Policy">
-                        {source.policy === null ? 'No policy' : `${source.policy.status}, version ${source.policy.version}`}
+                        {source.policy === null ? 'No policy' : <PolicyBadge status={source.policy.status} version={source.policy.version} />}
                     </Fact>
-                    <Fact term="Polling window">
-                        {source.pollingWindow === null ? (
-                            'No restriction'
-                        ) : (
-                            <span className="flex flex-col items-start gap-1">
-                                <PollingWindowBadge state={source.pollingWindow} />
+                    <Fact term="Collection window">
+                        <span className="flex flex-col items-start gap-1">
+                            <PollingWindowBadge state={source.pollingWindow} />
+                            {source.pollingWindow !== null && (
                                 <span className="text-xs text-muted-foreground">{source.pollingWindow.description}</span>
-                            </span>
-                        )}
+                            )}
+                        </span>
                     </Fact>
                     {source.circuit !== null && (
                         <Fact term="Circuit breaker">

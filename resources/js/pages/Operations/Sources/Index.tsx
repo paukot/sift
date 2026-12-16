@@ -7,7 +7,8 @@ import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
 import PollingWindowBadge from '@/components/PollingWindowBadge';
 import SourceActions from '@/components/SourceActions';
-import { CircuitBadge, HealthBadge, ReviewBadge, RunStatusBadge } from '@/components/StatusBadges';
+import SourcesLegend from '@/components/SourcesLegend';
+import { CircuitBadge, HealthBadge, PolicyBadge, RunStatusBadge } from '@/components/StatusBadges';
 import type { IngestionRun, SourceRow, SourcesIndexPageProps } from '@/contracts/pages';
 
 const POLL_INTERVAL_MS = 10_000;
@@ -63,26 +64,18 @@ function SourceTableRow({ source }: { source: SourceRow }) {
                         </Link>
                     </p>
                 )}
-                {source.pollingWindow !== null && (
-                    <div className="mt-2 flex flex-col items-start gap-1">
-                        <PollingWindowBadge state={source.pollingWindow} />
+                <div className="mt-2 flex flex-col items-start gap-1">
+                    <PollingWindowBadge state={source.pollingWindow} />
+                    {source.pollingWindow !== null && (
                         <span className="text-xs text-muted-foreground">{source.pollingWindow.description}</span>
-                    </div>
-                )}
+                    )}
+                </div>
             </td>
             <td>
                 {source.policy === null ? (
                     <span className="text-muted-foreground">No policy</span>
                 ) : (
-                    <div className="flex flex-col items-start gap-1">
-                        <span>
-                            {source.policy.status} <span className="text-xs text-muted-foreground">v{source.policy.version}</span>
-                        </span>
-                        <ReviewBadge state={source.policy.reviewState} />
-                        <span className="text-xs text-muted-foreground">
-                            Next review: <LocalTime value={source.policy.nextReviewAt} empty="not set" />
-                        </span>
-                    </div>
+                    <PolicyBadge status={source.policy.status} version={source.policy.version} />
                 )}
             </td>
             <td>
@@ -118,12 +111,14 @@ export default function SourcesIndex({ counts, sources }: SourcesIndexPageProps)
 
             <HealthSummary counts={counts} />
 
+            <SourcesLegend className="mt-8" />
+
             {sources.length === 0 ? (
                 <EmptyState icon={Activity} title="No sources are registered yet." className="mt-8" />
             ) : (
                 <DataTable
                     label="Sources table, scrollable"
-                    className="mt-8"
+                    className="mt-4"
                     caption={
                         <>
                             Every registered source with its kill switch, policy and latest run. Times are shown in{' '}

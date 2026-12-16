@@ -1109,12 +1109,15 @@ export type AnalyticsPageProps = {
 export type SettingField = {
     field: string;
     label: string;
-    type: 'terms' | 'integer' | 'text' | 'secret' | 'toggle' | 'dollars';
+    type: 'terms' | 'integer' | 'text' | 'secret' | 'toggle' | 'dollars' | 'weekdays' | 'time_of_day' | 'timezone';
     section: string | null;
     help: string | null;
-    value: string | number | boolean | null;
+    /** A list of ISO weekday numbers (1 = Monday) for `weekdays`. */
+    value: string | number | boolean | number[] | null;
     isSet: boolean;
     origin: 'saved' | 'env' | 'default';
+    /** Toggle field => the value it must have for this field to be shown; empty means always shown. */
+    visibleWhen: Record<string, boolean>;
 };
 
 export type SettingsGroup = {
@@ -1128,4 +1131,8 @@ export type SettingsGroup = {
 export type SettingsPageProps = {
     groups: SettingsGroup[];
     presetsUrl: string;
+    /** Saves the owner's own timezone (users.timezone). */
+    timezoneUrl: string;
+    /** Every IANA timezone the server accepts. */
+    timezones: string[];
 };

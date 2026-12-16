@@ -1,11 +1,26 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { type FormEvent, useId } from 'react';
-import { Save, Settings, SlidersHorizontal } from 'lucide-react';
+import { Globe, Save, Settings, SlidersHorizontal } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
 import type { SettingField, SettingsGroup, SettingsPageProps } from '@/contracts/pages';
 import { buttonVariants } from '@/components/ui/button';
 
-type FormValues = Record<string, string | boolean>;
+type FieldValue = string | boolean | number[];
+
+type FormValues = Record<string, FieldValue>;
+
+/** The id of the one list of timezones every timezone field suggests from. */
+const TIMEZONE_LIST_ID = 'settings-timezones';
+
+const WEEKDAYS: { day: number; short: string; long: string }[] = [
+    { day: 1, short: 'Mon', long: 'Monday' },
+    { day: 2, short: 'Tue', long: 'Tuesday' },
+    { day: 3, short: 'Wed', long: 'Wednesday' },
+    { day: 4, short: 'Thu', long: 'Thursday' },
+    { day: 5, short: 'Fri', long: 'Friday' },
+    { day: 6, short: 'Sat', long: 'Saturday' },
+    { day: 7, short: 'Sun', long: 'Sunday' },
+];
 
 const ORIGINS: Record<SettingField['origin'], string> = {
     saved: 'Saved here',
@@ -22,9 +37,18 @@ function initialValues(settings: SettingField[]): FormValues {
                 return [setting.field, setting.value === true];
             }
 
+            if (setting.type === 'weekdays') {
+                return [setting.field, Array.isArray(setting.value) ? setting.value : []];
+            }
+
             return [setting.field, setting.type === 'secret' || setting.value === null ? '' : String(setting.value)];
         }),
     );
+}
+
+/** A field shows only while every toggle it depends on has the value it needs, as currently typed. */
+function isVisible(setting: SettingField, data: FormValues): boolean {
+    return Object.entries(setting.visibleWhen).every(([field, expected]) => (data[field] === true) === expected);
 }
 
 /** Fields under their section headings, in the order the server sent them. */
@@ -40,11 +64,60 @@ function bySection(settings: SettingField[]): [string | null, SettingField[]][] 
 
 type FieldProps = {
     setting: SettingField;
-    value: string | boolean;
+    value: FieldValue;
     error: string | undefined;
-    onChange: (value: string | boolean) => void;
+    onChange: (value: FieldValue) => void;
     onReset: () => void;
 };
+
+type WeekdayPickerProps = {
+    label: string;
+    value: number[];
+    onChange: (days: number[]) => void;
+    describedBy: string;
+};
+
+function WeekdayPicker({ label, value, onChange, describedBy }: WeekdayPickerProps) {
+    const toggle = (day: number, checked: boolean): void =>
+        onChange(checked ? [...value.filter((other) => other !== day), day].sort((a, b) => a - b) : value.filter((other) => other !== day));
+
+    return (
+        <fieldset aria-describedby={describedBy}>
+            <legend className="text-sm font-medium">{label}</legend>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+                {WEEKDAYS.map(({ day, short, long }) => (
+                    <label
+                        key={day}
+                        className="flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-sm has-checked:border-primary has-checked:bg-primary/12 has-focus-visible:ring-2 has-focus-visible:ring-ring"
+                    >
+                        <input
+                            type="checkbox"
+                            checked={value.includes(day)}
+                            onChange={(event) => toggle(day, event.target.checked)}
+                            className="size-3.5 accent-primary"
+                            aria-label={long}
+                        />
+                        <span aria-hidden="true">{short}</span>
+                    </label>
+                ))}
+            </div>
+        </fieldset>
+    );
+}
+
+function inputType(type: SettingField['type']): string {
+    switch (type) {
+        case 'secret':
+            return 'password';
+        case 'integer':
+        case 'dollars':
+            return 'number';
+        case 'time_of_day':
+            return 'time';
+        default:
+            return 'text';
+    }
+}
 
 function Field({ setting, value, error, onChange, onReset }: FieldProps) {
     const id = useId();
@@ -54,8 +127,10 @@ function Field({ setting, value, error, onChange, onReset }: FieldProps) {
     const shared = { id, 'aria-describedby': describedBy, 'aria-invalid': error !== undefined };
 
     return (
-        <div className={setting.type === 'terms' ? 'sm:col-span-2' : undefined}>
-            {setting.type === 'toggle' ? (
+        <div className={setting.type === 'terms' || setting.type === 'weekdays' ? 'sm:col-span-2' : undefined}>
+            {setting.type === 'weekdays' ? (
+                <WeekdayPicker label={setting.label} value={Array.isArray(value) ? value : []} onChange={onChange} describedBy={describedBy} />
+            ) : setting.type === 'toggle' ? (
                 <label htmlFor={id} className="flex items-center gap-2 text-sm font-medium">
                     <input
                         {...shared}
@@ -73,8 +148,10 @@ function Field({ setting, value, error, onChange, onReset }: FieldProps) {
                     </label>
                     <input
                         {...shared}
-                        type={setting.type === 'secret' ? 'password' : setting.type === 'integer' || setting.type === 'dollars' ? 'number' : 'text'}
-                        step={setting.type === 'dollars' ? 'any' : undefined}
+                        type={inputType(setting.type)}
+                        step={setting.type === 'dollars' ? 'any' : setting.type === 'time_of_day' ? 60 : undefined}
+                        list={setting.type === 'timezone' ? TIMEZONE_LIST_ID : undefined}
+                        spellCheck={setting.type === 'timezone' ? false : undefined}
                         autoComplete={setting.type === 'secret' ? 'new-password' : 'off'}
                         placeholder={setting.type === 'secret' ? (setting.isSet ? 'Set. Type to replace it.' : 'Not set') : undefined}
                         value={String(value)}
@@ -132,7 +209,7 @@ function GroupForm({ group }: { group: SettingsGroup }) {
             <p className="mt-1 text-sm text-muted-foreground">{group.description}</p>
 
             <form onSubmit={save} noValidate className="mt-4 space-y-5">
-                {bySection(group.settings).map(([section, settings]) => (
+                {bySection(group.settings.filter((setting) => isVisible(setting, data))).map(([section, settings]) => (
                     <fieldset key={section ?? 'general'} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         {section !== null && <legend className="mb-2 text-sm font-semibold">{section}</legend>}
                         {settings.map((setting) => (
@@ -158,7 +235,67 @@ function GroupForm({ group }: { group: SettingsGroup }) {
     );
 }
 
-export default function SettingsIndex({ groups, presetsUrl }: SettingsPageProps) {
+/**
+ * The owner's own timezone: every time in the app is shown in it, and the collection window follows it while the two
+ * are the same.
+ */
+function TimezoneForm({ url, timezone }: { url: string; timezone: string }) {
+    const { data, setData, put, processing, errors, isDirty } = useForm({ timezone });
+    const headingId = useId();
+    const inputId = useId();
+    const describedBy = errors.timezone === undefined ? `${inputId}-help` : `${inputId}-help ${inputId}-error`;
+
+    const save = (event: FormEvent): void => {
+        event.preventDefault();
+        put(url, { preserveScroll: true });
+    };
+
+    return (
+        <section aria-labelledby={headingId} className="rounded-xl border bg-card p-5">
+            <h2 id={headingId} className="flex items-center gap-2 text-base font-semibold">
+                <Globe className="size-4 text-muted-foreground" aria-hidden="true" />
+                You
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">Times across Sift are shown in your timezone.</p>
+            <form onSubmit={save} noValidate className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start">
+                <div className="sm:w-96">
+                    <label htmlFor={inputId} className="text-sm font-medium">
+                        Your timezone
+                    </label>
+                    <input
+                        id={inputId}
+                        type="text"
+                        list={TIMEZONE_LIST_ID}
+                        spellCheck={false}
+                        autoComplete="off"
+                        value={data.timezone}
+                        onChange={(event) => setData('timezone', event.target.value)}
+                        aria-describedby={describedBy}
+                        aria-invalid={errors.timezone !== undefined}
+                        className={inputClass}
+                    />
+                    <p id={`${inputId}-help`} className="mt-1 text-xs text-muted-foreground">
+                        Type to search, for example Europe/Warsaw. The collection window moves with it while both are in the same zone.
+                    </p>
+                    {errors.timezone !== undefined && (
+                        <p id={`${inputId}-error`} className="mt-1 text-xs font-medium text-destructive" role="alert">
+                            {errors.timezone}
+                        </p>
+                    )}
+                </div>
+                <button type="submit" disabled={processing || !isDirty} aria-label="Save your timezone" className={`${buttonVariants()} sm:mt-6`}>
+                    <Save aria-hidden="true" />
+                    Save
+                </button>
+            </form>
+        </section>
+    );
+}
+
+export default function SettingsIndex({ groups, presetsUrl, timezoneUrl, timezones }: SettingsPageProps) {
+    const { auth } = usePage().props;
+    const ownTimezone = auth.user?.timezone ?? 'UTC';
+
     return (
         <>
             <Head title="Settings" />
@@ -174,7 +311,15 @@ export default function SettingsIndex({ groups, presetsUrl }: SettingsPageProps)
                 }
             />
 
+            <datalist id={TIMEZONE_LIST_ID}>
+                {timezones.map((timezone) => (
+                    <option key={timezone} value={timezone} />
+                ))}
+            </datalist>
+
             <div className="space-y-6">
+                {/* Remount when the saved timezone changes, so the form starts again from it. */}
+                <TimezoneForm key={ownTimezone} url={timezoneUrl} timezone={ownTimezone} />
                 {groups.map((group) => (
                     // Remount when the server's values change, so the form starts again from them.
                     <GroupForm key={`${group.key}:${JSON.stringify(group.settings)}`} group={group} />

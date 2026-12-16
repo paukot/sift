@@ -58,6 +58,7 @@ final readonly class GetSettingsOverview
                 SettingType::Terms => implode(', ', is_array($value) ? array_filter($value, is_string(...)) : []),
                 SettingType::Dollars => is_numeric($value) ? $value / 1_000_000 : 0,
                 SettingType::Toggle => (bool) $value,
+                SettingType::Weekdays => is_array($value) ? array_values(array_map(intval(...), $value)) : [],
                 default => is_scalar($value) ? $value : '',
             },
             isSet: filled($value),
@@ -66,6 +67,7 @@ final readonly class GetSettingsOverview
                 filled(Env::get($setting->env)) => 'env',
                 default => 'default',
             },
+            visibleWhen: $setting->visibleWhen,
         );
     }
 }

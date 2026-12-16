@@ -126,7 +126,7 @@ class Phase1ExitGateTest extends TestCase
 
                         return $row['enabled'] === false
                             && $row['state'] === 'disabled'
-                            && $row['policy']['status'] === 'RESTRICTED'
+                            && $row['policy']['status'] === 'APPROVED'
                             && $row['lastAttemptedRun']['status'] === 'cancelled'
                             && $row['lastAttemptedRun']['counts']['requests'] === 0;
                     });

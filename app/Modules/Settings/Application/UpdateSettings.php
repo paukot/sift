@@ -3,6 +3,7 @@
 namespace App\Modules\Settings\Application;
 
 use App\Modules\Settings\Application\Contracts\SettingsStore;
+use App\Modules\Settings\Domain\SettingDefinition;
 use App\Modules\Settings\Domain\SettingGroup;
 use App\Modules\Settings\Domain\SettingsCatalog;
 use App\Modules\Settings\Domain\SettingType;
@@ -15,8 +16,9 @@ use Psr\Log\LoggerInterface;
  * Saves one section of the settings page. Only what differs from the value in
  * force is stored, so a setting nobody touched keeps following the environment.
  *
- * Where a source's policy lists its search pages one by one, a changed list is
- * published as a new policy version, or the gate would refuse the new pages.
+ * A setting a source policy is built from (its rate, its collection window,
+ * how long fetched pages are kept) is published as a new policy version, so
+ * the gate enforces it from the next request and the change is on record.
  */
 final readonly class UpdateSettings
 {
@@ -55,14 +57,16 @@ final readonly class UpdateSettings
 
             $changed[] = $setting->field;
 
-            if ($setting->policySource !== null) {
+            if ($setting->policySource === SettingDefinition::ALL_SOURCES) {
+                array_push($policies, ...$this->publishPolicy->sourceCodes());
+            } elseif ($setting->policySource !== null) {
                 $policies[] = $setting->policySource;
             }
         }
 
         ($this->apply)();
 
-        foreach ($policies as $sourceCode) {
+        foreach (array_unique($policies) as $sourceCode) {
             try {
                 $this->publishPolicy->forSource($sourceCode);
             } catch (SourceNotSeeded) {

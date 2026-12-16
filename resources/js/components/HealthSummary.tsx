@@ -1,6 +1,7 @@
 import StatCard, { type StatTone } from '@/components/StatCard';
 import { healthIcon, healthLabel, healthTone } from '@/components/StatusBadges';
 import type { HealthCounts, SourceHealthState } from '@/contracts/pages';
+import { healthMeanings } from '@/lib/labels';
 
 type HealthSummaryProps = {
     counts: HealthCounts;
@@ -21,7 +22,8 @@ const statTone = (state: SourceHealthState): StatTone => {
 };
 
 /**
- * How many sources are in each health state. The numbers come from the same server query as the sources page.
+ * How many sources are in each health state, each with what the state means. The numbers come from the same server
+ * query as the sources page.
  */
 export default function HealthSummary({ counts }: HealthSummaryProps) {
     return (
@@ -34,6 +36,7 @@ export default function HealthSummary({ counts }: HealthSummaryProps) {
                     icon={healthIcon(state)}
                     tone={statTone(state)}
                     srSuffix={`of ${counts.total} sources`}
+                    hint={healthMeanings[state].meaning}
                 />
             ))}
         </dl>

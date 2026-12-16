@@ -1,17 +1,22 @@
+# Owner-controlled policy (ADR 0011). These are the values the application
+# publishes at the default settings; the rate, the collection window and the
+# raw-page retention follow Settings, and every change there is published as a
+# new policy version. SourcePolicyDraftParityTest keeps this file and
+# BoardPolicyCatalog equal.
 source: just_join_it
 name: Just Join IT
 base_url: https://justjoin.it
-status: RESTRICTED
+status: APPROVED
 acquisition_method: sitemap_then_public_page
 effective_from: 2026-12-11
 effective_to: null
 
 permissions:
   automated_access: true
-  store_raw_body: false
-  store_description: false
-  display_description_locally: false
-  third_party_ai: false
+  store_raw_body: true
+  store_description: true
+  display_description_locally: true
+  third_party_ai: true
   store_metadata:
     url: allowed
     title: allowed
@@ -25,47 +30,46 @@ allowed_hosts:
   - justjoin.it
   - public.justjoin.com
 
+# Every page of each host; only the forbidden paths below are refused.
 allowed_paths:
   - host: justjoin.it
-    path: /sitemaps/active-jobs.xml
-  - host: justjoin.it
-    path: /sitemaps/active-jobs/*
-  - host: justjoin.it
-    path: /job-offer/*
+    path: /*
   - host: public.justjoin.com
-    path: /justjoinit/sitemaps/*
+    path: /*
 
+# Login, account and apply pages only: Sift never signs in or applies.
 forbidden_paths:
-  - /oferty-pracy/*,*
-  - /api/
+  - /login
+  - /logowanie
+  - /register
+  - /rejestracja
+  - /auth
+  - /account
+  - /konto
   - /profile
-  - /shared-gfx/
-  - /_styles
-  - /_scripts
-  - /_images
-  - /_images-app
-  - /templates
-  - /_includes
-  - /_files
-  - /terms-and-privacy-policies
-  - /pdf/
+  - '*/apply'
+  - '*/aplikuj'
+  - '*/aplikowanie'
   - /devs
-  - /admin/
+  - /admin
 
 robots_signals: {}
 
+# Settings: "Requests per minute" (1-30) and "Requests at the same time" (1-5).
 rate:
-  requests_per_minute: 2
+  requests_per_minute: 6
   max_concurrency: 1
 
+# Settings: "Collection window", or the board's own window. "Any time" drops it.
 polling_window:
   timezone: Europe/Warsaw
   days: [1, 2, 3, 4, 5]
   start: '08:00'
   end: '18:00'
 
+# Settings: "Days to keep fetched pages" (0-90).
 retention:
-  raw_body_days: 0
+  raw_body_days: 7
   normalized_history_days: 730
 
 attribution:
@@ -74,30 +78,16 @@ attribution:
 
 robots_reviewed_at: 2026-12-11
 terms_reviewed_at: 2026-12-11
-next_review_at: 2027-03-11
+# Reviews no longer gate collection; the far date keeps the expiry check quiet.
+next_review_at: 2099-12-31
 reviewer: owner
 
 notes: |
-  Owner reviewed and accepted the terms for personal use (owner attestation;
-  /terms-and-privacy-policies is disallowed in robots.txt and was not read by tooling).
-  robots.txt re-read on 2026-12-15 confirms the Disallow list and sitemaps remain
-  unchanged (no content signals published).
-
-  Acquisition findings:
-  - No official public API or partner feed was found; /api/ is disallowed and is
-    never used.
-  - Sitemap discovery uses https://justjoin.it/sitemaps/active-jobs.xml (HTTP 307 to
-    https://public.justjoin.com/justjoinit/sitemaps/active-jobs.xml) and its listed
-    part sitemaps (/sitemaps/active-jobs/part*.xml -> public.justjoin.com/justjoinit/sitemaps/*).
-    Every redirect hop is re-validated against allowed_hosts and path rules.
-  - The sitemap yields URLs, lastmod (~2,000-2,700 offers refreshed daily regardless of
-    actual edits), and slug hints (trailing category or token before 8-hex suffix).
-  - Public offer pages (/job-offer/*) are the documented fallback because the sitemap
-    lacks title, employer, salary, skills, and dates. Detail fetches are light: new
-    offers and a 3-day recheck for configured in-scope categories only, bounded per run
-    (default 40), capped at 2 rpm with concurrency 1, and strictly inside Mon-Fri
-    08:00-18:00 Europe/Warsaw.
-  - store_raw_body, store_description, display_description_locally, and third_party_ai
-    stay false; only normalized metadata, canonical links, and description hashes are kept.
-  - Source stays disabled (enabled=false) in the seeder until the owner verifies
-    sources:probe and enables it in Operations.
+  Owner decision 2026-12-16 (ADR 0011): Sift is for personal use, so the board
+  is approved without a path allowlist or field restrictions. Walks the active-jobs sitemap (`/sitemaps/active-jobs.xml` -> parts on
+  public.justjoin.com) and reads public offer pages (`/job-offer/*`) for new
+  and stale in-scope offers. `/devs` and `/admin` are candidate and employer
+  accounts.
+  A challenge, CAPTCHA, login wall or HTTP 403 still stops the source; nothing
+  evades it (no CAPTCHA solving, stealth or proxy rotation). The source stays
+  disabled until the owner enables it in Operations.

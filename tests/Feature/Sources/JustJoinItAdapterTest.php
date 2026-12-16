@@ -172,7 +172,7 @@ class JustJoinItAdapterTest extends TestCase
             || str_starts_with($request->url(), 'http://'));
     }
 
-    public function test_disallowed_api_or_off_host_part_in_sitemap_index_throws_with_zero_requests_to_forbidden_url(): void
+    public function test_an_account_or_off_host_part_in_sitemap_index_throws_with_zero_requests_to_forbidden_url(): void
     {
         $this->app->make(SetSourceEnabled::class)('just_join_it', true);
         $policy = $this->publishTestRate(60);
@@ -180,7 +180,7 @@ class JustJoinItAdapterTest extends TestCase
         $maliciousIndex = <<<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <sitemap><loc>https://justjoin.it/api/v2/active-jobs.xml</loc></sitemap>
+  <sitemap><loc>https://justjoin.it/profile/active-jobs.xml</loc></sitemap>
 </sitemapindex>
 XML;
 
@@ -193,7 +193,7 @@ XML;
 
         $this->assertNull($indexPage->nextCursor);
         $this->assertSame([], $indexPage->references);
-        Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/api/'));
+        Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/profile/'));
     }
 
     public function test_closed_polling_window_allows_zero_requests(): void
@@ -220,7 +220,7 @@ XML;
 
         Http::fake([
             'https://justjoin.it/sitemaps/active-jobs.xml' => Http::response('', 307, [
-                'Location' => 'https://justjoin.it/api/jobs',
+                'Location' => 'https://justjoin.it/profile/settings',
             ]),
         ]);
 
@@ -228,13 +228,13 @@ XML;
 
         try {
             $adapter->discover(DiscoveryCursor::initial(), $this->jjiPolicy());
-            $this->fail('Expected redirect to /api/ to be blocked.');
+            $this->fail('Expected redirect to an account page to be blocked.');
         } catch (PolicyBlocked $failure) {
             $this->assertSame(DenialReason::PathForbidden, $failure->reason);
         }
 
         Http::assertSentCount(1);
-        Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/api/'));
+        Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/profile/'));
     }
 
     public function test_fetch_maps_404_and_410_to_listing_unavailable_and_challenge_to_access_blocked(): void

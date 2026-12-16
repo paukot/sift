@@ -44,24 +44,32 @@ final class SettingsCatalog
         $narrowing = 'Jobs found only through a term you remove will later show as removed.';
 
         return [
+            ...self::window('collection_window', 'sift.collection.window', 'SIFT_COLLECTION_WINDOW', 'Collection window', SettingDefinition::ALL_SOURCES, ownToggle: false),
+            self::number('raw_body_retention_days', 'sift.collection.raw_body_retention_days', 'SIFT_RAW_BODY_RETENTION_DAYS', 'Days to keep fetched pages', 'Fetched pages', 0, 90, 'Kept to debug a board whose pages changed. 0 keeps none.', SettingDefinition::ALL_SOURCES),
+
             self::terms('just_join_it_categories', 'sift.sources.just_join_it.categories', 'SIFT_JUST_JOIN_IT_CATEGORIES', 'Categories', 'Just Join IT', self::SLUG, 'Category names as the board uses them, for example php, javascript, testing. '.$narrowing, lowercase: true),
             self::number('just_join_it_max_fetches', 'sift.sources.just_join_it.max_fetches_per_run', 'SIFT_JUST_JOIN_IT_MAX_FETCHES', 'Job pages per run', 'Just Join IT', 0, 200),
             self::interval('just_join_it', 'SIFT_JUST_JOIN_IT_INTERVAL_MINUTES', 'Just Join IT'),
+            ...self::boardControls('just_join_it', 'JUST_JOIN_IT', 'Just Join IT'),
 
-            self::terms('no_fluff_jobs_lists', 'sift.sources.no_fluff_jobs.lists', 'SIFT_NO_FLUFF_JOBS_LISTS', 'Skill pages', 'No Fluff Jobs', self::PAGE_NAME, 'One word each, naming a page the board has, as in nofluffjobs.com/pl/php. '.$narrowing, lowercase: true, policySource: 'no_fluff_jobs'),
+            self::terms('no_fluff_jobs_lists', 'sift.sources.no_fluff_jobs.lists', 'SIFT_NO_FLUFF_JOBS_LISTS', 'Skill pages', 'No Fluff Jobs', self::PAGE_NAME, 'One word each, naming a page the board has, as in nofluffjobs.com/pl/php. '.$narrowing, lowercase: true),
             self::number('no_fluff_jobs_pages', 'sift.sources.no_fluff_jobs.pages_per_list', 'SIFT_NO_FLUFF_JOBS_PAGES_PER_LIST', 'Result pages per skill', 'No Fluff Jobs', 1, 10),
             self::interval('no_fluff_jobs', 'SIFT_NO_FLUFF_JOBS_INTERVAL_MINUTES', 'No Fluff Jobs'),
+            ...self::boardControls('no_fluff_jobs', 'NO_FLUFF_JOBS', 'No Fluff Jobs'),
 
-            self::terms('bulldogjob_lists', 'sift.sources.bulldogjob.lists', 'SIFT_BULLDOGJOB_LISTS', 'Skills', 'Bulldogjob', self::PAGE_NAME, 'One word each, spelled as the board spells it, capitals included, for example TypeScript. '.$narrowing, policySource: 'bulldogjob'),
+            self::terms('bulldogjob_lists', 'sift.sources.bulldogjob.lists', 'SIFT_BULLDOGJOB_LISTS', 'Skills', 'Bulldogjob', self::PAGE_NAME, 'One word each, spelled as the board spells it, capitals included, for example TypeScript. '.$narrowing),
             self::interval('bulldogjob', 'SIFT_BULLDOGJOB_INTERVAL_MINUTES', 'Bulldogjob'),
+            ...self::boardControls('bulldogjob', 'BULLDOGJOB', 'Bulldogjob'),
 
             self::terms('the_protocol_keywords', 'sift.sources.the_protocol.slug_keywords', 'SIFT_THE_PROTOCOL_SLUG_KEYWORDS', 'Words in the job address', 'the:protocol', self::SLUG, 'A job is read when its address contains one of these. '.$narrowing, lowercase: true),
             self::number('the_protocol_max_fetches', 'sift.sources.the_protocol.max_fetches_per_run', 'SIFT_THE_PROTOCOL_MAX_FETCHES', 'Job pages per run', 'the:protocol', 0, 200),
             self::interval('the_protocol', 'SIFT_THE_PROTOCOL_INTERVAL_MINUTES', 'the:protocol'),
+            ...self::boardControls('the_protocol', 'THE_PROTOCOL', 'the:protocol'),
 
             self::terms('pracuj_pl_keywords', 'sift.sources.pracuj_pl.keywords', 'SIFT_PRACUJ_PL_KEYWORDS', 'Keywords', 'Pracuj.pl', self::SLUG, 'Searched one by one. '.$narrowing, lowercase: true),
             self::number('pracuj_pl_pages', 'sift.sources.pracuj_pl.pages_per_keyword', 'SIFT_PRACUJ_PL_PAGES_PER_KEYWORD', 'Result pages per keyword', 'Pracuj.pl', 1, 10),
             self::interval('pracuj_pl', 'SIFT_PRACUJ_PL_INTERVAL_MINUTES', 'Pracuj.pl'),
+            ...self::boardControls('pracuj_pl', 'PRACUJ_PL', 'Pracuj.pl'),
         ];
     }
 
@@ -98,9 +106,60 @@ final class SettingsCatalog
         return new SettingDefinition($field, $key, $env, SettingGroup::Collection, SettingType::Terms, $label, $section, $help, 1, 20, $pattern, $lowercase, $policySource);
     }
 
-    private static function number(string $field, string $key, string $env, string $label, string $section, int $min, int $max, ?string $help = null): SettingDefinition
+    private static function number(string $field, string $key, string $env, string $label, string $section, int $min, int $max, ?string $help = null, ?string $policySource = null): SettingDefinition
     {
-        return new SettingDefinition($field, $key, $env, SettingGroup::Collection, SettingType::Integer, $label, $section, $help, $min, $max);
+        return new SettingDefinition($field, $key, $env, SettingGroup::Collection, SettingType::Integer, $label, $section, $help, $min, $max, policySource: $policySource);
+    }
+
+    /**
+     * How fast one board is asked, and when, if not in the collection window.
+     * Each value is part of the board's policy, so a change publishes a new version.
+     *
+     * @return list<SettingDefinition>
+     */
+    private static function boardControls(string $sourceCode, string $env, string $section): array
+    {
+        $key = 'sift.sources.'.$sourceCode;
+
+        return [
+            self::number($sourceCode.'_requests_per_minute', $key.'.requests_per_minute', 'SIFT_'.$env.'_REQUESTS_PER_MINUTE', 'Requests per minute', $section, 1, 30, 'At most this many pages a minute. 6 is gentle; a higher rate risks being blocked.', $sourceCode),
+            self::number($sourceCode.'_max_concurrency', $key.'.max_concurrency', 'SIFT_'.$env.'_MAX_CONCURRENCY', 'Requests at the same time', $section, 1, 5, policySource: $sourceCode),
+            ...self::window($sourceCode.'_window', $key.'.window', 'SIFT_'.$env.'_WINDOW', $section, $sourceCode, ownToggle: true),
+        ];
+    }
+
+    /**
+     * The days and hours in which boards may be contacted. A board's own
+     * window starts with a toggle; its fields show only while it is on.
+     *
+     * @return list<SettingDefinition>
+     */
+    private static function window(string $field, string $key, string $env, string $section, string $policySource, bool $ownToggle): array
+    {
+        $own = $ownToggle ? [$field.'_own' => true] : [];
+        $shownTimes = [...$own, $field.'_any_time' => false];
+        $setting = static fn (string $suffix, SettingType $type, string $label, array $visibleWhen, ?string $help = null, ?string $laterThan = null): SettingDefinition => new SettingDefinition(
+            $field.'_'.$suffix,
+            $key.'.'.$suffix,
+            $env.'_'.strtoupper($suffix),
+            SettingGroup::Collection,
+            $type,
+            $label,
+            $section,
+            $help,
+            policySource: $policySource,
+            visibleWhen: $visibleWhen,
+            laterThan: $laterThan === null ? null : $field.'_'.$laterThan,
+        );
+
+        return [
+            ...($ownToggle ? [$setting('own', SettingType::Toggle, 'Use its own collection window', [], 'Otherwise the collection window above applies.')] : []),
+            $setting('any_time', SettingType::Toggle, 'Any time, day or night', $own, $ownToggle ? null : 'Boards are then asked whenever a run is due.'),
+            $setting('days', SettingType::Weekdays, 'Days', $shownTimes),
+            $setting('start', SettingType::TimeOfDay, 'From', $shownTimes),
+            $setting('end', SettingType::TimeOfDay, 'Until', $shownTimes, 'Not included, and later than the start: a window cannot cross midnight.', 'start'),
+            $setting('timezone', SettingType::Timezone, 'Timezone', $shownTimes, $ownToggle ? null : 'Follows your timezone while the two are the same.'),
+        ];
     }
 
     private static function interval(string $sourceCode, string $env, string $section): SettingDefinition

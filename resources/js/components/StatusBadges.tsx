@@ -7,8 +7,10 @@ import {
     Clock,
     LoaderCircle,
     type LucideIcon,
+    ShieldCheck,
     TriangleAlert,
 } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type {
     ChangeMateriality,
     CircuitState,
@@ -18,6 +20,16 @@ import type {
     RunStatus,
     SourceHealthState,
 } from '@/contracts/pages';
+import {
+    circuitMeanings,
+    explain,
+    healthMeanings,
+    type LabelMeaning,
+    policyStatusMeaning,
+    policyVersionText,
+    reviewMeanings,
+    runStatusMeanings,
+} from '@/lib/labels';
 import { cn } from '@/lib/utils';
 
 export type BadgeTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'primary';
@@ -115,16 +127,41 @@ export function StatusPill({ tone, icon: Icon, spin = false, className, children
     );
 }
 
-function Badge({ spec }: { spec: BadgeSpec }) {
+/**
+ * A pill whose meaning shows on hover and on keyboard focus. The pill is a tab stop for that reason; the explanation is
+ * the tooltip's text, which assistive technology reads as the pill's description.
+ */
+export function ExplainedPill({ explanation, ...pill }: StatusPillProps & { explanation: string }) {
     return (
-        <StatusPill tone={spec.tone} icon={spec.icon} spin={spec.spin}>
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <span tabIndex={0} className="inline-flex w-fit cursor-help rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <StatusPill {...pill} />
+                </span>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-xs text-pretty">{explanation}</TooltipContent>
+        </Tooltip>
+    );
+}
+
+function Badge({ spec, meaning }: { spec: BadgeSpec; meaning?: LabelMeaning }) {
+    if (meaning === undefined) {
+        return (
+            <StatusPill tone={spec.tone} icon={spec.icon} spin={spec.spin}>
+                {spec.label}
+            </StatusPill>
+        );
+    }
+
+    return (
+        <ExplainedPill tone={spec.tone} icon={spec.icon} spin={spec.spin} explanation={explain(meaning)}>
             {spec.label}
-        </StatusPill>
+        </ExplainedPill>
     );
 }
 
 export function HealthBadge({ state }: { state: SourceHealthState }) {
-    return <Badge spec={healthBadges[state]} />;
+    return <Badge spec={healthBadges[state]} meaning={healthMeanings[state]} />;
 }
 
 /** The tone a health state is drawn in, for stat cards that sit beside the badges. */
@@ -141,15 +178,26 @@ export function healthLabel(state: SourceHealthState): string {
 }
 
 export function RunStatusBadge({ status }: { status: RunStatus }) {
-    return <Badge spec={runBadges[status]} />;
+    return <Badge spec={runBadges[status]} meaning={runStatusMeanings[status]} />;
 }
 
 export function ReviewBadge({ state }: { state: PolicyReviewState }) {
-    return state === 'current' ? null : <Badge spec={reviewBadges[state]} />;
+    return state === 'current' ? null : <Badge spec={reviewBadges[state]} meaning={reviewMeanings[state]} />;
 }
 
 export function CircuitBadge({ state }: { state: CircuitState }) {
-    return <Badge spec={circuitBadges[state]} />;
+    return <Badge spec={circuitBadges[state]} meaning={circuitMeanings[state]} />;
+}
+
+/** The policy status and version of a source, for example "APPROVED v3", both explained in the tooltip. */
+export function PolicyBadge({ status, version }: { status: string; version: number }) {
+    const tone: BadgeTone = status === 'APPROVED' ? 'success' : status === 'RESTRICTED' ? 'info' : 'warning';
+
+    return (
+        <ExplainedPill tone={tone} icon={ShieldCheck} explanation={`${explain(policyStatusMeaning(status))} ${policyVersionText(version)}`}>
+            {status} <span className="font-normal opacity-80">v{version}</span>
+        </ExplainedPill>
+    );
 }
 
 export function LifecycleBadge({ status }: { status: LifecycleStatus }) {

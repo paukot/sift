@@ -101,24 +101,27 @@ final class PracujPlAdapterTest extends TestCase
         $this->assertSame(10, $capabilities->maxDiscoveryPagesPerRun);
     }
 
-    public function test_gate_allows_keyword_list_pages_and_denies_forbidden_and_detail_routes_with_zero_requests(): void
+    public function test_gate_allows_every_public_page_and_denies_account_and_apply_routes_with_zero_requests(): void
     {
         $this->app->make(SetSourceEnabled::class)('pracuj_pl', true);
         $this->policy(60);
         Http::fake([
             'https://www.pracuj.pl/praca/php;kw' => Http::response('ok', 200, ['Content-Type' => 'text/html']),
             'https://www.pracuj.pl/praca/php;kw?pn=2' => Http::response('ok', 200, ['Content-Type' => 'text/html']),
+            'https://www.pracuj.pl/praca/senior-php,oferta,9001001' => Http::response('ok', 200, ['Content-Type' => 'text/html']),
         ]);
 
         $client = $this->app->make(SourceHttpClientFactory::class)->forSource('pracuj_pl');
         $this->assertSame(200, $client->get('https://www.pracuj.pl/praca/php;kw')->status);
         $this->assertSame(200, $client->get('https://www.pracuj.pl/praca/php;kw?pn=2')->status);
+        // ADR 0011: offer pages are no longer outside the allowlist.
+        $this->assertSame(200, $client->get('https://www.pracuj.pl/praca/senior-php,oferta,9001001')->status);
 
         foreach ([
             'https://www.pracuj.pl/konto/logowanie' => DenialReason::PathForbidden,
             'https://www.pracuj.pl/aplikuj/9001001' => DenialReason::PathForbidden,
-            'https://www.pracuj.pl/praca/senior-php,oferta,9001001' => DenialReason::PathNotAllowed,
-            'https://www.pracuj.pl/SiteMaps/CurrentOffers/SiteMapIndexJobOffers.xml' => DenialReason::PathNotAllowed,
+            'https://www.pracuj.pl/aplikowanie/9001001' => DenialReason::PathForbidden,
+            'https://pracuj.pl/praca/php;kw' => DenialReason::HostNotAllowed,
         ] as $deniedUrl => $expectedReason) {
             try {
                 $client->get($deniedUrl);
@@ -128,10 +131,10 @@ final class PracujPlAdapterTest extends TestCase
             }
         }
 
-        Http::assertSentCount(2);
-        Http::assertNotSent(fn (Request $req): bool => str_contains($req->url(), ',oferta,')
-            || str_contains($req->url(), '/konto/')
-            || str_contains($req->url(), '/aplikuj/'));
+        Http::assertSentCount(3);
+        Http::assertNotSent(fn (Request $req): bool => str_contains($req->url(), '/konto/')
+            || str_contains($req->url(), '/aplikuj/')
+            || str_contains($req->url(), '/aplikowanie/'));
     }
 
     public function test_discover_paginates_deduplicates_and_normalizes_inline_with_no_detail_request(): void

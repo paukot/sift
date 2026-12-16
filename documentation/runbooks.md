@@ -16,6 +16,7 @@ Signs: a run ends `blocked`, the circuit is open, a CAPTCHA or login page, a new
 3. Read the current terms and `robots.txt` yourself.
 4. If access is no longer permitted, revoke it (runbook 8). This deletes its stored text and retires its listings.
 5. If it is still permitted, update the policy in `BoardPolicyCatalog` and `documentation/source-policies/`, then `php artisan sources:publish-policy <source>`. Reset the circuit on the source page and enable the source.
+6. If the block followed a faster rate or a wider window, lower **Requests per minute** or narrow the board's collection window on **Settings** before enabling it again. Each change is published as a new policy version.
 
 ## 2. Parser regression
 

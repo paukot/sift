@@ -62,9 +62,9 @@ Deployment defaults to set before the application is reachable beyond the local 
 
 ## 3. Compliance enforcement
 
-Policy enforcement occurs in three places:
+Policy enforcement occurs in three places. Since [ADR-0011](../adr/0011-owner-controlled-collection.md) the board policies grant every permission and allow every page of their hosts except login, account and apply pages; the checks below still run, and the rate, concurrency and collection window they enforce are the owner's settings.
 
-1. **Before acquisition:** route, method, rate, concurrency, and review expiry.
+1. **Before acquisition:** host, forbidden paths, method, rate, concurrency, collection window, kill switch and circuit breaker (review expiry too, though no board policy expires before 2099).
 2. **Before storage:** raw body, description, personal-data stripping, and retention.
 3. **Before use:** UI display, export, notification content, and third-party AI submission.
 
@@ -102,7 +102,7 @@ Exclude source description text, personal notes, API keys, bot tokens, webhook U
 ### Alerts
 
 - source stale beyond its service objective;
-- CAPTCHA/403 or policy review expiration;
+- CAPTCHA/403 (policy review expiry no longer applies to the boards, ADR-0011);
 - parser failure above threshold;
 - queue oldest-job age above target;
 - sudden listing count drop without healthy source evidence;
@@ -129,7 +129,7 @@ Source-specific rules override these examples:
 
 | Data | Default |
 |---|---:|
-| Raw response body | 7–30 days, only when permitted |
+| Raw response body | 7 days (Settings, "Days to keep fetched pages", 0-90) |
 | Parsed source payload | 90 days, only when permitted |
 | Normalized snapshots | 24 months |
 | Lightweight observations | 24 months, then aggregate |
@@ -251,7 +251,7 @@ Before starting services outside `local` development:
 ### Operating sources and laptop-sleep behavior
 
 - **Backup & restore:** Snapshot PostgreSQL before schema or data changes (`pg_dump` / `lerd` `db` `snapshot` and `restore`); never commit `.env` or dumps to the repository.
-- **Enabling a real board:** After deployment, publish policy changes idempotently (`php artisan sources:publish-policy --all`), sync taxonomy (`php artisan taxonomy:sync`), and run a dry-run probe (`php artisan sources:probe <code>`) before flipping a board on in `/operations/sources`. All real boards seed `enabled=false` and `RESTRICTED` (except `pracuj_pl`, which stays `REVIEWING` with no adapter).
-- **Working hours and laptop sleep:** Boards run strictly inside `Mon-Fri 08:00-18:00 Europe/Warsaw`. Outside that window, probes, command-line runs, queued fetches, and scheduled polls refuse cleanly with zero outbound requests. The one exception is the owner's **Run now** button: that run and its detail fetches may contact the board at any hour, at most once every 10 minutes per source, with every other policy check and the rate limit still applied. When the laptop sleeps through scheduled intervals or working hours, missed windows are not back-filled; polling resumes normally in the next open window, and listing `stale`/`removed` progression only advances on complete, unobstructed runs.
+- **Enabling a real board:** After deployment, publish policy changes idempotently (`php artisan sources:publish-policy --all`), sync taxonomy (`php artisan taxonomy:sync`), and run a dry-run probe (`php artisan sources:probe <code>`) before flipping a board on in `/operations/sources`. All real boards seed `enabled=false` and `APPROVED` (ADR-0011); a database seeded earlier keeps its `RESTRICTED` versions until `sources:publish-policy --all` publishes the new ones.
+- **Collection window and laptop sleep:** Boards run strictly inside the collection window set in **Settings → Job search** (default `Mon-Fri 08:00-18:00 Europe/Warsaw`; a board may have its own, and "any time" removes it). Changing it publishes a new policy version of each board, shown as `vN` on Sources health. Outside that window, probes, command-line runs, queued fetches, and scheduled polls refuse cleanly with zero outbound requests. The one exception is the owner's **Run now** button: that run and its detail fetches may contact the board at any hour, at most once every 10 minutes per source, with every other policy check and the rate limit still applied. When the laptop sleeps through scheduled intervals or working hours, missed windows are not back-filled; polling resumes normally in the next open window, and listing `stale`/`removed` progression only advances on complete, unobstructed runs.
 
 External technical guidance was rephrased for compliance with licensing restrictions.

@@ -53,7 +53,7 @@ class SourceSeederTest extends TestCase
         return $policy;
     }
 
-    public function test_it_seeds_the_five_boards_disabled_and_under_review_plus_the_fake_source(): void
+    public function test_it_seeds_the_five_boards_disabled_and_approved_plus_the_fake_source(): void
     {
         $this->seed(SourceSeeder::class);
 
@@ -64,15 +64,15 @@ class SourceSeederTest extends TestCase
             $restrictedPolicy = $this->policyOf($restrictedCode);
             $this->assertFalse($restrictedSource->enabled, $restrictedCode);
             $this->assertSame(1, $restrictedPolicy->version, $restrictedCode);
-            $this->assertSame(SourcePolicyStatus::Restricted, $restrictedSource->policy_status, $restrictedCode);
-            $this->assertSame(SourcePolicyStatus::Restricted, $restrictedPolicy->terms->status, $restrictedCode);
+            $this->assertSame(SourcePolicyStatus::Approved, $restrictedSource->policy_status, $restrictedCode);
+            $this->assertSame(SourcePolicyStatus::Approved, $restrictedPolicy->terms->status, $restrictedCode);
             $this->assertTrue($restrictedPolicy->terms->permissions->automatedAccess, $restrictedCode);
             $this->assertSame('owner', $restrictedPolicy->terms->reviewer, $restrictedCode);
             $this->assertNotNull($restrictedPolicy->terms->termsReviewedAt, $restrictedCode);
-            $this->assertFalse($restrictedPolicy->terms->permissions->storeDescription, $restrictedCode);
-            $this->assertFalse($restrictedPolicy->terms->permissions->thirdPartyAi, $restrictedCode);
-            $this->assertSame(0, $restrictedPolicy->terms->rawBodyRetentionDays, $restrictedCode);
-            $this->assertSame(2, $restrictedPolicy->terms->requestsPerMinute, $restrictedCode);
+            $this->assertTrue($restrictedPolicy->terms->permissions->storeDescription, $restrictedCode);
+            $this->assertTrue($restrictedPolicy->terms->permissions->thirdPartyAi, $restrictedCode);
+            $this->assertSame(7, $restrictedPolicy->terms->rawBodyRetentionDays, $restrictedCode);
+            $this->assertSame(6, $restrictedPolicy->terms->requestsPerMinute, $restrictedCode);
             $this->assertSame(1, $restrictedPolicy->terms->maxConcurrency, $restrictedCode);
             $this->assertTrue($restrictedPolicy->terms->permissions->allowsMetadata('title'), $restrictedCode);
             $this->assertSame('Mon-Fri 08:00-18:00 Europe/Warsaw', $restrictedPolicy->terms->pollingWindow?->describe(), $restrictedCode);
@@ -87,31 +87,29 @@ class SourceSeederTest extends TestCase
         $this->assertSame(['fake-source.test'], $this->policyOf('fake_source')->terms->allowedHosts);
     }
 
-    public function test_the_seeded_policies_carry_the_phase_zero_values(): void
+    public function test_the_seeded_policies_carry_the_owner_controlled_values(): void
     {
         $this->seed(SourceSeeder::class);
 
         $noFluff = $this->policyOf('no_fluff_jobs')->terms;
-        $this->assertSame('/pl/php', $noFluff->allowedPaths[0]->path);
-        $this->assertContains('/api/', $noFluff->forbiddenPaths);
+        $this->assertSame([['host' => 'nofluffjobs.com', 'path' => '/*']], array_map(fn ($path): array => $path->toArray(), $noFluff->allowedPaths));
+        $this->assertContains('/login', $noFluff->forbiddenPaths);
+        $this->assertNotContains('/api/', $noFluff->forbiddenPaths);
         $this->assertSame('public_list_pages', $noFluff->acquisitionMethod);
 
         $justJoin = $this->policyOf('just_join_it')->terms;
         $this->assertSame(['justjoin.it', 'public.justjoin.com'], $justJoin->allowedHosts);
-        $this->assertSame('/job-offer/*', $justJoin->allowedPaths[2]->path);
-        $this->assertSame('public.justjoin.com', $justJoin->allowedPaths[3]->host);
-        $this->assertContains('/oferty-pracy/*,*', $justJoin->forbiddenPaths);
+        $this->assertSame('public.justjoin.com', $justJoin->allowedPaths[1]->host);
+        $this->assertContains('/devs', $justJoin->forbiddenPaths);
 
         $theProtocol = $this->policyOf('the_protocol')->terms;
-        $this->assertSame(['/_next/'], $theProtocol->forbiddenPaths);
-        $this->assertSame('reference', $theProtocol->robotsSignals['content_signal']['use'] ?? null);
+        $this->assertContains('*/aplikuj', $theProtocol->forbiddenPaths);
+        $this->assertSame('reference', $theProtocol->robotsSignals['content_signal']['use'] ?? null, 'Robots evidence stays on record, informational only.');
 
         $pracuj = $this->policyOf('pracuj_pl')->terms;
-        $this->assertSame('/praca/*;kw', $pracuj->allowedPaths[0]->path);
+        $this->assertSame('/*', $pracuj->allowedPaths[0]->path);
         $this->assertSame('www.pracuj.pl', $pracuj->allowedHosts[0]);
-
-        $this->assertSame('/companies/jobs/s/skills,PHP', $this->policyOf('bulldogjob')->terms->allowedPaths[0]->path);
-        $this->assertSame('2027-03-11', $pracuj->nextReviewAt?->format('Y-m-d'));
+        $this->assertSame('2099-12-31', $pracuj->nextReviewAt?->format('Y-m-d'));
     }
 
     /**
@@ -197,7 +195,7 @@ class SourceSeederTest extends TestCase
         $this->seed(SourceSeeder::class);
 
         $this->assertSame(3, $this->policyOf('pracuj_pl')->version);
-        $this->assertSame(SourcePolicyStatus::Restricted, $this->policyOf('pracuj_pl')->terms->status);
+        $this->assertSame(SourcePolicyStatus::Approved, $this->policyOf('pracuj_pl')->terms->status);
         $this->assertSame(1, SourcePolicyRecord::query()->whereHas('source', fn ($query) => $query->where('code', 'pracuj_pl'))->whereNull('effective_to')->count());
     }
 

@@ -137,7 +137,7 @@ class Phase2ExitGateTest extends TestCase
         return IngestionRunRecord::query()->findOrFail($outcome->runId);
     }
 
-    public function test_all_four_adapters_are_idempotent_record_single_mutation_and_store_zero_raw_or_description_prose(): void
+    public function test_all_four_adapters_are_idempotent_record_single_mutation_and_keep_raw_pages_but_no_description_prose(): void
     {
         Queue::fake();
 
@@ -186,7 +186,8 @@ class Phase2ExitGateTest extends TestCase
         $this->assertSame(15, SourceListing::query()->count());
         $this->assertSame(15, ListingSnapshot::query()->count());
         $this->assertSame(15, ListingObservation::query()->count());
-        $this->assertSame(0, RawSourceRecord::query()->count());
+        // ADR 0011 lets every board keep raw pages (for the retention window); adapters still extract no description prose.
+        $this->assertSame(6, RawSourceRecord::query()->count());
         $this->assertSame(0, ListingSnapshot::query()->whereNotNull('description')->count());
 
         // Pass 2a (inside recheck_after_days=3): snapshots identical, +15 seen observations (+1 per listing).

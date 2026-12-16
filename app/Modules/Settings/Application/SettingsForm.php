@@ -6,6 +6,7 @@ use App\Modules\Settings\Domain\SettingDefinition;
 use App\Modules\Settings\Domain\SettingGroup;
 use App\Modules\Settings\Domain\SettingsCatalog;
 use App\Modules\Settings\Domain\SettingType;
+use Illuminate\Contracts\Config\Repository;
 
 /**
  * The shape of one section's form: what is accepted and how typed input
@@ -14,6 +15,10 @@ use App\Modules\Settings\Domain\SettingType;
 final class SettingsForm
 {
     private const MICRO = 1_000_000;
+
+    private const TIME_OF_DAY = '/^([01]\d|2[0-3]):[0-5]\d$/';
+
+    public function __construct(private readonly Repository $config) {}
 
     /**
      * Split typed lists into their terms before they are validated.
@@ -59,10 +64,17 @@ final class SettingsForm
                 SettingType::Secret => ['sometimes', 'nullable', 'string', 'regex:'.$setting->pattern],
                 SettingType::Toggle => ['sometimes', 'required', 'boolean'],
                 SettingType::Dollars => ['sometimes', 'required', 'numeric', 'min:0', 'max:1000'],
+                SettingType::Weekdays => ['sometimes', 'required', 'array', 'min:1', 'max:7'],
+                SettingType::TimeOfDay => ['sometimes', 'required', 'string', 'regex:'.self::TIME_OF_DAY],
+                SettingType::Timezone => ['sometimes', 'required', 'string', 'timezone:all'],
             };
 
             if ($setting->type === SettingType::Terms) {
                 $rules[$setting->field.'.*'] = ['string', 'regex:'.$setting->pattern];
+            }
+
+            if ($setting->type === SettingType::Weekdays) {
+                $rules[$setting->field.'.*'] = ['integer', 'between:1,7', 'distinct'];
             }
         }
 
@@ -82,7 +94,7 @@ final class SettingsForm
         foreach ($this->settings($group) as $setting) {
             $label = ($setting->section === null ? '' : $setting->section.' ').mb_strtolower($setting->label);
             $attributes[$setting->field] = $label;
-            $attributes[$setting->field.'.*'] = 'term in '.$label;
+            $attributes[$setting->field.'.*'] = ($setting->type === SettingType::Weekdays ? 'day in ' : 'term in ').$label;
         }
 
         return $attributes;
@@ -108,11 +120,63 @@ final class SettingsForm
                 SettingType::Integer => (int) $value,
                 SettingType::Toggle => filter_var($value, FILTER_VALIDATE_BOOLEAN),
                 SettingType::Dollars => (int) round((float) $value * self::MICRO),
+                SettingType::Weekdays => self::weekdays($value),
                 default => $value,
             };
         }
 
         return $values;
+    }
+
+    /**
+     * Checks that need two fields: a window's end must come after its start.
+     * A field left out of the input is taken at its value in force.
+     *
+     * @param  array<array-key, mixed>  $input
+     * @return array<string, string> field => message
+     */
+    public function crossFieldErrors(string $group, array $input): array
+    {
+        $settings = $this->settings($group);
+        $byField = [];
+
+        foreach ($settings as $setting) {
+            $byField[$setting->field] = $setting;
+        }
+
+        $errors = [];
+
+        foreach ($settings as $setting) {
+            $earlier = $setting->laterThan === null ? null : ($byField[$setting->laterThan] ?? null);
+
+            if ($earlier === null) {
+                continue;
+            }
+
+            $end = $input[$setting->field] ?? $this->config->get($setting->key);
+            $start = $input[$earlier->field] ?? $this->config->get($earlier->key);
+
+            if (! is_string($start) || ! is_string($end) || preg_match(self::TIME_OF_DAY, $start) !== 1 || preg_match(self::TIME_OF_DAY, $end) !== 1) {
+                continue;
+            }
+
+            if (strcmp($end, $start) <= 0) {
+                $errors[$setting->field] = 'The window must end after it starts, on the same day.';
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private static function weekdays(mixed $value): array
+    {
+        $days = array_values(array_unique(array_map(intval(...), is_array($value) ? $value : [])));
+        sort($days);
+
+        return $days;
     }
 
     /**

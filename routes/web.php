@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\TimezoneController;
 use App\Modules\Analytics\Presentation\Http\Controllers\AnalyticsController;
 use App\Modules\Analytics\Presentation\Http\Controllers\AnalyticsExportController;
 use App\Modules\Deduplication\Presentation\Http\Controllers\ClusterSplitController;
@@ -133,6 +134,7 @@ Route::middleware('auth')->group(function (): void {
 
         Route::prefix('settings')->name('settings.')->group(function (): void {
             Route::get('/', [SettingsController::class, 'index'])->name('index');
+            Route::put('/timezone', TimezoneController::class)->name('timezone');
             Route::put('/{group}', [SettingsController::class, 'update'])
                 ->whereIn('group', ['collection', 'ai', 'discord'])
                 ->name('update');

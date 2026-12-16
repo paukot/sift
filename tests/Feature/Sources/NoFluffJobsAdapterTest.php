@@ -97,24 +97,27 @@ class NoFluffJobsAdapterTest extends TestCase
         $this->assertSame(15, $capabilities->maxDiscoveryPagesPerRun);
     }
 
-    public function test_policy_gate_allows_confirmed_lists_with_page_query_and_denies_api_posting_job_and_criteria_urls(): void
+    public function test_policy_gate_allows_every_public_page_and_denies_account_pages_and_other_hosts(): void
     {
         $this->app->make(SetSourceEnabled::class)('no_fluff_jobs', true);
         $this->policy(60);
         Http::fake([
             'https://nofluffjobs.com/pl/php' => Http::response('ok', 200, ['Content-Type' => 'text/html']),
             'https://nofluffjobs.com/pl/php?page=2' => Http::response('ok', 200, ['Content-Type' => 'text/html']),
+            'https://nofluffjobs.com/pl/job/senior-php-developer' => Http::response('ok', 200, ['Content-Type' => 'text/html']),
         ]);
 
         $client = $this->app->make(SourceHttpClientFactory::class)->forSource('no_fluff_jobs');
         $this->assertSame(200, $client->get('https://nofluffjobs.com/pl/php')->status);
         $this->assertSame(200, $client->get('https://nofluffjobs.com/pl/php?page=2')->status);
+        // ADR 0011: job pages are no longer outside the allowlist.
+        $this->assertSame(200, $client->get('https://nofluffjobs.com/pl/job/senior-php-developer')->status);
 
         foreach ([
-            'https://nofluffjobs.com/api/search' => DenialReason::PathForbidden,
-            'https://nofluffjobs.com/pl/posting/x' => DenialReason::PathForbidden,
-            'https://nofluffjobs.com/pl/job/senior-php-developer' => DenialReason::PathNotAllowed,
-            'https://nofluffjobs.com/pl/php?criteria=remote' => DenialReason::PathNotAllowed,
+            'https://nofluffjobs.com/account/settings' => DenialReason::PathForbidden,
+            'https://nofluffjobs.com/login' => DenialReason::PathForbidden,
+            'https://nofluffjobs.com/pl/job/senior-php-developer/apply' => DenialReason::PathForbidden,
+            'https://api.nofluffjobs.com/search' => DenialReason::HostNotAllowed,
         ] as $deniedUrl => $expectedReason) {
             try {
                 $client->get($deniedUrl);
@@ -124,11 +127,11 @@ class NoFluffJobsAdapterTest extends TestCase
             }
         }
 
-        Http::assertSentCount(2);
-        Http::assertNotSent(fn (Request $req): bool => str_contains($req->url(), '/api/')
-            || str_contains($req->url(), '/posting/')
-            || str_contains($req->url(), '/pl/job/')
-            || str_contains($req->url(), 'criteria='));
+        Http::assertSentCount(3);
+        Http::assertNotSent(fn (Request $req): bool => str_contains($req->url(), '/account/')
+            || str_contains($req->url(), '/login')
+            || str_contains($req->url(), '/apply')
+            || str_contains($req->url(), 'api.nofluffjobs.com'));
     }
 
     public function test_cumulative_paging_deduplicates_slugs_stops_when_no_new_slugs_appear_and_fetch_sends_zero_requests(): void
