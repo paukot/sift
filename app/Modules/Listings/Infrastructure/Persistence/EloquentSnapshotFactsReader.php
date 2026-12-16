@@ -32,8 +32,8 @@ final class EloquentSnapshotFactsReader implements SnapshotFactsReader
     private const LISTING_COLUMNS = ['id', 'source_id', 'current_snapshot_id', 'lifecycle_status', 'published_at', 'first_seen_at', 'last_seen_at'];
 
     private const SNAPSHOT_COLUMNS = [
-        'id', 'source_listing_id', 'employer_id', 'content_hash', 'hash_version', 'dictionary_version', 'title', 'role_term_id',
-        'seniority_term_id', 'work_mode', 'office_frequency', 'locations', 'languages', 'published_at',
+        'id', 'source_listing_id', 'employer_id', 'content_hash', 'hash_version', 'dictionary_version', 'title', 'normalized_title',
+        'description_hash', 'role_term_id', 'seniority_term_id', 'work_mode', 'office_frequency', 'locations', 'languages', 'published_at',
     ];
 
     public function find(string $snapshotId): ?SnapshotFacts
@@ -93,20 +93,38 @@ final class EloquentSnapshotFactsReader implements SnapshotFactsReader
             return [];
         }
 
-        $currentIds = DB::table('source_listings')
+        $listingRows = DB::table('source_listings')
+            ->select(self::LISTING_COLUMNS)
             ->whereIn('id', $listingIds)
             ->whereNotNull('current_snapshot_id')
             ->orderBy('id')
-            ->pluck('current_snapshot_id', 'id');
+            ->get()
+            ->all();
+
+        if ($listingRows === []) {
+            return [];
+        }
+
+        $snapshots = DB::table('listing_snapshots')
+            ->select(self::SNAPSHOT_COLUMNS)
+            ->whereIn('id', array_map(static fn (stdClass $listing): string => (string) $listing->current_snapshot_id, $listingRows))
+            ->get()
+            ->keyBy('id');
+
+        $pairs = [];
+
+        foreach ($listingRows as $listing) {
+            $snapshot = $snapshots->get($listing->current_snapshot_id);
+
+            if ($snapshot instanceof stdClass) {
+                $pairs[] = [$listing, $snapshot];
+            }
+        }
 
         $facts = [];
 
-        foreach ($currentIds as $listingId => $snapshotId) {
-            $found = $this->find((string) $snapshotId);
-
-            if ($found !== null) {
-                $facts[(string) $listingId] = $found;
-            }
+        foreach ($this->assemble($pairs, $this->sourceCodes()) as $item) {
+            $facts[$item->listingId] = $item;
         }
 
         return $facts;
@@ -185,7 +203,7 @@ final class EloquentSnapshotFactsReader implements SnapshotFactsReader
             ->groupBy('snapshot_id');
         $employers = $employerIds === []
             ? new Collection
-            : DB::table('employers')->select(['id', 'canonical_name', 'is_agency'])->whereIn('id', array_keys($employerIds))->get()->keyBy('id');
+            : DB::table('employers')->select(['id', 'canonical_name', 'normalized_name', 'domain', 'is_agency'])->whereIn('id', array_keys($employerIds))->get()->keyBy('id');
         $material = $this->lastMaterialChanges($listingIds);
         $facts = [];
 
@@ -217,6 +235,11 @@ final class EloquentSnapshotFactsReader implements SnapshotFactsReader
                 lastMaterialChangeAt: $material[(string) $listing->id] ?? null,
                 salaries: $this->salaryFacts($salaries->get($snapshot->id)),
                 terms: $this->termFacts($terms->get($snapshot->id)),
+                normalizedTitle: (string) $snapshot->normalized_title,
+                descriptionHash: $snapshot->description_hash === null ? null : (string) $snapshot->description_hash,
+                employerId: $snapshot->employer_id === null ? null : (string) $snapshot->employer_id,
+                employerNormalizedName: $employer instanceof stdClass ? (string) $employer->normalized_name : null,
+                employerDomain: $employer instanceof stdClass && $employer->domain !== null ? (string) $employer->domain : null,
             );
         }
 

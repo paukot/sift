@@ -47,5 +47,10 @@ final readonly class SnapshotFacts
         public ?DateTimeImmutable $lastMaterialChangeAt,
         public array $salaries,
         public array $terms,
+        public ?string $normalizedTitle = null,
+        public ?string $descriptionHash = null,
+        public ?string $employerId = null,
+        public ?string $employerNormalizedName = null,
+        public ?string $employerDomain = null,
     ) {}
 }

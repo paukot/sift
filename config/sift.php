@@ -227,6 +227,11 @@ return [
 
     'deduplication' => [
         'source_priority' => [],
+        'block_cap' => (int) env('SIFT_DEDUP_BLOCK_CAP', 50),
+        'publication_window_days' => (int) env('SIFT_DEDUP_PUBLICATION_WINDOW_DAYS', 14),
+        'salary_band_width_minor' => (int) env('SIFT_DEDUP_SALARY_BAND_WIDTH_MINOR', 200_000),
+        'similarity_auto_threshold' => (int) env('SIFT_DEDUP_AUTO_THRESHOLD', 90),
+        'similarity_review_threshold' => (int) env('SIFT_DEDUP_REVIEW_THRESHOLD', 75),
     ],
 
     /*
