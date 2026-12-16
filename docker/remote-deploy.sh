@@ -100,7 +100,7 @@ seed_once() {
 smoke_test() {
     local port code
     port=$(env_value APP_PORT)
-    port=${port:-8080}
+    port=${port:-8090}
     if ! command -v curl >/dev/null 2>&1; then
         info 'curl is not installed, skipping the final check'
         return 0

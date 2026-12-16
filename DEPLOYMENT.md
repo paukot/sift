@@ -5,7 +5,7 @@ Sift runs on a second Linux laptop with Docker Compose. You deploy it from your 
 ```
 development machine                     laptop
   ./deploy.sh  ── SSH (git push) ──▶  git checkout ──▶ docker compose
-                                        app (nginx + PHP)  127.0.0.1:8080
+                                        app (nginx + PHP)  127.0.0.1:8090
   browser ── HTTPS over Tailscale ──▶  tailscale serve ──▶ app
                                         horizon · scheduler · postgres · redis
 ```
@@ -57,7 +57,7 @@ No GitHub, registry or certificates are involved: the script pushes your branch 
 | Setting | Meaning |
 | --- | --- |
 | `DEPLOY_HOST` | The laptop: Tailscale name, Tailscale IP or LAN address |
-| `DEPLOY_APP_URL` | The address you will open, `https://<laptop>.<tailnet>.ts.net`. Used on the first deploy |
+| `DEPLOY_APP_URL` | The address you will open, `https://<laptop>.<tailnet>.ts.net:8444`. Used on the first deploy |
 | `DEPLOY_USER` | Your user on the laptop, if it differs from your user here |
 | `DEPLOY_SSH_PORT`, `DEPLOY_SSH_KEY` | Only if SSH needs them |
 | `DEPLOY_PATH` | Folder on the laptop, default `sift` in your home folder there |
@@ -80,12 +80,14 @@ Sign in with admin@example.com / <generated password>
 Then, **on the laptop**, put HTTPS in front of the app. You only do this once; it survives reboots:
 
 ```bash
-sudo tailscale serve --bg --https=443 http://127.0.0.1:8080
+sudo tailscale serve --bg --https=8444 http://127.0.0.1:8090
 ```
+
+Sift uses ports 8444 and 8090 so that it can share a laptop with Nextcloud or another web server, which usually hold 80, 443, 8080 and 8443. Do not serve Sift on `--https=443` there: it would take that address over on your tailnet.
 
 **Never use `tailscale funnel`** or forward a port on your router: Sift is meant for your tailnet only.
 
-Open the `ts.net` address, sign in, and change the password on **Account**. Sign-in only works over HTTPS, because the session cookie is marked secure.
+Open `https://<laptop>.<tailnet>.ts.net:8444`, sign in, and change the password on **Account**. Sign-in only works over HTTPS, because the session cookie is marked secure.
 
 Finally, copy `SIFT_BACKUP_KEY` from the laptop's `.env` somewhere safe that is not the laptop. Without it, no backup can be restored.
 
@@ -163,7 +165,7 @@ Migrations are not reversed. If the newer version changed the database, restore 
 | --- | --- |
 | `cannot reach` or `Could not resolve hostname` | Use the Tailscale IP (`tailscale ip -4` on the laptop) as `DEPLOY_HOST` |
 | `permission denied` from Docker | Your user is in the `docker` group, and you logged in again after adding it |
-| Port 8080 is taken | Set another `APP_PORT` in the laptop's `.env` and point `tailscale serve` at it |
+| Port 8090 or 8444 is taken | For 8090, set another `APP_PORT` in the laptop's `.env` and point `tailscale serve` at it. For 8444, pick another `--https` port and put it in `APP_URL` there. Then deploy again |
 | Sign-in returns to the login page | Use the `https://` address. Check `APP_URL` in the laptop's `.env` |
 | The stack does not become healthy | `./deploy.sh logs` |
 

@@ -46,7 +46,7 @@ services:
             AUTORUN_ENABLED: 'true'
         # Loopback only. `tailscale serve` on the laptop puts HTTPS in front of it.
         ports:
-            - '127.0.0.1:${APP_PORT:-8080}:8080'
+            - '127.0.0.1:${APP_PORT:-8090}:8080'
         depends_on:
             postgres:
                 condition: service_healthy

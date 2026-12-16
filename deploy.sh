@@ -39,7 +39,7 @@ load_config_file() {
 
     while IFS= read -r line || [[ -n $line ]]; do
         [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
-        [[ $line =~ ^(DEPLOY_[A-Z_]+)=(.*)$ ]] || die ".deploy.env: expected DEPLOY_NAME=value, got: $line"
+        [[ $line =~ ^[[:space:]]*(DEPLOY_[A-Z_]+)=(.*[^[:space:]])?[[:space:]]*$ ]] || die ".deploy.env: expected DEPLOY_NAME=value, got: $line"
         key=${BASH_REMATCH[1]}
         value=${BASH_REMATCH[2]}
         value=${value#\"}
