@@ -7,13 +7,17 @@ use App\Modules\Analytics\Presentation\Http\Controllers\AnalyticsController;
 use App\Modules\Analytics\Presentation\Http\Controllers\AnalyticsExportController;
 use App\Modules\Deduplication\Presentation\Http\Controllers\ClusterSplitController;
 use App\Modules\Deduplication\Presentation\Http\Controllers\DuplicateCandidateController;
+use App\Modules\Matching\Application\PresetTermOptions;
 use App\Modules\Matching\Presentation\Http\Controllers\ClusterController;
 use App\Modules\Matching\Presentation\Http\Controllers\FeedController;
 use App\Modules\Matching\Presentation\Http\Controllers\FeedExportController;
 use App\Modules\Matching\Presentation\Http\Controllers\PresetActivationController;
 use App\Modules\Matching\Presentation\Http\Controllers\PresetController;
+use App\Modules\Matching\Presentation\Http\Controllers\PresetDuplicateController;
+use App\Modules\Matching\Presentation\Http\Controllers\PresetEnabledController;
 use App\Modules\Matching\Presentation\Http\Controllers\PresetExportController;
 use App\Modules\Matching\Presentation\Http\Controllers\PresetPreviewController;
+use App\Modules\Matching\Presentation\Http\Controllers\PresetTermController;
 use App\Modules\Matching\Presentation\Http\Controllers\PresetVersionController;
 use App\Modules\Notifications\Presentation\Http\Controllers\NotificationChannelController;
 use App\Modules\Notifications\Presentation\Http\Controllers\NotificationOutboxController;
@@ -90,9 +94,14 @@ Route::middleware('auth')->group(function (): void {
             Route::get('/create', [PresetController::class, 'create'])->name('create');
             Route::post('/', [PresetController::class, 'store'])->name('store');
             Route::post('/preview', [PresetPreviewController::class, 'draft'])->name('preview');
+            Route::get('/terms/{type}', PresetTermController::class)->whereIn('type', PresetTermOptions::TYPES)->name('terms');
 
             Route::prefix('/{preset}')->whereUuid('preset')->group(function (): void {
                 Route::get('/', [PresetController::class, 'show'])->name('show');
+                Route::put('/', [PresetController::class, 'update'])->name('update');
+                Route::delete('/', [PresetController::class, 'destroy'])->name('destroy');
+                Route::patch('/enabled', [PresetEnabledController::class, 'update'])->name('enabled.update');
+                Route::post('/duplicate', [PresetDuplicateController::class, 'store'])->name('duplicate');
                 Route::get('/export', PresetExportController::class)->name('export');
                 Route::get('/versions/create', [PresetVersionController::class, 'create'])->name('versions.create');
                 Route::post('/versions', [PresetVersionController::class, 'store'])->name('versions.store');

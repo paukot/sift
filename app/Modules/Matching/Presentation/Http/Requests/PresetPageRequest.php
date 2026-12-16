@@ -19,7 +19,12 @@ final class PresetPageRequest extends FormRequest
      */
     public function rules(): array
     {
-        return ['from' => ['nullable', 'uuid']];
+        return ['from' => ['nullable', 'uuid'], 'archived' => ['nullable', 'boolean']];
+    }
+
+    public function showArchived(): bool
+    {
+        return $this->boolean('archived');
     }
 
     public function fromVersionId(): ?string

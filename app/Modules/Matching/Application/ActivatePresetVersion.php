@@ -30,6 +30,11 @@ final readonly class ActivatePresetVersion
     {
         $activated = DB::transaction(function () use ($presetId, $versionId): array {
             $preset = $this->presets->lock($presetId) ?? throw new LogicException("Unknown preset {$presetId}.");
+
+            if ($preset->isArchived()) {
+                throw PresetArchived::cannotChange();
+            }
+
             $version = $this->presets->findVersion($versionId);
 
             if ($version === null || $version->presetId !== $presetId) {

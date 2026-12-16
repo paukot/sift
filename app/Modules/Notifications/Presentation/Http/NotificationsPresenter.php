@@ -24,8 +24,13 @@ final class NotificationsPresenter
         }
 
         $presetNames = [];
+        $selectablePresets = [];
         foreach ($view->presets as $preset) {
-            $presetNames[$preset['id']] = $preset['name'];
+            $presetNames[$preset['id']] = $preset['archived'] ? "{$preset['name']} (archived)" : $preset['name'];
+
+            if (! $preset['archived']) {
+                $selectablePresets[] = ['id' => $preset['id'], 'name' => $preset['name'], 'enabled' => $preset['enabled']];
+            }
         }
 
         return [
@@ -83,7 +88,7 @@ final class NotificationsPresenter
                 ],
                 $view->rules,
             ),
-            'presets' => $view->presets,
+            'presets' => $selectablePresets,
             'outbox' => array_map(
                 static function (array $entry) use ($channelNames): array {
                     /** @var OutboxItemRecord $item */

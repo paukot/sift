@@ -22,7 +22,7 @@ final class PresetConfigurationParser
 
     private const SOURCE_PATTERN = '/^[a-z0-9_]{1,64}$/';
 
-    private const WORK_MODES = ['remote', 'hybrid', 'onsite'];
+    public const WORK_MODES = ['remote', 'hybrid', 'onsite'];
 
     private const ROOT_KEYS = [
         'schemaVersion', 'name', 'roles', 'titleIncludeAny', 'titleExcludeAny', 'skills', 'seniority',

@@ -1,20 +1,29 @@
 import { Head, Link, router, useHttp } from '@inertiajs/react';
 import { useState } from 'react';
-import ConfirmDialog from '@/components/ConfirmDialog';
-import { CircleCheck, Download, Plus, SlidersHorizontal, TriangleAlert } from 'lucide-react';
+import { Archive, CircleCheck, Download, Pencil, SlidersHorizontal, TriangleAlert } from 'lucide-react';
 import BackLink from '@/components/BackLink';
 import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
+import PresetActions, { PresetEnabledSwitch } from '@/components/PresetActions';
 import { StatusPill } from '@/components/StatusBadges';
 import { Alert, AlertTitle } from '@/components/ui/alert';
 import PresetPreviewPanel from '@/components/PresetPreviewPanel';
 import type { PresetPreviewResult, PresetShowPageProps, PresetVersionItem } from '@/contracts/pages';
 import { buttonVariants } from '@/components/ui/button';
 
-function VersionCard({ version, onActivate }: { version: PresetVersionItem; onActivate: (version: PresetVersionItem) => void }) {
+function VersionCard({ version, archived }: { version: PresetVersionItem; archived: boolean }) {
     const preview = useHttp<Record<string, never>, PresetPreviewResult>({});
+    const [activating, setActivating] = useState(false);
     const [result, setResult] = useState<PresetPreviewResult | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
+
+    // One click: the other version stays in the history, so switching back is one click too.
+    const activate = () =>
+        router.post(
+            version.urls.activate,
+            { confirm: true },
+            { preserveScroll: true, onStart: () => setActivating(true), onFinish: () => setActivating(false) },
+        );
 
     const runPreview = () => {
         setFailure(null);
@@ -53,12 +62,14 @@ function VersionCard({ version, onActivate }: { version: PresetVersionItem; onAc
                     <button type="button" onClick={runPreview} disabled={preview.processing} className={buttonVariants({ variant: 'outline' })}>
                         {preview.processing ? 'Previewing...' : result === null ? 'Preview' : 'Preview again'}
                     </button>
-                    <Link href={version.urls.edit} className={buttonVariants({ variant: 'outline' })}>
-                        New version from this
-                    </Link>
-                    {!version.isActive && (
-                        <button type="button" onClick={() => onActivate(version)} className={buttonVariants()}>
-                            {version.isRollback ? 'Roll back to this version' : 'Activate'}
+                    {!archived && (
+                        <Link href={version.urls.edit} className={buttonVariants({ variant: 'outline' })}>
+                            Edit from this version
+                        </Link>
+                    )}
+                    {!archived && !version.isActive && (
+                        <button type="button" onClick={activate} disabled={activating} className={buttonVariants()}>
+                            {activating ? 'Working…' : version.isRollback ? 'Roll back to this version' : 'Activate'}
                         </button>
                     )}
                 </div>
@@ -107,29 +118,7 @@ function VersionCard({ version, onActivate }: { version: PresetVersionItem; onAc
 }
 
 export default function PresetShow({ preset, activeVersionId, versions, urls }: PresetShowPageProps) {
-    const [target, setTarget] = useState<PresetVersionItem | null>(null);
-    const [processing, setProcessing] = useState(false);
-
-    const activate = () => {
-        if (target === null) {
-            return;
-        }
-
-        setProcessing(true);
-        router.post(
-            target.urls.activate,
-            { confirm: true },
-            {
-                preserveScroll: true,
-                onFinish: () => {
-                    setProcessing(false);
-                    setTarget(null);
-                },
-            },
-        );
-    };
-
-    const isRollback = target?.isRollback === true;
+    const isArchived = preset.archivedAt !== null;
 
     return (
         <>
@@ -148,48 +137,63 @@ export default function PresetShow({ preset, activeVersionId, versions, urls }: 
                         )}
                         Priority {preset.priority} · {preset.matchCount} open {preset.matchCount === 1 ? 'match' : 'matches'} in your
                         feed
-                        {!preset.enabled && ' · disabled'}
                     </>
                 }
                 actions={
                     <>
+                        {!isArchived && (
+                            <Link href={urls.newVersion} className={buttonVariants()}>
+                                <Pencil aria-hidden="true" />
+                                Edit
+                            </Link>
+                        )}
+                        <PresetActions name={preset.name} urls={urls} archived={isArchived} />
                         <a href={urls.export} className={buttonVariants({ variant: 'outline' })}>
                             <Download aria-hidden="true" />
                             Download JSON
                         </a>
-                        <Link href={urls.newVersion} className={buttonVariants()}>
-                            <Plus aria-hidden="true" />
-                            New version
-                        </Link>
                     </>
                 }
-            />
-            {activeVersionId === null && (
+            >
+                {!isArchived && (
+                    <div className="mt-1">
+                        <PresetEnabledSwitch name={preset.name} enabled={preset.enabled} url={urls.enabled} />
+                    </div>
+                )}
+            </PageHeader>
+
+            {isArchived ? (
+                <Alert role="status">
+                    <Archive aria-hidden="true" />
+                    <AlertTitle className="font-normal">
+                        Archived <LocalTime value={preset.archivedAt} />. It matches nothing and cannot be changed; duplicate it to
+                        work with a copy.
+                    </AlertTitle>
+                </Alert>
+            ) : activeVersionId === null ? (
                 <Alert role="status" className="border-warning/30 bg-warning/10 text-warning">
                     <TriangleAlert aria-hidden="true" />
                     <AlertTitle className="font-normal text-foreground">
-                        No version is active, so this preset selects nothing yet. Preview a version, then activate it.
+                        No version is active, so this preset selects nothing yet. Edit and save it, or activate a version below.
                     </AlertTitle>
                 </Alert>
+            ) : (
+                !preset.enabled && (
+                    <Alert role="status" className="border-warning/30 bg-warning/10 text-warning">
+                        <TriangleAlert aria-hidden="true" />
+                        <AlertTitle className="font-normal text-foreground">
+                            This preset is switched off: it is not evaluated and has no matches in the feed.
+                        </AlertTitle>
+                    </Alert>
+                )
             )}
 
             <h2 className="mt-8 text-base font-semibold">Version history</h2>
             <ul className="mt-3 flex flex-col gap-4">
                 {versions.map((version) => (
-                    <VersionCard key={version.id} version={version} onActivate={setTarget} />
+                    <VersionCard key={version.id} version={version} archived={isArchived} />
                 ))}
             </ul>
-
-            <ConfirmDialog
-                open={target !== null}
-                title={isRollback ? `Roll back to version ${target?.version ?? ''}?` : `Activate version ${target?.version ?? ''}?`}
-                description={`${isRollback ? 'This returns the preset to an older version.' : 'This makes the version the one that scores listings.'} Every stored listing is re-evaluated in the background, and the feed changes as that finishes. Earlier evaluations are kept, and you can switch back at any time.`}
-                confirmLabel={isRollback ? 'Roll back' : 'Activate'}
-                confirmTone="primary"
-                processing={processing}
-                onConfirm={activate}
-                onCancel={() => setTarget(null)}
-            />
         </>
     );
 }

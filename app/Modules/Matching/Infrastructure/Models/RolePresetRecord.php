@@ -24,10 +24,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $enabled
  * @property int $priority
  * @property string|null $active_version_id
+ * @property CarbonImmutable|null $archived_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
-#[Fillable(['tenant_id', 'owner_user_id', 'name', 'description', 'template_code', 'enabled', 'priority', 'active_version_id'])]
+#[Fillable(['tenant_id', 'owner_user_id', 'name', 'description', 'template_code', 'enabled', 'priority', 'active_version_id', 'archived_at'])]
 #[UseFactory(RolePresetRecordFactory::class)]
 class RolePresetRecord extends Model
 {
@@ -46,6 +47,7 @@ class RolePresetRecord extends Model
         return [
             'enabled' => 'boolean',
             'priority' => 'integer',
+            'archived_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

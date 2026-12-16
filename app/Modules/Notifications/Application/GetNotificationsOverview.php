@@ -31,8 +31,10 @@ final readonly class GetNotificationsOverview
                 'id' => $preset->id,
                 'name' => $preset->name,
                 'enabled' => $preset->enabled,
+                'archived' => $preset->isArchived(),
             ],
-            $this->presets->forOwner($userId),
+            // Archived presets too, so a rule that still points at one keeps its name.
+            $this->presets->forOwner($userId, includeArchived: true),
         );
 
         $outbox = [];

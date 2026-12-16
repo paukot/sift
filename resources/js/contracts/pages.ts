@@ -483,12 +483,17 @@ export type PresetListItem = {
     } | null;
     versionCount: number;
     matchCount: number;
-    urls: { show: string };
+    archivedAt: string | null;
+    urls: { show: string } & PresetActionUrls;
 };
+
+export type PresetActionUrls = { edit: string; enabled: string; duplicate: string; archive: string };
 
 export type PresetsIndexPageProps = {
     presets: PresetListItem[];
-    urls: { create: string };
+    showArchived: boolean;
+    archivedCount: number;
+    urls: { create: string; index: string };
 };
 
 export type PresetVersionSummary = {
@@ -522,10 +527,11 @@ export type PresetShowPageProps = {
         enabled: boolean;
         priority: number;
         matchCount: number;
+        archivedAt: string | null;
     };
     activeVersionId: string | null;
     versions: PresetVersionItem[];
-    urls: { index: string; newVersion: string; export: string };
+    urls: { index: string; newVersion: string; export: string } & PresetActionUrls;
 };
 
 export type PresetEditorPageProps = {
@@ -535,7 +541,24 @@ export type PresetEditorPageProps = {
     /** The configuration as pretty-printed JSON text. */
     configuration: string;
     defaults: { priority: number; description: string };
-    urls: { submit: string; preview: string; cancel: string };
+    options: PresetFormOptions;
+    urls: { submit: string; preview: string; cancel: string; terms: Record<PresetTermType, string> };
+};
+
+export type PresetTermType = 'technology' | 'role' | 'seniority' | 'contract';
+
+export type PresetTerm = { code: string; label: string };
+
+/** The closed sets the preset form offers, taken from the definitions the server validates against. */
+export type PresetFormOptions = {
+    workModes: string[];
+    agencyPolicies: string[];
+    unknownPolicies: string[];
+    unknownFields: string[];
+    salaryPeriods: string[];
+    taxBases: string[];
+    weightComponents: { key: string; defaultWeight: number }[];
+    sources: { code: string; name: string }[];
 };
 
 export type ReasonSeverity = 'hard_failure' | 'penalty' | 'match' | 'note';

@@ -7,8 +7,8 @@ use App\Modules\Matching\Application\Contracts\PresetRepository;
 use App\Modules\Matching\Application\Data\PresetOverview;
 
 /**
- * The presets a user owns, each with its active version and the number of open
- * clusters it currently represents in the feed.
+ * The presets a user owns, archived ones included, each with its active version
+ * and the number of open clusters it currently represents in the feed.
  */
 final readonly class BrowsePresets
 {
@@ -23,10 +23,12 @@ final readonly class BrowsePresets
     public function __invoke(string $ownerUserId): array
     {
         $counts = $this->feed->matchCountsByPreset($ownerUserId);
+        $presets = $this->presets->forOwner($ownerUserId, includeArchived: true);
+        $versionsByPreset = $this->presets->versionsOfMany(array_column($presets, 'id'));
         $overviews = [];
 
-        foreach ($this->presets->forOwner($ownerUserId) as $preset) {
-            $versions = $this->presets->versionsOf($preset->id);
+        foreach ($presets as $preset) {
+            $versions = $versionsByPreset[$preset->id] ?? [];
             $active = null;
 
             foreach ($versions as $version) {

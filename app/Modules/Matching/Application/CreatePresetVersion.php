@@ -34,6 +34,7 @@ final readonly class CreatePresetVersion
      * @param  array<array-key, mixed>  $document  the untyped preset configuration
      *
      * @throws InvalidPresetConfiguration
+     * @throws PresetArchived
      */
     public function __invoke(string $presetId, string $editorUserId, array $document): PresetVersion
     {
@@ -46,6 +47,10 @@ final readonly class CreatePresetVersion
 
         return DB::transaction(function () use ($presetId, $editorUserId, $configuration, $hash, $now, $versionId): PresetVersion {
             $preset = $this->presets->lock($presetId) ?? throw new LogicException("Unknown preset {$presetId}.");
+
+            if ($preset->isArchived()) {
+                throw PresetArchived::cannotChange();
+            }
 
             $existing = $this->presets->versionByHash($presetId, $hash);
 

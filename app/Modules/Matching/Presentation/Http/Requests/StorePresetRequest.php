@@ -2,7 +2,7 @@
 
 namespace App\Modules\Matching\Presentation\Http\Requests;
 
-final class StorePresetRequest extends ConfigurationRequest
+class StorePresetRequest extends ConfigurationRequest
 {
     /**
      * @return array<string, array<int, string>>

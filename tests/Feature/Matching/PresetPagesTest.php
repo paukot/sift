@@ -95,6 +95,11 @@ class PresetPagesTest extends TestCase
             ['post', route('presets.versions.store', $version->presetId)],
             ['post', route('presets.versions.preview', [$version->presetId, $version->id])],
             ['post', route('presets.versions.activate', [$version->presetId, $version->id])],
+            ['get', route('presets.terms', 'technology')],
+            ['put', route('presets.update', $version->presetId)],
+            ['patch', route('presets.enabled.update', $version->presetId)],
+            ['post', route('presets.duplicate', $version->presetId)],
+            ['delete', route('presets.destroy', $version->presetId)],
         ];
 
         $this->app['auth']->forgetGuards();
@@ -107,7 +112,10 @@ class PresetPagesTest extends TestCase
             $this->{$method}($url)->assertForbidden();
         }
 
-        $this->assertNull(RolePresetRecord::query()->firstOrFail()->active_version_id);
+        $preset = RolePresetRecord::query()->sole();
+        $this->assertNull($preset->active_version_id);
+        $this->assertNull($preset->archived_at);
+        $this->assertTrue($preset->enabled);
     }
 
     public function test_the_list_shows_the_owners_presets_with_their_state_and_match_counts(): void
@@ -147,9 +155,17 @@ class PresetPagesTest extends TestCase
         $this->post(route('presets.versions.preview', [$theirs->presetId, $theirs->id]))->assertNotFound();
         $this->post(route('presets.versions.activate', [$theirs->presetId, $theirs->id]), ['confirm' => true])->assertNotFound();
         $this->post(route('presets.versions.activate', [$own->presetId, $theirs->id]), ['confirm' => true])->assertNotFound();
+        $this->put(route('presets.update', $theirs->presetId), ['configuration' => $this->configurationText($this->document(['name' => 'Hijack'])), 'priority' => 100])->assertNotFound();
+        $this->patch(route('presets.enabled.update', $theirs->presetId), ['enabled' => false])->assertNotFound();
+        $this->post(route('presets.duplicate', $theirs->presetId))->assertNotFound();
+        $this->delete(route('presets.destroy', $theirs->presetId))->assertNotFound();
 
         $this->assertSame(1, RolePresetVersionRecord::query()->where('preset_id', $theirs->presetId)->count());
-        $this->assertNull(RolePresetRecord::query()->findOrFail($theirs->presetId)->active_version_id);
+        $untouched = RolePresetRecord::query()->findOrFail($theirs->presetId);
+        $this->assertNull($untouched->active_version_id);
+        $this->assertNull($untouched->archived_at);
+        $this->assertTrue($untouched->enabled);
+        $this->assertSame(2, RolePresetRecord::query()->count());
     }
 
     public function test_the_create_form_starts_from_a_valid_canonical_configuration(): void
@@ -179,7 +195,7 @@ class PresetPagesTest extends TestCase
         $this->assertSame(1, RolePresetRecord::query()->count());
     }
 
-    public function test_creating_a_preset_stores_an_inactive_first_version(): void
+    public function test_creating_a_preset_stores_and_activates_its_first_version(): void
     {
         Queue::fake();
 
@@ -193,11 +209,11 @@ class PresetPagesTest extends TestCase
         $this->assertSame('PHP backend', $preset->name);
         $this->assertSame('Backend roles', $preset->description);
         $this->assertSame(30, $preset->priority);
-        $this->assertNull($preset->active_version_id);
         $this->assertSame($this->owner->id, $preset->owner_user_id);
         $this->assertSame($this->owner->tenant_id, $preset->tenant_id);
-        $this->assertSame(1, RolePresetVersionRecord::query()->where('preset_id', $preset->id)->count());
-        Queue::assertNothingPushed();
+        $version = RolePresetVersionRecord::query()->where('preset_id', $preset->id)->sole();
+        $this->assertSame($version->id, $preset->active_version_id);
+        Queue::assertPushed(RecalculatePresetVersionJob::class, fn (RecalculatePresetVersionJob $job): bool => $job->presetVersionId === $version->id);
     }
 
     public function test_an_invalid_configuration_lists_every_violation_and_stores_nothing(): void
@@ -272,7 +288,7 @@ class PresetPagesTest extends TestCase
                 ->where('mode', 'version')
                 ->where('baseVersion', 2)
                 ->where('preset.name', 'PHP backend')
-                ->where('urls.submit', route('presets.versions.store', $first->presetId, absolute: false))
+                ->where('urls.submit', route('presets.update', $first->presetId, absolute: false))
             );
 
         $this->get(route('presets.versions.create', [$first->presetId, 'from' => $first->id]))
@@ -478,12 +494,9 @@ class PresetPagesTest extends TestCase
         $this->listing('onsite-1', ListingWorkMode::Onsite);
 
         $this->postJson(route('presets.preview'), ['configuration' => $this->configurationText($this->document())])->assertJsonPath('eligibleCount', 1);
-        $this->post(route('presets.store'), ['configuration' => $this->configurationText($this->document()), 'priority' => 100]);
-        $preset = RolePresetRecord::query()->firstOrFail();
-        $version = RolePresetVersionRecord::query()->where('preset_id', $preset->id)->firstOrFail();
         $this->assertSame(0, ClusterFeedItemRecord::query()->count());
 
-        $this->post(route('presets.versions.activate', [$preset->id, $version->id]), ['confirm' => true]);
+        $this->post(route('presets.store'), ['configuration' => $this->configurationText($this->document()), 'priority' => 100]);
 
         $this->assertSame(1, ClusterFeedItemRecord::query()->count());
         $this->get(route('presets.index'))->assertInertia(fn (AssertableInertia $page) => $page

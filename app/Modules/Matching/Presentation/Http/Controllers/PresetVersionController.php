@@ -4,8 +4,10 @@ namespace App\Modules\Matching\Presentation\Http\Controllers;
 
 use App\Modules\Matching\Application\Data\PresetDetail;
 use App\Modules\Matching\Application\InspectPreset;
+use App\Modules\Matching\Application\PresetArchived;
 use App\Modules\Matching\Application\PresetDocumentRejected;
 use App\Modules\Matching\Application\PresetDocuments;
+use App\Modules\Matching\Application\PresetFormOptions;
 use App\Modules\Matching\Application\PresetNotFound;
 use App\Modules\Matching\Presentation\Http\PresetFormErrors;
 use App\Modules\Matching\Presentation\Http\PresetPresenter;
@@ -16,22 +18,28 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * "Editing" a preset: the form starts from a stored version and saves the
- * result as the next version, never over the old one.
+ * The edit form, which starts from a stored version, and saving that form as a
+ * version that is not activated. Saving from the form itself goes through
+ * PresetController::update.
  */
 final class PresetVersionController
 {
     public function __construct(private readonly PresetPresenter $presenter) {}
 
-    public function create(PresetPageRequest $request, InspectPreset $inspect, string $preset): Response
+    public function create(PresetPageRequest $request, InspectPreset $inspect, PresetFormOptions $options, string $preset): Response|RedirectResponse
     {
         $detail = $this->detail($inspect, $preset, (string) $request->user()?->getKey());
+
+        if ($detail->preset->isArchived()) {
+            return redirect()->route('presets.show', $preset)->with('error', PresetArchived::cannotChange()->getMessage());
+        }
+
         $base = ($request->fromVersionId() !== null ? $detail->version($request->fromVersionId()) : null)
             ?? $detail->activeVersion()
             ?? $detail->versions[0]
             ?? abort(404);
 
-        return Inertia::render('Presets/Editor', $this->presenter->versionForm($detail, $base));
+        return Inertia::render('Presets/Editor', $this->presenter->versionForm($detail, $base, $options()));
     }
 
     public function store(StorePresetVersionRequest $request, InspectPreset $inspect, PresetDocuments $documents, string $preset): RedirectResponse
@@ -43,6 +51,8 @@ final class PresetVersionController
             $saved = $documents->addVersion($preset, $userId, $request->document());
         } catch (PresetDocumentRejected $invalid) {
             throw PresetFormErrors::from($invalid);
+        } catch (PresetArchived $archived) {
+            return back()->with('error', $archived->getMessage());
         }
 
         return redirect()

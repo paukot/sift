@@ -7,6 +7,7 @@ use App\Modules\Matching\Application\Data\PresetOverview;
 use App\Modules\Matching\Application\Data\PresetPreview;
 use App\Modules\Matching\Application\Data\PresetVersion;
 use App\Modules\Matching\Application\Data\PreviewSample;
+use App\Modules\Matching\Application\PresetTermOptions;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -28,11 +29,14 @@ final class PresetPresenter
     private const BROAD_MIN_LISTINGS = 10;
 
     /**
-     * @param  list<PresetOverview>  $overviews
+     * @param  list<PresetOverview>  $overviews  archived presets included
      * @return array<string, mixed>
      */
-    public function index(array $overviews): array
+    public function index(array $overviews, bool $showArchived): array
     {
+        $archived = count(array_filter($overviews, static fn (PresetOverview $overview): bool => $overview->preset->isArchived()));
+        $shown = $showArchived ? $overviews : array_values(array_filter($overviews, static fn (PresetOverview $overview): bool => ! $overview->preset->isArchived()));
+
         return [
             'presets' => array_map(fn (PresetOverview $overview): array => [
                 'id' => $overview->preset->id,
@@ -48,9 +52,15 @@ final class PresetPresenter
                 ],
                 'versionCount' => $overview->versionCount,
                 'matchCount' => $overview->matchCount,
-                'urls' => ['show' => route('presets.show', $overview->preset->id, absolute: false)],
-            ], $overviews),
-            'urls' => ['create' => route('presets.create', absolute: false)],
+                'archivedAt' => $this->time($overview->preset->archivedAt),
+                'urls' => [
+                    'show' => route('presets.show', $overview->preset->id, absolute: false),
+                    ...$this->actionUrls($overview->preset->id),
+                ],
+            ], $shown),
+            'showArchived' => $showArchived,
+            'archivedCount' => $archived,
+            'urls' => ['create' => route('presets.create', absolute: false), 'index' => route('presets.index', absolute: false)],
         ];
     }
 
@@ -70,6 +80,7 @@ final class PresetPresenter
                 'enabled' => $detail->preset->enabled,
                 'priority' => $detail->preset->priority,
                 'matchCount' => $detail->matchCount,
+                'archivedAt' => $this->time($detail->preset->archivedAt),
             ],
             'activeVersionId' => $detail->preset->activeVersionId,
             'versions' => array_map(fn (PresetVersion $version): array => [
@@ -92,17 +103,19 @@ final class PresetPresenter
                 'index' => route('presets.index', absolute: false),
                 'newVersion' => route('presets.versions.create', $presetId, absolute: false),
                 'export' => route('presets.export', $presetId, absolute: false),
+                ...$this->actionUrls($presetId),
             ],
         ];
     }
 
     /**
-     * The form for a first version.
+     * The form for a new preset.
      *
      * @param  array<string, mixed>  $starter  the canonical document to start from
+     * @param  array<string, mixed>  $options  the values the form offers
      * @return array<string, mixed>
      */
-    public function createForm(array $starter): array
+    public function createForm(array $starter, array $options): array
     {
         return [
             'mode' => 'create',
@@ -110,20 +123,23 @@ final class PresetPresenter
             'baseVersion' => null,
             'configuration' => $this->json($starter),
             'defaults' => ['priority' => 100, 'description' => ''],
+            'options' => $options,
             'urls' => [
                 'submit' => route('presets.store', absolute: false),
                 'preview' => route('presets.preview', absolute: false),
                 'cancel' => route('presets.index', absolute: false),
+                'terms' => $this->termUrls(),
             ],
         ];
     }
 
     /**
-     * The form for the next version of a preset, starting from a stored one.
+     * The form that edits a preset, starting from one of its versions.
      *
+     * @param  array<string, mixed>  $options  the values the form offers
      * @return array<string, mixed>
      */
-    public function versionForm(PresetDetail $detail, PresetVersion $base): array
+    public function versionForm(PresetDetail $detail, PresetVersion $base, array $options): array
     {
         $presetId = $detail->preset->id;
 
@@ -133,12 +149,41 @@ final class PresetPresenter
             'baseVersion' => $base->version,
             'configuration' => $this->json($base->configuration->toCanonicalArray()),
             'defaults' => ['priority' => $detail->preset->priority, 'description' => $detail->preset->description ?? ''],
+            'options' => $options,
             'urls' => [
-                'submit' => route('presets.versions.store', $presetId, absolute: false),
+                'submit' => route('presets.update', $presetId, absolute: false),
                 'preview' => route('presets.preview', absolute: false),
                 'cancel' => route('presets.show', $presetId, absolute: false),
+                'terms' => $this->termUrls(),
             ],
         ];
+    }
+
+    /**
+     * @return array{edit: string, enabled: string, duplicate: string, archive: string}
+     */
+    private function actionUrls(string $presetId): array
+    {
+        return [
+            'edit' => route('presets.versions.create', $presetId, absolute: false),
+            'enabled' => route('presets.enabled.update', $presetId, absolute: false),
+            'duplicate' => route('presets.duplicate', $presetId, absolute: false),
+            'archive' => route('presets.destroy', $presetId, absolute: false),
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function termUrls(): array
+    {
+        $urls = [];
+
+        foreach (PresetTermOptions::TYPES as $type) {
+            $urls[$type] = route('presets.terms', $type, absolute: false);
+        }
+
+        return $urls;
     }
 
     /**

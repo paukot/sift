@@ -10,7 +10,7 @@ final readonly class NotificationsIndexView
     /**
      * @param  list<NotificationChannelRecord>  $channels
      * @param  list<NotificationRuleRecord>  $rules
-     * @param  list<array{id: string, name: string, enabled: bool}>  $presets
+     * @param  list<array{id: string, name: string, enabled: bool, archived: bool}>  $presets
      * @param  list<array{item: OutboxItemRecord, attempts: list<DeliveryAttemptRecord>}>  $outbox
      */
     public function __construct(

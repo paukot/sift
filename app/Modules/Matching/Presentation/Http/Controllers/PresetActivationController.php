@@ -4,6 +4,7 @@ namespace App\Modules\Matching\Presentation\Http\Controllers;
 
 use App\Modules\Matching\Application\ActivatePresetVersion;
 use App\Modules\Matching\Application\InspectPreset;
+use App\Modules\Matching\Application\PresetArchived;
 use App\Modules\Matching\Application\PresetNotFound;
 use App\Modules\Matching\Presentation\Http\Requests\ActivatePresetVersionRequest;
 use Illuminate\Http\RedirectResponse;
@@ -28,7 +29,11 @@ final class PresetActivationController
             return back()->with('error', "Version {$target->version} is already the active version.");
         }
 
-        $activate($preset, $target->id);
+        try {
+            $activate($preset, $target->id);
+        } catch (PresetArchived $archived) {
+            return back()->with('error', $archived->getMessage());
+        }
 
         return back()->with('success', "Version {$target->version} is now active. Every listing is being re-evaluated in the background; the feed fills in as that finishes.");
     }

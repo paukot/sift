@@ -22,16 +22,16 @@ interface PresetRepository
     public function find(string $presetId): ?PresetSummary;
 
     /**
-     * The preset a tenant installed from the shipped template, if any.
-     */
-    /**
      * Every preset a user owns, enabled or not, by priority (lowest number
-     * first), then name.
+     * first), then name. Archived presets are left out unless asked for.
      *
      * @return list<PresetSummary>
      */
-    public function forOwner(string $ownerUserId): array;
+    public function forOwner(string $ownerUserId, bool $includeArchived = false): array;
 
+    /**
+     * The preset a tenant installed from the shipped template, if any.
+     */
     public function findByTemplate(string $tenantId, string $templateCode): ?PresetSummary;
 
     /**
@@ -43,8 +43,8 @@ interface PresetRepository
     public function findVersion(string $versionId): ?PresetVersion;
 
     /**
-     * The active version of every enabled preset that has one, ordered by
-     * preset id so a run is reproducible.
+     * The active version of every enabled, not archived preset that has one,
+     * ordered by preset id so a run is reproducible.
      *
      * @return list<PresetVersion>
      */
@@ -60,6 +60,14 @@ interface PresetRepository
     public function versionsOf(string $presetId): array;
 
     /**
+     * The versions of several presets in one read, newest first, keyed by preset id. A preset without one has no key.
+     *
+     * @param  list<string>  $presetIds
+     * @return array<string, list<PresetVersion>>
+     */
+    public function versionsOfMany(array $presetIds): array;
+
+    /**
      * Makes the version the preset's active one and sets the version's first
      * activation time when it has none. The preset's label follows the name in
      * the activated configuration.
@@ -71,4 +79,13 @@ interface PresetRepository
      * keeps showing the name of its newest version.
      */
     public function rename(string $presetId, string $name, DateTimeImmutable $at): void;
+
+    /**
+     * The details that are not part of a version.
+     */
+    public function updateDetails(string $presetId, ?string $description, int $priority, DateTimeImmutable $at): void;
+
+    public function setEnabled(string $presetId, bool $enabled, DateTimeImmutable $at): void;
+
+    public function archive(string $presetId, DateTimeImmutable $at): void;
 }

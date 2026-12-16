@@ -11,6 +11,7 @@ use App\Modules\Matching\Domain\PresetConfigurationParser;
 use App\Modules\Matching\Infrastructure\Models\RolePresetRecord;
 use App\Modules\Matching\Infrastructure\Models\RolePresetVersionRecord;
 use DateTimeImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 final class EloquentPresetRepository implements PresetRepository
@@ -57,10 +58,11 @@ final class EloquentPresetRepository implements PresetRepository
         return $record === null ? null : $this->summary($record);
     }
 
-    public function forOwner(string $ownerUserId): array
+    public function forOwner(string $ownerUserId, bool $includeArchived = false): array
     {
         return array_values(RolePresetRecord::query()
             ->where('owner_user_id', $ownerUserId)
+            ->unless($includeArchived, fn (Builder $query) => $query->whereNull('archived_at'))
             ->orderBy('priority')
             ->orderBy('name')
             ->orderBy('id')
@@ -93,7 +95,7 @@ final class EloquentPresetRepository implements PresetRepository
     public function activeVersions(): array
     {
         $versions = RolePresetVersionRecord::query()
-            ->whereIn('id', RolePresetRecord::query()->where('enabled', true)->whereNotNull('active_version_id')->select('active_version_id'))
+            ->whereIn('id', RolePresetRecord::query()->where('enabled', true)->whereNull('archived_at')->whereNotNull('active_version_id')->select('active_version_id'))
             ->orderBy('preset_id')
             ->get();
 
@@ -127,6 +129,19 @@ final class EloquentPresetRepository implements PresetRepository
             ->all());
     }
 
+    public function versionsOfMany(array $presetIds): array
+    {
+        $versions = [];
+
+        $records = RolePresetVersionRecord::query()->whereIn('preset_id', $presetIds)->orderByDesc('version')->get();
+
+        foreach ($records as $record) {
+            $versions[$record->preset_id][] = $this->version($record);
+        }
+
+        return $versions;
+    }
+
     public function markActive(string $presetId, string $versionId, string $name, DateTimeImmutable $at): void
     {
         DB::update(
@@ -146,6 +161,21 @@ final class EloquentPresetRepository implements PresetRepository
         RolePresetRecord::query()->whereKey($presetId)->update(['name' => $name, 'updated_at' => $at]);
     }
 
+    public function updateDetails(string $presetId, ?string $description, int $priority, DateTimeImmutable $at): void
+    {
+        RolePresetRecord::query()->whereKey($presetId)->update(['description' => $description, 'priority' => $priority, 'updated_at' => $at]);
+    }
+
+    public function setEnabled(string $presetId, bool $enabled, DateTimeImmutable $at): void
+    {
+        RolePresetRecord::query()->whereKey($presetId)->update(['enabled' => $enabled, 'updated_at' => $at]);
+    }
+
+    public function archive(string $presetId, DateTimeImmutable $at): void
+    {
+        RolePresetRecord::query()->whereKey($presetId)->update(['archived_at' => $at, 'updated_at' => $at]);
+    }
+
     private function summary(RolePresetRecord $record): PresetSummary
     {
         return new PresetSummary(
@@ -158,6 +188,7 @@ final class EloquentPresetRepository implements PresetRepository
             priority: $record->priority,
             activeVersionId: $record->active_version_id,
             templateCode: $record->template_code,
+            archivedAt: $record->archived_at?->toDateTimeImmutable(),
         );
     }
 
