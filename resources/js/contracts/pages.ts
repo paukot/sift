@@ -303,6 +303,13 @@ export type ListingSalary = {
     formatted: string;
 };
 
+/** A gap or guess in a listing's data (App\Modules\Operations\Presentation\Http\ListingWarningPresenter). */
+export type ListingWarning = {
+    code: string;
+    title: string;
+    meaning: string;
+};
+
 export type ListingSummaryRow = {
     id: string;
     sourceCode: string;
@@ -464,7 +471,7 @@ export type ListingDetailPageProps = {
             officeFrequency: string | null;
             locations: string[];
             languages: string[];
-            warnings: string[];
+            warnings: ListingWarning[];
             adapterVersion: string;
             parserVersion: string;
             normalizerVersion: string;
@@ -1280,6 +1287,8 @@ export type SettingsGroup = {
 
 export type SettingsPageProps = {
     groups: SettingsGroup[];
+    /** Sends a test message to each of the owner's Discord channels. */
+    discordTestUrl: string;
     presetsUrl: string;
     /** Saves the owner's own timezone (users.timezone). */
     timezoneUrl: string;

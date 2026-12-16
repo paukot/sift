@@ -1,6 +1,6 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { type FormEvent, useId } from 'react';
-import { Ban, Globe, Save, Settings, SlidersHorizontal } from 'lucide-react';
+import { type FormEvent, useId, useState } from 'react';
+import { Ban, Globe, Save, Send, Settings, SlidersHorizontal } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
 import type { SettingField, SettingsGroup, SettingsPageProps } from '@/contracts/pages';
 import { buttonVariants } from '@/components/ui/button';
@@ -182,7 +182,42 @@ function Field({ setting, value, error, onChange, onReset }: FieldProps) {
     );
 }
 
-function GroupForm({ group }: { group: SettingsGroup }) {
+/** The result arrives as a flash message at the top of the page, so the visit scrolls back up to it. */
+function DiscordTest({ url, unsaved }: { url: string; unsaved: boolean }) {
+    const { nav } = usePage().props;
+    const [sending, setSending] = useState(false);
+    const hintId = useId();
+
+    return (
+        <div className="mr-auto flex flex-wrap items-center gap-3">
+            <button
+                type="button"
+                disabled={sending || unsaved}
+                aria-describedby={hintId}
+                onClick={() => router.post(url, {}, { onStart: () => setSending(true), onFinish: () => setSending(false) })}
+                className={buttonVariants({ variant: 'outline' })}
+            >
+                <Send aria-hidden="true" />
+                Send test message
+            </button>
+            <p id={hintId} className="text-xs text-muted-foreground">
+                {unsaved ? (
+                    'Save your changes first.'
+                ) : (
+                    <>
+                        Goes to every channel on{' '}
+                        <Link href={nav.notifications} className="link">
+                            Notifications
+                        </Link>
+                        .
+                    </>
+                )}
+            </p>
+        </div>
+    );
+}
+
+function GroupForm({ group, testUrl }: { group: SettingsGroup; testUrl: string | null }) {
     const { data, setData, put, processing, errors, isDirty } = useForm<FormValues>(initialValues(group.settings));
     const headingId = useId();
 
@@ -224,7 +259,8 @@ function GroupForm({ group }: { group: SettingsGroup }) {
                         ))}
                     </fieldset>
                 ))}
-                <div className="flex justify-end border-t pt-4">
+                <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
+                    {testUrl !== null && <DiscordTest url={testUrl} unsaved={isDirty} />}
                     <button type="submit" disabled={processing || !isDirty} aria-label={`Save ${group.title}`} className={buttonVariants()}>
                         <Save aria-hidden="true" />
                         Save
@@ -311,7 +347,7 @@ function BlockedCompaniesCard() {
     );
 }
 
-export default function SettingsIndex({ groups, presetsUrl, timezoneUrl, timezones }: SettingsPageProps) {
+export default function SettingsIndex({ groups, discordTestUrl, presetsUrl, timezoneUrl, timezones }: SettingsPageProps) {
     const { auth } = usePage().props;
     const ownTimezone = auth.user?.timezone ?? 'UTC';
 
@@ -341,7 +377,11 @@ export default function SettingsIndex({ groups, presetsUrl, timezoneUrl, timezon
                 <TimezoneForm key={ownTimezone} url={timezoneUrl} timezone={ownTimezone} />
                 {groups.map((group) => (
                     // Remount when the server's values change, so the form starts again from them.
-                    <GroupForm key={`${group.key}:${JSON.stringify(group.settings)}`} group={group} />
+                    <GroupForm
+                        key={`${group.key}:${JSON.stringify(group.settings)}`}
+                        group={group}
+                        testUrl={group.key === 'discord' ? discordTestUrl : null}
+                    />
                 ))}
 
                 <BlockedCompaniesCard />

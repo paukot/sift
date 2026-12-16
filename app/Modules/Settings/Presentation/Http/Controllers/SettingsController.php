@@ -22,6 +22,7 @@ final class SettingsController
                 'settings' => array_map(get_object_vars(...), $group->settings),
                 'url' => route('settings.update', $group->key, false),
             ], $overview()),
+            'discordTestUrl' => route('settings.discord.test', absolute: false),
             'presetsUrl' => route('presets.index', absolute: false),
             'timezoneUrl' => route('settings.timezone', absolute: false),
             'timezones' => DateTimeZone::listIdentifiers(),

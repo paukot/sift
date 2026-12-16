@@ -178,11 +178,18 @@ export default function ListingShow({ listing }: ListingDetailPageProps) {
                             {current.warnings.length > 0 && (
                                 <div className="mt-4 rounded-md border border-warning/30 bg-warning/10 p-3">
                                     <h3 className="text-xs font-semibold uppercase tracking-wide text-warning">
-                                        Normalizer warnings
+                                        Gaps in this listing’s data
                                     </h3>
-                                    <ul className="mt-1 list-disc pl-5 text-xs text-warning">
-                                        {current.warnings.map((warning, index) => (
-                                            <li key={`${warning}-${index}`}>{warning}</li>
+                                    <p className="mt-1 text-xs text-muted-foreground">
+                                        What Sift could not read, or had to assume, when it saved this listing.
+                                    </p>
+                                    <ul className="mt-2 flex flex-col gap-2 text-sm">
+                                        {current.warnings.map((warning) => (
+                                            <li key={warning.code}>
+                                                <p className="font-medium text-foreground">{warning.title}</p>
+                                                <p className="text-muted-foreground">{warning.meaning}</p>
+                                                <p className="font-mono text-[11px] text-muted-foreground/80">{warning.code}</p>
+                                            </li>
                                         ))}
                                     </ul>
                                 </div>

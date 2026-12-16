@@ -173,7 +173,7 @@ class ListingInspectionPagesTest extends TestCase
         for ($i = 0; $i < 55; $i++) {
             $listing = $this->createListingWithSnapshot($source->id, [
                 'employer_id' => $employer->id,
-                'last_seen_at' => sprintf('2026-12-11 10:%02d:00+00', intdiv($i, 2)),
+                'first_seen_at' => sprintf('2026-12-11 10:%02d:00+00', intdiv($i, 2)),
             ]);
 
             SalaryRange::factory()->create([
@@ -230,7 +230,7 @@ class ListingInspectionPagesTest extends TestCase
         $this->assertSame([], array_intersect($firstIds, $secondIds));
 
         $expectedOrder = SourceListing::query()
-            ->orderByDesc('last_seen_at')
+            ->orderByDesc('first_seen_at')
             ->orderBy('id')
             ->pluck('id')
             ->all();
@@ -351,7 +351,7 @@ class ListingInspectionPagesTest extends TestCase
                 ->where('listing.employer.canonicalName', '<script>alert("employer")</script> Labs')
                 ->where('listing.currentSnapshot.title', '<img src=x onerror=alert(1)> Senior PHP')
                 ->where('listing.currentSnapshot.roleName', 'Backend Engineer')
-                ->where('listing.currentSnapshot.warnings.0', '<script>unknown_city</script>')
+                ->where('listing.currentSnapshot.warnings.0.code', '<script>unknown_city</script>')
                 ->where('listing.currentSnapshot.salaryRanges.0.isExplicit', false)
                 ->where('listing.currentSnapshot.salaryRanges.0.formatted', 'from 18 000 PLN / month, gross')
                 ->where('listing.currentSnapshot.termsByRelation.skill.0.code', 'php')

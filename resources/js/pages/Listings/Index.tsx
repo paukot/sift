@@ -3,7 +3,7 @@ import BlockCompanyControl from '@/components/BlockCompanyControl';
 import BlockedBadge from '@/components/BlockedBadge';
 import SortableHeader from '@/components/SortableHeader';
 import EmptyState from '@/components/EmptyState';
-import { BriefcaseBusiness, ChevronLeft, ChevronRight, ListFilter, X } from 'lucide-react';
+import { BriefcaseBusiness, ChevronLeft, ChevronRight, ExternalLink, ListFilter, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
@@ -32,12 +32,28 @@ function SalarySummaryList({ listing }: { listing: ListingSummaryRow }) {
 }
 
 function ListingTableRow({ listing }: { listing: ListingSummaryRow }) {
+    const siteName = listing.showSourceName ? listing.sourceName : 'source site';
+
     return (
         <tr>
             <th scope="row">
-                <Link href={listing.urls.show} className="link">
-                    {listing.title}
-                </Link>
+                <div className="flex items-start gap-1.5">
+                    <Link href={listing.urls.show} className="link">
+                        {listing.title}
+                    </Link>
+                    {listing.canonicalUrl !== null && (
+                        <a
+                            href={listing.canonicalUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Open ${listing.title} on ${siteName}`}
+                            title={`Open on ${siteName}`}
+                            className={buttonVariants({ variant: 'ghost', size: 'icon-xs' })}
+                        >
+                            <ExternalLink aria-hidden="true" />
+                        </a>
+                    )}
+                </div>
                 <div className="mt-0.5 font-mono text-[11px] text-muted-foreground/80">{listing.externalId}</div>
             </th>
             <td className="text-sm">

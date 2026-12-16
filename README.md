@@ -151,6 +151,45 @@ Database credentials, `APP_KEY` and the backup settings stay in `.env`: you need
 
 **Run now** on **Sources health** works outside a board's polling hours, once every 10 minutes per board. Scheduled polls and `sources:poll` keep to the hours, and the request rate limit, the kill switch and the circuit breaker apply to every run.
 
+## Discord Notifications
+
+Sift alerts you through a **channel** you add on **Notifications**. There are two kinds, and only one needs a bot:
+
+| Channel | Needs a bot token? | Messages arrive in |
+| --- | --- | --- |
+| Private Server Webhook | No | a text channel of your Discord server |
+| Discord Bot DM | Yes | your direct messages |
+
+**Before either one:** open **Settings → Discord**, turn off **Test mode: send nothing to Discord** and save. Local installs have it on by default, so Sift only pretends to send.
+
+### Webhook (the quickest)
+
+1. In Discord, on a server you manage, open the text channel's settings → **Integrations** → **Webhooks** → **New Webhook** → **Copy Webhook URL**. Making your own server for this takes a minute.
+2. In Sift, open **Notifications** → **Add Discord channel**, name it, choose **Private Server Webhook**, paste the URL and press **Create channel**.
+
+Anyone who has the URL can post to that channel, so treat it like a password.
+
+### Direct messages from a bot
+
+1. Open the [Discord Developer Portal](https://discord.com/developers/applications) → **New Application** and give it a name.
+2. Open its **Bot** page → **Reset Token** and copy the token. Discord shows it only once.
+3. In Sift, paste it into **Settings → Discord → Bot token** and save. Only the owner does this; everyone's DMs are sent by the same bot.
+4. Add the bot to a server you are in: **OAuth2 → URL Generator**, tick the `bot` scope, open the generated address and pick the server. It needs no permissions and no privileged intents.
+5. In that server's privacy settings, allow **Direct Messages** from server members, or Discord rejects the bot's message.
+6. Copy your user ID: **User Settings → Advanced → Developer Mode** on, then right-click your name → **Copy User ID**.
+7. In Sift, open **Notifications** → **Add Discord channel**, name it, choose **Discord Bot DM**, paste the ID and press **Create channel**.
+8. The bot sends you a 6-character code. Enter it on the channel within 15 minutes, or ask for a new one.
+
+### Check it and choose what to receive
+
+- **Settings → Discord → Send test message** sends to each of your enabled, verified channels and says which failed and why.
+- A channel alone sends no alerts. On **Notifications**, add a **notification rule**: which preset, the minimum score and when to deliver.
+- Alerts are delivered by the workers, so `horizon` and `schedule:work` must be running (step 5 of Local Setup).
+
+To configure the same from `.env` instead, set `SIFT_FAKE_DISCORD=false` and `SIFT_DISCORD_BOT_TOKEN=`.
+
+**Gemini is separate and optional.** Notifications work without it. For AI summaries, create an API key in [Google AI Studio](https://aistudio.google.com/apikey), save it on **Settings** and switch AI on under **AI summaries**.
+
 ## Single-Laptop Tailscale Deployment Notes
 
 When serving Sift on a personal host behind Tailscale (`documentation/docs/09-security-operations-and-deployment.md`):

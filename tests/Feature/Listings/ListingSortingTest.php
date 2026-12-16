@@ -62,12 +62,12 @@ class ListingSortingTest extends TestCase
         $this->assertSame($descending, $this->order(['sort' => $key, 'dir' => 'desc']));
     }
 
-    public function test_the_default_is_the_newest_sighting_first_and_a_chosen_key_starts_ascending(): void
+    public function test_the_default_is_the_newest_first_seen_first_and_a_chosen_key_starts_ascending(): void
     {
         $this->seedListings();
 
-        $this->assertSame('dcba', $this->order([]));
-        $this->assertSame(['key' => 'last_seen', 'direction' => 'desc'], $this->props([])['sort']);
+        $this->assertSame('dacb', $this->order([]));
+        $this->assertSame(['key' => 'first_seen', 'direction' => 'desc'], $this->props([])['sort']);
         $this->assertSame('abcd', $this->order(['sort' => 'title']));
         $this->assertSame(['key' => 'title', 'direction' => 'asc'], $this->props(['sort' => 'title'])['sort']);
     }

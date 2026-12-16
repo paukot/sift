@@ -24,7 +24,7 @@ final readonly class ListingInspectionFilters
         public ?ListingWorkMode $workMode = null,
         public ?string $seniorityCode = null,
         public ?bool $hasSalary = null,
-        public ListingSortKey $sort = ListingSortKey::LastSeen,
+        public ListingSortKey $sort = ListingSortKey::FirstSeen,
         public SortDirection $direction = SortDirection::Desc,
         public array $sourceIdOrder = [],
         public array $excludedEmployerIds = [],

@@ -43,7 +43,7 @@ final readonly class BrowseListingsQuery
     ) {}
 
     /**
-     * Without a sort key the newest sighting comes first. A chosen key starts ascending.
+     * Without a sort key the most recently first seen listing comes first. A chosen key starts ascending.
      * Companies the viewer has blocked are left out unless $showBlocked is set.
      */
     public function __invoke(
@@ -60,7 +60,7 @@ final readonly class BrowseListingsQuery
         bool $showBlocked = false,
     ): ListingsBrowseResult {
         $allSources = $this->catalog->all();
-        $sortKey = $sort === null ? ListingSortKey::LastSeen : ListingSortKey::from($sort);
+        $sortKey = $sort === null ? ListingSortKey::FirstSeen : ListingSortKey::from($sort);
         $sortDirection = $direction === null
             ? ($sort === null ? SortDirection::Desc : SortDirection::Asc)
             : SortDirection::from($direction);

@@ -25,6 +25,7 @@ use App\Modules\Notifications\Presentation\Http\Controllers\NotificationChannelC
 use App\Modules\Notifications\Presentation\Http\Controllers\NotificationOutboxController;
 use App\Modules\Notifications\Presentation\Http\Controllers\NotificationRuleController;
 use App\Modules\Notifications\Presentation\Http\Controllers\NotificationsController;
+use App\Modules\Notifications\Presentation\Http\Controllers\TestAllChannelsController;
 use App\Modules\Operations\Presentation\Http\Controllers\DashboardController;
 use App\Modules\Operations\Presentation\Http\Controllers\ListingController;
 use App\Modules\Operations\Presentation\Http\Controllers\QuarantineController;
@@ -177,6 +178,7 @@ Route::middleware('auth')->group(function (): void {
 
         Route::prefix('settings')->name('settings.')->group(function (): void {
             Route::get('/', [SettingsController::class, 'index'])->name('index');
+            Route::post('/discord/test', TestAllChannelsController::class)->middleware('throttle:6,1')->name('discord.test');
             Route::put('/{group}', [SettingsController::class, 'update'])
                 ->whereIn('group', ['collection', 'ai', 'discord'])
                 ->name('update');

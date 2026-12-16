@@ -22,6 +22,8 @@ use DateTimeZone;
  */
 final class ListingPresenter
 {
+    public function __construct(private readonly ListingWarningPresenter $warnings) {}
+
     /**
      * @param  array{source: string, status: string, q: string, work_mode: string, seniority: string, has_salary: string, show_blocked: string}  $filters
      * @param  array<string, string>  $sortQuery  the sort parameters of the address, kept on the page links
@@ -127,7 +129,7 @@ final class ListingPresenter
                     'officeFrequency' => $current->officeFrequency,
                     'locations' => $this->formatLocations($current->locations),
                     'languages' => $current->languages,
-                    'warnings' => $current->warnings,
+                    'warnings' => $this->warnings->present($current->warnings, $current->locations),
                     'adapterVersion' => $current->adapterVersion,
                     'parserVersion' => $current->parserVersion,
                     'normalizerVersion' => $current->normalizerVersion,

@@ -34,7 +34,7 @@ class CrossUserIsolationTest extends TestCase
     private const OWNER_ROUTES = [
         'listings.index', 'listings.show', 'clusters.split',
         'duplicates.index', 'duplicates.show', 'duplicates.same', 'duplicates.different', 'duplicates.skip',
-        'settings.index', 'settings.update',
+        'settings.index', 'settings.update', 'settings.discord.test',
         'people.index', 'people.store', 'people.password', 'people.destroy',
         'operations.sources.index', 'operations.sources.show', 'operations.sources.circuit.reset',
         'operations.sources.enabled.update', 'operations.sources.runs.store',
