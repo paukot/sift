@@ -1,13 +1,17 @@
 import { Head, Link, router, usePage, usePoll } from '@inertiajs/react';
+import BackLink from '@/components/BackLink';
+import { BriefcaseBusiness, Globe, History, RotateCcw, ShieldAlert } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import EmptyState from '@/components/EmptyState';
 import LocalTime from '@/components/LocalTime';
+import PageHeader from '@/components/PageHeader';
 import PollingWindowBadge from '@/components/PollingWindowBadge';
 import SourceActions from '@/components/SourceActions';
 import { CircuitBadge, HealthBadge, ReviewBadge, RunStatusBadge } from '@/components/StatusBadges';
 import type { IngestionRun, RunError, SourcePolicy, SourcesShowPageProps } from '@/contracts/pages';
 import { secondsBetween } from '@/lib/time';
-import { buttonSecondary, focusRing } from '@/lib/ui';
+import { Button, buttonVariants } from '@/components/ui/button';
 
 const POLL_INTERVAL_MS = 5_000;
 
@@ -18,7 +22,7 @@ function yesNo(value: boolean): string {
 function Fact({ term, children }: { term: string; children: ReactNode }) {
     return (
         <div className="flex flex-col gap-0.5">
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-600">{term}</dt>
+            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{term}</dt>
             <dd className="text-sm">{children}</dd>
         </div>
     );
@@ -26,11 +30,11 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
 
 function PolicySection({ policy, reviewBadge }: { policy: SourcePolicy; reviewBadge: ReactNode }) {
     return (
-        <section aria-labelledby="policy-heading" className="rounded-lg border border-slate-200 bg-white p-4">
-            <h2 id="policy-heading" className="text-lg font-semibold">
+        <section aria-labelledby="policy-heading" className="rounded-xl border bg-card p-5">
+            <h2 id="policy-heading" className="text-base font-semibold">
                 Policy
             </h2>
-            <p className="mt-1 text-sm text-slate-700">
+            <p className="mt-1 text-sm text-muted-foreground">
                 Version {policy.version}, effective since <LocalTime value={policy.effectiveFrom} />. Network access
                 needs an APPROVED or RESTRICTED status.
             </p>
@@ -78,7 +82,7 @@ function PolicySection({ policy, reviewBadge }: { policy: SourcePolicy; reviewBa
                 </Fact>
             </dl>
             {policy.decisionNotes !== null && (
-                <p className="mt-4 whitespace-pre-line text-sm text-slate-800">
+                <p className="mt-4 whitespace-pre-line text-sm text-foreground/90">
                     <span className="font-medium">Decision notes: </span>
                     {policy.decisionNotes}
                 </p>
@@ -90,51 +94,35 @@ function PolicySection({ policy, reviewBadge }: { policy: SourcePolicy; reviewBa
 function RunsSection({ runs }: { runs: SourcesShowPageProps['runs'] }) {
     return (
         <section aria-labelledby="runs-heading" className="flex flex-col gap-3">
-            <h2 id="runs-heading" className="text-lg font-semibold">
+            <h2 id="runs-heading" className="text-base font-semibold">
                 Recent runs
             </h2>
 
             {runs.items.length === 0 ? (
-                <p className="rounded-md border border-slate-200 bg-white p-4 text-sm text-slate-700">
-                    This source has no runs yet.
-                </p>
+                <EmptyState icon={History} title="This source has no runs yet." />
             ) : (
                 <div
                     role="region"
                     aria-label="Run history table, scrollable"
                     tabIndex={0}
-                    className={`overflow-x-auto rounded-lg border border-slate-200 bg-white ${focusRing}`}
+                    className="relative overflow-x-auto rounded-xl border bg-card"
                 >
-                    <table className="min-w-full divide-y divide-slate-200 text-sm">
-                        <caption className="px-4 py-3 text-left text-sm text-slate-700">
+                    <table className="data-table">
+                        <caption>
                             Newest first, {runs.perPage} runs per page. The correlation ID ties a run to its log lines.
                         </caption>
-                        <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-700">
+                        <thead>
                             <tr>
-                                <th scope="col" className="px-4 py-2 font-medium">
-                                    Created
-                                </th>
-                                <th scope="col" className="px-4 py-2 font-medium">
-                                    Status
-                                </th>
-                                <th scope="col" className="px-4 py-2 font-medium">
-                                    Trigger
-                                </th>
-                                <th scope="col" className="px-4 py-2 font-medium">
-                                    Duration
-                                </th>
-                                <th scope="col" className="px-4 py-2 font-medium">
-                                    Counts
-                                </th>
-                                <th scope="col" className="px-4 py-2 font-medium">
-                                    Adapter
-                                </th>
-                                <th scope="col" className="px-4 py-2 font-medium">
-                                    Correlation ID
-                                </th>
+                                <th scope="col">Created</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Trigger</th>
+                                <th scope="col">Duration</th>
+                                <th scope="col">Counts</th>
+                                <th scope="col">Adapter</th>
+                                <th scope="col">Correlation ID</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100">
+                        <tbody>
                             {runs.items.map((run) => (
                                 <RunRow key={run.id} run={run} />
                             ))}
@@ -145,17 +133,17 @@ function RunsSection({ runs }: { runs: SourcesShowPageProps['runs'] }) {
 
             <nav aria-label="Run history pages" className="flex gap-3">
                 {runs.previousUrl !== null && (
-                    <Link href={runs.firstUrl} preserveScroll className={buttonSecondary}>
+                    <Link href={runs.firstUrl} preserveScroll className={buttonVariants({ variant: 'outline' })}>
                         Newest runs
                     </Link>
                 )}
                 {runs.previousUrl !== null && (
-                    <Link href={runs.previousUrl} preserveScroll className={buttonSecondary}>
+                    <Link href={runs.previousUrl} preserveScroll className={buttonVariants({ variant: 'outline' })}>
                         Newer
                     </Link>
                 )}
                 {runs.nextUrl !== null && (
-                    <Link href={runs.nextUrl} preserveScroll className={buttonSecondary}>
+                    <Link href={runs.nextUrl} preserveScroll className={buttonVariants({ variant: 'outline' })}>
                         Older
                     </Link>
                 )}
@@ -206,20 +194,18 @@ function RunRow({ run }: { run: IngestionRun }) {
 function ErrorsSection({ errors }: { errors: RunError[] }) {
     return (
         <section aria-labelledby="errors-heading" className="flex flex-col gap-3">
-            <h2 id="errors-heading" className="text-lg font-semibold">
+            <h2 id="errors-heading" className="text-base font-semibold">
                 Recent errors
             </h2>
 
             {errors.length === 0 ? (
-                <p className="rounded-md border border-slate-200 bg-white p-4 text-sm text-slate-700">
-                    No errors have been recorded for this source.
-                </p>
+                <EmptyState title="No errors have been recorded for this source." />
             ) : (
                 <ul className="flex flex-col gap-3">
                     {errors.map((error, index) => (
                         <li
                             key={`${error.runId}-${error.occurredAt}-${index}`}
-                            className="rounded-lg border border-slate-200 bg-white p-4 text-sm"
+                            className="rounded-xl border bg-card p-5 text-sm"
                         >
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                                 <span className="font-medium">{error.failureCategory}</span>
@@ -227,8 +213,8 @@ function ErrorsSection({ errors }: { errors: RunError[] }) {
                                 <span>{error.retryable ? 'Retryable: yes' : 'Retryable: no'}</span>
                                 <LocalTime value={error.occurredAt} />
                             </div>
-                            <p className="mt-2 text-slate-800">{error.message}</p>
-                            <p className="mt-1 text-xs text-slate-600">
+                            <p className="mt-2 text-foreground/90">{error.message}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">
                                 Run {error.runId}
                                 {error.listingReference !== null && <> · Listing {error.listingReference}</>}
                             </p>
@@ -266,38 +252,42 @@ export default function SourcesShow({ source, policy, runs, recentErrors }: Sour
         <>
             <Head title={source.name} />
 
-            <p className="text-sm">
-                <Link href={nav.sources} className={`text-indigo-700 underline ${focusRing}`}>
-                    Back to sources health
-                </Link>
-            </p>
+            <BackLink href={nav.sources}>Back to sources health</BackLink>
 
-            <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl font-semibold">{source.name}</h1>
-                    <p className="mt-1 text-sm text-slate-700">
-                        Source code <span className="font-mono">{source.code}</span>, {source.baseUrl}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-4 text-sm">
-                        <Link href={source.urls.listings} className={`text-indigo-700 underline ${focusRing}`}>
+            <PageHeader
+                title={source.name}
+                icon={Globe}
+                description={
+                    <>
+                        <span className="font-mono text-xs">{source.code}</span> · {source.baseUrl}
+                    </>
+                }
+                actions={<SourceActions source={source} />}
+            >
+                <div className="mt-1 flex flex-wrap gap-2">
+                    <Button variant="outline" size="sm" asChild>
+                        <Link href={source.urls.listings}>
+                            <BriefcaseBusiness aria-hidden="true" />
                             View listings ({source.listingCounts.total})
                         </Link>
-                        <Link href={source.urls.quarantine} className={`text-indigo-700 underline ${focusRing}`}>
+                    </Button>
+                    <Button variant="outline" size="sm" asChild>
+                        <Link href={source.urls.quarantine}>
+                            <ShieldAlert aria-hidden="true" />
                             Quarantine ({source.metrics?.openQuarantineCount ?? 0} open)
                         </Link>
-                    </div>
+                    </Button>
                 </div>
-                <SourceActions source={source} />
-            </div>
+            </PageHeader>
 
-            <section aria-labelledby="health-heading" className="mt-6 rounded-lg border border-slate-200 bg-white p-4">
-                <h2 id="health-heading" className="text-lg font-semibold">
+            <section aria-labelledby="health-heading" className="mt-6 rounded-xl border bg-card p-5">
+                <h2 id="health-heading" className="text-base font-semibold">
                     Health
                 </h2>
                 <div className="mt-2 flex flex-wrap items-center gap-3">
                     <HealthBadge state={source.state} />
-                    <span className="text-sm text-slate-800">{source.stateReason}</span>
-                    {source.incidentOpen && <span className="text-sm font-medium text-red-800">Incident open</span>}
+                    <span className="text-sm text-foreground/90">{source.stateReason}</span>
+                    {source.incidentOpen && <span className="text-sm font-medium text-destructive">Incident open</span>}
                 </div>
                 <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <Fact term="Last attempted">
@@ -315,7 +305,7 @@ export default function SourcesShow({ source, policy, runs, recentErrors }: Sour
                         ) : (
                             <span className="flex flex-col items-start gap-1">
                                 <PollingWindowBadge state={source.pollingWindow} />
-                                <span className="text-xs text-slate-700">{source.pollingWindow.description}</span>
+                                <span className="text-xs text-muted-foreground">{source.pollingWindow.description}</span>
                             </span>
                         )}
                     </Fact>
@@ -324,25 +314,28 @@ export default function SourcesShow({ source, policy, runs, recentErrors }: Sour
                             <div className="flex flex-col items-start gap-1">
                                 <CircuitBadge state={source.circuit.state} />
                                 {source.circuit.reason !== null && (
-                                    <span className="text-xs text-slate-700">Reason: {source.circuit.reason}</span>
+                                    <span className="text-xs text-muted-foreground">Reason: {source.circuit.reason}</span>
                                 )}
                                 {source.circuit.manualResetRequired && (
-                                    <span className="text-xs text-red-800">Manual reset required</span>
+                                    <span className="text-xs text-destructive">Manual reset required</span>
                                 )}
                                 {!source.circuit.manualResetRequired && source.circuit.cooldownEndsAt !== null && (
-                                    <span className="text-xs text-slate-700">
+                                    <span className="text-xs text-muted-foreground">
                                         Cooldown ends <LocalTime value={source.circuit.cooldownEndsAt} />
                                     </span>
                                 )}
                                 {source.circuit.resetAllowed && (
-                                    <button
+                                    <Button
                                         type="button"
+                                        variant="outline"
+                                        size="sm"
                                         onClick={() => setConfirmingReset(true)}
                                         disabled={resetting}
-                                        className={`${buttonSecondary} mt-1`}
+                                        className="mt-1"
                                     >
+                                        <RotateCcw aria-hidden="true" />
                                         Reset circuit
-                                    </button>
+                                    </Button>
                                 )}
                             </div>
                         </Fact>
@@ -356,7 +349,7 @@ export default function SourcesShow({ source, policy, runs, recentErrors }: Sour
                             </Fact>
                             <Fact term="Recent parse failures">{source.metrics.recentParseFailures}</Fact>
                             <Fact term="Open quarantine">
-                                <Link href={source.urls.quarantine} className={`text-indigo-700 underline ${focusRing}`}>
+                                <Link href={source.urls.quarantine} className="link">
                                     {source.metrics.openQuarantineCount}
                                 </Link>
                             </Fact>
@@ -382,9 +375,7 @@ export default function SourcesShow({ source, policy, runs, recentErrors }: Sour
 
             <div className="mt-6 flex flex-col gap-8">
                 {policy === null ? (
-                    <p className="rounded-md border border-slate-200 bg-white p-4 text-sm text-slate-700">
-                        This source has no effective policy, so it cannot be enabled or polled.
-                    </p>
+                    <EmptyState title="This source has no effective policy, so it cannot be enabled or polled." />
                 ) : (
                     <PolicySection
                         policy={policy}

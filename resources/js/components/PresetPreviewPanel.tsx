@@ -1,41 +1,41 @@
 import { Link } from '@inertiajs/react';
+import { TriangleAlert } from 'lucide-react';
 import LocalTime from '@/components/LocalTime';
 import ReasonLine from '@/components/ReasonLine';
 import type { PresetPreviewResult, PreviewSampleItem } from '@/contracts/pages';
-import { focusRing } from '@/lib/ui';
 
 function Stat({ label, value, detail }: { label: string; value: number | string; detail?: string }) {
     return (
-        <div className="rounded-md border border-slate-200 bg-white px-4 py-3">
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-600">{label}</dt>
-            <dd className="mt-1 text-2xl font-semibold text-slate-900">{value}</dd>
-            {detail !== undefined && <dd className="mt-0.5 text-xs text-slate-600">{detail}</dd>}
+        <div className="rounded-xl border bg-card px-4 py-3">
+            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</dt>
+            <dd className="mt-1 text-2xl font-semibold text-foreground">{value}</dd>
+            {detail !== undefined && <dd className="mt-0.5 text-xs text-muted-foreground">{detail}</dd>}
         </div>
     );
 }
 
 function Sample({ sample }: { sample: PreviewSampleItem }) {
     return (
-        <li className="rounded-md border border-slate-200 bg-white">
+        <li className="rounded-xl border bg-card">
             <details>
-                <summary className={`flex cursor-pointer flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 ${focusRing}`}>
-                    <span className="inline-block min-w-12 font-semibold text-slate-900">
+                <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3">
+                    <span className="inline-block min-w-12 font-semibold text-foreground">
                         <span className="sr-only">Score </span>
                         {sample.score}
                     </span>
-                    <span className="font-medium text-slate-900">{sample.title}</span>
-                    {sample.employerName !== null && <span className="text-sm text-slate-700">{sample.employerName}</span>}
-                    <span className="text-xs text-slate-600">{sample.sourceCode}</span>
+                    <span className="font-medium text-foreground">{sample.title}</span>
+                    {sample.employerName !== null && <span className="text-sm text-muted-foreground">{sample.employerName}</span>}
+                    <span className="text-xs text-muted-foreground">{sample.sourceCode}</span>
                 </summary>
-                <div className="border-t border-slate-200 px-4 py-3">
+                <div className="border-t border-border px-4 py-3">
                     <ul className="flex flex-col gap-1.5">
                         {sample.reasons.map((reason, index) => (
                             <ReasonLine key={`${reason.code}-${index}`} reason={reason} />
                         ))}
                     </ul>
-                    <p className="mt-3 text-xs text-slate-600">
+                    <p className="mt-3 text-xs text-muted-foreground">
                         First seen <LocalTime value={sample.firstSeenAt} />.{' '}
-                        <Link href={sample.listingUrl} className={`font-medium text-indigo-700 underline ${focusRing}`}>
+                        <Link href={sample.listingUrl} className="link">
                             Open the listing
                         </Link>
                     </p>
@@ -48,10 +48,10 @@ function Sample({ sample }: { sample: PreviewSampleItem }) {
 function SampleList({ title, hint, samples }: { title: string; hint: string; samples: PreviewSampleItem[] }) {
     return (
         <section aria-label={title}>
-            <h4 className="text-sm font-semibold text-slate-900">{title}</h4>
-            <p className="mt-0.5 text-xs text-slate-600">{hint}</p>
+            <h4 className="text-sm font-semibold text-foreground">{title}</h4>
+            <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>
             {samples.length === 0 ? (
-                <p className="mt-2 text-sm text-slate-600">None.</p>
+                <p className="mt-2 text-sm text-muted-foreground">None.</p>
             ) : (
                 <ul className="mt-2 flex flex-col gap-2">
                     {samples.map((sample) => (
@@ -75,10 +75,10 @@ export default function PresetPreviewPanel({ result }: PresetPreviewPanelProps) 
     const share = result.evaluatedCount === 0 ? 0 : Math.round((result.eligibleCount * 100) / result.evaluatedCount);
 
     return (
-        <section aria-label="Preview result" className="flex flex-col gap-5 rounded-lg border border-slate-300 bg-slate-50 p-4">
+        <section aria-label="Preview result" className="flex flex-col gap-5 rounded-lg border border-input bg-muted/40 p-4">
             <header>
-                <h3 className="text-base font-semibold text-slate-900">Preview</h3>
-                <p className="text-xs text-slate-600">
+                <h3 className="text-base font-semibold text-foreground">Preview</h3>
+                <p className="text-xs text-muted-foreground">
                     Evaluated <LocalTime value={result.evaluatedAt} /> against the stored listings. Nothing was saved, activated or
                     sent.
                 </p>
@@ -90,9 +90,9 @@ export default function PresetPreviewPanel({ result }: PresetPreviewPanelProps) 
                         <p
                             key={warning}
                             role="status"
-                            className="rounded-md border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900"
+                            className="rounded-md border border-warning/30 bg-warning/10 px-4 py-2 text-sm text-warning"
                         >
-                            <span aria-hidden="true">! </span>
+                            <TriangleAlert className="mr-1 inline size-3.5 -translate-y-px" aria-hidden="true" />
                             <span className="font-medium">Warning: </span>
                             {warning}
                         </p>
@@ -117,19 +117,15 @@ export default function PresetPreviewPanel({ result }: PresetPreviewPanelProps) 
 
             {result.exclusions.length > 0 && (
                 <section aria-label="Why listings were excluded">
-                    <h4 className="text-sm font-semibold text-slate-900">Most common reasons for exclusion</h4>
-                    <table className="mt-2 w-full max-w-xl text-left text-sm">
-                        <thead className="text-xs uppercase tracking-wide text-slate-600">
+                    <h4 className="text-sm font-semibold text-foreground">Most common reasons for exclusion</h4>
+                    <table className="data-table mt-2 max-w-xl text-left">
+                        <thead>
                             <tr>
-                                <th scope="col" className="py-1 pr-4 font-medium">
-                                    Reason
-                                </th>
-                                <th scope="col" className="py-1 text-right font-medium">
-                                    Listings
-                                </th>
+                                <th scope="col">Reason</th>
+                                <th scope="col">Listings</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-200">
+                        <tbody>
                             {result.exclusions.map((exclusion) => (
                                 <tr key={exclusion.code}>
                                     <td className="py-1.5 pr-4">{exclusion.label}</td>
@@ -138,7 +134,7 @@ export default function PresetPreviewPanel({ result }: PresetPreviewPanelProps) 
                             ))}
                         </tbody>
                     </table>
-                    <p className="mt-1 text-xs text-slate-600">A listing that fails several rules is counted under each.</p>
+                    <p className="mt-1 text-xs text-muted-foreground">A listing that fails several rules is counted under each.</p>
                 </section>
             )}
 

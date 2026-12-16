@@ -1,10 +1,12 @@
+import { CircleCheck, CircleDot, CircleX, type LucideIcon, TriangleAlert } from 'lucide-react';
+import { type BadgeTone, StatusPill } from '@/components/StatusBadges';
 import type { PreviewReason, ReasonSeverity } from '@/contracts/pages';
 
-const severityStyles: Record<ReasonSeverity, { label: string; symbol: string; classes: string }> = {
-    hard_failure: { label: 'Excludes', symbol: '✕', classes: 'border-red-300 bg-red-50 text-red-900' },
-    penalty: { label: 'Lowers score', symbol: '!', classes: 'border-amber-300 bg-amber-50 text-amber-900' },
-    match: { label: 'Matches', symbol: '✓', classes: 'border-green-300 bg-green-50 text-green-900' },
-    note: { label: 'Note', symbol: '·', classes: 'border-slate-300 bg-slate-100 text-slate-800' },
+const severityStyles: Record<ReasonSeverity, { label: string; icon: LucideIcon; tone: BadgeTone }> = {
+    hard_failure: { label: 'Excludes', icon: CircleX, tone: 'danger' },
+    penalty: { label: 'Lowers score', icon: TriangleAlert, tone: 'warning' },
+    match: { label: 'Matches', icon: CircleCheck, tone: 'success' },
+    note: { label: 'Note', icon: CircleDot, tone: 'neutral' },
 };
 
 /**
@@ -16,19 +18,16 @@ export default function ReasonLine({ reason }: { reason: PreviewReason }) {
 
     return (
         <li className="flex flex-wrap items-baseline gap-2 text-xs">
-            <span
-                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 font-medium ${style.classes}`}
-            >
-                <span aria-hidden="true">{style.symbol}</span>
+            <StatusPill tone={style.tone} icon={style.icon}>
                 {style.label}
-            </span>
-            <span className="font-medium text-slate-900">{reason.label}</span>
+            </StatusPill>
+            <span className="font-medium text-foreground">{reason.label}</span>
             {reason.evidence.length > 0 && (
-                <span className="text-slate-700">
+                <span className="text-muted-foreground">
                     {reason.evidence.map((entry) => `${entry.key}: ${entry.value}`).join(' · ')}
                 </span>
             )}
-            <span className="font-mono text-[11px] text-slate-500">{reason.code}</span>
+            <span className="font-mono text-[11px] text-muted-foreground/80">{reason.code}</span>
         </li>
     );
 }

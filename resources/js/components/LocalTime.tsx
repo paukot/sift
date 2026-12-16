@@ -1,4 +1,5 @@
 import { usePage } from '@inertiajs/react';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatInTimezone } from '@/lib/time';
 
 type LocalTimeProps = {
@@ -16,15 +17,22 @@ export default function LocalTime({ value, empty = 'Never' }: LocalTimeProps) {
     const { auth } = usePage().props;
 
     if (value === null) {
-        return <span className="text-slate-500">{empty}</span>;
+        return <span className="text-muted-foreground">{empty}</span>;
     }
 
     const timezone = auth.user?.timezone ?? 'UTC';
 
     return (
-        <time dateTime={value} title={`${value} (UTC)`}>
-            {formatInTimezone(value, timezone)}
-            <span className="sr-only"> (UTC {value})</span>
-        </time>
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <time dateTime={value} className="cursor-default decoration-muted-foreground/40 decoration-dotted underline-offset-4 hover:underline">
+                    {formatInTimezone(value, timezone)}
+                    <span className="sr-only"> (UTC {value})</span>
+                </time>
+            </TooltipTrigger>
+            <TooltipContent>
+                <span className="font-mono">{value}</span> UTC
+            </TooltipContent>
+        </Tooltip>
     );
 }

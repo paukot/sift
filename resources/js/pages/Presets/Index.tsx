@@ -1,42 +1,44 @@
 import { Head, Link } from '@inertiajs/react';
+import { CircleCheck, CircleDashed, Plus, SlidersHorizontal } from 'lucide-react';
+import EmptyState from '@/components/EmptyState';
 import LocalTime from '@/components/LocalTime';
+import PageHeader from '@/components/PageHeader';
+import { StatusPill } from '@/components/StatusBadges';
 import type { PresetListItem, PresetsIndexPageProps } from '@/contracts/pages';
-import { buttonPrimary, focusRing } from '@/lib/ui';
+import { buttonVariants } from '@/components/ui/button';
 
 function PresetRow({ preset }: { preset: PresetListItem }) {
     return (
-        <tr className="align-top">
-            <th scope="row" className="px-4 py-3 text-left font-normal">
-                <Link href={preset.urls.show} className={`font-medium text-indigo-700 underline ${focusRing}`}>
+        <tr>
+            <th scope="row">
+                <Link href={preset.urls.show} className="link">
                     {preset.name}
                 </Link>
-                {preset.description !== null && <div className="mt-0.5 text-xs text-slate-700">{preset.description}</div>}
+                {preset.description !== null && <div className="mt-0.5 text-xs text-muted-foreground">{preset.description}</div>}
                 {preset.templateCode !== null && (
-                    <div className="mt-0.5 text-xs text-slate-500">From template {preset.templateCode}</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">From template {preset.templateCode}</div>
                 )}
             </th>
-            <td className="px-4 py-3 text-sm">
+            <td>
                 {preset.activeVersion === null ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800">
-                        <span aria-hidden="true">○</span>
+                    <StatusPill tone="neutral" icon={CircleDashed}>
                         Not active
-                    </span>
+                    </StatusPill>
                 ) : (
                     <>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-green-300 bg-green-50 px-2 py-0.5 text-xs font-medium text-green-900">
-                            <span aria-hidden="true">✓</span>
+                        <StatusPill tone="success" icon={CircleCheck}>
                             Version {preset.activeVersion.version} active
-                        </span>
-                        <div className="mt-1 text-xs text-slate-600">
+                        </StatusPill>
+                        <div className="mt-1 text-xs text-muted-foreground">
                             Since <LocalTime value={preset.activeVersion.activatedAt} empty="unknown" />
                         </div>
                     </>
                 )}
-                {!preset.enabled && <div className="mt-1 text-xs font-medium text-amber-900">Disabled</div>}
+                {!preset.enabled && <div className="mt-1 text-xs font-medium text-warning">Disabled</div>}
             </td>
-            <td className="px-4 py-3 text-sm">{preset.versionCount}</td>
-            <td className="px-4 py-3 text-sm">{preset.priority}</td>
-            <td className="px-4 py-3 text-sm font-medium">{preset.matchCount}</td>
+            <td>{preset.versionCount}</td>
+            <td>{preset.priority}</td>
+            <td className="font-medium tabular-nums">{preset.matchCount}</td>
         </tr>
     );
 }
@@ -45,51 +47,37 @@ export default function PresetsIndex({ presets, urls }: PresetsIndexPageProps) {
     return (
         <>
             <Head title="Presets" />
-            <div className="flex flex-wrap items-baseline justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl font-semibold">Presets</h1>
-                    <p className="mt-1 text-sm text-slate-700">
-                        A preset says which listings count as a match and how they are scored. Saved versions never change; a
-                        change is a new version that you preview, then activate.
-                    </p>
-                </div>
-                <Link href={urls.create} className={buttonPrimary}>
-                    New preset
-                </Link>
-            </div>
+            <PageHeader
+                title="Presets"
+                icon={SlidersHorizontal}
+                description="A preset says which listings count as a match and how they are scored. Saved versions never change; a change is a new version that you preview, then activate."
+                actions={
+                    <Link href={urls.create} className={buttonVariants()}>
+                        <Plus aria-hidden="true" />
+                        New preset
+                    </Link>
+                }
+            />
 
             {presets.length === 0 ? (
-                <div className="mt-8 rounded-lg border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
-                    <p className="font-medium text-slate-900">You have no presets yet.</p>
-                    <p className="mt-1 text-sm text-slate-700">
-                        Create one, or install the shipped templates with{' '}
-                        <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs">php artisan presets:install-templates</code>.
-                    </p>
-                </div>
+                <EmptyState icon={SlidersHorizontal} title="You have no presets yet.">
+                    Create one, or install the shipped templates with{' '}
+                    <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">php artisan presets:install-templates</code>.
+                </EmptyState>
             ) : (
-                <div className="mt-6 overflow-x-auto rounded-lg border border-slate-200 bg-white">
-                    <table className="w-full text-left">
-                        <caption className="sr-only">Your presets</caption>
-                        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+                <div className="relative overflow-x-auto rounded-xl border bg-card">
+                    <table className="data-table text-left">
+                        <caption>Your presets</caption>
+                        <thead>
                             <tr>
-                                <th scope="col" className="px-4 py-2 font-medium">
-                                    Preset
-                                </th>
-                                <th scope="col" className="px-4 py-2 font-medium">
-                                    State
-                                </th>
-                                <th scope="col" className="px-4 py-2 font-medium">
-                                    Versions
-                                </th>
-                                <th scope="col" className="px-4 py-2 font-medium">
-                                    Priority
-                                </th>
-                                <th scope="col" className="px-4 py-2 font-medium">
-                                    Open matches
-                                </th>
+                                <th scope="col">Preset</th>
+                                <th scope="col">State</th>
+                                <th scope="col">Versions</th>
+                                <th scope="col">Priority</th>
+                                <th scope="col">Open matches</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-200">
+                        <tbody>
                             {presets.map((preset) => (
                                 <PresetRow key={preset.id} preset={preset} />
                             ))}

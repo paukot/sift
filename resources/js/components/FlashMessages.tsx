@@ -1,4 +1,6 @@
 import { usePage } from '@inertiajs/react';
+import { CircleAlert, CircleCheck } from 'lucide-react';
+import { Alert, AlertTitle } from '@/components/ui/alert';
 
 /**
  * Flash messages from the last action, plus the validation errors Laravel returned for it. Errors are announced
@@ -15,19 +17,22 @@ export default function FlashMessages() {
     return (
         <div className="mb-6 flex flex-col gap-2">
             {flash.success !== null && (
-                <p role="status" className="rounded-md border border-green-300 bg-green-50 px-4 py-2 text-sm text-green-900">
-                    {flash.success}
-                </p>
+                <Alert role="status" className="border-success/30 bg-success/10 text-success">
+                    <CircleCheck aria-hidden="true" />
+                    <AlertTitle className="font-normal text-foreground">{flash.success}</AlertTitle>
+                </Alert>
             )}
             {flash.error !== null && (
-                <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-900">
-                    {flash.error}
-                </p>
+                <Alert className="border-destructive/30 bg-destructive/10 text-destructive">
+                    <CircleAlert aria-hidden="true" />
+                    <AlertTitle className="font-normal text-foreground">{flash.error}</AlertTitle>
+                </Alert>
             )}
             {errorMessages.map((message) => (
-                <p key={message} role="alert" className="rounded-md border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-900">
-                    {message}
-                </p>
+                <Alert key={message} className="border-destructive/30 bg-destructive/10 text-destructive">
+                    <CircleAlert aria-hidden="true" />
+                    <AlertTitle className="font-normal text-foreground">{message}</AlertTitle>
+                </Alert>
             ))}
         </div>
     );

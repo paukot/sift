@@ -1,7 +1,9 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { type FormEvent, useId } from 'react';
+import { Save, Settings, SlidersHorizontal } from 'lucide-react';
+import PageHeader from '@/components/PageHeader';
 import type { SettingField, SettingsGroup, SettingsPageProps } from '@/contracts/pages';
-import { buttonPrimary, buttonSecondary, focusRing } from '@/lib/ui';
+import { buttonVariants } from '@/components/ui/button';
 
 type FormValues = Record<string, string | boolean>;
 
@@ -11,7 +13,7 @@ const ORIGINS: Record<SettingField['origin'], string> = {
     default: 'Default',
 };
 
-const inputClass = `mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm ${focusRing}`;
+const inputClass = `mt-1 block w-full field`;
 
 function initialValues(settings: SettingField[]): FormValues {
     return Object.fromEntries(
@@ -60,7 +62,7 @@ function Field({ setting, value, error, onChange, onReset }: FieldProps) {
                         type="checkbox"
                         checked={value === true}
                         onChange={(event) => onChange(event.target.checked)}
-                        className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                        className="size-4 rounded accent-primary"
                     />
                     {setting.label}
                 </label>
@@ -82,20 +84,20 @@ function Field({ setting, value, error, onChange, onReset }: FieldProps) {
                 </>
             )}
             {setting.help !== null && (
-                <p id={`${id}-help`} className="mt-1 text-xs text-slate-600">
+                <p id={`${id}-help`} className="mt-1 text-xs text-muted-foreground">
                     {setting.help}
                 </p>
             )}
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 text-xs text-muted-foreground">
                 <span id={`${id}-origin`}>{ORIGINS[setting.origin]}</span>
                 {setting.origin === 'saved' && (
-                    <button type="button" onClick={onReset} className={`ml-2 rounded-sm underline ${focusRing}`} aria-label={`Reset ${setting.label}`}>
+                    <button type="button" onClick={onReset} className="ml-2 rounded-sm underline" aria-label={`Reset ${setting.label}`}>
                         Reset
                     </button>
                 )}
             </p>
             {error !== undefined && (
-                <p id={`${id}-error`} className="mt-1 text-xs font-medium text-red-700" role="alert">
+                <p id={`${id}-error`} className="mt-1 text-xs font-medium text-destructive" role="alert">
                     {error}
                 </p>
             )}
@@ -123,11 +125,11 @@ function GroupForm({ group }: { group: SettingsGroup }) {
     };
 
     return (
-        <section aria-labelledby={headingId} className="rounded-lg border border-slate-200 bg-white p-4">
-            <h2 id={headingId} className="text-lg font-semibold">
+        <section aria-labelledby={headingId} className="rounded-xl border bg-card p-5">
+            <h2 id={headingId} className="text-base font-semibold">
                 {group.title}
             </h2>
-            <p className="mt-1 text-sm text-slate-700">{group.description}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{group.description}</p>
 
             <form onSubmit={save} noValidate className="mt-4 space-y-5">
                 {bySection(group.settings).map(([section, settings]) => (
@@ -145,9 +147,12 @@ function GroupForm({ group }: { group: SettingsGroup }) {
                         ))}
                     </fieldset>
                 ))}
-                <button type="submit" disabled={processing || !isDirty} aria-label={`Save ${group.title}`} className={buttonPrimary}>
-                    Save
-                </button>
+                <div className="flex justify-end border-t pt-4">
+                    <button type="submit" disabled={processing || !isDirty} aria-label={`Save ${group.title}`} className={buttonVariants()}>
+                        <Save aria-hidden="true" />
+                        Save
+                    </button>
+                </div>
             </form>
         </section>
     );
@@ -157,17 +162,19 @@ export default function SettingsIndex({ groups, presetsUrl }: SettingsPageProps)
     return (
         <>
             <Head title="Settings" />
-            <h1 className="text-2xl font-semibold">Settings</h1>
-            <p className="mt-1 text-sm text-slate-700">
-                A value saved here replaces the one from .env. Database, application key and backup settings stay in .env.
-            </p>
-            <p className="mt-3">
-                <Link href={presetsUrl} className={buttonSecondary}>
-                    Edit matching presets
-                </Link>
-            </p>
+            <PageHeader
+                title="Settings"
+                icon={Settings}
+                description="A value saved here replaces the one from .env. Database, application key and backup settings stay in .env."
+                actions={
+                    <Link href={presetsUrl} className={buttonVariants({ variant: 'outline' })}>
+                        <SlidersHorizontal aria-hidden="true" />
+                        Edit matching presets
+                    </Link>
+                }
+            />
 
-            <div className="mt-6 space-y-6">
+            <div className="space-y-6">
                 {groups.map((group) => (
                     // Remount when the server's values change, so the form starts again from them.
                     <GroupForm key={`${group.key}:${JSON.stringify(group.settings)}`} group={group} />

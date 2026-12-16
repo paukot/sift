@@ -1,5 +1,16 @@
-import { useEffect, useId, useRef } from 'react';
-import { buttonDanger, buttonPrimary, buttonSecondary } from '@/lib/ui';
+import { LoaderCircle, TriangleAlert } from 'lucide-react';
+import { useRef } from 'react';
+import {
+    AlertDialog,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 type ConfirmDialogProps = {
     open: boolean;
@@ -14,8 +25,8 @@ type ConfirmDialogProps = {
 };
 
 /**
- * A modal confirmation built on the native dialog element, which traps focus, closes on Escape and returns focus to
- * the button that opened it. Focus starts on Cancel so a stray Enter never confirms.
+ * A modal confirmation. It traps focus, closes on Escape and returns focus to the button that opened it. Radix puts
+ * focus on Cancel when it opens, so a stray Enter never confirms. Confirming does not close it: the caller closes it when the request ends.
  */
 export default function ConfirmDialog({
     open,
@@ -27,48 +38,56 @@ export default function ConfirmDialog({
     onConfirm,
     onCancel,
 }: ConfirmDialogProps) {
-    const dialogRef = useRef<HTMLDialogElement>(null);
-    const titleId = useId();
-    const descriptionId = useId();
-
-    useEffect(() => {
-        const dialog = dialogRef.current;
-
-        if (dialog === null) {
-            return;
-        }
-
-        if (open && !dialog.open) {
-            dialog.showModal();
-        }
-
-        if (!open && dialog.open) {
-            dialog.close();
-        }
-    }, [open]);
+    /*
+     * Radix returns focus to its own Trigger on close. This dialog is opened from outside without one, so it would drop
+     * focus on the body. The opener is noted before Radix moves focus to Cancel, and focused again on close.
+     */
+    const opener = useRef<HTMLElement | null>(null);
 
     return (
-        <dialog
-            ref={dialogRef}
-            aria-labelledby={titleId}
-            aria-describedby={descriptionId}
-            onClose={onCancel}
-            className="m-auto w-full max-w-md rounded-lg border border-slate-300 bg-white p-6 shadow-xl backdrop:bg-slate-900/40"
+        <AlertDialog
+            open={open}
+            onOpenChange={(next) => {
+                if (!next) {
+                    onCancel();
+                }
+            }}
         >
-            <h2 id={titleId} className="text-lg font-semibold">
-                {title}
-            </h2>
-            <p id={descriptionId} className="mt-2 text-sm text-slate-700">
-                {description}
-            </p>
-            <div className="mt-6 flex justify-end gap-3">
-                <button type="button" autoFocus onClick={onCancel} className={buttonSecondary}>
-                    Cancel
-                </button>
-                <button type="button" onClick={onConfirm} disabled={processing} className={confirmTone === 'danger' ? buttonDanger : buttonPrimary}>
-                    {processing ? 'Working...' : confirmLabel}
-                </button>
-            </div>
-        </dialog>
+            <AlertDialogContent
+                onOpenAutoFocus={() => {
+                    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                }}
+                onCloseAutoFocus={(event) => {
+                    event.preventDefault();
+                    opener.current?.focus();
+                }}
+            >
+                <AlertDialogHeader>
+                    <span
+                        className={cn(
+                            'mb-1 flex size-10 items-center justify-center rounded-full',
+                            confirmTone === 'danger' ? 'bg-destructive/15 text-destructive' : 'bg-primary/15 text-primary',
+                        )}
+                        aria-hidden="true"
+                    >
+                        <TriangleAlert className="size-5" />
+                    </span>
+                    <AlertDialogTitle>{title}</AlertDialogTitle>
+                    <AlertDialogDescription>{description}</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <Button
+                        type="button"
+                        onClick={onConfirm}
+                        disabled={processing}
+                        variant={confirmTone === 'danger' ? 'destructive' : 'default'}
+                    >
+                        {processing && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+                        {processing ? 'Working…' : confirmLabel}
+                    </Button>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     );
 }

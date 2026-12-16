@@ -3,10 +3,10 @@ import { type FormEvent, useId, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import LocalTime from '@/components/LocalTime';
 import type { ClusterWorkflow, WorkflowEvent, WorkflowNote, WorkflowTag, WorkflowUrls } from '@/contracts/pages';
-import { buttonPrimary, buttonSecondary, focusRing } from '@/lib/ui';
+import { buttonVariants } from '@/components/ui/button';
 
-const inputClasses = `mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm ${focusRing}`;
-const labelClasses = 'block text-xs font-medium uppercase tracking-wide text-slate-700';
+const inputClasses = `mt-1 w-full field`;
+const labelClasses = 'block text-xs font-medium uppercase tracking-wide text-muted-foreground';
 
 export type ApplicationSource = {
     listingId: string;
@@ -23,7 +23,7 @@ const originLabels: Record<WorkflowEvent['origin'], string> = {
 
 function FieldError({ message }: { message: string | undefined }) {
     return message === undefined ? null : (
-        <p role="alert" className="mt-1 text-sm text-red-800">
+        <p role="alert" className="mt-1 text-sm text-destructive">
             {message}
         </p>
     );
@@ -118,7 +118,7 @@ function StatusForm({ workflow, urls, sources }: { workflow: ClusterWorkflow; ur
                 </>
             )}
             <div className="md:col-span-2">
-                <button type="submit" disabled={processing || data.status === ''} className={buttonPrimary}>
+                <button type="submit" disabled={processing || data.status === ''} className={buttonVariants()}>
                     Change status
                 </button>
             </div>
@@ -167,11 +167,11 @@ function FollowUpForm({ workflow, urls }: { workflow: ClusterWorkflow; urls: Wor
                 <FieldError message={errors.next_action} />
             </div>
             <div className="flex gap-3 md:col-span-3">
-                <button type="submit" disabled={processing} className={buttonSecondary}>
+                <button type="submit" disabled={processing} className={buttonVariants({ variant: 'outline' })}>
                     Save follow-up
                 </button>
                 {(workflow.followUpOn !== null || workflow.nextAction !== null) && (
-                    <button type="button" onClick={clear} className={buttonSecondary}>
+                    <button type="button" onClick={clear} className={buttonVariants({ variant: 'outline' })}>
                         Clear follow-up
                     </button>
                 )}
@@ -199,17 +199,17 @@ function Tags({ workflow, urls }: { workflow: ClusterWorkflow; urls: WorkflowUrl
     return (
         <div>
             {workflow.tags.length === 0 ? (
-                <p className="text-sm text-slate-700">No tags yet.</p>
+                <p className="text-sm text-muted-foreground">No tags yet.</p>
             ) : (
                 <ul className="flex flex-wrap gap-2" aria-label="Tags on this vacancy">
                     {workflow.tags.map((tag) => (
-                        <li key={tag.id} className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-slate-50 py-0.5 pl-2.5 pr-1 text-sm">
+                        <li key={tag.id} className="inline-flex items-center gap-1 rounded-full border border-input bg-muted/40 py-0.5 pl-2.5 pr-1 text-sm">
                             {tag.name}
                             <button
                                 type="button"
                                 onClick={() => remove(tag)}
                                 aria-label={`Remove the tag ${tag.name}`}
-                                className={`rounded-full px-1.5 text-slate-700 hover:bg-slate-200 ${focusRing}`}
+                                className="rounded-full px-1.5 text-muted-foreground hover:bg-muted/50"
                             >
                                 <span aria-hidden="true">×</span>
                             </button>
@@ -237,7 +237,7 @@ function Tags({ workflow, urls }: { workflow: ClusterWorkflow; urls: WorkflowUrl
                         ))}
                     </datalist>
                 </div>
-                <button type="submit" disabled={processing || data.name.trim() === ''} className={buttonSecondary}>
+                <button type="submit" disabled={processing || data.name.trim() === ''} className={buttonVariants({ variant: 'outline' })}>
                     Add tag
                 </button>
             </form>
@@ -287,7 +287,7 @@ function Notes({ workflow, urls }: { workflow: ClusterWorkflow; urls: WorkflowUr
                     className={inputClasses}
                 />
                 <FieldError message={errors.body} />
-                <button type="submit" disabled={processing || data.body.trim() === ''} className={`mt-2 ${buttonSecondary}`}>
+                <button type="submit" disabled={processing || data.body.trim() === ''} className={`mt-2 ${buttonVariants({ variant: 'outline' })}`}>
                     Add note
                 </button>
             </form>
@@ -295,13 +295,13 @@ function Notes({ workflow, urls }: { workflow: ClusterWorkflow; urls: WorkflowUr
             {workflow.notes.length > 0 && (
                 <ul className="mt-4 flex flex-col gap-3" aria-label="Notes on this vacancy">
                     {workflow.notes.map((note) => (
-                        <li key={note.id} className="rounded-md border border-slate-200 bg-slate-50 p-3">
-                            <p className="whitespace-pre-wrap break-words text-sm text-slate-900">{note.body}</p>
-                            <p className="mt-2 flex items-center justify-between gap-3 text-xs text-slate-600">
+                        <li key={note.id} className="rounded-md border border-border bg-muted/40 p-3">
+                            <p className="whitespace-pre-wrap break-words text-sm text-foreground">{note.body}</p>
+                            <p className="mt-2 flex items-center justify-between gap-3 text-xs text-muted-foreground">
                                 <span>
                                     <LocalTime value={note.createdAt} />
                                 </span>
-                                <button type="button" onClick={() => setDeleting(note)} className={`text-red-800 underline ${focusRing}`}>
+                                <button type="button" onClick={() => setDeleting(note)} className="text-destructive underline">
                                     Delete<span className="sr-only"> this note</span>
                                 </button>
                             </p>
@@ -325,22 +325,22 @@ function Notes({ workflow, urls }: { workflow: ClusterWorkflow; urls: WorkflowUr
 
 function Timeline({ events }: { events: WorkflowEvent[] }) {
     if (events.length === 0) {
-        return <p className="text-sm text-slate-700">No status changes yet. Every change you make is recorded here and cannot be edited.</p>;
+        return <p className="text-sm text-muted-foreground">No status changes yet. Every change you make is recorded here and cannot be edited.</p>;
     }
 
     return (
         <ol className="flex flex-col gap-2" aria-label="Status timeline, newest first">
             {events.map((event) => (
                 <li key={event.id} className="text-sm">
-                    <span className="font-medium text-slate-900">
+                    <span className="font-medium text-foreground">
                         {event.fromLabel} <span aria-hidden="true">→</span>
                         <span className="sr-only"> to </span> {event.toLabel}
                     </span>
-                    <span className="text-slate-600">
+                    <span className="text-muted-foreground">
                         {' '}
                         · {originLabels[event.origin]} · <LocalTime value={event.occurredAt} />
                     </span>
-                    {event.reason !== null && <p className="mt-0.5 whitespace-pre-wrap break-words text-slate-800">{event.reason}</p>}
+                    {event.reason !== null && <p className="mt-0.5 whitespace-pre-wrap break-words text-foreground/90">{event.reason}</p>}
                 </li>
             ))}
         </ol>
@@ -355,21 +355,21 @@ export default function WorkflowPanel({ workflow, urls, sources }: { workflow: C
     const sourceName = sources.find((source) => source.listingId === workflow.appliedListingId)?.sourceName ?? null;
 
     return (
-        <section aria-labelledby="workflow-heading" className="mt-8 rounded-lg border border-slate-200 bg-white p-4">
-            <h2 id="workflow-heading" className="text-lg font-semibold">
+        <section aria-labelledby="workflow-heading" className="mt-8 rounded-xl border bg-card p-5">
+            <h2 id="workflow-heading" className="text-base font-semibold">
                 Your workflow
             </h2>
-            <p className="mt-1 text-sm text-slate-700">Private to you. It stays with this vacancy even when a source removes the listing.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Private to you. It stays with this vacancy even when a source removes the listing.</p>
 
             <p className="mt-3 text-sm">
-                Status: <span className="rounded-full border border-sky-300 bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-900">{workflow.statusLabel}</span>
+                Status: <span className="rounded-full border border-info/30 bg-info/10 px-2 py-0.5 text-xs font-medium text-info">{workflow.statusLabel}</span>
                 {workflow.savedAt !== null && (
-                    <span className="ml-3 text-slate-700">
+                    <span className="ml-3 text-muted-foreground">
                         saved <LocalTime value={workflow.savedAt} />
                     </span>
                 )}
                 {workflow.appliedAt !== null && (
-                    <span className="ml-3 text-slate-700">
+                    <span className="ml-3 text-muted-foreground">
                         applied <LocalTime value={workflow.appliedAt} />
                         {sourceName !== null && ` through ${sourceName}`}
                     </span>
@@ -378,10 +378,10 @@ export default function WorkflowPanel({ workflow, urls, sources }: { workflow: C
 
             {workflow.restoreTo !== null && (
                 <div className="mt-3">
-                    <p className="text-sm text-slate-800">
+                    <p className="text-sm text-foreground/90">
                         This vacancy is {workflow.statusLabel.toLowerCase()}, so it is hidden from the feed. Restoring brings it back as {workflow.restoreTo.label.toLowerCase()}.
                     </p>
-                    <button type="button" onClick={() => router.post(urls.restore, {}, { preserveScroll: true })} className={`mt-2 ${buttonPrimary}`}>
+                    <button type="button" onClick={() => router.post(urls.restore, {}, { preserveScroll: true })} className={`mt-2 ${buttonVariants()}`}>
                         Restore as {workflow.restoreTo.label.toLowerCase()}
                     </button>
                 </div>

@@ -1,9 +1,10 @@
 import { router } from '@inertiajs/react';
+import { LoaderCircle, Play, Power } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import LocalTime from '@/components/LocalTime';
 import type { SourceRow } from '@/contracts/pages';
-import { buttonPrimary, buttonSecondary } from '@/lib/ui';
+import { Button } from '@/components/ui/button';
 
 type SourceActionsProps = {
     source: SourceRow;
@@ -80,51 +81,60 @@ export default function SourceActions({ source }: SourceActionsProps) {
         <div className="flex flex-col items-start gap-2">
             <div className="flex flex-wrap gap-2">
                 {source.enabled ? (
-                    <button
+                    <Button
                         type="button"
+                        size="sm"
+                        variant="outline"
                         onClick={() => setConfirmingDisable(true)}
                         disabled={processing}
                         aria-label={`Disable ${source.name}`}
-                        className={buttonSecondary}
                     >
+                        <Power aria-hidden="true" />
                         Disable
-                    </button>
+                    </Button>
                 ) : (
-                    <button
+                    <Button
                         type="button"
+                        size="sm"
+                        variant="outline"
                         onClick={() => setEnabled(true)}
                         disabled={toggleDisabled}
                         aria-label={`Enable ${source.name}`}
                         aria-describedby={source.enable.allowed ? undefined : reasonId}
-                        className={buttonSecondary}
                     >
+                        <Power aria-hidden="true" />
                         Enable
-                    </button>
+                    </Button>
                 )}
-                <button
+                <Button
                     type="button"
+                    size="sm"
                     onClick={runNow}
                     disabled={processing || !source.run.allowed || coolingDown}
                     aria-label={`Run ${source.name} now`}
                     aria-describedby={source.run.allowed && runNote === null ? undefined : reasonId}
-                    className={buttonPrimary}
                 >
+                    {processing ? (
+                        <LoaderCircle className="animate-spin" aria-hidden="true" />
+                    ) : (
+                        <Play aria-hidden="true" />
+                    )}
                     Run now
-                </button>
+                </Button>
             </div>
 
             {blockedReason !== null && (
-                <p id={reasonId} className="max-w-xs text-xs text-slate-700">
+                <p id={reasonId} className="max-w-xs text-xs text-muted-foreground">
                     {blockedReason}
                 </p>
             )}
             {blockedReason === null && runNote === 'cooldown' && (
-                <p id={reasonId} className="max-w-xs text-xs text-slate-700">
+                <p id={reasonId} className="max-w-xs text-xs text-muted-foreground">
                     Run now is available again at <LocalTime value={source.run.availableAt} empty="soon" />.
                 </p>
             )}
             {blockedReason === null && runNote === 'outside-window' && (
-                <p id={reasonId} className="max-w-xs text-xs text-slate-700">
+                <p id={reasonId} className="max-w-xs text-xs text-muted-foreground">
                     Outside polling hours. Run now still works; scheduled polls wait.
                 </p>
             )}

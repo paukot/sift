@@ -1,6 +1,10 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
+import { Bell, FlaskConical, MessageSquare } from 'lucide-react';
+import EmptyState from '@/components/EmptyState';
 import LocalTime from '@/components/LocalTime';
+import PageHeader from '@/components/PageHeader';
+import { Alert, AlertTitle } from '@/components/ui/alert';
 import type {
     NotificationChannelItem,
     NotificationChannelType,
@@ -8,17 +12,17 @@ import type {
     NotificationRuleItem,
     NotificationsIndexPageProps,
 } from '@/contracts/pages';
-import { buttonDanger, buttonPrimary, buttonSecondary, focusRing } from '@/lib/ui';
+import { buttonVariants } from '@/components/ui/button';
 
 const OUTBOX_STATUS_BADGE: Record<string, string> = {
-    SENT: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-    PENDING: 'border-slate-200 bg-slate-100 text-slate-800',
-    DEFERRED_QUIET_HOURS: 'border-amber-200 bg-amber-50 text-amber-800',
-    SENDING: 'border-indigo-200 bg-indigo-50 text-indigo-800',
-    RETRYABLE_FAILURE: 'border-amber-300 bg-amber-50 text-amber-900',
-    PERMANENT_FAILURE: 'border-red-200 bg-red-50 text-red-800',
-    SUPPRESSED_DUPLICATE: 'border-slate-200 bg-slate-50 text-slate-600',
-    SUPPRESSED_COOLDOWN: 'border-slate-200 bg-slate-50 text-slate-600',
+    SENT: 'border-success/30 bg-success/10 text-success',
+    PENDING: 'border-border bg-muted text-foreground/90',
+    DEFERRED_QUIET_HOURS: 'border-warning/30 bg-warning/10 text-warning',
+    SENDING: 'border-primary/30 bg-primary/10 text-primary',
+    RETRYABLE_FAILURE: 'border-warning/30 bg-warning/10 text-warning',
+    PERMANENT_FAILURE: 'border-destructive/30 bg-destructive/10 text-destructive',
+    SUPPRESSED_DUPLICATE: 'border-border bg-muted/40 text-muted-foreground',
+    SUPPRESSED_COOLDOWN: 'border-border bg-muted/40 text-muted-foreground',
 };
 
 function ChannelCard({
@@ -37,30 +41,30 @@ function ChannelCard({
     });
 
     return (
-        <li className="rounded-lg border border-slate-200 bg-white p-4">
+        <li className="rounded-xl border bg-card p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-semibold text-slate-900">{channel.name}</h3>
-                        <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700">
+                        <h3 className="font-semibold text-foreground">{channel.name}</h3>
+                        <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium text-muted-foreground">
                             {channel.type === 'discord_dm' ? 'Discord DM' : 'Discord Webhook'}
                         </span>
                         {channel.isVerified ? (
-                            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">
+                            <span className="rounded-full border border-success/30 bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
                                 Verified
                             </span>
                         ) : (
-                            <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                            <span className="rounded-full border border-warning/30 bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning">
                                 Pending verification
                             </span>
                         )}
                         {!channel.enabled && (
-                            <span className="rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                            <span className="rounded-full border border-input bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
                                 Disabled
                             </span>
                         )}
                     </div>
-                    <p className="mt-1 text-xs text-slate-600">
+                    <p className="mt-1 text-xs text-muted-foreground">
                         {channel.type === 'discord_dm'
                             ? `Discord User ID: ${channel.discordUserId ?? 'unset'}`
                             : channel.hasSecret
@@ -73,14 +77,14 @@ function ChannelCard({
                     <button
                         type="button"
                         onClick={() => router.post(channel.urls.test)}
-                        className={buttonSecondary}
+                        className={buttonVariants({ variant: 'outline' })}
                     >
                         Send test
                     </button>
                     <button
                         type="button"
                         onClick={() => router.delete(channel.urls.destroy)}
-                        className={buttonDanger}
+                        className={buttonVariants({ variant: 'destructive' })}
                     >
                         Delete
                     </button>
@@ -90,14 +94,14 @@ function ChannelCard({
             {channel.lastErrorMessage !== null && (
                 <div
                     role="alert"
-                    className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900"
+                    className="mt-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
                 >
                     <span className="font-semibold">
                         Delivery error ({channel.lastErrorCode ?? 'unknown'}):
                     </span>{' '}
                     {channel.lastErrorMessage}
                     {channel.lastFailedAt !== null && (
-                        <span className="ml-2 text-red-700">
+                        <span className="ml-2 text-destructive">
                             (<LocalTime value={channel.lastFailedAt} />)
                         </span>
                     )}
@@ -105,8 +109,8 @@ function ChannelCard({
             )}
 
             {channel.type === 'discord_dm' && !channel.isVerified && (
-                <div className="mt-3 rounded-md border border-amber-200 bg-amber-50/70 p-3">
-                    <p className="text-xs font-medium text-amber-950">
+                <div className="mt-3 rounded-md border border-warning/30 bg-warning/10 p-3">
+                    <p className="text-xs font-medium text-warning">
                         Enter the 6-character verification code sent to your Discord DM.
                     </p>
                     <form
@@ -124,15 +128,15 @@ function ChannelCard({
                             placeholder="ABC234"
                             value={verifyForm.data.code}
                             onChange={(event) => verifyForm.setData('code', event.target.value)}
-                            className={`rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm ${focusRing}`}
+                            className="field"
                         />
-                        <button type="submit" disabled={verifyForm.processing} className={buttonPrimary}>
+                        <button type="submit" disabled={verifyForm.processing} className={buttonVariants()}>
                             Verify DM
                         </button>
                         <button
                             type="button"
                             onClick={() => router.post(channel.urls.resendVerification)}
-                            className={buttonSecondary}
+                            className={buttonVariants({ variant: 'outline' })}
                         >
                             Resend code
                         </button>
@@ -141,7 +145,7 @@ function ChannelCard({
             )}
 
             <form
-                className="mt-3 grid gap-3 border-t border-slate-100 pt-3 sm:grid-cols-3"
+                className="mt-3 grid gap-3 border-t border-border pt-3 sm:grid-cols-3"
                 onSubmit={(event) => {
                     event.preventDefault();
                     updateForm.transform((data) => ({
@@ -155,23 +159,23 @@ function ChannelCard({
                     });
                 }}
             >
-                <label className="text-xs font-medium text-slate-700">
+                <label className="text-xs font-medium text-muted-foreground">
                     Label
                     <input
                         type="text"
                         value={updateForm.data.name}
                         onChange={(event) => updateForm.setData('name', event.target.value)}
-                        className={`mt-1 block w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm ${focusRing}`}
+                        className="mt-1 block w-full field"
                     />
                 </label>
 
                 {channel.type === 'discord_dm' ? (
-                    <label className="text-xs font-medium text-slate-700">
+                    <label className="text-xs font-medium text-muted-foreground">
                         Explicit webhook fallback
                         <select
                             value={updateForm.data.fallback_channel_id}
                             onChange={(event) => updateForm.setData('fallback_channel_id', event.target.value)}
-                            className={`mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm ${focusRing}`}
+                            className="mt-1 block w-full field"
                         >
                             <option value="">None (never silently reroute)</option>
                             {webhookFallbacks.map((fallback) => (
@@ -182,29 +186,29 @@ function ChannelCard({
                         </select>
                     </label>
                 ) : (
-                    <label className="text-xs font-medium text-slate-700">
+                    <label className="text-xs font-medium text-muted-foreground">
                         Rotate webhook URL (optional)
                         <input
                             type="password"
                             placeholder="https://discord.com/api/webhooks/..."
                             value={updateForm.data.webhook_url}
                             onChange={(event) => updateForm.setData('webhook_url', event.target.value)}
-                            className={`mt-1 block w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm ${focusRing}`}
+                            className="mt-1 block w-full field"
                         />
                     </label>
                 )}
 
                 <div className="flex items-end justify-between gap-3">
-                    <label className="flex items-center gap-2 text-sm text-slate-800">
+                    <label className="flex items-center gap-2 text-sm text-foreground/90">
                         <input
                             type="checkbox"
                             checked={updateForm.data.enabled}
                             onChange={(event) => updateForm.setData('enabled', event.target.checked)}
-                            className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                            className="size-4 rounded accent-primary text-primary"
                         />
                         Enabled
                     </label>
-                    <button type="submit" disabled={updateForm.processing} className={buttonSecondary}>
+                    <button type="submit" disabled={updateForm.processing} className={buttonVariants({ variant: 'outline' })}>
                         Save
                     </button>
                 </div>
@@ -215,26 +219,26 @@ function ChannelCard({
 
 function RuleRow({ rule }: { rule: NotificationRuleItem }) {
     return (
-        <li className="rounded-lg border border-slate-200 bg-white p-4">
+        <li className="rounded-xl border bg-card p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-slate-900">
+                        <span className="font-semibold text-foreground">
                             {rule.presetName !== null ? rule.presetName : 'Source Health Alerts'}
                         </span>
-                        <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700">
+                        <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium text-muted-foreground">
                             → {rule.channelName}
                         </span>
-                        <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-800">
+                        <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                             {rule.deliveryMode}
                         </span>
                         {!rule.enabled && (
-                            <span className="rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                            <span className="rounded-full border border-input bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
                                 Disabled
                             </span>
                         )}
                     </div>
-                    <p className="mt-1 text-xs text-slate-600">
+                    <p className="mt-1 text-xs text-muted-foreground">
                         Events: {rule.eventTypes.join(', ')}
                         {rule.presetName !== null && ` · Min score: ${rule.minScore}/100`}
                         {rule.deliveryMode === 'daily_digest' && ` · Digest hour: ${rule.digestHour}:00`}
@@ -264,14 +268,14 @@ function RuleRow({ rule }: { rule: NotificationRuleItem }) {
                                 enabled: !rule.enabled,
                             })
                         }
-                        className={buttonSecondary}
+                        className={buttonVariants({ variant: 'outline' })}
                     >
                         {rule.enabled ? 'Disable' : 'Enable'}
                     </button>
                     <button
                         type="button"
                         onClick={() => router.delete(rule.urls.destroy)}
-                        className={buttonDanger}
+                        className={buttonVariants({ variant: 'destructive' })}
                     >
                         Delete
                     </button>
@@ -282,24 +286,24 @@ function RuleRow({ rule }: { rule: NotificationRuleItem }) {
 }
 
 function OutboxRow({ item }: { item: NotificationOutboxItem }) {
-    const badgeClass = OUTBOX_STATUS_BADGE[item.status] ?? 'border-slate-200 bg-slate-100 text-slate-800';
+    const badgeClass = OUTBOX_STATUS_BADGE[item.status] ?? 'border-border bg-muted text-foreground/90';
 
     return (
-        <tr className="border-t border-slate-100 text-sm">
+        <tr className="border-t border-border text-sm">
             <td className="py-3 pr-3 align-top">
                 <span className={`inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${badgeClass}`}>
                     {item.status}
                 </span>
-                <div className="mt-1 text-xs text-slate-600">{item.eventType}</div>
+                <div className="mt-1 text-xs text-muted-foreground">{item.eventType}</div>
             </td>
             <td className="py-3 pr-3 align-top">
-                <div className="font-medium text-slate-900">{item.summaryTitle}</div>
-                <div className="text-xs text-slate-600">
+                <div className="font-medium text-foreground">{item.summaryTitle}</div>
+                <div className="text-xs text-muted-foreground">
                     {item.channelName}
                     {item.urls.cluster !== null && (
                         <>
                             {' · '}
-                            <Link href={item.urls.cluster} className="text-indigo-700 underline">
+                            <Link href={item.urls.cluster} className="link">
                                 View cluster
                             </Link>
                         </>
@@ -307,19 +311,19 @@ function OutboxRow({ item }: { item: NotificationOutboxItem }) {
                     {item.urls.source !== null && (
                         <>
                             {' · '}
-                            <Link href={item.urls.source} className="text-indigo-700 underline">
+                            <Link href={item.urls.source} className="link">
                                 View source
                             </Link>
                         </>
                     )}
                 </div>
                 {item.lastErrorMessage !== null && (
-                    <div className="mt-1 text-xs text-red-700">
+                    <div className="mt-1 text-xs text-destructive">
                         {item.lastErrorCode ?? 'error'}: {item.lastErrorMessage}
                     </div>
                 )}
             </td>
-            <td className="py-3 pr-3 align-top text-xs text-slate-700">
+            <td className="py-3 pr-3 align-top text-xs text-muted-foreground">
                 <div>{item.attempts} attempts</div>
                 {item.sentAt !== null ? (
                     <div>
@@ -336,7 +340,7 @@ function OutboxRow({ item }: { item: NotificationOutboxItem }) {
                     <button
                         type="button"
                         onClick={() => router.post(item.urls.retry ?? '')}
-                        className={buttonSecondary}
+                        className={buttonVariants({ variant: 'outline' })}
                     >
                         Retry
                     </button>
@@ -408,33 +412,31 @@ export default function NotificationsIndex({
         <>
             <Head title="Notifications" />
 
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <div>
-                    <h1 className="text-2xl font-semibold text-slate-900">Discord notifications</h1>
-                    <p className="mt-1 text-sm text-slate-700">
-                        Link a verified Discord DM or private server webhook, configure quiet hours and digests, and inspect delivery diagnostics.
-                    </p>
-                </div>
-            </div>
+            <PageHeader
+                title="Discord notifications"
+                icon={Bell}
+                description="Link a verified Discord DM or private server webhook, configure quiet hours and digests, and inspect delivery diagnostics."
+            />
 
             {fakeMode && (
-                <div
-                    role="status"
-                    className="mt-4 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-950"
-                >
-                    <span className="font-semibold">Local fake Discord transport active</span> (test mode is on in Settings). Messages are validated, rendered, and recorded in memory without calling Discord.
-                </div>
+                <Alert role="status" className="border-info/30 bg-info/10 text-info">
+                    <FlaskConical aria-hidden="true" />
+                    <AlertTitle className="font-normal text-foreground">
+                        <span className="font-semibold text-info">Local fake Discord transport active</span> (test mode is on in
+                        Settings). Messages are validated, rendered, and recorded in memory without calling Discord.
+                    </AlertTitle>
+                </Alert>
             )}
 
             <section className="mt-6" aria-labelledby="channels-heading">
-                <h2 id="channels-heading" className="text-lg font-semibold text-slate-900">
+                <h2 id="channels-heading" className="text-base font-semibold">
                     Channels
                 </h2>
 
                 {channels.length === 0 ? (
-                    <div className="mt-3 rounded-lg border border-dashed border-slate-300 bg-white px-5 py-6 text-sm text-slate-700">
-                        No Discord channels configured yet. Add a DM user ID or private server webhook below.
-                    </div>
+                    <EmptyState className="mt-3" icon={MessageSquare} title="No Discord channels configured yet.">
+                        Add a DM user ID or private server webhook below.
+                    </EmptyState>
                 ) : (
                     <ul className="mt-3 flex flex-col gap-3">
                         {channels.map((channel) => (
@@ -448,7 +450,7 @@ export default function NotificationsIndex({
                 )}
 
                 <form
-                    className="mt-4 rounded-lg border border-slate-200 bg-white p-4"
+                    className="mt-4 rounded-xl border bg-card p-5"
                     onSubmit={(event) => {
                         event.preventDefault();
                         channelForm.transform((data) => ({
@@ -466,23 +468,23 @@ export default function NotificationsIndex({
                         });
                     }}
                 >
-                    <h3 className="text-sm font-semibold text-slate-900">Add Discord channel</h3>
+                    <h3 className="text-sm font-semibold text-foreground">Add Discord channel</h3>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <label className="text-xs font-medium text-slate-700">
+                        <label className="text-xs font-medium text-muted-foreground">
                             Channel type
                             <select
                                 value={channelForm.data.type}
                                 onChange={(event) =>
                                     channelForm.setData('type', event.target.value as NotificationChannelType)
                                 }
-                                className={`mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm ${focusRing}`}
+                                className="mt-1 block w-full field"
                             >
                                 <option value="discord_dm">Discord Bot DM</option>
                                 <option value="discord_webhook">Private Server Webhook</option>
                             </select>
                         </label>
 
-                        <label className="text-xs font-medium text-slate-700">
+                        <label className="text-xs font-medium text-muted-foreground">
                             Name
                             <input
                                 type="text"
@@ -490,13 +492,13 @@ export default function NotificationsIndex({
                                 placeholder="Primary Discord"
                                 value={channelForm.data.name}
                                 onChange={(event) => channelForm.setData('name', event.target.value)}
-                                className={`mt-1 block w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm ${focusRing}`}
+                                className="mt-1 block w-full field"
                             />
                         </label>
 
                         {channelForm.data.type === 'discord_dm' ? (
                             <>
-                                <label className="text-xs font-medium text-slate-700">
+                                <label className="text-xs font-medium text-muted-foreground">
                                     Discord User ID (snowflake)
                                     <input
                                         type="text"
@@ -506,17 +508,17 @@ export default function NotificationsIndex({
                                         onChange={(event) =>
                                             channelForm.setData('discord_user_id', event.target.value)
                                         }
-                                        className={`mt-1 block w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm ${focusRing}`}
+                                        className="mt-1 block w-full field"
                                     />
                                 </label>
-                                <label className="text-xs font-medium text-slate-700">
+                                <label className="text-xs font-medium text-muted-foreground">
                                     Fallback webhook (optional)
                                     <select
                                         value={channelForm.data.fallback_channel_id}
                                         onChange={(event) =>
                                             channelForm.setData('fallback_channel_id', event.target.value)
                                         }
-                                        className={`mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm ${focusRing}`}
+                                        className="mt-1 block w-full field"
                                     >
                                         <option value="">None</option>
                                         {webhookFallbacks.map((fallback) => (
@@ -528,7 +530,7 @@ export default function NotificationsIndex({
                                 </label>
                             </>
                         ) : (
-                            <label className="text-xs font-medium text-slate-700 sm:col-span-2">
+                            <label className="text-xs font-medium text-muted-foreground sm:col-span-2">
                                 Discord Webhook URL
                                 <input
                                     type="password"
@@ -536,13 +538,13 @@ export default function NotificationsIndex({
                                     placeholder="https://discord.com/api/webhooks/..."
                                     value={channelForm.data.webhook_url}
                                     onChange={(event) => channelForm.setData('webhook_url', event.target.value)}
-                                    className={`mt-1 block w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm ${focusRing}`}
+                                    className="mt-1 block w-full field"
                                 />
                             </label>
                         )}
                     </div>
                     <div className="mt-3">
-                        <button type="submit" disabled={channelForm.processing} className={buttonPrimary}>
+                        <button type="submit" disabled={channelForm.processing} className={buttonVariants()}>
                             Create channel
                         </button>
                     </div>
@@ -550,12 +552,12 @@ export default function NotificationsIndex({
             </section>
 
             <section className="mt-8" aria-labelledby="rules-heading">
-                <h2 id="rules-heading" className="text-lg font-semibold text-slate-900">
+                <h2 id="rules-heading" className="text-base font-semibold">
                     Notification rules
                 </h2>
 
                 {rules.length === 0 ? (
-                    <div className="mt-3 rounded-lg border border-dashed border-slate-300 bg-white px-5 py-6 text-sm text-slate-700">
+                    <div className="mt-3 rounded-xl border border-dashed bg-card/40 px-5 py-6 text-sm text-muted-foreground">
                         No notification rules configured yet.
                     </div>
                 ) : (
@@ -568,7 +570,7 @@ export default function NotificationsIndex({
 
                 {channels.length > 0 && (
                     <form
-                        className="mt-4 rounded-lg border border-slate-200 bg-white p-4"
+                        className="mt-4 rounded-xl border bg-card p-5"
                         onSubmit={(event) => {
                             event.preventDefault();
                             ruleForm.transform((data) => ({
@@ -589,28 +591,28 @@ export default function NotificationsIndex({
                             ruleForm.post(urls.storeRule);
                         }}
                     >
-                        <h3 className="text-sm font-semibold text-slate-900">Add notification rule</h3>
+                        <h3 className="text-sm font-semibold text-foreground">Add notification rule</h3>
                         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                            <label className="text-xs font-medium text-slate-700">
+                            <label className="text-xs font-medium text-muted-foreground">
                                 Rule scope
                                 <select
                                     value={ruleKind}
                                     onChange={(event) =>
                                         setRuleKind(event.target.value as 'match' | 'source_health')
                                     }
-                                    className={`mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm ${focusRing}`}
+                                    className="mt-1 block w-full field"
                                 >
                                     <option value="match">Job match alerts</option>
                                     <option value="source_health">Source health warnings</option>
                                 </select>
                             </label>
 
-                            <label className="text-xs font-medium text-slate-700">
+                            <label className="text-xs font-medium text-muted-foreground">
                                 Channel
                                 <select
                                     value={ruleForm.data.channel_id}
                                     onChange={(event) => ruleForm.setData('channel_id', event.target.value)}
-                                    className={`mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm ${focusRing}`}
+                                    className="mt-1 block w-full field"
                                 >
                                     {channels.map((channel) => (
                                         <option key={channel.id} value={channel.id}>
@@ -622,14 +624,14 @@ export default function NotificationsIndex({
 
                             {ruleKind === 'match' && (
                                 <>
-                                    <label className="text-xs font-medium text-slate-700">
+                                    <label className="text-xs font-medium text-muted-foreground">
                                         Preset
                                         <select
                                             value={ruleForm.data.role_preset_id}
                                             onChange={(event) =>
                                                 ruleForm.setData('role_preset_id', event.target.value)
                                             }
-                                            className={`mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm ${focusRing}`}
+                                            className="mt-1 block w-full field"
                                         >
                                             {presets.map((preset) => (
                                                 <option key={preset.id} value={preset.id}>
@@ -638,7 +640,7 @@ export default function NotificationsIndex({
                                             ))}
                                         </select>
                                     </label>
-                                    <label className="text-xs font-medium text-slate-700">
+                                    <label className="text-xs font-medium text-muted-foreground">
                                         Min score
                                         <input
                                             type="number"
@@ -648,10 +650,10 @@ export default function NotificationsIndex({
                                             onChange={(event) =>
                                                 ruleForm.setData('min_score', Number(event.target.value))
                                             }
-                                            className={`mt-1 block w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm ${focusRing}`}
+                                            className="mt-1 block w-full field"
                                         />
                                     </label>
-                                    <label className="text-xs font-medium text-slate-700">
+                                    <label className="text-xs font-medium text-muted-foreground">
                                         Delivery mode
                                         <select
                                             value={ruleForm.data.delivery_mode}
@@ -661,7 +663,7 @@ export default function NotificationsIndex({
                                                     event.target.value as 'immediate' | 'hourly_batch' | 'daily_digest',
                                                 )
                                             }
-                                            className={`mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm ${focusRing}`}
+                                            className="mt-1 block w-full field"
                                         >
                                             <option value="immediate">Immediate</option>
                                             <option value="hourly_batch">Hourly batch</option>
@@ -671,7 +673,7 @@ export default function NotificationsIndex({
                                 </>
                             )}
 
-                            <label className="text-xs font-medium text-slate-700">
+                            <label className="text-xs font-medium text-muted-foreground">
                                 Quiet start
                                 <input
                                     type="text"
@@ -679,10 +681,10 @@ export default function NotificationsIndex({
                                     onChange={(event) =>
                                         ruleForm.setData('quiet_hours_start', event.target.value)
                                     }
-                                    className={`mt-1 block w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm ${focusRing}`}
+                                    className="mt-1 block w-full field"
                                 />
                             </label>
-                            <label className="text-xs font-medium text-slate-700">
+                            <label className="text-xs font-medium text-muted-foreground">
                                 Quiet end
                                 <input
                                     type="text"
@@ -690,10 +692,10 @@ export default function NotificationsIndex({
                                     onChange={(event) =>
                                         ruleForm.setData('quiet_hours_end', event.target.value)
                                     }
-                                    className={`mt-1 block w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm ${focusRing}`}
+                                    className="mt-1 block w-full field"
                                 />
                             </label>
-                            <label className="text-xs font-medium text-slate-700">
+                            <label className="text-xs font-medium text-muted-foreground">
                                 Quiet timezone
                                 <input
                                     type="text"
@@ -701,13 +703,13 @@ export default function NotificationsIndex({
                                     onChange={(event) =>
                                         ruleForm.setData('quiet_hours_timezone', event.target.value)
                                     }
-                                    className={`mt-1 block w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm ${focusRing}`}
+                                    className="mt-1 block w-full field"
                                 />
                             </label>
                         </div>
 
                         <div className="mt-3">
-                            <button type="submit" disabled={ruleForm.processing} className={buttonPrimary}>
+                            <button type="submit" disabled={ruleForm.processing} className={buttonVariants()}>
                                 Create rule
                             </button>
                         </div>
@@ -716,19 +718,19 @@ export default function NotificationsIndex({
             </section>
 
             <section className="mt-8" aria-labelledby="outbox-heading">
-                <h2 id="outbox-heading" className="text-lg font-semibold text-slate-900">
+                <h2 id="outbox-heading" className="text-base font-semibold">
                     Delivery diagnostics
                 </h2>
 
                 {outbox.length === 0 ? (
-                    <div className="mt-3 rounded-lg border border-dashed border-slate-300 bg-white px-5 py-6 text-sm text-slate-700">
+                    <div className="mt-3 rounded-xl border border-dashed bg-card/40 px-5 py-6 text-sm text-muted-foreground">
                         No notification deliveries recorded yet.
                     </div>
                 ) : (
-                    <div className="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white px-4">
-                        <table className="w-full text-left">
+                    <div className="relative mt-3 overflow-x-auto rounded-xl border bg-card px-4">
+                        <table className="data-table text-left">
                             <thead>
-                                <tr className="text-xs uppercase tracking-wide text-slate-600">
+                                <tr className="text-xs uppercase tracking-wide text-muted-foreground">
                                     <th className="py-3 pr-3">Status</th>
                                     <th className="py-3 pr-3">Message &amp; target</th>
                                     <th className="py-3 pr-3">Attempts &amp; timing</th>

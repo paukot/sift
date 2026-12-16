@@ -1,110 +1,99 @@
 import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
+import AppSidebar from '@/components/AppSidebar';
 import FlashMessages from '@/components/FlashMessages';
-import { focusRing } from '@/lib/ui';
+import {
+    Breadcrumb,
+    BreadcrumbItem,
+    BreadcrumbLink,
+    BreadcrumbList,
+    BreadcrumbPage,
+    BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb';
+import { Separator } from '@/components/ui/separator';
+import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { useActiveNavigation, useCurrentPath } from '@/lib/navigation';
 
 type AppLayoutProps = {
     children?: ReactNode;
 };
 
-type NavLinkProps = {
-    href: string;
-    /** Path prefix that marks the link as the current page. */
-    activeWhen: (path: string) => boolean;
-    children: ReactNode;
-};
+/** The sidebar writes its open state to this cookie; reading it back keeps a collapsed rail collapsed after a reload. */
+function sidebarStartsOpen(): boolean {
+    return typeof document === 'undefined' || !document.cookie.split('; ').includes('sidebar_state=false');
+}
 
-function NavLink({ href, activeWhen, children }: NavLinkProps) {
-    const { url } = usePage();
-    const current = activeWhen(url.split('?')[0] ?? url);
+function TopBarTrail() {
+    const active = useActiveNavigation();
+    const path = useCurrentPath();
+
+    if (active === null) {
+        return null;
+    }
+
+    const onSectionPage = path === active.item.href;
 
     return (
-        <Link
-            href={href}
-            aria-current={current ? 'page' : undefined}
-            className={`rounded-md px-2 py-1 hover:bg-slate-100 ${current ? 'font-semibold underline' : ''} ${focusRing}`}
-        >
-            {children}
-        </Link>
+        <Breadcrumb>
+            <BreadcrumbList>
+                <BreadcrumbItem className="hidden sm:inline-flex">{active.group.label}</BreadcrumbItem>
+                <BreadcrumbSeparator className="hidden sm:inline-flex" />
+                <BreadcrumbItem>
+                    {onSectionPage ? (
+                        <BreadcrumbPage>{active.item.title}</BreadcrumbPage>
+                    ) : (
+                        <BreadcrumbLink asChild>
+                            <Link href={active.item.href}>{active.item.title}</Link>
+                        </BreadcrumbLink>
+                    )}
+                </BreadcrumbItem>
+                {!onSectionPage && (
+                    <>
+                        <BreadcrumbSeparator />
+                        <BreadcrumbItem>
+                            <BreadcrumbPage>Details</BreadcrumbPage>
+                        </BreadcrumbItem>
+                    </>
+                )}
+            </BreadcrumbList>
+        </Breadcrumb>
     );
 }
 
 export default function AppLayout({ children }: AppLayoutProps) {
-    const { appName, auth, nav } = usePage().props;
+    const { appName } = usePage().props;
 
     return (
-        <div className="flex min-h-screen flex-col">
+        <TooltipProvider delayDuration={300}>
             <a
                 href="#main-content"
-                className={`sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow ${focusRing}`}
+                className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
             >
                 Skip to main content
             </a>
 
-            <header className="border-b border-slate-200 bg-white">
-                <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3">
-                    <Link href={nav.dashboard} className={`text-lg font-semibold ${focusRing}`}>
-                        {appName}
-                    </Link>
+            <SidebarProvider defaultOpen={sidebarStartsOpen()}>
+                <AppSidebar />
 
-                    <nav aria-label="Main" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                        <NavLink href={nav.dashboard} activeWhen={(path) => path === nav.dashboard}>
-                            Dashboard
-                        </NavLink>
-                        <NavLink
-                            href={nav.feed}
-                            activeWhen={(path) => path.startsWith(nav.feed) || path.startsWith('/clusters')}
-                        >
-                            Feed
-                        </NavLink>
-                        <NavLink href={nav.analytics} activeWhen={(path) => path.startsWith(nav.analytics)}>
-                            Analytics
-                        </NavLink>
-                        <NavLink href={nav.duplicates} activeWhen={(path) => path.startsWith(nav.duplicates)}>
-                            Duplicates
-                        </NavLink>
-                        <NavLink href={nav.sources} activeWhen={(path) => path.startsWith(nav.sources)}>
-                            Sources health
-                        </NavLink>
-                        <NavLink href={nav.listings} activeWhen={(path) => path.startsWith(nav.listings)}>
-                            Listings
-                        </NavLink>
-                        <NavLink href={nav.presets} activeWhen={(path) => path.startsWith(nav.presets)}>
-                            Presets
-                        </NavLink>
-                        <NavLink href={nav.notifications} activeWhen={(path) => path.startsWith(nav.notifications)}>
-                            Notifications
-                        </NavLink>
-                        <NavLink href={nav.summaries} activeWhen={(path) => path.startsWith(nav.summaries)}>
-                            AI summaries
-                        </NavLink>
-                        <NavLink href={nav.quarantine} activeWhen={(path) => path.startsWith(nav.quarantine)}>
-                            Quarantine
-                        </NavLink>
-                        <NavLink href={nav.settings} activeWhen={(path) => path.startsWith(nav.settings)}>
-                            Settings
-                        </NavLink>
-                        {auth.user !== null && (
-                            <>
-                                <span className="text-slate-600">{auth.user.name}</span>
-                                <Link
-                                    href={nav.logout}
-                                    method="post"
-                                    as="button"
-                                    className={`rounded-md px-2 py-1 hover:bg-slate-100 ${focusRing}`}
-                                >
-                                    Log out
-                                </Link>
-                            </>
-                        )}
-                    </nav>
+                <div className="flex min-h-svh min-w-0 flex-1 flex-col">
+                    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur-md supports-backdrop-filter:bg-background/60">
+                        <SidebarTrigger className="-ml-1" />
+                        <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
+                        <span className="sr-only">{appName}</span>
+                        <TopBarTrail />
+                    </header>
+
+                    <main
+                        id="main-content"
+                        tabIndex={-1}
+                        className="relative mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8"
+                    >
+                        <FlashMessages />
+                        {children}
+                    </main>
                 </div>
-            </header>
-
-            <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
-                <FlashMessages />
-                {children}
-            </main>
-        </div>
+            </SidebarProvider>
+        </TooltipProvider>
     );
 }

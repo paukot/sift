@@ -2,8 +2,13 @@ import { Head, Link, router } from '@inertiajs/react';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import AiSummaryPanel from '@/components/AiSummaryPanel';
 import LocalTime from '@/components/LocalTime';
+import { CircleCheck, CircleDashed, CircleMinus, CircleX, Clock, Layers, type LucideIcon, SlidersHorizontal, TriangleAlert } from 'lucide-react';
+import BackLink from '@/components/BackLink';
+import EmptyState from '@/components/EmptyState';
+import PageHeader from '@/components/PageHeader';
+import { Alert, AlertTitle } from '@/components/ui/alert';
 import ReasonLine from '@/components/ReasonLine';
-import { LifecycleBadge } from '@/components/StatusBadges';
+import { type BadgeTone, LifecycleBadge, StatusPill } from '@/components/StatusBadges';
 import WorkflowPanel from '@/components/WorkflowPanel';
 import type {
     ClusterMember,
@@ -12,20 +17,20 @@ import type {
     ExplanationStatus,
     PresetExplanationItem,
 } from '@/contracts/pages';
-import { buttonPrimary, buttonSecondary, focusRing } from '@/lib/ui';
+import { buttonVariants } from '@/components/ui/button';
 
-const statusBadges: Record<ExplanationStatus, { label: string; symbol: string; classes: string }> = {
-    selected: { label: 'Selects this vacancy', symbol: '✓', classes: 'border-green-300 bg-green-50 text-green-900' },
-    excluded: { label: 'Does not select this vacancy', symbol: '✕', classes: 'border-red-300 bg-red-50 text-red-900' },
-    not_evaluated: { label: 'Not evaluated yet', symbol: '…', classes: 'border-sky-300 bg-sky-50 text-sky-900' },
-    no_active_version: { label: 'No active version', symbol: '○', classes: 'border-slate-300 bg-slate-100 text-slate-800' },
+const statusBadges: Record<ExplanationStatus, { label: string; icon: LucideIcon; tone: BadgeTone }> = {
+    selected: { label: 'Selects this vacancy', icon: CircleCheck, tone: 'success' },
+    excluded: { label: 'Does not select this vacancy', icon: CircleX, tone: 'danger' },
+    not_evaluated: { label: 'Not evaluated yet', icon: Clock, tone: 'info' },
+    no_active_version: { label: 'No active version', icon: CircleDashed, tone: 'neutral' },
 };
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
     return (
         <div className="flex gap-2">
-            <dt className="shrink-0 text-slate-600">{label}</dt>
-            <dd className="min-w-0 text-slate-900">{children}</dd>
+            <dt className="shrink-0 text-muted-foreground">{label}</dt>
+            <dd className="min-w-0 text-foreground">{children}</dd>
         </div>
     );
 }
@@ -41,19 +46,19 @@ function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMembe
     const present = (text: string | null, fallback = 'not stated') => text ?? fallback;
 
     return (
-        <li className="rounded-lg border border-slate-200 bg-white p-4">
+        <li className="rounded-xl border bg-card p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold">
                         {member.sourceName}
                         <LifecycleBadge status={member.lifecycleStatus} />
                         {member.isRepresentative && (
-                            <span className="rounded-full border border-indigo-300 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-900">
+                            <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                                 Shown in the feed
                             </span>
                         )}
                     </h3>
-                    {member.title !== null && <p className="mt-0.5 text-sm text-slate-700">{member.title}</p>}
+                    {member.title !== null && <p className="mt-0.5 text-sm text-muted-foreground">{member.title}</p>}
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-sm">
                     {member.externalUrl !== null ? (
@@ -61,19 +66,19 @@ function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMembe
                             href={member.externalUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className={`font-medium text-indigo-700 underline ${focusRing}`}
+                            className="link"
                         >
                             Open the original listing<span className="sr-only"> on {member.sourceName} (opens in a new tab)</span>
                         </a>
                     ) : (
-                        <span className="text-slate-600">{member.isLive ? 'No link available' : 'No longer listed by this source'}</span>
+                        <span className="text-muted-foreground">{member.isLive ? 'No link available' : 'No longer listed by this source'}</span>
                     )}
-                    <Link href={member.urls.listing} className={`text-indigo-700 underline ${focusRing}`}>
+                    <Link href={member.urls.listing} className="link">
                         Snapshot history
                         <span className="sr-only"> of the listing on {member.sourceName}</span>
                     </Link>
                     {canSplit && (
-                        <button type="button" onClick={() => onRequestSplit(member)} className={buttonSecondary}>
+                        <button type="button" onClick={() => onRequestSplit(member)} className={buttonVariants({ variant: 'outline' })}>
                             Split this listing out
                         </button>
                     )}
@@ -83,13 +88,13 @@ function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMembe
             <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm md:grid-cols-2">
                 <Fact label="Employer">
                     {present(member.employerName)}
-                    {member.employerIsAgency === true && <span className="ml-1 text-slate-600">(agency)</span>}
+                    {member.employerIsAgency === true && <span className="ml-1 text-muted-foreground">(agency)</span>}
                 </Fact>
                 <Fact label="Role">{present(member.roleName)}</Fact>
                 <Fact label="Seniority">{present(member.seniorityName)}</Fact>
                 <Fact label="Work mode">
                     {present(member.workMode)}
-                    {member.officeFrequency !== null && <span className="text-slate-600"> · {member.officeFrequency}</span>}
+                    {member.officeFrequency !== null && <span className="text-muted-foreground"> · {member.officeFrequency}</span>}
                 </Fact>
                 <Fact label="Locations">{member.locations.length === 0 ? 'not stated' : member.locations.join('; ')}</Fact>
                 <Fact label="Languages">{member.languages.length === 0 ? 'not stated' : member.languages.join(', ')}</Fact>
@@ -107,25 +112,25 @@ function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMembe
                 </Fact>
                 <Fact label="Membership">
                     {decisionLabels[member.decisionType] ?? member.decisionType}
-                    {member.similarityScore !== null && <span className="text-slate-600"> · score {member.similarityScore}</span>}
+                    {member.similarityScore !== null && <span className="text-muted-foreground"> · score {member.similarityScore}</span>}
                 </Fact>
             </dl>
 
             <section aria-label={`Salary on ${member.sourceName}`} className="mt-4">
                 <h4 className="text-sm font-semibold">Salary</h4>
                 {member.salaries.length === 0 ? (
-                    <p className="mt-1 text-sm text-slate-700">This source does not publish a salary for the listing.</p>
+                    <p className="mt-1 text-sm text-muted-foreground">This source does not publish a salary for the listing.</p>
                 ) : (
                     <ul className="mt-1 flex flex-col gap-2">
                         {member.salaries.map((salary, index) => (
                             <li key={`${salary.formatted}-${index}`} className="text-sm">
-                                <span className="font-medium text-slate-900">
+                                <span className="font-medium text-foreground">
                                     {salary.contractLabel !== null ? `${salary.contractLabel}: ` : ''}
                                     {salary.formatted}
                                 </span>
-                                <span className="ml-2 text-xs text-slate-600">{salary.isExplicit ? 'stated by the source' : 'inferred'}</span>
+                                <span className="ml-2 text-xs text-muted-foreground">{salary.isExplicit ? 'stated by the source' : 'inferred'}</span>
                                 {salary.notes.length > 0 && (
-                                    <ul className="mt-0.5 list-disc pl-5 text-xs text-amber-900">
+                                    <ul className="mt-0.5 list-disc pl-5 text-xs text-warning">
                                         {salary.notes.map((note) => (
                                             <li key={note}>{note}</li>
                                         ))}
@@ -142,8 +147,8 @@ function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMembe
                     <h4 className="text-sm font-semibold">Skills</h4>
                     <ul className="mt-1 flex flex-wrap gap-1.5">
                         {member.skills.map((skill) => (
-                            <li key={`${skill.name}-${skill.requirement}`} className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-xs text-slate-800">
-                                {skill.name} <span className="text-slate-600">· {skill.requirement}</span>
+                            <li key={`${skill.name}-${skill.requirement}`} className="rounded border border-border bg-muted/40 px-1.5 py-0.5 text-xs text-foreground/90">
+                                {skill.name} <span className="text-muted-foreground">· {skill.requirement}</span>
                             </li>
                         ))}
                     </ul>
@@ -152,8 +157,8 @@ function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMembe
 
             {member.description !== null && member.description !== '' && (
                 <details className="mt-4">
-                    <summary className={`cursor-pointer text-sm font-medium text-indigo-700 ${focusRing}`}>Description from the source</summary>
-                    <div className="mt-2 whitespace-pre-wrap break-words rounded-md bg-slate-50 p-3 text-sm text-slate-900">{member.description}</div>
+                    <summary className="cursor-pointer text-sm font-medium text-primary">Description from the source</summary>
+                    <div className="mt-2 whitespace-pre-wrap break-words rounded-md bg-muted/40 p-3 text-sm text-foreground">{member.description}</div>
                 </details>
             )}
 
@@ -164,63 +169,59 @@ function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMembe
 
 function EvaluationBlock({ evaluation, preset }: { evaluation: ExplanationEvaluation; preset: PresetExplanationItem }) {
     return (
-        <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
+        <div className="rounded-md border border-border bg-muted/40 p-3">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <h5 className="text-sm font-semibold">
                     {evaluation.sourceName}
-                    {evaluation.isRepresentative && <span className="font-normal text-slate-600"> (shown in the feed)</span>}
+                    {evaluation.isRepresentative && <span className="font-normal text-muted-foreground"> (shown in the feed)</span>}
                 </h5>
                 <span className="text-sm">
                     Score <span className="font-semibold">{evaluation.score}</span>
                     {preset.eligibilityThreshold !== null && (
-                        <span className="text-slate-600">
+                        <span className="text-muted-foreground">
                             {' '}
                             · selected from {preset.eligibilityThreshold}
                             {preset.notificationThreshold !== null && `, alert from ${preset.notificationThreshold}`}
                         </span>
                     )}
                 </span>
-                <span className={`text-sm font-medium ${evaluation.eligible ? 'text-green-900' : 'text-red-900'}`}>
-                    <span aria-hidden="true">{evaluation.eligible ? '✓ ' : '✕ '}</span>
+                <span className={`text-sm font-medium ${evaluation.eligible ? 'text-success' : 'text-destructive'}`}>
+                    {evaluation.eligible ? <CircleCheck className="mr-1 inline size-3.5 -translate-y-px" aria-hidden="true" /> : <CircleX className="mr-1 inline size-3.5 -translate-y-px" aria-hidden="true" />}
                     {evaluation.eligible ? 'Eligible' : 'Excluded'}
                 </span>
                 {evaluation.decidedFeed && (
-                    <span className="rounded-full border border-indigo-300 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-900">
+                    <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                         Put this vacancy in your feed
                     </span>
                 )}
             </div>
 
-            <h6 className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-700">Why</h6>
+            <h6 className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Why</h6>
             <ul className="mt-1 flex flex-col gap-1.5">
                 {evaluation.reasons.map((reason, index) => (
                     <ReasonLine key={`${reason.code}-${index}`} reason={reason} />
                 ))}
             </ul>
 
-            <h6 className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-700">Score breakdown</h6>
-            <table className="mt-1 w-full max-w-md text-left text-sm">
-                <caption className="sr-only">
+            <h6 className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Score breakdown</h6>
+            <table className="data-table mt-1 max-w-md text-left">
+                <caption>
                     Points per component for {evaluation.sourceName} under {preset.presetName}
                 </caption>
-                <thead className="text-xs text-slate-600">
+                <thead>
                     <tr>
-                        <th scope="col" className="py-1 pr-4 font-medium">
-                            Component
-                        </th>
-                        <th scope="col" className="py-1 text-right font-medium">
-                            Points
-                        </th>
+                        <th scope="col">Component</th>
+                        <th scope="col">Points</th>
                     </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200">
+                <tbody>
                     {evaluation.components.map((component) => (
                         <tr key={component.component}>
                             <th scope="row" className="py-1 pr-4 font-normal">
                                 {component.label}
                             </th>
                             <td className="py-1 text-right">
-                                {component.points} <span className="text-slate-600">/ {component.maxPoints}</span>
+                                {component.points} <span className="text-muted-foreground">/ {component.maxPoints}</span>
                             </td>
                         </tr>
                     ))}
@@ -234,7 +235,7 @@ function EvaluationBlock({ evaluation, preset }: { evaluation: ExplanationEvalua
                     ))}
                 </tbody>
                 <tfoot>
-                    <tr className="border-t border-slate-300">
+                    <tr className="border-t border-input">
                         <th scope="row" className="py-1 pr-4 text-left font-semibold">
                             Score
                         </th>
@@ -242,12 +243,12 @@ function EvaluationBlock({ evaluation, preset }: { evaluation: ExplanationEvalua
                     </tr>
                 </tfoot>
             </table>
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 text-xs text-muted-foreground">
                 {evaluation.componentPoints} from components, {evaluation.adjustmentPoints >= 0 ? '+' : ''}
                 {evaluation.adjustmentPoints} from adjustments, kept between 0 and 100.
             </p>
 
-            <p className="mt-2 text-xs text-slate-600">
+            <p className="mt-2 text-xs text-muted-foreground">
                 Evaluated <LocalTime value={evaluation.evaluatedAt} /> · matcher {evaluation.matcherVersion} · ranking {evaluation.rankingVersion} · dictionary{' '}
                 {evaluation.dictionaryVersion}
             </p>
@@ -259,26 +260,25 @@ function PresetSection({ explanation }: { explanation: PresetExplanationItem }) 
     const badge = statusBadges[explanation.status];
 
     return (
-        <li className="rounded-lg border border-slate-200 bg-white p-4">
+        <li className="rounded-xl border bg-card p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="text-base font-semibold">
-                    <Link href={explanation.urls.preset} className={`text-indigo-700 underline ${focusRing}`}>
+                    <Link href={explanation.urls.preset} className="link">
                         {explanation.presetName}
                     </Link>
-                    {explanation.versionNumber !== null && <span className="ml-2 text-sm font-normal text-slate-600">version {explanation.versionNumber}</span>}
-                    {!explanation.enabled && <span className="ml-2 text-sm font-normal text-amber-900">disabled</span>}
+                    {explanation.versionNumber !== null && <span className="ml-2 text-sm font-normal text-muted-foreground">version {explanation.versionNumber}</span>}
+                    {!explanation.enabled && <span className="ml-2 text-sm font-normal text-warning">disabled</span>}
                 </h3>
-                <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${badge.classes}`}>
-                    <span aria-hidden="true">{badge.symbol}</span>
+                <StatusPill tone={badge.tone} icon={badge.icon}>
                     {badge.label}
-                </span>
+                </StatusPill>
             </div>
 
             {explanation.status === 'no_active_version' && (
-                <p className="mt-2 text-sm text-slate-700">This preset has no active version, so it has not looked at this vacancy.</p>
+                <p className="mt-2 text-sm text-muted-foreground">This preset has no active version, so it has not looked at this vacancy.</p>
             )}
             {explanation.status === 'not_evaluated' && (
-                <p className="mt-2 text-sm text-slate-700">
+                <p className="mt-2 text-sm text-muted-foreground">
                     This version is active but has not evaluated this vacancy yet. The recalculation runs in the background; reload in a moment.
                 </p>
             )}
@@ -350,19 +350,19 @@ function SplitMemberDialog({
             ref={dialogRef}
             aria-labelledby={titleId}
             onClose={onClose}
-            className="m-auto w-full max-w-md rounded-lg border border-slate-300 bg-white p-6 shadow-xl backdrop:bg-slate-900/40"
+            className="m-auto w-full max-w-md rounded-xl border bg-popover p-6 text-popover-foreground shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
         >
-            <h2 id={titleId} className="text-lg font-semibold">
+            <h2 id={titleId} className="text-base font-semibold">
                 Split this listing out?
             </h2>
-            <p className="mt-2 text-sm text-slate-700">
+            <p className="mt-2 text-sm text-muted-foreground">
                 {member !== null
                     ? `${member.sourceName} (${member.title ?? 'listing'}) will become its own vacancy and be marked permanently different from the remaining listings so automation will not re-merge it. Your notes, tags and workflow status stay on this vacancy.`
                     : ''}
             </p>
             <form onSubmit={submit} className="mt-4 flex flex-col gap-4">
                 <div>
-                    <label htmlFor={reasonId} className="block text-xs font-medium uppercase tracking-wide text-slate-700">
+                    <label htmlFor={reasonId} className="block text-xs font-medium uppercase tracking-wide text-muted-foreground">
                         Reason
                     </label>
                     <input
@@ -374,14 +374,14 @@ function SplitMemberDialog({
                         value={reason}
                         onChange={(event) => setReason(event.target.value)}
                         placeholder="e.g. Different role or team"
-                        className={`mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm ${focusRing}`}
+                        className="mt-1 w-full field"
                     />
                 </div>
                 <div className="flex justify-end gap-3">
-                    <button type="button" autoFocus onClick={onClose} className={buttonSecondary}>
+                    <button type="button" autoFocus onClick={onClose} className={buttonVariants({ variant: 'outline' })}>
                         Cancel
                     </button>
-                    <button type="submit" disabled={processing || reason.trim().length < 3} className={buttonPrimary}>
+                    <button type="submit" disabled={processing || reason.trim().length < 3} className={buttonVariants()}>
                         {processing ? 'Splitting...' : 'Split listing out'}
                     </button>
                 </div>
@@ -396,31 +396,41 @@ export default function ClusterShow({ cluster, feed, members, explanations, work
     return (
         <>
             <Head title={cluster.title} />
-            <div>
-                <Link href={urls.feed} className={`text-sm text-indigo-700 underline ${focusRing}`}>
-                    ← Feed
-                </Link>
-                <h1 className="mt-2 text-2xl font-semibold">{cluster.title}</h1>
-                <p className="mt-1 text-sm text-slate-700">
-                    {cluster.employerName ?? 'Employer unknown'} · first seen <LocalTime value={cluster.firstSeenAt} /> · last active{' '}
-                    <LocalTime value={cluster.lastActiveAt} />
-                </p>
+            <BackLink href={urls.feed}>Back to feed</BackLink>
+            <PageHeader
+                title={cluster.title}
+                icon={Layers}
+                description={
+                    <>
+                        {cluster.employerName ?? 'Employer unknown'} · first seen <LocalTime value={cluster.firstSeenAt} /> · last
+                        active <LocalTime value={cluster.lastActiveAt} />
+                    </>
+                }
+            />
 
+            <div className="flex flex-col gap-3">
                 {cluster.isClosed && (
-                    <p role="status" className="mt-4 rounded-md border border-slate-300 bg-slate-100 px-4 py-2 text-sm text-slate-900">
-                        <span aria-hidden="true">– </span>Every source has removed this vacancy, so it is no longer listed.
-                    </p>
+                    <Alert role="status">
+                        <CircleMinus aria-hidden="true" />
+                        <AlertTitle className="font-normal">Every source has removed this vacancy, so it is no longer listed.</AlertTitle>
+                    </Alert>
                 )}
 
                 {feed !== null ? (
-                    <p className="mt-4 rounded-md border border-green-300 bg-green-50 px-4 py-2 text-sm text-green-900">
-                        <span aria-hidden="true">✓ </span>In your feed with score {feed.score}, selected by {feed.presetName}. Status:{' '}
-                        <span className="capitalize">{feed.workflowStatus}</span>.
-                    </p>
+                    <Alert role="status" className="border-success/30 bg-success/10 text-success">
+                        <CircleCheck aria-hidden="true" />
+                        <AlertTitle className="font-normal text-foreground">
+                            In your feed with score <span className="font-semibold text-success">{feed.score}</span>, selected by{' '}
+                            {feed.presetName}. Status: <span className="capitalize">{feed.workflowStatus}</span>.
+                        </AlertTitle>
+                    </Alert>
                 ) : (
-                    <p role="status" className="mt-4 rounded-md border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
-                        <span aria-hidden="true">! </span>Not in your feed: no preset selects this vacancy. The explanation below says why for each preset.
-                    </p>
+                    <Alert role="status" className="border-warning/30 bg-warning/10 text-warning">
+                        <TriangleAlert aria-hidden="true" />
+                        <AlertTitle className="font-normal text-foreground">
+                            Not in your feed: no preset selects this vacancy. The explanation below says why for each preset.
+                        </AlertTitle>
+                    </Alert>
                 )}
             </div>
 
@@ -430,7 +440,7 @@ export default function ClusterShow({ cluster, feed, members, explanations, work
                 sources={members.map((member) => ({ listingId: member.listingId, sourceName: member.sourceName, isLive: member.isLive }))}
             />
 
-            <h2 className="mt-8 text-lg font-semibold">Where it is listed</h2>
+            <h2 className="mt-10 text-base font-semibold">Where it is listed</h2>
             <ul className="mt-3 flex flex-col gap-4">
                 {members.map((member) => (
                     <MemberCard key={member.listingId} member={member} canSplit={members.length > 1} onRequestSplit={setSplitTarget} />
@@ -439,13 +449,13 @@ export default function ClusterShow({ cluster, feed, members, explanations, work
 
             <SplitMemberDialog member={splitTarget} splitUrl={urls.split} onClose={() => setSplitTarget(null)} />
 
-            <h2 className="mt-8 text-lg font-semibold">Why it matches, or does not</h2>
-            <p className="mt-1 text-sm text-slate-700">
+            <h2 className="mt-10 text-base font-semibold">Why it matches, or does not</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
                 What each of your presets decided, as stored when the listing was evaluated. Every rule that applied is listed with the exact
                 values it used.
             </p>
             {explanations.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-700">You have no presets, so nothing has evaluated this vacancy.</p>
+                <EmptyState className="mt-3" icon={SlidersHorizontal} title="You have no presets, so nothing has evaluated this vacancy." />
             ) : (
                 <ul className="mt-3 flex flex-col gap-4">
                     {explanations.map((explanation) => (
