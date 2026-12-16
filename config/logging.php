@@ -156,6 +156,13 @@ return [
             'handler' => NullHandler::class,
         ],
 
+        // The same as null, under a name env() keeps as text: LOG_CHANNEL=null
+        // reads as no channel at all, and Laravel then writes to laravel.log.
+        'discard' => [
+            'driver' => 'monolog',
+            'handler' => NullHandler::class,
+        ],
+
         'emergency' => [
             'path' => storage_path('logs/laravel.log'),
         ],

@@ -560,7 +560,7 @@ class DiscoverSourceTest extends TestCase
         $this->assertSame($second->id, $page->runId);
         $this->assertSame($this->sourceId(), $page->sourceId);
         $this->assertSame(['fake-001', 'fake-002', 'fake-009'], array_map(fn (ListingReference $reference): string => $reference->externalId, $page->references));
-        $this->assertSame(['fake-001', 'fake-002'], array_keys($page->tracked));
+        $this->assertEqualsCanonicalizing(['fake-001', 'fake-002'], array_keys($page->tracked), 'Tracked listings come keyed by external id, in no set order.');
         $this->assertSame([$second->id], $planner->dispatchedRuns);
         $this->assertCount(4, SeenListingRecord::query()->where('ingestion_run_id', $second->id)->get());
     }
