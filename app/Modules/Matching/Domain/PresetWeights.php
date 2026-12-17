@@ -51,6 +51,22 @@ final readonly class PresetWeights
         return new self($complete);
     }
 
+    /**
+     * A copy with one component weighted 0, for a preset that leaves that
+     * component out, so the others share the 100 points. When nothing else
+     * carries weight the default weights stand in for the rest.
+     */
+    public function withoutComponent(PresetComponent $left): self
+    {
+        $points = [...$this->points, $left->value => 0];
+
+        if (array_sum($points) > 0) {
+            return new self($points);
+        }
+
+        return new self([...self::defaults()->points, $left->value => 0]);
+    }
+
     public function pointsFor(PresetComponent $component): int
     {
         return $this->points[$component->value];

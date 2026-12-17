@@ -15,6 +15,8 @@ final class ReasonPresenter
      */
     private const LABELS = [
         'REQUIRED_SKILL_OPTIONAL_ONLY' => 'Required skill is only nice-to-have in this offer',
+        'STACK_FIT' => 'Share of the required stack your preset knows',
+        'SALARY_NOT_CONSIDERED' => 'Salary is not considered by this preset',
     ];
 
     /**

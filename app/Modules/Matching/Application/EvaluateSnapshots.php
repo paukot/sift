@@ -115,7 +115,7 @@ final readonly class EvaluateSnapshots
                 $facts->dictionaryVersion,
                 MatchingVersions::MATCHER,
                 MatchingVersions::RANKING,
-                MatchingVersions::CONVERSION,
+                $version->configuration->conversionVersion(),
                 $evaluatedAt,
             );
 

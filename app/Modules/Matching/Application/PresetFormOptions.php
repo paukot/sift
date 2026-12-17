@@ -4,6 +4,7 @@ namespace App\Modules\Matching\Application;
 
 use App\Modules\Matching\Domain\AgencyPolicy;
 use App\Modules\Matching\Domain\PresetComponent;
+use App\Modules\Matching\Domain\PresetConfiguration;
 use App\Modules\Matching\Domain\PresetConfigurationParser;
 use App\Modules\Matching\Domain\SalaryFloor;
 use App\Modules\Matching\Domain\UnknownPolicies;
@@ -27,6 +28,7 @@ final readonly class PresetFormOptions
      *     unknownFields: list<string>,
      *     salaryPeriods: list<string>,
      *     taxBases: list<string>,
+     *     salaryConversions: list<string>,
      *     weightComponents: list<array{key: string, defaultWeight: int}>,
      *     sources: list<array{code: string, name: string}>
      * }
@@ -40,6 +42,7 @@ final readonly class PresetFormOptions
             'unknownFields' => UnknownPolicies::FIELDS,
             'salaryPeriods' => SalaryFloor::PERIODS,
             'taxBases' => SalaryFloor::TAX_BASES,
+            'salaryConversions' => PresetConfiguration::SALARY_CONVERSIONS,
             'weightComponents' => array_map(static fn (PresetComponent $component): array => ['key' => $component->value, 'defaultWeight' => $component->defaultWeight()], PresetComponent::cases()),
             'sources' => array_map(static fn (SourceOverview $source): array => ['code' => $source->code, 'name' => $source->name], $this->sources->all()),
         ];

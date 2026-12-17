@@ -17,12 +17,23 @@ final class MatchingVersions
      * matches when any of them is wanted.
      * matcher-3: unknown office days follow the preset's own `officeFrequency`
      * policy instead of its work mode policy, and the office days a board
-     * states are compared. History needs recalculating for active presets.
+     * states are compared; a preset may leave salary out (`considerSalary`),
+     * which turns off every salary rule. History is never rewritten:
+     * activating a preset version recalculates it, and after a deploy
+     * `presets:recalculate` recalculates every active version once.
      */
     public const MATCHER = 'matcher-3';
 
-    /** The scoring formulas, bands, rounding and the stable ordering. */
-    public const RANKING = 'ranking-1';
+    /**
+     * The scoring formulas, bands, rounding and the stable ordering.
+     *
+     * ranking-2: when a listing marks skills as required, the skills component
+     * also scores how much of that required stack the preset knows (STACK_FIT:
+     * required 600, preferred 200, stack 200, renormalised over the parts
+     * present). A listing without required-level skills keeps the ranking-1
+     * formula. Recalculation as for the matcher.
+     */
+    public const RANKING = 'ranking-2';
 
     /**
      * The fetch-backlog relevance of a discovery reference (ReferenceRelevance).
@@ -41,6 +52,14 @@ final class MatchingVersions
      * a model later cannot collide with an evaluation made without one.
      */
     public const CONVERSION = 'none';
+
+    /**
+     * The period-only conversion a preset may opt into (`salaryConversion:
+     * "period"`, SalaryPeriodConversion): hourly, daily and yearly pay compared
+     * as monthly. It replaces CONVERSION in the identity of that preset's
+     * evaluations.
+     */
+    public const PERIOD_CONVERSION = 'period-1';
 
     /**
      * The shape of the preset configuration document. Schema 2 adds the

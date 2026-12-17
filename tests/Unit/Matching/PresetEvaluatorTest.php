@@ -11,6 +11,7 @@ use App\Modules\Matching\Domain\MatchingVersions;
 use App\Modules\Matching\Domain\PresetComponent;
 use App\Modules\Matching\Domain\PresetConfigurationParser;
 use App\Modules\Matching\Domain\PresetEvaluator;
+use App\Modules\Matching\Domain\Reason;
 use App\Modules\Matching\Domain\ReasonCode;
 use App\Modules\Matching\Domain\ReasonSeverity;
 use App\Modules\Matching\Domain\ScoreComponent;
@@ -98,6 +99,17 @@ class PresetEvaluatorTest extends TestCase
         $input = new EvaluationInput(...array_replace(self::baseInput(), $inputOverrides));
 
         return (new PresetEvaluator)->evaluate($preset, $input, new DateTimeImmutable($at));
+    }
+
+    private function reason(EvaluationResult $result, ReasonCode $code): Reason
+    {
+        foreach ($result->reasons as $reason) {
+            if ($reason->code === $code) {
+                return $reason;
+            }
+        }
+
+        $this->fail("No {$code->value} reason.");
     }
 
     /**
@@ -249,6 +261,8 @@ class PresetEvaluatorTest extends TestCase
             'agency penalised' => [['agencyPolicy' => 'penalize'], ['isAgency' => true], ReasonCode::AgencyPenalized, true],
             'freshness from first sighting' => [[], ['publishedAt' => null], ReasonCode::FreshnessFromFirstSeen, true],
             'title only match' => [[], ['roleCode' => null], ReasonCode::TitleRoleMatch, true],
+            'stack mostly unknown to the preset' => [[], ['terms' => [new InputTerm('php', TermLevel::Required), new InputTerm('java', TermLevel::Required)]], ReasonCode::StackFit, true],
+            'salary not considered' => [['considerSalary' => false], ['salaries' => []], ReasonCode::SalaryNotConsidered, true],
         ];
 
         return array_map(static fn (array $case): array => $case, $cases);
@@ -551,21 +565,158 @@ class PresetEvaluatorTest extends TestCase
         $this->assertSame(600, $this->component($titleOnly, PresetComponent::Role)->permille);
     }
 
-    public function test_the_skill_fit_weights_required_and_preferred_coverage(): void
+    public function test_the_skill_fit_weights_required_preferred_and_stack_coverage(): void
     {
         $preferredHalf = $this->evaluate([], ['terms' => [new InputTerm('php', TermLevel::Required), new InputTerm('redis', TermLevel::Preferred)]]);
         $preferredNone = $this->evaluate([], ['terms' => [new InputTerm('php', TermLevel::Required)]]);
 
-        // 0.7 x 1.0 + 0.3 x 0.5 = 0.85 and 0.7 x 1.0 + 0.3 x 0 = 0.70.
-        $this->assertSame(850, $this->component($preferredHalf, PresetComponent::Skills)->permille);
-        $this->assertSame(700, $this->component($preferredNone, PresetComponent::Skills)->permille);
+        // The listing requires only php, which the preset knows: stack 1.0.
+        // 0.6 x 1.0 + 0.2 x 0.5 + 0.2 x 1.0 = 0.90 and 0.6 x 1.0 + 0.2 x 0 + 0.2 x 1.0 = 0.80.
+        $this->assertSame(900, $this->component($preferredHalf, PresetComponent::Skills)->permille);
+        $this->assertSame(800, $this->component($preferredNone, PresetComponent::Skills)->permille);
     }
 
     public function test_an_excluded_term_does_not_count_as_coverage(): void
     {
         $result = $this->evaluate([], ['terms' => [new InputTerm('php', TermLevel::Required), new InputTerm('redis', TermLevel::Excluded)]]);
 
-        $this->assertSame(850 - 150, $this->component($result, PresetComponent::Skills)->permille);
+        $this->assertSame(900 - 100, $this->component($result, PresetComponent::Skills)->permille);
+    }
+
+    /**
+     * Skills = 0.6 x required + 0.2 x preferred + 0.2 x stack; the preset
+     * requires php or laravel and prefers postgresql and redis.
+     *
+     * @return array<string, array{list<InputTerm>, int, list<string>, list<string>, ReasonSeverity}>
+     */
+    public static function stackFits(): array
+    {
+        return [
+            'every required skill known' => [
+                [new InputTerm('php', TermLevel::Required), new InputTerm('laravel', TermLevel::Required), new InputTerm('postgresql', TermLevel::Required)],
+                900, ['laravel', 'php', 'postgresql'], [], ReasonSeverity::Match,
+            ],
+            'two of three known' => [
+                [new InputTerm('php', TermLevel::Required), new InputTerm('redis', TermLevel::Required), new InputTerm('java', TermLevel::Required)],
+                833, ['php', 'redis'], ['java'], ReasonSeverity::Note,
+            ],
+            'one of four known' => [
+                [new InputTerm('php', TermLevel::Required), new InputTerm('java', TermLevel::Required), new InputTerm('kotlin', TermLevel::Required), new InputTerm('scala', TermLevel::Required)],
+                650, ['php'], ['java', 'kotlin', 'scala'], ReasonSeverity::Note,
+            ],
+        ];
+    }
+
+    /**
+     * @param  list<InputTerm>  $terms
+     * @param  list<string>  $covered
+     * @param  list<string>  $uncovered
+     */
+    #[DataProvider('stackFits')]
+    public function test_stack_fit_is_the_share_of_the_listings_required_skills_the_preset_knows(array $terms, int $skillsPermille, array $covered, array $uncovered, ReasonSeverity $severity): void
+    {
+        $result = $this->evaluate([], ['terms' => $terms]);
+        $stack = $this->reason($result, ReasonCode::StackFit);
+
+        $this->assertSame(['covered' => $covered, 'uncovered' => $uncovered], $stack->evidence);
+        $this->assertSame($severity, $stack->severity);
+        $this->assertSame($skillsPermille, $this->component($result, PresetComponent::Skills)->permille);
+    }
+
+    public function test_a_neutral_preset_skill_counts_as_known_stack_but_not_as_preferred(): void
+    {
+        $result = $this->evaluate(
+            ['skills' => ['requiredAny' => ['php'], 'neutral' => ['docker']]],
+            ['terms' => [new InputTerm('php', TermLevel::Required), new InputTerm('docker', TermLevel::Required)]],
+        );
+
+        $this->assertSame(['covered' => ['docker', 'php'], 'uncovered' => []], $this->reason($result, ReasonCode::StackFit)->evidence);
+        // No preferred group: 0.6 x 1.0 + 0.2 x 1.0 over 0.8 = 1.0.
+        $this->assertSame(1000, $this->component($result, PresetComponent::Skills)->permille);
+    }
+
+    public function test_a_listing_without_required_skills_keeps_the_ranking_1_skill_formula(): void
+    {
+        $result = $this->evaluate([], ['terms' => [new InputTerm('php', TermLevel::Mentioned), new InputTerm('redis', TermLevel::Optional)]]);
+
+        $this->assertNotContains(ReasonCode::StackFit->value, $this->codes($result));
+        // 0.7 x 1.0 + 0.3 x 0.5 = 0.85, as before ranking-2.
+        $this->assertSame(850, $this->component($result, PresetComponent::Skills)->permille);
+    }
+
+    public function test_a_preset_that_does_not_consider_salary_never_fails_or_penalises_on_pay(): void
+    {
+        $belowFloor = $this->evaluate(['considerSalary' => false], ['salaries' => [new InputSalary(100000, 200000, 'PLN', 'month', 'net_plus_vat', 'b2b')]]);
+        $unknown = $this->evaluate(['considerSalary' => false, 'unknownPolicies' => self::policies(['salary' => 'reject'])], ['salaries' => []]);
+
+        foreach ([$belowFloor, $unknown] as $result) {
+            $this->assertTrue($result->eligible, implode(',', $this->hardCodes($result)));
+            $this->assertSame([ReasonCode::SalaryNotConsidered->value], array_values(array_filter($this->codes($result), static fn (string $code): bool => str_starts_with($code, 'SALARY_'))));
+            $this->assertSame(ReasonSeverity::Note, $this->reason($result, ReasonCode::SalaryNotConsidered)->severity);
+
+            $salary = $this->component($result, PresetComponent::Salary);
+            $this->assertSame(0, $salary->maxPoints);
+            $this->assertSame(0, $salary->points);
+            $this->assertSame(100, array_sum(array_map(static fn (ScoreComponent $component): int => $component->maxPoints, $result->components)));
+        }
+    }
+
+    public function test_leaving_salary_out_shares_its_weight_and_drops_it_from_completeness(): void
+    {
+        $considered = $this->evaluate([], ['salaries' => []]);
+        $ignored = $this->evaluate(['considerSalary' => false], ['salaries' => []]);
+
+        $this->assertSame(15, $this->component($considered, PresetComponent::Salary)->maxPoints);
+        $this->assertGreaterThan($this->component($considered, PresetComponent::Role)->maxPoints, $this->component($ignored, PresetComponent::Role)->maxPoints);
+        // Without salary the listing states every field the preset asks about.
+        $this->assertLessThan(1000, $this->component($considered, PresetComponent::Completeness)->permille);
+        $this->assertSame(1000, $this->component($ignored, PresetComponent::Completeness)->permille);
+    }
+
+    /**
+     * @return array<string, array{InputSalary, string, bool}>
+     */
+    public static function periodConversions(): array
+    {
+        // The floor is 20 000 PLN a month, net + VAT, B2B.
+        return [
+            'an hourly rate above the floor' => [new InputSalary(12000, 15000, 'PLN', 'hour', 'net_plus_vat', 'b2b'), 'SALARY_COMPARABLE_ABOVE_MINIMUM', true],
+            'an hourly rate below the floor' => [new InputSalary(8000, 11000, 'PLN', 'hour', 'net_plus_vat', 'b2b'), 'SALARY_BELOW_MINIMUM', false],
+            'a daily rate above the floor' => [new InputSalary(100000, 120000, 'PLN', 'day', 'net_plus_vat', 'b2b'), 'SALARY_COMPARABLE_ABOVE_MINIMUM', true],
+            'a yearly amount above the floor' => [new InputSalary(24000000, 30000000, 'PLN', 'year', 'net_plus_vat', 'b2b'), 'SALARY_COMPARABLE_ABOVE_MINIMUM', true],
+            'an unknown period is never converted' => [new InputSalary(12000, 15000, 'PLN', 'unknown', 'net_plus_vat', 'b2b'), 'SALARY_INCOMPARABLE', true],
+        ];
+    }
+
+    #[DataProvider('periodConversions')]
+    public function test_period_conversion_compares_other_periods_as_monthly(InputSalary $salary, string $expected, bool $eligible): void
+    {
+        $result = $this->evaluate(['salaryConversion' => 'period'], ['salaries' => [$salary]]);
+
+        $this->assertContains($expected, $this->codes($result));
+        $this->assertSame($eligible, $result->eligible, implode(',', $this->hardCodes($result)));
+    }
+
+    public function test_converted_salary_evidence_states_the_factor_and_the_monthly_amounts(): void
+    {
+        $result = $this->evaluate(['salaryConversion' => 'period'], ['salaries' => [new InputSalary(12000, 15000, 'PLN', 'hour', 'net_plus_vat', 'b2b')]]);
+        $evidence = $this->reason($result, ReasonCode::SalaryComparableAboveMinimum)->evidence;
+
+        $this->assertTrue($evidence['converted']);
+        $this->assertSame('hour', $evidence['fromPeriod']);
+        $this->assertSame('168', $evidence['factor']);
+        $this->assertSame(15000 * 168, $evidence['listingMonthlyMinor']);
+        $this->assertSame(2000000, $evidence['floorMonthlyMinor']);
+        // 25 200 against 20 000 a month is 26% above the floor.
+        $this->assertSame(950, $this->component($result, PresetComponent::Salary)->permille);
+    }
+
+    public function test_without_period_conversion_an_hourly_rate_stays_incomparable_with_a_monthly_floor(): void
+    {
+        $result = $this->evaluate([], ['salaries' => [new InputSalary(12000, 15000, 'PLN', 'hour', 'net_plus_vat', 'b2b')]]);
+
+        $this->assertContains(ReasonCode::SalaryIncomparable->value, $this->codes($result));
+        $this->assertArrayNotHasKey('converted', $this->reason($result, ReasonCode::SalaryIncomparable)->evidence);
     }
 
     /**

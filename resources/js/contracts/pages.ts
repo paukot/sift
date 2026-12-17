@@ -634,6 +634,7 @@ export type PresetFormOptions = {
     unknownFields: string[];
     salaryPeriods: string[];
     taxBases: string[];
+    salaryConversions: string[];
     weightComponents: { key: string; defaultWeight: number }[];
     sources: { code: string; name: string }[];
 };

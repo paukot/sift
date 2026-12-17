@@ -58,6 +58,10 @@ const UNKNOWN_POLICY_LABELS: Record<string, string> = { allow: 'Keep the listing
 const AGENCY_LABELS: Record<string, string> = { allow: 'Treat like any employer', penalize: 'Score lower', reject: 'Exclude' };
 const UNKNOWN_FIELD_LABELS: Record<string, string> = { workMode: 'Work mode', officeFrequency: 'Office days a week (hybrid)' };
 const TAX_BASIS_LABELS: Record<string, string> = { gross: 'gross', net: 'net', net_plus_vat: 'net + VAT' };
+const SALARY_CONVERSION_LABELS: Record<string, string> = {
+    none: 'Only pay quoted per the same period',
+    period: 'Also convert hourly, daily and yearly pay to monthly',
+};
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -261,6 +265,8 @@ export function PaySection(props: SectionProps) {
     const { document, update, errors, options, terms } = props;
     const floors = Array.isArray(document.salaryFloors) ? document.salaryFloors.map(asRecord) : [];
     const contracts = terms.contract ?? [];
+    const considerSalary = document.considerSalary !== false;
+    const considerSalaryId = useId();
 
     const changeFloor = (index: number, patch: Record<string, unknown>) =>
         update({ salaryFloors: floors.map((floor, position) => (position === index ? { ...floor, ...patch } : floor)) });
@@ -287,12 +293,51 @@ export function PaySection(props: SectionProps) {
                 </div>
             )}
 
-            <fieldset className="flex flex-col gap-3 md:col-span-2">
+            <div className="flex flex-col gap-1.5 md:col-span-2">
+                <Label htmlFor={considerSalaryId} className="cursor-pointer font-normal text-foreground-secondary">
+                    <Checkbox
+                        id={considerSalaryId}
+                        checked={considerSalary}
+                        onCheckedChange={(checked) => update({ considerSalary: checked === true })}
+                    />
+                    <span>Consider salary</span>
+                </Label>
+                <Note
+                    hint="Untick to ignore pay entirely: no listing is excluded or scored lower for its salary, and the salary weight goes to the other parts of the score."
+                    error={errorFor(errors, 'considerSalary')}
+                />
+            </div>
+
+            <Field
+                label="Compare pay across periods"
+                hint="Converting uses 168 hours, 21 working days or 1/12 of a year per month. Currency, tax basis and contract must still match."
+                error={errorFor(errors, 'salaryConversion')}
+                wide
+            >
+                {(control) => (
+                    <NativeSelect
+                        id={control.id}
+                        aria-invalid={control.invalid}
+                        aria-describedby={control.describedBy}
+                        disabled={!considerSalary}
+                        value={asText(document.salaryConversion) || 'none'}
+                        onChange={(event) => update({ salaryConversion: event.target.value })}
+                    >
+                        {options.salaryConversions.map((conversion) => (
+                            <NativeSelectOption key={conversion} value={conversion}>
+                                {SALARY_CONVERSION_LABELS[conversion] ?? conversion}
+                            </NativeSelectOption>
+                        ))}
+                    </NativeSelect>
+                )}
+            </Field>
+
+            <fieldset disabled={!considerSalary} className="flex flex-col gap-3 disabled:opacity-60 md:col-span-2">
                 <div className="flex flex-col gap-1">
                     <legend className="text-sm font-medium text-foreground">Salary floors</legend>
                     <p className="text-xs leading-5 text-muted-foreground">
                         The least you would accept, for each way of being paid. A floor only compares with pay quoted on the same
-                        currency, period, tax basis and contract.
+                        currency, tax basis and contract, and on the same period unless pay is converted above.
                     </p>
                 </div>
                 <ul className="flex flex-col gap-3">

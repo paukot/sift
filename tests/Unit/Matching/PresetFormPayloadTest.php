@@ -35,6 +35,8 @@ class PresetFormPayloadTest extends TestCase
             'countries' => ['DE', 'PL'],
             'maxOfficeDaysPerWeek' => 0,
             'contracts' => ['b2b', 'employment'],
+            'considerSalary' => true,
+            'salaryConversion' => 'period',
             'salaryFloors' => [
                 ['amount' => 20000, 'currency' => 'PLN', 'period' => 'month', 'taxBasis' => 'gross', 'contract' => 'employment'],
                 ['amount' => 25000, 'currency' => 'PLN', 'period' => 'month', 'taxBasis' => 'net_plus_vat', 'contract' => 'b2b'],

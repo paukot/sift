@@ -4,6 +4,7 @@ namespace Tests\Unit\Matching;
 
 use App\Modules\Matching\Domain\AgencyPolicy;
 use App\Modules\Matching\Domain\InvalidPresetConfiguration;
+use App\Modules\Matching\Domain\MatchingVersions;
 use App\Modules\Matching\Domain\PresetConfiguration;
 use App\Modules\Matching\Domain\PresetConfigurationParser;
 use App\Modules\Matching\Domain\UnknownPolicy;
@@ -323,6 +324,34 @@ class PresetConfigurationParserTest extends TestCase
         $this->assertSame(UnknownPolicy::Penalize, $this->parse(self::phpPreset())->unknownPolicies->officeFrequency, 'A document without a schema version is schema 1.');
         $this->assertSame(2, $upgraded->toCanonicalArray()['schemaVersion']);
         $this->assertSame($upgraded->canonicalJson(), $this->parse($upgraded->toCanonicalArray())->canonicalJson(), 'The upgraded canonical form parses to itself.');
+    }
+
+    public function test_salary_is_considered_without_conversion_unless_the_document_says_otherwise(): void
+    {
+        $legacy = $this->parse(['schemaVersion' => 1] + self::phpPreset());
+
+        $this->assertTrue($legacy->considerSalary);
+        $this->assertSame('none', $legacy->salaryConversion);
+        $this->assertSame(MatchingVersions::CONVERSION, $legacy->conversionVersion());
+    }
+
+    public function test_period_conversion_changes_the_conversion_version_only_while_salary_is_considered(): void
+    {
+        $converting = $this->parse(['salaryConversion' => 'period'] + self::phpPreset());
+        $ignoringSalary = $this->parse(['salaryConversion' => 'period', 'considerSalary' => false] + self::phpPreset());
+
+        $this->assertSame(MatchingVersions::PERIOD_CONVERSION, $converting->conversionVersion());
+        $this->assertSame(MatchingVersions::CONVERSION, $ignoringSalary->conversionVersion());
+        $this->assertNotSame($this->parse(self::phpPreset())->hash(), $converting->hash());
+        $this->assertSame($converting->canonicalJson(), $this->parse($converting->toCanonicalArray())->canonicalJson());
+    }
+
+    public function test_salary_settings_are_validated(): void
+    {
+        $violations = $this->violationsOf(['considerSalary' => 'no', 'salaryConversion' => 'currency'] + self::phpPreset());
+
+        $this->assertArrayHasKey('considerSalary', $violations);
+        $this->assertArrayHasKey('salaryConversion', $violations);
     }
 
     public function test_unicode_phrases_are_normalised_before_they_are_hashed(): void

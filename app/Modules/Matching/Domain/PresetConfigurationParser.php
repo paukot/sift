@@ -20,7 +20,10 @@ use Normalizer;
  * 1, or nothing, which means 1, the shape every document had before the key
  * mattered. A schema 2 document must give every unknown policy. A schema 1
  * document is upgraded: an `officeFrequency` policy it does not give becomes
- * `penalize` (LEGACY_OFFICE_FREQUENCY). The canonical form is always schema 2.
+ * `penalize` (LEGACY_OFFICE_FREQUENCY). The optional `considerSalary` (default
+ * true) and `salaryConversion` (default "none") arrived with schema 2 too; a
+ * schema 1 document takes their defaults. The canonical form is always
+ * schema 2.
  */
 final class PresetConfigurationParser
 {
@@ -37,7 +40,7 @@ final class PresetConfigurationParser
 
     private const ROOT_KEYS = [
         'schemaVersion', 'name', 'roles', 'titleIncludeAny', 'titleExcludeAny', 'skills', 'seniority',
-        'workModes', 'countries', 'maxOfficeDaysPerWeek', 'contracts', 'salaryFloors', 'requiredLanguages',
+        'workModes', 'countries', 'maxOfficeDaysPerWeek', 'contracts', 'considerSalary', 'salaryConversion', 'salaryFloors', 'requiredLanguages',
         'employerAllow', 'employerBlock', 'agencyPolicy', 'maxListingAgeDays', 'sourceAllowlist',
         'unknownPolicies', 'weights', 'eligibilityThreshold', 'notificationThreshold',
     ];
@@ -71,6 +74,8 @@ final class PresetConfigurationParser
         $countries = $this->countries($document);
         $officeDays = $this->nullableInt($document, 'maxOfficeDaysPerWeek', 0, 5);
         $contracts = $this->codes($document, 'contracts', 'contracts');
+        $considerSalary = $this->considerSalary($document['considerSalary'] ?? true);
+        $salaryConversion = $this->salaryConversion($document['salaryConversion'] ?? 'none');
         $floors = $this->salaryFloors($document['salaryFloors'] ?? []);
         $languages = $this->codes($document, 'requiredLanguages', 'requiredLanguages');
         $employerAllow = $this->phrases($document, 'employerAllow', 'employerAllow');
@@ -117,7 +122,31 @@ final class PresetConfigurationParser
             weights: $weights,
             eligibilityThreshold: $eligibility,
             notificationThreshold: $notification,
+            considerSalary: $considerSalary,
+            salaryConversion: $salaryConversion,
         );
+    }
+
+    private function considerSalary(mixed $value): bool
+    {
+        if (! is_bool($value)) {
+            $this->violate('considerSalary', 'must be true or false');
+
+            return true;
+        }
+
+        return $value;
+    }
+
+    private function salaryConversion(mixed $value): string
+    {
+        if (! is_string($value) || ! in_array($value, PresetConfiguration::SALARY_CONVERSIONS, true)) {
+            $this->violate('salaryConversion', 'must be one of '.implode(', ', PresetConfiguration::SALARY_CONVERSIONS));
+
+            return 'none';
+        }
+
+        return $value;
     }
 
     /**

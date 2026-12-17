@@ -135,7 +135,7 @@ class EvaluationPipelineTest extends TestCase
         $this->assertTrue($row->eligible);
         $this->assertGreaterThan(0, $row->score);
         $this->assertSame(MatchingVersions::MATCHER, $row->matcher_version);
-        $this->assertSame('ranking-1', $row->ranking_version);
+        $this->assertSame(MatchingVersions::RANKING, $row->ranking_version);
         $this->assertSame('core-1', $row->dictionary_version);
         $this->assertSame(64, strlen($row->input_hash));
         $this->assertSame($this->at->getTimestamp(), $row->evaluated_at->getTimestamp());

@@ -11,9 +11,17 @@ use JsonException;
  * and sorted, and defaults are filled in. Two documents that mean the same thing
  * therefore serialise to the same bytes and the same hash, whatever the key or
  * list order they were written in.
+ *
+ * `considerSalary` false leaves salary out of matching entirely: no salary
+ * rule can fail or penalise a listing, and the salary weight goes to the other
+ * components. The floors and the conversion are kept for re-enabling.
+ * `salaryConversion` "period" compares hourly, daily and yearly pay as monthly
+ * (SalaryPeriodConversion); "none" compares only like with like.
  */
 final readonly class PresetConfiguration
 {
+    public const SALARY_CONVERSIONS = ['none', 'period'];
+
     /**
      * @param  list<string>  $roles  role taxonomy codes
      * @param  list<string>  $titleIncludeAny  title phrases, matched on word boundaries
@@ -50,7 +58,25 @@ final readonly class PresetConfiguration
         public PresetWeights $weights,
         public int $eligibilityThreshold,
         public int $notificationThreshold,
+        public bool $considerSalary = true,
+        public string $salaryConversion = 'none',
     ) {}
+
+    /**
+     * Whether salaries of other periods are converted to compare with a floor.
+     */
+    public function convertsSalaryPeriods(): bool
+    {
+        return $this->considerSalary && $this->salaryConversion === 'period';
+    }
+
+    /**
+     * The conversion model in the identity of this preset's evaluations.
+     */
+    public function conversionVersion(): string
+    {
+        return $this->convertsSalaryPeriods() ? MatchingVersions::PERIOD_CONVERSION : MatchingVersions::CONVERSION;
+    }
 
     /**
      * The canonical document. Key order is fixed here, not sorted at run time,
@@ -72,6 +98,8 @@ final readonly class PresetConfiguration
             'countries' => $this->countries,
             'maxOfficeDaysPerWeek' => $this->maxOfficeDaysPerWeek,
             'contracts' => $this->contracts,
+            'considerSalary' => $this->considerSalary,
+            'salaryConversion' => $this->salaryConversion,
             'salaryFloors' => array_map(static fn (SalaryFloor $floor): array => $floor->toArray(), $this->salaryFloors),
             'requiredLanguages' => $this->requiredLanguages,
             'employerAllow' => $this->employerAllow,

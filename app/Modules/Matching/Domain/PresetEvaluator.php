@@ -15,6 +15,10 @@ use DateTimeImmutable;
  * Fractions are integers in permille and points use half-up integer rounding;
  * the final score is the sum of the component points plus the fixed
  * adjustments, clamped to 0..100, so it always reconciles with its parts.
+ *
+ * A preset that does not consider salary (`considerSalary` false) gets a
+ * neutral salary component with no rule that can fail or penalise, its salary
+ * weight is shared by the other components, and completeness ignores salary.
  */
 final class PresetEvaluator
 {
@@ -27,9 +31,19 @@ final class PresetEvaluator
     /** Points taken from the total of an agency listing under the PENALIZE agency policy. */
     private const AGENCY_PENALTY = 10;
 
+    /** Weights of the skills component parts when the listing marks skills as required (ranking-2). */
+    private const STACK_REQUIRED_WEIGHT = 600;
+
+    private const STACK_PREFERRED_WEIGHT = 200;
+
+    private const STACK_WEIGHT = 200;
+
+    /** A stack fit from this permille up is a match; below it, a note. */
+    private const STACK_MATCH_FROM = 700;
+
     public function evaluate(PresetConfiguration $preset, EvaluationInput $input, DateTimeImmutable $evaluatedAt): EvaluationResult
     {
-        $weights = $preset->weights->normalized();
+        $weights = ($preset->considerSalary ? $preset->weights : $preset->weights->withoutComponent(PresetComponent::Salary))->normalized();
         $reasons = [];
 
         $reasons = array_merge($reasons, $this->sourceGate($preset, $input));
@@ -259,6 +273,18 @@ final class PresetEvaluator
             $reasons[] = new Reason(ReasonCode::PreferredSkillMatch, ReasonSeverity::Match, PresetComponent::Skills, ['covered' => $covered, 'missing' => $missing]);
         }
 
+        $stack = $this->stackFit($skills, $input);
+
+        if ($stack !== null) {
+            $reasons[] = $stack['reason'];
+
+            return new Assessment($this->weightedPermille([
+                [$requiredPermille, self::STACK_REQUIRED_WEIGHT],
+                [$preferredPermille, self::STACK_PREFERRED_WEIGHT],
+                [$stack['permille'], self::STACK_WEIGHT],
+            ]), $reasons);
+        }
+
         $fit = match (true) {
             $requiredPermille !== null && $preferredPermille !== null => intdiv($requiredPermille * 700 + $preferredPermille * 300 + 500, 1000),
             $requiredPermille !== null => $requiredPermille,
@@ -267,6 +293,76 @@ final class PresetEvaluator
         };
 
         return new Assessment($fit, $reasons);
+    }
+
+    /**
+     * How much of the stack the listing REQUIRES the preset knows (ranking-2):
+     * the share of the listing's required skills covered by any skill the
+     * preset names (required, preferred or neutral). Null when the listing
+     * marks no skill as required or the preset names none, so such listings
+     * keep the ranking-1 formula.
+     *
+     * @return array{permille: int, reason: Reason}|null
+     */
+    private function stackFit(PresetSkills $skills, EvaluationInput $input): ?array
+    {
+        $known = [...$skills->requiredAll, ...$skills->requiredAny, ...$skills->preferred, ...$skills->neutral];
+        $covered = [];
+        $uncovered = [];
+
+        foreach ($input->terms as $term) {
+            if ($term->level !== TermLevel::Required) {
+                continue;
+            }
+
+            $isKnown = array_filter($known, static fn (string $code): bool => $term->covers($code)) !== [];
+
+            if ($isKnown) {
+                $covered[$term->code] = true;
+            } else {
+                $uncovered[$term->code] = true;
+            }
+        }
+
+        if ($known === [] || ($covered === [] && $uncovered === [])) {
+            return null;
+        }
+
+        $coveredCodes = array_keys($covered);
+        $uncoveredCodes = array_keys(array_diff_key($uncovered, $covered));
+        sort($coveredCodes, SORT_STRING);
+        sort($uncoveredCodes, SORT_STRING);
+        $permille = $this->ratio(count($coveredCodes), count($coveredCodes) + count($uncoveredCodes));
+
+        return [
+            'permille' => $permille,
+            'reason' => new Reason(
+                ReasonCode::StackFit,
+                $permille >= self::STACK_MATCH_FROM ? ReasonSeverity::Match : ReasonSeverity::Note,
+                PresetComponent::Skills,
+                ['covered' => $coveredCodes, 'uncovered' => $uncoveredCodes],
+            ),
+        ];
+    }
+
+    /**
+     * The weighted mean of the parts that are present, rounded half up.
+     *
+     * @param  list<array{?int, int}>  $parts  permille (null when absent) and weight
+     */
+    private function weightedPermille(array $parts): int
+    {
+        $sum = 0;
+        $weight = 0;
+
+        foreach ($parts as [$permille, $partWeight]) {
+            if ($permille !== null) {
+                $sum += $permille * $partWeight;
+                $weight += $partWeight;
+            }
+        }
+
+        return $weight === 0 ? 1000 : intdiv($sum * 2 + $weight, 2 * $weight);
     }
 
     /**
@@ -472,6 +568,10 @@ final class PresetEvaluator
      */
     private function salary(PresetConfiguration $preset, EvaluationInput $input): Assessment
     {
+        if (! $preset->considerSalary) {
+            return new Assessment(1000, [new Reason(ReasonCode::SalaryNotConsidered, ReasonSeverity::Note, PresetComponent::Salary)]);
+        }
+
         if ($input->salaries === []) {
             return $this->unknown($preset->unknownPolicies->salary, PresetComponent::Salary, ReasonCode::SalaryUnknownAllowed, ReasonCode::SalaryUnknownPenalized, ReasonCode::SalaryUnknownRejected);
         }
@@ -485,11 +585,17 @@ final class PresetEvaluator
         $bestEvidence = [];
         $lowest = [];
 
-        foreach ($preset->salaryFloors as $floor) {
-            $floorMinor = $floor->amount * 100;
+        $converts = $preset->convertsSalaryPeriods();
 
+        foreach ($preset->salaryFloors as $floor) {
             foreach ($input->salaries as $range) {
-                if ($range->currency !== $floor->currency || $range->period !== $floor->period || $range->taxBasis !== $floor->taxBasis || $range->contractCode !== $floor->contract) {
+                if ($range->currency !== $floor->currency || $range->taxBasis !== $floor->taxBasis || $range->contractCode !== $floor->contract) {
+                    continue;
+                }
+
+                $converted = $range->period !== $floor->period;
+
+                if ($converted && ! ($converts && SalaryPeriodConversion::isConvertible($range->period) && SalaryPeriodConversion::isConvertible($floor->period))) {
                     continue;
                 }
 
@@ -503,6 +609,19 @@ final class PresetEvaluator
                     'contract' => $floor->contract,
                     'listingUpperMinor' => $upper,
                 ];
+                $floorMinor = $floor->amount * 100;
+
+                if ($converted) {
+                    $floorMinor = (int) SalaryPeriodConversion::monthlyMinor($floorMinor, $floor->period);
+                    $upper = (int) SalaryPeriodConversion::monthlyMinor($upper, $range->period);
+                    $evidence += [
+                        'converted' => true,
+                        'fromPeriod' => $range->period,
+                        'factor' => SalaryPeriodConversion::factor($range->period),
+                        'listingMonthlyMinor' => $upper,
+                        'floorMonthlyMinor' => $floorMinor,
+                    ];
+                }
 
                 if ($upper < $floorMinor) {
                     $lowest = $lowest === [] ? $evidence : $lowest;
@@ -663,9 +782,12 @@ final class PresetEvaluator
     private function completeness(PresetConfiguration $preset, EvaluationInput $input): int
     {
         $fields = [
-            'salary' => $input->salaries !== [],
             'published' => $input->publishedAt !== null,
         ];
+
+        if ($preset->considerSalary) {
+            $fields['salary'] = $input->salaries !== [];
+        }
 
         if ($preset->roles !== [] || $preset->titleIncludeAny !== []) {
             $fields['role'] = $input->roleCode !== null;

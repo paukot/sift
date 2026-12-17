@@ -19,6 +19,7 @@ enum ReasonCode: string
     case RequiredSkillMissing = 'REQUIRED_SKILL_MISSING';
     case RequiredSkillOptionalOnly = 'REQUIRED_SKILL_OPTIONAL_ONLY';
     case PreferredSkillMatch = 'PREFERRED_SKILL_MATCH';
+    case StackFit = 'STACK_FIT';
     case ExcludedSkillRequired = 'EXCLUDED_SKILL_REQUIRED';
     case ExcludedSkillMentioned = 'EXCLUDED_SKILL_MENTIONED';
     case SeniorityMatch = 'SENIORITY_MATCH';
@@ -53,6 +54,7 @@ enum ReasonCode: string
     case SalaryUnknownAllowed = 'SALARY_UNKNOWN_ALLOWED';
     case SalaryUnknownPenalized = 'SALARY_UNKNOWN_PENALIZED';
     case SalaryUnknownRejected = 'SALARY_UNKNOWN_REJECTED';
+    case SalaryNotConsidered = 'SALARY_NOT_CONSIDERED';
     case LanguageMatch = 'LANGUAGE_MATCH';
     case RequiredLanguageMissing = 'REQUIRED_LANGUAGE_MISSING';
     case EmployerBlocked = 'EMPLOYER_BLOCKED';

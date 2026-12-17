@@ -15,6 +15,7 @@ use App\Modules\Ingestion\Presentation\Console\PruneRawArtifactsCommand;
 use App\Modules\Ingestion\Presentation\Console\ScheduleSourcePollsCommand;
 use App\Modules\Matching\Presentation\Console\InstallPresetTemplatesCommand;
 use App\Modules\Matching\Presentation\Console\RebuildFeedCommand;
+use App\Modules\Matching\Presentation\Console\RecalculatePresetsCommand;
 use App\Modules\Notifications\Presentation\Console\BuildNotificationDigestsCommand;
 use App\Modules\Notifications\Presentation\Console\DispatchDueNotificationsCommand;
 use App\Modules\Operations\Presentation\Console\CreateBackupCommand;
@@ -56,6 +57,7 @@ return Application::configure(basePath: dirname(__DIR__))
         DedupScanCommand::class,
         DedupStatusCommand::class,
         RebuildFeedCommand::class,
+        RecalculatePresetsCommand::class,
         ExportWorkflowCommand::class,
         DispatchDueNotificationsCommand::class,
         BuildNotificationDigestsCommand::class,
