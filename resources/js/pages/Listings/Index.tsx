@@ -5,6 +5,7 @@ import EmptyState from '@/components/EmptyState';
 import { BriefcaseBusiness, ChevronLeft, ChevronRight, ExternalLink, ListFilter, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import LocalTime from '@/components/LocalTime';
+import { cn } from '@/lib/utils';
 import PageHeader from '@/components/PageHeader';
 import ScoreTile from '@/components/ScoreTile';
 import { LifecycleBadge } from '@/components/StatusBadges';
@@ -40,7 +41,7 @@ function ListingTableRow({ listing }: { listing: ListingSummaryRow }) {
                 <div className="flex items-start gap-3">
                     <ScoreTile score={listing.score} size="sm" />
                     <div className="min-w-0">
-                        <div className="flex items-start gap-1.5">
+                        <div className="flex items-center gap-1.5">
                             <Link href={listing.urls.show} className="link">
                                 {listing.title}
                             </Link>
@@ -51,19 +52,19 @@ function ListingTableRow({ listing }: { listing: ListingSummaryRow }) {
                                     rel="noopener noreferrer"
                                     aria-label={`Open ${listing.title} on ${siteName}`}
                                     title={`Open on ${siteName}`}
-                                    className={buttonVariants({ variant: 'ghost', size: 'icon-xs' })}
+                                    className={cn(buttonVariants({ variant: 'ghost', size: 'icon-xs' }), 'size-5 shrink-0')}
                                 >
                                     <ExternalLink aria-hidden="true" />
                                 </a>
                             )}
                         </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted-foreground/80">
-                            <span>
-                                {listing.employerName !== null && <>{listing.employerName} - </>}
-                                <span className="font-mono">{listing.externalId}</span>
-                            </span>
-                            {listing.block !== null && <BlockedBadge />}
-                        </div>
+                        {listing.employerName !== null && (
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                                <span>{listing.employerName}</span>
+                                {listing.block !== null && <BlockedBadge />}
+                            </div>
+                        )}
+                        <div className="mt-0.5 font-mono text-[11px] text-muted-foreground/80">{listing.externalId}</div>
                     </div>
                 </div>
             </th>

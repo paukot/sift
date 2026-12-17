@@ -32,7 +32,7 @@ export default function ScoreTile({ score, size = 'lg', className }: ScoreTilePr
         <div
             className={cn(
                 'flex shrink-0 flex-col items-center justify-center rounded-lg ring-1 ring-inset',
-                large ? 'w-20 py-2.5' : 'w-14 py-1.5',
+                large ? 'w-24 px-2 py-2.5' : 'w-[4.5rem] px-2 py-1.5',
                 scoreTone(score),
                 className,
             )}

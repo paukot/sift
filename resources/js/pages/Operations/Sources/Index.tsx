@@ -124,7 +124,7 @@ export default function SourcesIndex({ counts, sources, urls }: SourcesIndexPage
                 icon={Activity}
                 description="Every job board Sift polls, with its kill switch, crawl policy and latest run. Refreshes every ten seconds."
                 actions={
-                    <Button type="button" onClick={runAll} disabled={runningAll || activeCount === 0}>
+                    <Button type="button" size="sm" onClick={runAll} disabled={runningAll || activeCount === 0}>
                         {runningAll ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Play aria-hidden="true" />}
                         Run all active ({activeCount})
                     </Button>
