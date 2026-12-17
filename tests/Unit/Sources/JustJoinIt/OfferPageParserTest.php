@@ -9,6 +9,7 @@ use App\Modules\Sources\Application\Data\ListingReference;
 use App\Modules\Sources\Application\Data\NormalizationContext;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
 use App\Modules\Sources\Domain\Failure\ParseChanged;
+use App\Modules\Sources\Domain\ListingUnavailable;
 use App\Modules\Sources\Infrastructure\Adapters\JustJoinIt\JustJoinItCandidateMapper;
 use App\Modules\Sources\Infrastructure\Adapters\JustJoinIt\OfferPageParser;
 use DateTimeImmutable;
@@ -133,6 +134,79 @@ class OfferPageParserTest extends TestCase
         } catch (ParseChanged $failure) {
             $this->assertSame('missing_json_ld', $failure->reasonCode);
         }
+    }
+
+    public function test_expired_offer_without_jsonld_is_unavailable_not_a_parse_failure(): void
+    {
+        try {
+            (new OfferPageParser)->parse($this->fixture('offer-expired.html'));
+            $this->fail('Expected ListingUnavailable.');
+        } catch (ListingUnavailable $unavailable) {
+            $this->assertSame(410, $unavailable->httpStatus);
+            $this->assertSame('just_join_it', $unavailable->sourceCode);
+        }
+    }
+
+    public function test_inactive_offer_is_unavailable_even_when_it_still_has_jsonld(): void
+    {
+        $html = str_replace(
+            '</head>',
+            '<script>self.__next_f.push([1,"2f:[{\\"offer\\":{\\"title\\":\\"x\\",\\"isOfferActive\\":false}}]"])</script></head>',
+            $this->fixture('offer-with-salary.html'),
+        );
+
+        $this->expectException(ListingUnavailable::class);
+
+        (new OfferPageParser)->parse($html);
+    }
+
+    public function test_active_offer_without_jsonld_parses_from_the_flight_payload(): void
+    {
+        $fromPayload = (new OfferPageParser)->parse($this->fixture('offer-no-jsonld-active.html'))->toArray();
+        $fromJsonLd = (new OfferPageParser)->parse($this->fixture('offer-with-salary.html'))->toArray();
+
+        $this->assertStringContainsString('Zażółć gęślą jaźń.', (string) $fromPayload['description']);
+        $this->assertSame([], $fromPayload['json_ld_salaries']);
+
+        $this->assertSame([['name' => 'Docker', 'level' => null]], $fromPayload['optional_skills']);
+
+        $ignored = ['json_ld_salaries', 'description', 'description_hash', 'optional_skills'];
+
+        $this->assertSame(
+            array_diff_key($fromJsonLd, array_flip($ignored)),
+            array_diff_key($fromPayload, array_flip($ignored)),
+        );
+        $this->assertSame('2026-12-08T10:00:00.123456Z', $fromPayload['date_posted']);
+        $this->assertSame('2027-01-08T23:59:59.999Z', $fromPayload['valid_through']);
+        $this->assertSame('TELECOMMUTE', $fromPayload['job_location_type']);
+        $this->assertSame(['FULL_TIME', 'CONTRACTOR'], $fromPayload['employment_types']);
+    }
+
+    public function test_active_offer_without_jsonld_maps_salary_from_the_visible_cards(): void
+    {
+        $candidate = $this->normalizeFixture('offer-no-jsonld-active.html', 'northwind-software-drupal-php-engineer-warszawa-php');
+
+        $this->assertCount(1, $candidate->salaries);
+        $this->assertSame(10000, $candidate->salaries[0]->minMinor);
+        $this->assertSame('PLN', $candidate->salaries[0]->currency);
+        $this->assertSame('hour', $candidate->salaries[0]->period);
+        $this->assertSame(['Warszawa'], $candidate->locationTexts);
+        $this->assertSame(['Remote'], $candidate->workModeLabels);
+    }
+
+    public function test_skills_come_from_the_flight_payload_when_the_markup_has_none(): void
+    {
+        $html = str_replace(
+            ['offer-details-required-skill', 'offer-details-nice-to-have-skill'],
+            ['markup-changed-required', 'markup-changed-optional'],
+            $this->fixture('offer-no-jsonld-active.html'),
+        );
+
+        $parsed = (new OfferPageParser)->parse($html);
+
+        $this->assertSame(['Drupal', 'PHP', 'PostgreSQL'], array_column($parsed->requiredSkills, 'name'));
+        $this->assertSame(['Docker'], array_column($parsed->optionalSkills, 'name'));
+        $this->assertNull($parsed->requiredSkills[0]['level']);
     }
 
     public function test_inverted_salary_fails_with_invalid_domain_data(): void

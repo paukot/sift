@@ -282,6 +282,27 @@ XML;
         }
     }
 
+    public function test_fetch_maps_an_expired_offer_page_answered_with_http_200_to_listing_unavailable(): void
+    {
+        $this->app->make(SetSourceEnabled::class)('just_join_it', true);
+        $policy = $this->publishTestRate(60);
+
+        $offerUrl = 'https://justjoin.it/job-offer/northwind-software-drupal-php-engineer-warszawa-php';
+        $ref = new ListingReference('just_join_it', 'northwind-software-drupal-php-engineer-warszawa-php', $offerUrl);
+
+        Http::fake([$offerUrl => Http::response($this->fixture('offer-expired.html'), 200, ['Content-Type' => 'text/html'])]);
+
+        $adapter = $this->app->make(SourceAdapterRegistry::class)->adapterFor('just_join_it');
+
+        try {
+            $adapter->fetch($ref, $policy);
+            $this->fail('Expected ListingUnavailable for an expired offer.');
+        } catch (\Throwable $unavailable) {
+            $this->assertInstanceOf(ListingUnavailable::class, $unavailable);
+            $this->assertSame(410, $unavailable->httpStatus);
+        }
+    }
+
     public function test_per_source_8_mib_response_cap_accepts_3_mib_sitemap_and_rejects_oversized_response(): void
     {
         $this->app->make(SetSourceEnabled::class)('just_join_it', true);

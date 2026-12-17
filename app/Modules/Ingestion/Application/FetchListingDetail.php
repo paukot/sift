@@ -4,6 +4,7 @@ namespace App\Modules\Ingestion\Application;
 
 use App\Modules\Ingestion\Application\Contracts\FetchTaskRepository;
 use App\Modules\Ingestion\Application\Contracts\IngestionRunRepository;
+use App\Modules\Ingestion\Application\Contracts\QuarantinedRecordRepository;
 use App\Modules\Ingestion\Application\Data\FetchRequest;
 use App\Modules\Ingestion\Application\Data\FetchResult;
 use App\Modules\Ingestion\Application\Data\FetchTask;
@@ -68,9 +69,10 @@ use Throwable;
  * - ParseChanged and InvalidDomainData, and an identity conflict: the task
  *   fails (the same content would fail again) and the error is recorded
  *   (FEAT-007 turns this into quarantine);
- * - ListingUnavailable (HTTP 404 or 410): an `unavailable` observation is
- *   written and the task is done. The listing is NOT removed here; only the
- *   lifecycle of a complete run removes listings;
+ * - ListingUnavailable (HTTP 404 or 410, or an adapter's in-page expired
+ *   state): an `unavailable` observation is written, open quarantine records
+ *   of the listing are resolved, and the task is done. The listing is NOT
+ *   removed here; only the lifecycle of a complete run removes listings;
  * - anything unexpected is recorded by class only and counted as a retryable
  *   attempt, so a bug cannot loop forever.
  */
@@ -92,6 +94,7 @@ final readonly class FetchListingDetail
         private RecordListingUnavailable $recordUnavailable,
         private RecordIngestionError $recordError,
         private QuarantineRecord $quarantine,
+        private QuarantinedRecordRepository $quarantinedRecords,
         private FinalizeIngestionRun $finalize,
         private LogContext $logContext,
         private Clock $clock,
@@ -226,6 +229,7 @@ final readonly class FetchListingDetail
         $now = $this->clock->now()->toDateTimeImmutable();
 
         ($this->recordUnavailable)($source->id, $task->externalId, new ObservationContext($task->runId, ObservationKind::Detail, $now, $unavailable->httpStatus));
+        $this->quarantinedRecords->resolveForListing($source->id, $task->externalId, $task->runId, $now);
         $this->tasks->complete($task->id, FetchTaskOutcome::Unavailable, $unavailable->httpStatus, $now);
         $this->logger->info('ingestion.fetch.unavailable', ['http_status' => $unavailable->httpStatus]);
         $this->finalizeRun($task->runId);

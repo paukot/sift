@@ -3,6 +3,7 @@
 namespace App\Modules\Sources\Infrastructure\Adapters\JustJoinIt;
 
 use App\Modules\Sources\Domain\Failure\ParseChanged;
+use App\Modules\Sources\Domain\ListingUnavailable;
 use App\Modules\Sources\Infrastructure\Parsing\DescriptionText;
 use DOMDocument;
 use DOMElement;
@@ -17,6 +18,11 @@ use DOMXPath;
  * `description` as plain text. Every city of a multi-location offer comes from
  * the `multilocation` list of the page's React flight payload; without it the
  * JSON-LD localities, then the header text, are used.
+ *
+ * The flight payload's offer object also marks an expired offer
+ * (`isOfferActive` false), whose page has no JSON-LD: that is an unavailable
+ * listing, not a changed layout. For an active offer without JSON-LD the same
+ * object stands in for the JobPosting block.
  */
 final class OfferPageParser
 {
@@ -24,6 +30,7 @@ final class OfferPageParser
 
     /**
      * @throws ParseChanged
+     * @throws ListingUnavailable
      */
     public function parse(string $html): ParsedOfferPage
     {
@@ -34,7 +41,19 @@ final class OfferPageParser
         $document = $this->loadHtml($html);
         $xpath = new DOMXPath($document);
 
-        $jobPosting = $this->extractJobPosting($xpath);
+        $flight = FlightPayload::fromHtml($html);
+        $offer = $flight->offer();
+
+        if (($offer['isOfferActive'] ?? null) === false) {
+            throw new ListingUnavailable(410, self::SOURCE_CODE);
+        }
+
+        $jobPosting = $this->extractJobPosting($xpath) ?? ($offer === null ? null : $this->jobPostingFromOffer($offer, $flight));
+
+        if ($jobPosting === null) {
+            throw new ParseChanged('The offer page has no JobPosting JSON-LD block and no embedded offer data.', self::SOURCE_CODE, 'missing_json_ld');
+        }
+
         $h1 = $this->firstElement($xpath, '//h1');
 
         if (! $h1 instanceof DOMElement) {
@@ -56,7 +75,7 @@ final class OfferPageParser
             throw new ParseChanged('The offer page has no hiring organization name.', self::SOURCE_CODE, 'missing_hiring_organization');
         }
 
-        $locationTexts = $this->resolveLocations($headerLocation, $jobPosting, $this->multilocationCities($html));
+        $locationTexts = $this->resolveLocations($headerLocation, $jobPosting, $flight->multilocationCities());
         $description = DescriptionText::fromHtml(is_string($jobPosting['description'] ?? null) ? $jobPosting['description'] : null);
         $workingTime = $chips[0] ?? null;
         $contractChip = $chips[1] ?? null;
@@ -77,8 +96,8 @@ final class OfferPageParser
             employmentTypes: $this->stringList($jobPosting['employmentType'] ?? null),
             visibleSalaries: $visibleSalaries,
             jsonLdSalaries: $this->extractJsonLdSalaries($jobPosting),
-            requiredSkills: $this->extractSkills($xpath, 'offer-details-required-skill'),
-            optionalSkills: $this->extractOptionalSkills($xpath),
+            requiredSkills: $this->extractSkills($xpath, 'offer-details-required-skill') ?: $this->offerSkills($offer['requiredSkills'] ?? null),
+            optionalSkills: $this->extractOptionalSkills($xpath) ?: $this->offerSkills($offer['niceToHaveSkills'] ?? null),
             languages: $this->extractLanguages($xpath),
             datePosted: $this->nonEmptyString($jobPosting['datePosted'] ?? null),
             validThrough: $this->nonEmptyString($jobPosting['validThrough'] ?? null),
@@ -108,19 +127,15 @@ final class OfferPageParser
     }
 
     /**
-     * @return array<string, mixed>
+     * The JobPosting object of the page's JSON-LD blocks, or null when there is none.
      *
-     * @throws ParseChanged
+     * @return array<string, mixed>|null
      */
-    private function extractJobPosting(DOMXPath $xpath): array
+    private function extractJobPosting(DOMXPath $xpath): ?array
     {
         $scripts = $xpath->query("//script[translate(@type, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz')='application/ld+json']");
 
-        if ($scripts === false || $scripts->length === 0) {
-            throw new ParseChanged('The offer page has no JobPosting JSON-LD block.', self::SOURCE_CODE, 'missing_json_ld');
-        }
-
-        foreach ($scripts as $script) {
+        foreach ($scripts === false ? [] : $scripts as $script) {
             if (! $script instanceof DOMElement) {
                 continue;
             }
@@ -144,7 +159,62 @@ final class OfferPageParser
             }
         }
 
-        throw new ParseChanged('No JobPosting object was found in JSON-LD.', self::SOURCE_CODE, 'missing_json_ld');
+        return null;
+    }
+
+    /**
+     * The fields of the JSON-LD JobPosting the parser reads, taken from the
+     * flight payload's offer object. `datePosted` of the JSON-LD is the last
+     * publication date of the offer. Salaries stay out: the payload lists
+     * converted currencies next to the original, and the visible salary cards
+     * are scraped separately.
+     *
+     * @param  array<string, mixed>  $offer
+     * @return array<string, mixed>
+     */
+    private function jobPostingFromOffer(array $offer, FlightPayload $flight): array
+    {
+        $workplace = is_array($offer['workplaceType'] ?? null) ? ($offer['workplaceType']['value'] ?? null) : null;
+        $workingTime = is_array($offer['workingTime'] ?? null) ? ($offer['workingTime']['value'] ?? null) : null;
+        $contracts = is_array($offer['employmentTypes'] ?? null) ? $offer['employmentTypes'] : [];
+        $isContractor = false;
+
+        foreach ($contracts as $contract) {
+            $isContractor = $isContractor || (is_array($contract) && ($contract['type'] ?? null) === 'b2b');
+        }
+
+        $employmentTypes = array_values(array_filter([
+            is_string($workingTime) ? strtoupper($workingTime) : null,
+            $isContractor ? 'CONTRACTOR' : null,
+        ]));
+
+        return [
+            'title' => $offer['title'] ?? null,
+            'hiringOrganization' => ['name' => $offer['companyName'] ?? null],
+            'description' => $flight->textRow($offer['body'] ?? null),
+            'datePosted' => $offer['lastPublishedAt'] ?? $offer['publishedAt'] ?? null,
+            'validThrough' => $offer['expiredAt'] ?? null,
+            'jobLocationType' => $workplace === 'remote' ? 'TELECOMMUTE' : null,
+            'employmentType' => $employmentTypes,
+        ];
+    }
+
+    /**
+     * @return list<array{name: string, level: ?string}>
+     */
+    private function offerSkills(mixed $skills): array
+    {
+        $list = [];
+
+        foreach (is_array($skills) ? $skills : [] as $skill) {
+            $name = is_array($skill) ? $this->nonEmptyString($skill['name'] ?? null) : null;
+
+            if ($name !== null) {
+                $list[] = ['name' => $name, 'level' => null];
+            }
+        }
+
+        return $list;
     }
 
     /**
@@ -367,93 +437,6 @@ final class OfferPageParser
         $parts = array_map(trim(...), explode(',', $headerLocation));
 
         return [count($parts) > 1 ? (string) end($parts) : $headerLocation];
-    }
-
-    /**
-     * Cities of the `"multilocation":[...]` list in the React flight payload
-     * (`self.__next_f.push([1,"..."])` chunks). Empty when the page has none.
-     *
-     * @return list<string>
-     */
-    private function multilocationCities(string $html): array
-    {
-        $payload = '';
-
-        foreach (array_slice(explode('self.__next_f.push([1,', $html), 1) as $chunk) {
-            $end = strpos($chunk, '])</script>');
-
-            if ($end === false) {
-                continue;
-            }
-
-            $decoded = json_decode(substr($chunk, 0, $end), true);
-
-            if (is_string($decoded)) {
-                $payload .= $decoded;
-            }
-        }
-
-        $start = strpos($payload, '"multilocation":[');
-
-        if ($start === false) {
-            return [];
-        }
-
-        $list = $this->balancedJson($payload, $start + strlen('"multilocation":'));
-        $decoded = $list === null ? null : json_decode($list, true);
-        $cities = [];
-
-        foreach (is_array($decoded) ? $decoded : [] as $place) {
-            $city = is_array($place) ? $this->nonEmptyString($place['city'] ?? null) : null;
-
-            if ($city !== null && ! in_array($city, $cities, true)) {
-                $cities[] = $city;
-            }
-        }
-
-        return $cities;
-    }
-
-    /**
-     * The JSON array or object that starts at `$offset`, matched by brackets
-     * outside of strings.
-     */
-    private function balancedJson(string $text, int $offset): ?string
-    {
-        $depth = 0;
-        $inString = false;
-        $escaped = false;
-        $length = strlen($text);
-
-        for ($index = $offset; $index < $length; $index++) {
-            $char = $text[$index];
-
-            if ($inString) {
-                if ($escaped) {
-                    $escaped = false;
-                } elseif ($char === '\\') {
-                    $escaped = true;
-                } elseif ($char === '"') {
-                    $inString = false;
-                }
-
-                continue;
-            }
-
-            if ($char === '"') {
-                $inString = true;
-            } elseif ($char === '[' || $char === '{') {
-                $depth++;
-            } elseif ($char === ']' || $char === '}') {
-                $depth--;
-
-                if ($depth === 0) {
-                    return substr($text, $offset, $index - $offset + 1);
-                }
-            }
-        }
-
-        return null;
     }
 
     /**

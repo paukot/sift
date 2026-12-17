@@ -6,8 +6,10 @@ use App\Modules\Ingestion\Application\Data\FetchRequest;
 use App\Modules\Ingestion\Application\Data\PollRequest;
 use App\Modules\Ingestion\Application\FetchListingDetail;
 use App\Modules\Ingestion\Application\RunSourcePoll;
+use App\Modules\Ingestion\Domain\FetchTaskOutcome;
 use App\Modules\Ingestion\Domain\FetchTaskState;
 use App\Modules\Ingestion\Domain\IngestionRunStatus;
+use App\Modules\Ingestion\Domain\QuarantineStatus;
 use App\Modules\Ingestion\Domain\RunSlot;
 use App\Modules\Ingestion\Infrastructure\Models\FetchTaskRecord;
 use App\Modules\Ingestion\Infrastructure\Models\IngestionRunRecord;
@@ -371,5 +373,49 @@ class JustJoinItPipelineTest extends TestCase
         $blocked = $runPoll(new PollRequest('just_join_it', RunSlot::manual('after-breaker'), CorrelationId::fromString(self::CORRELATION)), 1, 3);
         $this->assertSame(IngestionRunStatus::Blocked, $blocked->status);
         Http::assertNothingSent();
+    }
+
+    public function test_an_offer_that_expired_before_its_fetch_is_unavailable_and_closes_its_quarantine_record(): void
+    {
+        $this->allowHighRateForMultiRunTest(60);
+
+        $slugSalary = 'northwind-software-drupal-php-engineer-warszawa-php';
+        $slugNoSalary = 'example-corp-react-developer-k-m--warszawa-javascript';
+        $slugMulti = 'example-qa-senior-playwright-engineer-k-m--krakow-testing-38beb5a5';
+        $slugBad = 'codex-labs-backend-php-developer-gdansk-php-caf9881e';
+
+        $responses = [
+            'https://justjoin.it/sitemaps/active-jobs.xml' => [200, $this->fixture('sitemap-index.xml'), ['Content-Type' => 'application/xml']],
+            'https://justjoin.it/sitemaps/active-jobs/part0.xml' => [200, $this->fixture('sitemap-part0.xml'), ['Content-Type' => 'application/xml']],
+            "https://justjoin.it/job-offer/{$slugSalary}" => [200, $this->fixture('offer-missing-jsonld.html'), ['Content-Type' => 'text/html']],
+            "https://justjoin.it/job-offer/{$slugNoSalary}" => [200, $this->fixture('offer-without-salary.html'), ['Content-Type' => 'text/html']],
+            "https://justjoin.it/job-offer/{$slugMulti}" => [200, $this->fixture('offer-multi-contract.html'), ['Content-Type' => 'text/html']],
+            "https://justjoin.it/job-offer/{$slugBad}" => [200, $this->fixture('offer-with-salary.html'), ['Content-Type' => 'text/html']],
+        ];
+
+        Http::fake(function (Request $req) use (&$responses) {
+            [$status, $body, $headers] = $responses[$req->url()] ?? [404, '', []];
+
+            return Http::response($body, $status, $headers);
+        });
+
+        // Run 1: a page that is broken for another reason is quarantined.
+        $this->pollAndDrain('slot-exp-0001');
+        $quarantined = QuarantinedRecord::query()->where('external_id', $slugSalary)->sole();
+        $this->assertSame(QuarantineStatus::Open, $quarantined->status);
+
+        // Run 2: the offer is now served as expired, with no JSON-LD.
+        $this->clock->travelTo('2026-12-15 10:00:00');
+        $responses["https://justjoin.it/job-offer/{$slugSalary}"] = [200, $this->fixture('offer-expired.html'), ['Content-Type' => 'text/html']];
+
+        $run2 = $this->pollAndDrain('slot-exp-0002');
+
+        $task = FetchTaskRecord::query()->where('ingestion_run_id', $run2->id)->where('external_id', $slugSalary)->sole();
+        $this->assertSame(FetchTaskState::Done, $task->state);
+        $this->assertSame(FetchTaskOutcome::Unavailable, $task->outcome);
+        $this->assertSame(1, QuarantinedRecord::query()->count());
+        $quarantined->refresh();
+        $this->assertSame(QuarantineStatus::Resolved, $quarantined->status);
+        $this->assertSame($run2->id, $quarantined->resolved_by_run_id);
     }
 }
