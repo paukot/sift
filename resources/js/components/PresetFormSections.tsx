@@ -4,6 +4,7 @@ import TagInput from '@/components/TagInput';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import type { PresetFormOptions, PresetTerm, PresetTermType } from '@/contracts/pages';
 import {
@@ -64,12 +65,14 @@ export function Section({ title, description, children }: { title: string; descr
     const id = useId();
 
     return (
-        <section aria-labelledby={id} className="rounded-xl border bg-card p-5">
-            <h2 id={id} className="text-base font-semibold">
-                {title}
-            </h2>
-            {description !== undefined && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
-            <div className="mt-4 grid gap-4 md:grid-cols-2">{children}</div>
+        <section aria-labelledby={id} className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+            <div className="flex flex-col gap-1">
+                <h2 id={id} className="text-lg font-semibold tracking-tight text-foreground">
+                    {title}
+                </h2>
+                {description !== undefined && <p className="text-sm leading-6 text-muted-foreground">{description}</p>}
+            </div>
+            <div className="grid gap-5 md:grid-cols-2">{children}</div>
         </section>
     );
 }
@@ -94,11 +97,9 @@ export function Field({
     const describedBy = error !== undefined || hint !== undefined ? `${id}-note` : undefined;
 
     return (
-        <div className={wide ? 'md:col-span-2' : undefined}>
-            <label htmlFor={id} className="eyebrow block">
-                {label}
-            </label>
-            <div className="mt-1">{children({ id, invalid: error !== undefined, describedBy })}</div>
+        <div className={`flex flex-col gap-1.5 ${wide ? 'md:col-span-2' : ''}`}>
+            <Label htmlFor={id}>{label}</Label>
+            {children({ id, invalid: error !== undefined, describedBy })}
             <Note id={`${id}-note`} hint={hint} error={error} />
         </div>
     );
@@ -107,14 +108,14 @@ export function Field({
 function Note({ id, hint, error }: { id?: string; hint?: string; error?: string }) {
     if (error !== undefined) {
         return (
-            <p id={id} className="mt-1 text-xs text-destructive">
+            <p id={id} role="alert" className="text-xs leading-5 font-medium text-destructive">
                 {error}
             </p>
         );
     }
 
     return hint === undefined ? null : (
-        <p id={id} className="mt-1 text-xs text-muted-foreground">
+        <p id={id} className="text-xs leading-5 text-muted-foreground">
             {hint}
         </p>
     );
@@ -141,11 +142,11 @@ function CheckboxGroup({
     const unknown = selected.filter((value) => !choices.some((choice) => choice.value === value));
 
     return (
-        <fieldset>
-            <legend className="eyebrow">{legend}</legend>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+        <fieldset className="flex flex-col gap-2">
+            <legend className="text-sm font-medium text-foreground">{legend}</legend>
+            <div className="flex flex-wrap gap-x-5 gap-y-2.5">
                 {[...choices, ...unknown.map((value) => ({ value, label: value }))].map((choice) => (
-                    <label key={choice.value} htmlFor={`${id}-${choice.value}`} className="flex cursor-pointer items-center gap-2 text-sm">
+                    <Label key={choice.value} htmlFor={`${id}-${choice.value}`} className="cursor-pointer font-normal text-foreground-secondary">
                         <Checkbox
                             id={`${id}-${choice.value}`}
                             checked={selected.includes(choice.value)}
@@ -153,8 +154,8 @@ function CheckboxGroup({
                                 onChange(checked === true ? [...selected, choice.value] : selected.filter((value) => value !== choice.value))
                             }
                         />
-                        {choice.label}
-                    </label>
+                        <span>{choice.label}</span>
+                    </Label>
                 ))}
             </div>
             <Note hint={hint} error={error} />
@@ -286,13 +287,15 @@ export function PaySection(props: SectionProps) {
                 </div>
             )}
 
-            <fieldset className="md:col-span-2">
-                <legend className="eyebrow">Salary floors</legend>
-                <p className="mt-1 text-xs text-muted-foreground">
-                    The least you would accept, for each way of being paid. A floor only compares with pay quoted on the same
-                    currency, period, tax basis and contract.
-                </p>
-                <ul className="mt-2 flex flex-col gap-3">
+            <fieldset className="flex flex-col gap-3 md:col-span-2">
+                <div className="flex flex-col gap-1">
+                    <legend className="text-sm font-medium text-foreground">Salary floors</legend>
+                    <p className="text-xs leading-5 text-muted-foreground">
+                        The least you would accept, for each way of being paid. A floor only compares with pay quoted on the same
+                        currency, period, tax basis and contract.
+                    </p>
+                </div>
+                <ul className="flex flex-col gap-3">
                     {floors.map((floor, index) => (
                         <li key={index}>
                             <div className="flex flex-wrap items-center gap-2">
@@ -364,7 +367,7 @@ export function PaySection(props: SectionProps) {
                         </li>
                     ))}
                 </ul>
-                <Button type="button" variant="outline" size="sm" className="mt-3" onClick={addFloor}>
+                <Button type="button" variant="outline" size="sm" className="w-fit" onClick={addFloor}>
                     <Plus aria-hidden="true" />
                     Add salary floor
                 </Button>
@@ -470,11 +473,11 @@ export function ScoringSection({ document, update, errors, options }: SectionPro
 
     return (
         <Section title="Scoring" description="How much each part counts towards a score out of 100.">
-            <fieldset className="md:col-span-2">
-                <legend className="eyebrow">Weights</legend>
-                <div className="mt-2 grid gap-x-8 gap-y-2 md:grid-cols-2">
+            <fieldset className="flex flex-col gap-3 md:col-span-2">
+                <legend className="text-sm font-medium text-foreground">Weights</legend>
+                <div className="grid gap-x-8 gap-y-3 md:grid-cols-2">
                     {options.weightComponents.map((component) => (
-                        <label key={component.key} className="grid grid-cols-[7.5rem_1fr_2.5rem] items-center gap-3 text-sm">
+                        <label key={component.key} className="grid grid-cols-[8rem_1fr_2.5rem] items-center gap-3 text-sm text-foreground-secondary">
                             <span>{capitalize(component.key)}</span>
                             <input
                                 type="range"
@@ -486,13 +489,13 @@ export function ScoringSection({ document, update, errors, options }: SectionPro
                                 onChange={(event) =>
                                     update({ weights: rebalanceWeights(basis.current ?? weights, keys, component.key, Number(event.target.value)) })
                                 }
-                                className="w-full accent-primary"
+                                className="h-2 w-full cursor-pointer rounded-full accent-primary"
                             />
-                            <span className="text-right font-medium tabular-nums">{weights[component.key]}</span>
+                            <span className="text-right font-semibold tabular-nums text-foreground">{weights[component.key]}</span>
                         </label>
                     ))}
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">
+                <p className="text-xs leading-5 text-muted-foreground">
                     {total === 100
                         ? 'Total 100. Moving one slider shares the rest among the others.'
                         : `These add up to ${total}. They are scaled to 100 when scoring, and moving a slider balances them to 100.`}

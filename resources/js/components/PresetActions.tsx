@@ -3,6 +3,7 @@ import { Archive, Copy } from 'lucide-react';
 import { useId, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import type { PresetActionUrls } from '@/contracts/pages';
 
@@ -11,19 +12,23 @@ export function PresetEnabledSwitch({ name, enabled, url }: { name: string; enab
     const [processing, setProcessing] = useState(false);
 
     return (
-        <span className="inline-flex items-center gap-2">
+        <span className="inline-flex items-center gap-2.5">
             <Switch
                 id={id}
                 checked={enabled}
                 disabled={processing}
                 aria-label={`Match listings with ${name}`}
                 onCheckedChange={(checked) =>
-                    router.patch(url, { enabled: checked }, { preserveScroll: true, onStart: () => setProcessing(true), onFinish: () => setProcessing(false) })
+                    router.patch(
+                        url,
+                        { enabled: checked },
+                        { preserveScroll: true, onStart: () => setProcessing(true), onFinish: () => setProcessing(false) },
+                    )
                 }
             />
-            <label htmlFor={id} className="text-sm text-muted-foreground">
+            <Label htmlFor={id} className="cursor-pointer font-normal text-foreground-secondary">
                 {enabled ? 'On' : 'Off'}
-            </label>
+            </Label>
         </span>
     );
 }

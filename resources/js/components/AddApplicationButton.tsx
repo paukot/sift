@@ -2,7 +2,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import TrackApplicationForm from '@/components/TrackApplicationForm';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { ApplicationTracking, VacancyCandidate } from '@/contracts/pages';
 
 /**
@@ -17,7 +17,7 @@ export default function AddApplicationButton({ application, tracking }: { applic
     }
 
     if (!application.isTrackable) {
-        return <span className="text-xs text-muted-foreground">{application.reason}</span>;
+        return <span className="text-xs leading-5 text-muted-foreground">{application.reason}</span>;
     }
 
     return (
@@ -28,10 +28,10 @@ export default function AddApplicationButton({ application, tracking }: { applic
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
-                    <div>
+                    <DialogHeader>
                         <DialogTitle>Add application</DialogTitle>
-                        <DialogDescription className="mt-1">{application.title}</DialogDescription>
-                    </div>
+                        <DialogDescription>{application.title}</DialogDescription>
+                    </DialogHeader>
                     <TrackApplicationForm
                         vacancy={application}
                         today={tracking.today}

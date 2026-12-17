@@ -1,6 +1,6 @@
 import { Head, Link, useForm, useHttp } from '@inertiajs/react';
-import { type FormEvent, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { Pencil, Plus, TriangleAlert } from 'lucide-react';
+import { type FormEvent, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import BackLink from '@/components/BackLink';
 import PageHeader from '@/components/PageHeader';
 import {
@@ -17,8 +17,10 @@ import {
     usePresetTerms,
 } from '@/components/PresetFormSections';
 import PresetPreviewPanel from '@/components/PresetPreviewPanel';
+import { Alert, AlertTitle } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import type { PresetEditorPageProps, PresetPreviewResult } from '@/contracts/pages';
 import { asText, errorFor, type FieldErrors, parseDocument, type PresetDocument } from '@/lib/preset-document';
 
@@ -134,18 +136,21 @@ export default function PresetEditor({ mode, preset, baseVersion, configuration,
     return (
         <>
             <Head title={title} />
-            <BackLink href={urls.cancel}>Back to {isCreate ? 'presets' : (preset?.name ?? 'preset')}</BackLink>
-            <PageHeader
-                title={title}
-                icon={isCreate ? Plus : Pencil}
-                description={
-                    isCreate
-                        ? 'Saving creates the preset and starts matching with it.'
-                        : `Starting from version ${baseVersion ?? ''}. Saving applies your changes at once; the earlier versions stay in the history.`
-                }
-            />
 
-            <form onSubmit={submit} className="flex flex-col gap-5">
+            <div className="flex flex-col gap-3">
+                <BackLink href={urls.cancel}>Back to {isCreate ? 'presets' : (preset?.name ?? 'preset')}</BackLink>
+                <PageHeader
+                    title={title}
+                    icon={isCreate ? Plus : Pencil}
+                    description={
+                        isCreate
+                            ? 'Saving creates the preset and starts matching with it.'
+                            : `Starting from version ${baseVersion ?? ''}. Saving applies your changes at once; the earlier versions stay in the history.`
+                    }
+                />
+            </div>
+
+            <form onSubmit={submit} className="flex flex-col gap-6">
                 <Section title="Basics">
                     <Field label="Name" wide error={errorFor(errors, 'name')}>
                         {({ id, invalid, describedBy }) => (
@@ -197,12 +202,12 @@ export default function PresetEditor({ mode, preset, baseVersion, configuration,
                 <UnknownSection {...section} />
                 <ScoringSection {...section} />
 
-                <details className="rounded-xl border bg-card p-5">
-                    <summary className="text-sm font-medium">Advanced: edit JSON</summary>
+                <details className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+                    <summary className="text-sm font-medium text-foreground">Advanced: edit JSON</summary>
                     <label htmlFor={jsonId} className="sr-only">
                         Configuration (JSON)
                     </label>
-                    <textarea
+                    <Textarea
                         id={jsonId}
                         rows={24}
                         spellCheck={false}
@@ -211,20 +216,27 @@ export default function PresetEditor({ mode, preset, baseVersion, configuration,
                         onBlur={() => !jsonIsInvalid && setJsonDraft(null)}
                         aria-invalid={jsonIsInvalid}
                         aria-describedby={`${jsonId}-note`}
-                        className="mt-3 w-full field font-mono text-xs"
+                        className="mt-3 font-mono text-xs leading-6"
                     />
-                    <p id={`${jsonId}-note`} className={jsonIsInvalid ? 'mt-1 text-xs text-destructive' : 'mt-1 text-xs text-muted-foreground'}>
+                    <p
+                        id={`${jsonId}-note`}
+                        className={
+                            jsonIsInvalid
+                                ? 'mt-1.5 text-xs leading-5 font-medium text-destructive'
+                                : 'mt-1.5 text-xs leading-5 text-muted-foreground'
+                        }
+                    >
                         {jsonIsInvalid
                             ? 'This is not a JSON object yet, so the form above still shows the last version that was.'
                             : 'The same configuration as the fields above; a change in either shows in both.'}
                     </p>
                 </details>
 
-                <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card/95 px-5 py-3 shadow-lg backdrop-blur">
-                    <p role="status" className="text-sm text-muted-foreground">
+                <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-popover/95 px-5 py-3 shadow-xl backdrop-blur-md">
+                    <p role="status" className="text-sm text-foreground-secondary">
                         {summary}
                     </p>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2.5">
                         <Link href={urls.cancel} className={buttonVariants({ variant: 'outline' })}>
                             Cancel
                         </Link>
@@ -236,12 +248,12 @@ export default function PresetEditor({ mode, preset, baseVersion, configuration,
             </form>
 
             {previewed !== null && !preview.hasErrors && (
-                <div className="mt-6 flex flex-col gap-3">
+                <div className="flex flex-col gap-3">
                     {isStale && (
-                        <p className="rounded-md border border-warning/30 bg-warning/10 px-4 py-2 text-sm text-warning">
-                            <TriangleAlert className="mr-1 inline size-3.5 -translate-y-px" aria-hidden="true" />
-                            Updating the preview…
-                        </p>
+                        <Alert role="status" variant="warning">
+                            <TriangleAlert aria-hidden="true" />
+                            <AlertTitle className="font-normal">Updating the preview…</AlertTitle>
+                        </Alert>
                     )}
                     <PresetPreviewPanel result={previewed.result} />
                 </div>

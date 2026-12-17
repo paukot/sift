@@ -1,15 +1,17 @@
 import { Head, Link, router, useHttp } from '@inertiajs/react';
+import { Archive, CircleAlert, CircleCheck, Download, LoaderCircle, Pencil, SlidersHorizontal, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
-import { Archive, CircleCheck, Download, Pencil, SlidersHorizontal, TriangleAlert } from 'lucide-react';
 import BackLink from '@/components/BackLink';
+import { FactItem, FactList } from '@/components/FactList';
 import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
 import PresetActions, { PresetEnabledSwitch } from '@/components/PresetActions';
+import PresetPreviewPanel from '@/components/PresetPreviewPanel';
+import SectionHeader from '@/components/SectionHeader';
 import { StatusPill } from '@/components/StatusBadges';
 import { Alert, AlertTitle } from '@/components/ui/alert';
-import PresetPreviewPanel from '@/components/PresetPreviewPanel';
+import { Button, buttonVariants } from '@/components/ui/button';
 import type { PresetPreviewResult, PresetShowPageProps, PresetVersionItem } from '@/contracts/pages';
-import { buttonVariants } from '@/components/ui/button';
 
 function VersionCard({ version, archived }: { version: PresetVersionItem; archived: boolean }) {
     const preview = useHttp<Record<string, never>, PresetPreviewResult>({});
@@ -34,19 +36,19 @@ function VersionCard({ version, archived }: { version: PresetVersionItem; archiv
     };
 
     return (
-        <li className="rounded-xl border bg-card p-5">
+        <li className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                    <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold">
-                        Version {version.version}
+                <div className="flex flex-col gap-1">
+                    <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold text-foreground">
+                        <span>Version {version.version}</span>
                         {version.isActive && (
                             <StatusPill tone="success" icon={CircleCheck}>
                                 Active
                             </StatusPill>
                         )}
                     </h3>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                        Created <LocalTime value={version.createdAt} /> · {' '}
+                    <p className="text-xs leading-5 text-muted-foreground">
+                        Created <LocalTime value={version.createdAt} /> ·{' '}
                         {version.activatedAt === null ? (
                             'never activated'
                         ) : (
@@ -59,59 +61,54 @@ function VersionCard({ version, archived }: { version: PresetVersionItem; archiv
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={runPreview} disabled={preview.processing} className={buttonVariants({ variant: 'outline' })}>
-                        {preview.processing ? 'Previewing...' : result === null ? 'Preview' : 'Preview again'}
-                    </button>
+                    <Button type="button" variant="outline" size="sm" onClick={runPreview} disabled={preview.processing}>
+                        {preview.processing && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+                        {preview.processing ? 'Previewing…' : result === null ? 'Preview' : 'Preview again'}
+                    </Button>
                     {!archived && (
-                        <Link href={version.urls.edit} className={buttonVariants({ variant: 'outline' })}>
+                        <Link href={version.urls.edit} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
                             Edit from this version
                         </Link>
                     )}
                     {!archived && !version.isActive && (
-                        <button type="button" onClick={activate} disabled={activating} className={buttonVariants()}>
+                        <Button type="button" size="sm" onClick={activate} disabled={activating}>
+                            {activating && <LoaderCircle className="animate-spin" aria-hidden="true" />}
                             {activating ? 'Working…' : version.isRollback ? 'Roll back to this version' : 'Activate'}
-                        </button>
+                        </Button>
                     )}
                 </div>
             </div>
 
-            <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm md:grid-cols-2">
-                <div className="flex gap-2">
-                    <dt className="text-muted-foreground">Roles</dt>
-                    <dd>{version.summary.roles.length === 0 ? 'any' : version.summary.roles.join(', ')}</dd>
-                </div>
-                <div className="flex gap-2">
-                    <dt className="text-muted-foreground">Required skills</dt>
-                    <dd>{version.summary.requiredSkills.length === 0 ? 'none' : version.summary.requiredSkills.join(', ')}</dd>
-                </div>
-                <div className="flex gap-2">
-                    <dt className="text-muted-foreground">Work modes</dt>
-                    <dd>{version.summary.workModes.length === 0 ? 'any' : version.summary.workModes.join(', ')}</dd>
-                </div>
-                <div className="flex gap-2">
-                    <dt className="text-muted-foreground">Thresholds</dt>
-                    <dd>
-                        selected from {version.summary.eligibilityThreshold}, alert from {version.summary.notificationThreshold}
-                    </dd>
-                </div>
-            </dl>
+            <FactList columns={2}>
+                <FactItem term="Roles" layout="inline">
+                    {version.summary.roles.length === 0 ? 'any' : version.summary.roles.join(', ')}
+                </FactItem>
+                <FactItem term="Required skills" layout="inline">
+                    {version.summary.requiredSkills.length === 0 ? 'none' : version.summary.requiredSkills.join(', ')}
+                </FactItem>
+                <FactItem term="Work modes" layout="inline">
+                    {version.summary.workModes.length === 0 ? 'any' : version.summary.workModes.join(', ')}
+                </FactItem>
+                <FactItem term="Thresholds" layout="inline">
+                    selected from {version.summary.eligibilityThreshold}, alert from {version.summary.notificationThreshold}
+                </FactItem>
+            </FactList>
 
-            <details className="mt-3">
-                <summary className="cursor-pointer text-xs font-medium text-primary">Show the configuration</summary>
-                <pre className="relative mt-2 max-h-96 overflow-auto rounded-md bg-muted/40 p-3 font-mono text-xs">{version.configurationJson}</pre>
+            <details>
+                <summary className="text-sm font-medium text-primary">Show the configuration</summary>
+                <pre className="relative mt-3 max-h-96 overflow-auto rounded-lg border border-border-subtle bg-surface-subtle p-4 font-mono text-xs leading-6 text-foreground-secondary">
+                    {version.configurationJson}
+                </pre>
             </details>
 
-            <div aria-live="polite">
+            <div aria-live="polite" className="flex flex-col gap-3 empty:hidden">
                 {failure !== null && (
-                    <p role="alert" className="mt-3 rounded-md border border-destructive/30 bg-destructive/10 px-4 py-2 text-sm text-destructive">
-                        {failure}
-                    </p>
+                    <Alert variant="destructive">
+                        <CircleAlert aria-hidden="true" />
+                        <AlertTitle className="font-normal">{failure}</AlertTitle>
+                    </Alert>
                 )}
-                {result !== null && (
-                    <div className="mt-4">
-                        <PresetPreviewPanel result={result} />
-                    </div>
-                )}
+                {result !== null && <PresetPreviewPanel result={result} />}
             </div>
         </li>
     );
@@ -123,47 +120,50 @@ export default function PresetShow({ preset, activeVersionId, versions, urls }: 
     return (
         <>
             <Head title={preset.name} />
-            <BackLink href={urls.index}>Back to presets</BackLink>
-            <PageHeader
-                title={preset.name}
-                icon={SlidersHorizontal}
-                description={
-                    <>
-                        {preset.description !== null && (
-                            <>
-                                {preset.description}
-                                <br />
-                            </>
-                        )}
-                        Priority {preset.priority} · {preset.matchCount} open {preset.matchCount === 1 ? 'match' : 'matches'} in your
-                        feed
-                    </>
-                }
-                actions={
-                    <>
-                        {!isArchived && (
-                            <Link href={urls.newVersion} className={buttonVariants()}>
-                                <Pencil aria-hidden="true" />
-                                Edit
-                            </Link>
-                        )}
-                        <PresetActions name={preset.name} urls={urls} archived={isArchived} />
-                        <a href={urls.export} className={buttonVariants({ variant: 'outline' })}>
-                            <Download aria-hidden="true" />
-                            Download JSON
-                        </a>
-                    </>
-                }
-            >
-                {!isArchived && (
-                    <div className="mt-1">
-                        <PresetEnabledSwitch name={preset.name} enabled={preset.enabled} url={urls.enabled} />
-                    </div>
-                )}
-            </PageHeader>
+
+            <div className="flex flex-col gap-3">
+                <BackLink href={urls.index}>Back to presets</BackLink>
+                <PageHeader
+                    title={preset.name}
+                    icon={SlidersHorizontal}
+                    description={
+                        <>
+                            {preset.description !== null && (
+                                <>
+                                    {preset.description}
+                                    <br />
+                                </>
+                            )}
+                            Priority {preset.priority} · {preset.matchCount} open {preset.matchCount === 1 ? 'match' : 'matches'} in your
+                            feed
+                        </>
+                    }
+                    actions={
+                        <>
+                            {!isArchived && (
+                                <Link href={urls.newVersion} className={buttonVariants()}>
+                                    <Pencil aria-hidden="true" />
+                                    Edit
+                                </Link>
+                            )}
+                            <PresetActions name={preset.name} urls={urls} archived={isArchived} />
+                            <a href={urls.export} className={buttonVariants({ variant: 'outline' })}>
+                                <Download aria-hidden="true" />
+                                Download JSON
+                            </a>
+                        </>
+                    }
+                >
+                    {!isArchived && (
+                        <div className="pt-1">
+                            <PresetEnabledSwitch name={preset.name} enabled={preset.enabled} url={urls.enabled} />
+                        </div>
+                    )}
+                </PageHeader>
+            </div>
 
             {isArchived ? (
-                <Alert role="status">
+                <Alert role="status" variant="info">
                     <Archive aria-hidden="true" />
                     <AlertTitle className="font-normal">
                         Archived <LocalTime value={preset.archivedAt} />. It matches nothing and cannot be changed; duplicate it to
@@ -171,29 +171,31 @@ export default function PresetShow({ preset, activeVersionId, versions, urls }: 
                     </AlertTitle>
                 </Alert>
             ) : activeVersionId === null ? (
-                <Alert role="status" className="border-warning/30 bg-warning/10 text-warning">
+                <Alert role="status" variant="warning">
                     <TriangleAlert aria-hidden="true" />
-                    <AlertTitle className="font-normal text-foreground">
+                    <AlertTitle className="font-normal">
                         No version is active, so this preset selects nothing yet. Edit and save it, or activate a version below.
                     </AlertTitle>
                 </Alert>
             ) : (
                 !preset.enabled && (
-                    <Alert role="status" className="border-warning/30 bg-warning/10 text-warning">
+                    <Alert role="status" variant="warning">
                         <TriangleAlert aria-hidden="true" />
-                        <AlertTitle className="font-normal text-foreground">
+                        <AlertTitle className="font-normal">
                             This preset is switched off: it is not evaluated and has no matches in the feed.
                         </AlertTitle>
                     </Alert>
                 )
             )}
 
-            <h2 className="mt-8 text-base font-semibold">Version history</h2>
-            <ul className="mt-3 flex flex-col gap-4">
-                {versions.map((version) => (
-                    <VersionCard key={version.id} version={version} archived={isArchived} />
-                ))}
-            </ul>
+            <section aria-labelledby="versions-heading" className="flex flex-col gap-4">
+                <SectionHeader id="versions-heading" title="Version history" />
+                <ul className="flex flex-col gap-4">
+                    {versions.map((version) => (
+                        <VersionCard key={version.id} version={version} archived={isArchived} />
+                    ))}
+                </ul>
+            </section>
         </>
     );
 }

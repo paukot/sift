@@ -11,11 +11,11 @@ echarts.use([BarChart, LineChart, AriaComponent, GridComponent, LegendComponent,
  * The dark theme's chart colours. They are hex, not the CSS oklch tokens, because ECharts parses colours itself to
  * shade hover states and does not understand oklch. Keep them in step with --chart-1 to --chart-5 in app.css.
  */
-const palette = ['#a78bfa', '#4fd1c5', '#fcd34d', '#f472b6', '#34d399'];
-const mutedText = '#a3a3b8';
-const gridLine = 'rgba(255, 255, 255, 0.07)';
-const axisLine = 'rgba(255, 255, 255, 0.14)';
-const textStyle = { color: mutedText, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif" };
+const palette = ['#2dd4bf', '#60a5fa', '#fbbf24', '#f472b6', '#4ade80'];
+const mutedText = '#b8c2d1';
+const gridLine = 'rgba(255, 255, 255, 0.09)';
+const axisLine = 'rgba(255, 255, 255, 0.18)';
+const textStyle = { color: mutedText, fontSize: 12, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif" };
 
 /**
  * Draws the plotted columns of a chart. The table beside it holds the same figures, so the drawing adds nothing a reader
@@ -54,10 +54,10 @@ export default function ReportChart({ chart }: { chart: AnalyticsChart }) {
         textStyle,
         tooltip: {
             trigger: 'axis' as const,
-            backgroundColor: '#1b1b24',
+            backgroundColor: '#1b2029',
             borderColor: axisLine,
-            textStyle: { ...textStyle, color: '#ececf4' },
-            axisPointer: { type: 'shadow' as const, shadowStyle: { color: 'rgba(167, 139, 250, 0.08)' } },
+            textStyle: { ...textStyle, color: '#edf1f7' },
+            axisPointer: { type: 'shadow' as const, shadowStyle: { color: 'rgba(45, 212, 191, 0.1)' } },
         },
         legend: chart.series.length > 1 ? { top: 0, textStyle, icon: 'roundRect' } : undefined,
         grid: { left: 8, right: 16, top: chart.series.length > 1 ? 32 : 8, bottom: 8, containLabel: true },

@@ -16,6 +16,11 @@
 
     --color-background: var(--background);
     --color-foreground: var(--foreground);
+    --color-foreground-secondary: var(--foreground-secondary);
+    --color-surface-subtle: var(--surface-subtle);
+    --color-input-bg: var(--input-bg);
+    --color-border-subtle: var(--border-subtle);
+
     --color-card: var(--card);
     --color-card-foreground: var(--card-foreground);
     --color-popover: var(--popover);
@@ -33,10 +38,12 @@
     --color-input: var(--input);
     --color-ring: var(--ring);
 
-    /* Status colours shared by badges, alerts and stat cards. */
+    /* Status and brand colours shared by badges, alerts, nav and stat cards. */
     --color-success: var(--success);
     --color-warning: var(--warning);
     --color-info: var(--info);
+    --color-brand-from: var(--brand-from);
+    --color-brand-to: var(--brand-to);
 
     --color-chart-1: var(--chart-1);
     --color-chart-2: var(--chart-2);
@@ -62,84 +69,94 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Light values stay defined so a component rendered outside .dark is still legible. The app ships dark. */
+/* Light fallback tokens kept legible if rendered outside .dark. The app ships dark. */
 :root {
     --radius: 0.625rem;
-    --background: oklch(0.985 0.002 270);
-    --foreground: oklch(0.16 0.01 275);
+    --topbar-height: 3.5rem;
+    --background: oklch(0.985 0.003 250);
+    --surface-subtle: oklch(0.962 0.004 250);
+    --input-bg: oklch(1 0 0);
+    --foreground: oklch(0.17 0.012 250);
+    --foreground-secondary: oklch(0.28 0.012 250);
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.16 0.01 275);
+    --card-foreground: oklch(0.17 0.012 250);
     --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.16 0.01 275);
-    --primary: oklch(0.51 0.23 285);
+    --popover-foreground: oklch(0.17 0.012 250);
+    --primary: oklch(0.46 0.12 195);
     --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.96 0.005 275);
-    --secondary-foreground: oklch(0.2 0.01 275);
-    --muted: oklch(0.96 0.005 275);
-    --muted-foreground: oklch(0.48 0.015 275);
-    --accent: oklch(0.95 0.01 285);
-    --accent-foreground: oklch(0.2 0.01 275);
-    --destructive: oklch(0.55 0.22 25);
-    --success: oklch(0.52 0.13 160);
-    --warning: oklch(0.56 0.13 70);
-    --info: oklch(0.52 0.14 240);
-    --border: oklch(0.91 0.005 275);
-    --input: oklch(0.91 0.005 275);
-    --ring: oklch(0.51 0.23 285);
-    --chart-1: oklch(0.55 0.22 285);
-    --chart-2: oklch(0.6 0.12 190);
-    --chart-3: oklch(0.7 0.15 70);
-    --chart-4: oklch(0.6 0.2 350);
-    --chart-5: oklch(0.6 0.15 150);
-    --sidebar: oklch(0.975 0.003 275);
-    --sidebar-foreground: oklch(0.16 0.01 275);
-    --sidebar-primary: oklch(0.51 0.23 285);
+    --secondary: oklch(0.955 0.006 250);
+    --secondary-foreground: oklch(0.21 0.012 250);
+    --muted: oklch(0.955 0.006 250);
+    --muted-foreground: oklch(0.45 0.014 250);
+    --accent: oklch(0.94 0.02 195);
+    --accent-foreground: oklch(0.21 0.012 250);
+    --destructive: oklch(0.54 0.21 25);
+    --success: oklch(0.48 0.14 152);
+    --warning: oklch(0.55 0.14 78);
+    --info: oklch(0.5 0.14 238);
+    --brand-from: oklch(0.56 0.13 190);
+    --brand-to: oklch(0.46 0.13 218);
+    --border: oklch(0.89 0.008 250);
+    --border-subtle: oklch(0.93 0.006 250);
+    --input: oklch(0.86 0.01 250);
+    --ring: oklch(0.46 0.12 195);
+    --chart-1: #0d9488;
+    --chart-2: #2563eb;
+    --chart-3: #d97706;
+    --chart-4: #db2777;
+    --chart-5: #16a34a;
+    --sidebar: oklch(0.97 0.004 250);
+    --sidebar-foreground: oklch(0.17 0.012 250);
+    --sidebar-primary: oklch(0.46 0.12 195);
     --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.94 0.01 285);
-    --sidebar-accent-foreground: oklch(0.2 0.01 275);
-    --sidebar-border: oklch(0.91 0.005 275);
-    --sidebar-ring: oklch(0.51 0.23 285);
+    --sidebar-accent: oklch(0.93 0.018 195);
+    --sidebar-accent-foreground: oklch(0.17 0.012 250);
+    --sidebar-border: oklch(0.89 0.008 250);
+    --sidebar-ring: oklch(0.46 0.12 195);
 }
 
-/*
- * Dark: a blue-black base, cards a step lighter, and a soft violet accent. The accent is light with dark text on it,
- * so primary buttons and primary-coloured links both clear 4.5:1.
- */
+/* Primary shipped theme: Obsidian Slate & Signal Teal. */
 .dark {
-    --background: oklch(0.135 0.008 275);
-    --foreground: oklch(0.96 0.004 275);
-    --card: oklch(0.175 0.01 275);
-    --card-foreground: oklch(0.96 0.004 275);
-    --popover: oklch(0.195 0.011 275);
-    --popover-foreground: oklch(0.96 0.004 275);
-    --primary: oklch(0.76 0.14 288);
-    --primary-foreground: oklch(0.19 0.05 288);
-    --secondary: oklch(0.235 0.012 275);
-    --secondary-foreground: oklch(0.96 0.004 275);
-    --muted: oklch(0.225 0.011 275);
-    --muted-foreground: oklch(0.72 0.014 275);
-    --accent: oklch(0.25 0.03 285);
-    --accent-foreground: oklch(0.96 0.004 275);
-    --destructive: oklch(0.71 0.17 22);
-    --success: oklch(0.78 0.15 162);
-    --warning: oklch(0.83 0.15 80);
-    --info: oklch(0.77 0.12 230);
-    --border: oklch(1 0 0 / 8%);
-    --input: oklch(1 0 0 / 12%);
-    --ring: oklch(0.76 0.14 288);
-    --chart-1: #a78bfa;
-    --chart-2: #4fd1c5;
-    --chart-3: #fcd34d;
+    --background: oklch(0.145 0.009 250);
+    --surface-subtle: oklch(0.165 0.01 250);
+    --input-bg: oklch(0.155 0.01 250);
+    --foreground: oklch(0.955 0.005 250);
+    --foreground-secondary: oklch(0.865 0.008 250);
+    --card: oklch(0.188 0.011 250);
+    --card-foreground: oklch(0.955 0.005 250);
+    --popover: oklch(0.22 0.012 250);
+    --popover-foreground: oklch(0.955 0.005 250);
+    --primary: oklch(0.78 0.13 192);
+    --primary-foreground: oklch(0.16 0.03 195);
+    --secondary: oklch(0.235 0.012 250);
+    --secondary-foreground: oklch(0.955 0.005 250);
+    --muted: oklch(0.235 0.012 250);
+    --muted-foreground: oklch(0.775 0.012 250);
+    --accent: oklch(0.245 0.028 196);
+    --accent-foreground: oklch(0.96 0.005 250);
+    --destructive: oklch(0.73 0.175 22);
+    --success: oklch(0.79 0.145 152);
+    --warning: oklch(0.84 0.14 82);
+    --info: oklch(0.78 0.115 238);
+    --brand-from: oklch(0.8 0.13 190);
+    --brand-to: oklch(0.68 0.14 218);
+    --border: oklch(0.305 0.014 250);
+    --border-subtle: oklch(0.25 0.012 250);
+    --input: oklch(0.35 0.016 250);
+    --ring: oklch(0.78 0.13 192);
+    --chart-1: #2dd4bf;
+    --chart-2: #60a5fa;
+    --chart-3: #fbbf24;
     --chart-4: #f472b6;
-    --chart-5: #34d399;
-    --sidebar: oklch(0.155 0.009 275);
-    --sidebar-foreground: oklch(0.9 0.006 275);
-    --sidebar-primary: oklch(0.76 0.14 288);
-    --sidebar-primary-foreground: oklch(0.19 0.05 288);
-    --sidebar-accent: oklch(0.23 0.02 285);
-    --sidebar-accent-foreground: oklch(0.97 0.004 275);
-    --sidebar-border: oklch(1 0 0 / 7%);
-    --sidebar-ring: oklch(0.76 0.14 288);
+    --chart-5: #4ade80;
+    --sidebar: oklch(0.125 0.009 250);
+    --sidebar-foreground: oklch(0.91 0.007 250);
+    --sidebar-primary: oklch(0.78 0.13 192);
+    --sidebar-primary-foreground: oklch(0.16 0.03 195);
+    --sidebar-accent: oklch(0.22 0.024 196);
+    --sidebar-accent-foreground: oklch(0.96 0.005 250);
+    --sidebar-border: oklch(0.24 0.011 250);
+    --sidebar-ring: oklch(0.78 0.13 192);
 }
 
 @layer base {
@@ -177,16 +194,7 @@
 @layer components {
     /* An in-text link: the accent colour, underlined on hover and when focused. */
     .link {
-        @apply rounded-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring/60;
-    }
-
-    /* A text input, select or textarea that is not a shadcn component, drawn the same way. */
-    .field {
-        @apply h-9 min-w-0 rounded-lg border border-input bg-input/20 px-3 text-sm shadow-xs transition-colors outline-none placeholder:text-muted-foreground hover:bg-input/30 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/30;
-    }
-
-    textarea.field {
-        @apply h-auto py-2 leading-relaxed;
+        @apply rounded-xs font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring/60;
     }
 
     /* A semantic table inside a card. Pages write plain thead, tr, th and td. */
@@ -195,28 +203,41 @@
     }
 
     .data-table caption {
-        @apply border-b px-4 py-3 text-left text-xs text-muted-foreground;
+        @apply border-b border-border px-4 py-3 text-left text-xs text-muted-foreground;
     }
 
     .data-table thead {
-        @apply bg-muted/40;
+        @apply border-b border-border bg-muted/50;
     }
 
     .data-table thead th {
-        @apply px-4 py-2.5 text-left text-xs font-medium tracking-wide whitespace-nowrap text-muted-foreground uppercase;
+        @apply px-4 py-3 text-left text-xs font-semibold tracking-wider whitespace-nowrap text-muted-foreground uppercase;
     }
 
     .data-table tbody tr {
-        @apply border-t border-border/70 transition-colors;
+        @apply border-b border-border-subtle transition-colors last:border-b-0;
     }
 
     .data-table tbody tr:hover {
-        @apply bg-muted/25;
+        @apply bg-muted/30;
     }
 
     .data-table tbody td,
     .data-table tbody th {
-        @apply px-4 py-3 text-left align-top font-normal;
+        @apply px-4 py-3.5 text-left align-top font-normal leading-6 text-foreground-secondary;
+    }
+
+    .data-table-compact caption {
+        @apply px-3 py-2.5;
+    }
+
+    .data-table-compact thead th {
+        @apply px-3 py-2.5;
+    }
+
+    .data-table-compact tbody td,
+    .data-table-compact tbody th {
+        @apply px-3 py-2.5;
     }
 
     /* A disclosure that folds extra detail away, with a chevron that turns when it opens. */
@@ -238,8 +259,8 @@
         @apply rotate-90;
     }
 
-    /* The small uppercase label above a form field group or a column of figures. */
+    /* The small uppercase label reserved for table headers and compact group kickers. */
     .eyebrow {
-        @apply text-xs font-medium tracking-wide text-muted-foreground uppercase;
+        @apply text-xs font-semibold tracking-wider text-muted-foreground uppercase;
     }
 }

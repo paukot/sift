@@ -1,9 +1,8 @@
 import { useId } from 'react';
-import FieldError from '@/components/FieldError';
+import FormField from '@/components/FormField';
+import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import type { ApplicationSource } from '@/contracts/pages';
-
-const inputClasses = `mt-1 w-full field`;
-const labelClasses = 'block text-xs font-medium uppercase tracking-wide text-muted-foreground';
 
 type ApplicationFieldsProps = {
     appliedOn: string;
@@ -33,35 +32,33 @@ export default function ApplicationFields({
 
     return (
         <>
-            <div>
-                <label htmlFor={dateId} className={labelClasses}>
-                    Date you applied (optional)
-                </label>
-                <input
+            <FormField label="Date you applied (optional)" htmlFor={dateId} error={errors.applied_on}>
+                <Input
                     id={dateId}
                     type="date"
                     max={max}
                     value={appliedOn}
                     onChange={(event) => onAppliedOnChange(event.target.value)}
-                    className={inputClasses}
+                    aria-invalid={errors.applied_on !== undefined}
                 />
-                <FieldError message={errors.applied_on} />
-            </div>
-            <div>
-                <label htmlFor={sourceId} className={labelClasses}>
-                    Applied through (optional)
-                </label>
-                <select id={sourceId} value={listingId} onChange={(event) => onListingChange(event.target.value)} className={inputClasses}>
-                    <option value="">Not recorded</option>
+            </FormField>
+            <FormField label="Applied through (optional)" htmlFor={sourceId} error={errors.applied_listing_id}>
+                <NativeSelect
+                    id={sourceId}
+                    value={listingId}
+                    onChange={(event) => onListingChange(event.target.value)}
+                    aria-invalid={errors.applied_listing_id !== undefined}
+                    className="w-full"
+                >
+                    <NativeSelectOption value="">Not recorded</NativeSelectOption>
                     {sources.map((source) => (
-                        <option key={source.listingId} value={source.listingId}>
+                        <NativeSelectOption key={source.listingId} value={source.listingId}>
                             {source.sourceName}
                             {source.isLive ? '' : ' (no longer listed)'}
-                        </option>
+                        </NativeSelectOption>
                     ))}
-                </select>
-                <FieldError message={errors.applied_listing_id} />
-            </div>
+                </NativeSelect>
+            </FormField>
         </>
     );
 }

@@ -52,15 +52,15 @@ function SourceTableRow({ source }: { source: SourceRow }) {
             </th>
             <td>
                 <HealthBadge state={source.state} />
-                <p className="mt-1 max-w-48 text-xs text-muted-foreground">{source.stateReason}</p>
+                <p className="mt-1.5 max-w-48 text-xs leading-5 text-muted-foreground">{source.stateReason}</p>
                 {source.incidentOpen && <p className="mt-1 text-xs font-medium text-destructive">Incident open</p>}
                 {source.circuit !== null && source.circuit.state !== 'closed' && (
-                    <div className="mt-1">
+                    <div className="mt-1.5">
                         <CircuitBadge state={source.circuit.state} />
                     </div>
                 )}
                 {source.metrics !== null && source.metrics.openQuarantineCount > 0 && (
-                    <p className="mt-1 text-xs text-warning">
+                    <p className="mt-1.5 text-xs text-warning">
                         <Link href={source.urls.quarantine} className="underline">
                             {source.metrics.openQuarantineCount} quarantined
                         </Link>
@@ -69,7 +69,7 @@ function SourceTableRow({ source }: { source: SourceRow }) {
                 <div className="mt-2 flex flex-col items-start gap-1">
                     <PollingWindowBadge state={source.pollingWindow} />
                     {source.pollingWindow !== null && (
-                        <span className="text-xs text-muted-foreground">{source.pollingWindow.description}</span>
+                        <span className="text-xs leading-5 text-muted-foreground">{source.pollingWindow.description}</span>
                     )}
                 </div>
             </td>
@@ -133,14 +133,13 @@ export default function SourcesIndex({ counts, sources, urls }: SourcesIndexPage
 
             <HealthSummary counts={counts} />
 
-            <SourcesLegend className="mt-8" />
+            <SourcesLegend />
 
             {sources.length === 0 ? (
-                <EmptyState icon={Activity} title="No sources are registered yet." className="mt-8" />
+                <EmptyState icon={Activity} title="No sources are registered yet." />
             ) : (
                 <DataTable
                     label="Sources table, scrollable"
-                    className="mt-4"
                     caption={
                         <>
                             Every registered source with its kill switch, policy and latest run. Times are shown in{' '}

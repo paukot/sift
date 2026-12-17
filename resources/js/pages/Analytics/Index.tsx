@@ -1,16 +1,19 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { ChartColumn, Clock, Download, ListFilter } from 'lucide-react';
-import { type FormEvent, useId } from 'react';
+import { type FormEvent, lazy, Suspense, useId } from 'react';
+import DataTable from '@/components/DataTable';
+import FormField from '@/components/FormField';
 import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
+import SegmentedNav from '@/components/SegmentedNav';
 import { Alert, AlertTitle } from '@/components/ui/alert';
-import { cn } from '@/lib/utils';
-import ReportChart from '@/components/ReportChart';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import type { AnalyticsChart, AnalyticsContext, AnalyticsFilters, AnalyticsPageProps } from '@/contracts/pages';
-import { buttonVariants } from '@/components/ui/button';
 
-const inputClasses = `mt-1 w-full field`;
-const labelClasses = 'block text-xs font-medium uppercase tracking-wide text-muted-foreground';
+/** Loaded on demand so the charting library stays out of the page's own chunk and the figures render before it arrives. */
+const ReportChart = lazy(() => import('@/components/ReportChart'));
 
 /** Rows shown before a long table is folded away. */
 const OPEN_ROWS = 12;
@@ -19,23 +22,32 @@ function query(filters: AnalyticsFilters, extra: Record<string, string>): Record
     return Object.fromEntries(Object.entries({ ...filters, ...extra }).filter(([, value]) => value !== ''));
 }
 
-function Select({ label, name, value, options, emptyLabel }: { label: string; name: string; value: string; options: Record<string, string>; emptyLabel?: string }) {
+function SelectField({
+    label,
+    name,
+    value,
+    options,
+    emptyLabel,
+}: {
+    label: string;
+    name: string;
+    value: string;
+    options: Record<string, string>;
+    emptyLabel?: string;
+}) {
     const id = useId();
 
     return (
-        <div>
-            <label htmlFor={id} className={labelClasses}>
-                {label}
-            </label>
-            <select id={id} name={name} defaultValue={value} className={inputClasses}>
-                {emptyLabel !== undefined && <option value="">{emptyLabel}</option>}
+        <FormField label={label} htmlFor={id}>
+            <NativeSelect id={id} name={name} defaultValue={value} className="w-full">
+                {emptyLabel !== undefined && <NativeSelectOption value="">{emptyLabel}</NativeSelectOption>}
                 {Object.entries(options).map(([key, text]) => (
-                    <option key={key} value={key}>
+                    <NativeSelectOption key={key} value={key}>
                         {text}
-                    </option>
+                    </NativeSelectOption>
                 ))}
-            </select>
-        </div>
+            </NativeSelect>
+        </FormField>
     );
 }
 
@@ -43,12 +55,9 @@ function DateField({ label, name, value }: { label: string; name: string; value:
     const id = useId();
 
     return (
-        <div>
-            <label htmlFor={id} className={labelClasses}>
-                {label}
-            </label>
-            <input id={id} type="date" name={name} defaultValue={value} className={inputClasses} />
-        </div>
+        <FormField label={label} htmlFor={id}>
+            <Input id={id} type="date" name={name} defaultValue={value} />
+        </FormField>
     );
 }
 
@@ -60,33 +69,30 @@ function cell(value: string | number | null): string {
     return typeof value === 'number' ? value.toLocaleString('en-GB') : value;
 }
 
-function DataTable({ chart }: { chart: AnalyticsChart }) {
+function ChartDataTable({ chart }: { chart: AnalyticsChart }) {
     return (
-        <div className="relative overflow-x-auto">
-            <table className="data-table text-left">
-                <caption>{chart.title}</caption>
-                <thead>
-                    <tr>
+        <DataTable embedded label={`${chart.title} figures, scrollable`} caption={chart.title}>
+            <thead>
+                <tr>
+                    {chart.columns.map((column) => (
+                        <th key={column.key} scope="col">
+                            {column.label}
+                        </th>
+                    ))}
+                </tr>
+            </thead>
+            <tbody>
+                {chart.rows.map((row, index) => (
+                    <tr key={index}>
                         {chart.columns.map((column) => (
-                            <th key={column.key} scope="col">
-                                {column.label}
-                            </th>
+                            <td key={column.key} className="tabular-nums">
+                                {cell(row[column.key] ?? null)}
+                            </td>
                         ))}
                     </tr>
-                </thead>
-                <tbody>
-                    {chart.rows.map((row, index) => (
-                        <tr key={index}>
-                            {chart.columns.map((column) => (
-                                <td key={column.key} className="tabular-nums">
-                                    {cell(row[column.key] ?? null)}
-                                </td>
-                            ))}
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
+                ))}
+            </tbody>
+        </DataTable>
     );
 }
 
@@ -107,57 +113,85 @@ function ContextLine({ context, filters, options }: { context: AnalyticsContext;
               : gaps.map((source) => `${source.name}: ${source.gapDays} days not observed`).join(', ');
 
     return (
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="text-xs leading-5 text-muted-foreground">
             {filters.from} to {filters.to} ({context.timezone}) · counting {context.basisLabel} · filters: {chosen.length === 0 ? 'none' : chosen.join(', ')} · sources: {health} · refreshed{' '}
             {context.refreshedAt === null ? 'never' : <LocalTime value={context.refreshedAt} />} · {context.version}
         </p>
     );
 }
 
-function ChartCard({ chart, context, filters, options, exportUrl }: { chart: AnalyticsChart; context: AnalyticsContext; filters: AnalyticsFilters; options: AnalyticsPageProps['options']; exportUrl: (format: string) => string }) {
+function ChartCard({
+    chart,
+    context,
+    filters,
+    options,
+    exportUrl,
+}: {
+    chart: AnalyticsChart;
+    context: AnalyticsContext;
+    filters: AnalyticsFilters;
+    options: AnalyticsPageProps['options'];
+    exportUrl: (format: string) => string;
+}) {
     const headingId = useId();
     const drawn = chart.kind !== 'table' && chart.rows.length > 0;
     const folded = drawn || chart.rows.length > OPEN_ROWS;
 
     return (
-        <section aria-labelledby={headingId} className="rounded-xl border bg-card p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 id={headingId} className="text-base font-semibold">
-                    {chart.title}
-                </h2>
-                <div className="flex gap-1">
-                    <a href={exportUrl('csv')} className={buttonVariants({ variant: 'ghost', size: 'xs' })} aria-label={`Download ${chart.title} as CSV`}>
-                        <Download aria-hidden="true" />
-                        CSV
-                    </a>
-                    <a href={exportUrl('json')} className={buttonVariants({ variant: 'ghost', size: 'xs' })} aria-label={`Download ${chart.title} as JSON`}>
-                        <Download aria-hidden="true" />
-                        JSON
-                    </a>
+        <section aria-labelledby={headingId} className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+            <div className="flex flex-col gap-1">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 id={headingId} className="text-base font-semibold text-foreground">
+                        {chart.title}
+                    </h2>
+                    <div className="flex gap-1.5">
+                        <a
+                            href={exportUrl('csv')}
+                            className={buttonVariants({ variant: 'ghost', size: 'xs' })}
+                            aria-label={`Download ${chart.title} as CSV`}
+                        >
+                            <Download aria-hidden="true" />
+                            CSV
+                        </a>
+                        <a
+                            href={exportUrl('json')}
+                            className={buttonVariants({ variant: 'ghost', size: 'xs' })}
+                            aria-label={`Download ${chart.title} as JSON`}
+                        >
+                            <Download aria-hidden="true" />
+                            JSON
+                        </a>
+                    </div>
                 </div>
-            </div>
-            <p className="mt-1 text-sm text-muted-foreground">
-                Sample: {chart.sample.toLocaleString('en-GB')} {chart.sampleOf}
-            </p>
-            <ContextLine context={context} filters={filters} options={options} />
-            {chart.notes.map((note) => (
-                <p key={note} className="mt-1 text-sm text-warning">
-                    {note}
+                <p className="text-sm text-foreground-secondary">
+                    Sample: <span className="font-medium tabular-nums text-foreground">{chart.sample.toLocaleString('en-GB')}</span> {chart.sampleOf}
                 </p>
-            ))}
+                <ContextLine context={context} filters={filters} options={options} />
+                {chart.notes.map((note) => (
+                    <p key={note} className="text-sm leading-6 text-warning">
+                        {note}
+                    </p>
+                ))}
+            </div>
 
             {chart.rows.length === 0 ? (
-                <p className="mt-3 text-sm text-muted-foreground">Nothing to show for these filters.</p>
+                <p className="text-sm text-muted-foreground">Nothing to show for these filters.</p>
             ) : (
-                <div className="mt-3">
-                    <ReportChart chart={chart} />
+                <div className="flex flex-col gap-3">
+                    {chart.kind !== 'table' && chart.category !== null ? (
+                        <Suspense fallback={<div className="h-[260px]" aria-hidden />}>
+                            <ReportChart chart={chart} />
+                        </Suspense>
+                    ) : null}
                     {folded ? (
-                        <details className="mt-2">
-                            <summary className="cursor-pointer text-sm link">Figures ({chart.rows.length} rows)</summary>
-                            <DataTable chart={chart} />
+                        <details>
+                            <summary className="link text-sm">Figures ({chart.rows.length} rows)</summary>
+                            <div className="mt-3">
+                                <ChartDataTable chart={chart} />
+                            </div>
                         </details>
                     ) : (
-                        <DataTable chart={chart} />
+                        <ChartDataTable chart={chart} />
                     )}
                 </div>
             )}
@@ -177,6 +211,12 @@ export default function AnalyticsIndex({ section, filters, options, context, cha
 
     const sectionUrl = (name: string) => `${urls.index}?${new URLSearchParams(query(filters, { section: name })).toString()}`;
 
+    const navItems = Object.entries(options.sections).map(([name, label]) => ({
+        label,
+        href: sectionUrl(name),
+        active: name === section,
+    }));
+
     return (
         <>
             <Head title="Analytics" />
@@ -186,53 +226,49 @@ export default function AnalyticsIndex({ section, filters, options, context, cha
                 description="Postings observed from the enabled sources and your own search. Not a measure of the whole job market."
             />
 
-            <nav aria-label="Dashboards" className="mb-4 flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-muted/60 p-1 text-sm">
-                {Object.entries(options.sections).map(([name, label]) => (
-                    <Link
-                        key={name}
-                        href={sectionUrl(name)}
-                        aria-current={name === section ? 'page' : undefined}
-                        className={cn(
-                            'rounded-lg px-3 py-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground',
-                            name === section && 'bg-card text-foreground shadow-sm ring-1 ring-foreground/10',
-                        )}
-                    >
-                        {label}
-                    </Link>
-                ))}
-            </nav>
+            <SegmentedNav label="Dashboards" items={navItems} />
 
-            <form key={JSON.stringify(filters)} onSubmit={apply} aria-label="Analytics filters" className="rounded-xl border bg-card p-5">
-                <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <form
+                key={JSON.stringify(filters)}
+                onSubmit={apply}
+                aria-label="Analytics filters"
+                className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
+            >
+                <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                     <DateField label="From" name="from" value={filters.from} />
                     <DateField label="To" name="to" value={filters.to} />
-                    <Select label="Count" name="basis" value={filters.basis} options={options.bases} />
-                    <Select label="Source" name="source" value={filters.source} options={options.sources} emptyLabel="All sources" />
-                    <Select label="Role" name="role" value={filters.role} options={options.roles} emptyLabel="Any role" />
-                    <Select label="Seniority" name="seniority" value={filters.seniority} options={options.seniorities} emptyLabel="Any seniority" />
-                    <Select label="Work mode" name="work_mode" value={filters.work_mode} options={options.workModes} emptyLabel="Any work mode" />
+                    <SelectField label="Count" name="basis" value={filters.basis} options={options.bases} />
+                    <SelectField label="Source" name="source" value={filters.source} options={options.sources} emptyLabel="All sources" />
+                    <SelectField label="Role" name="role" value={filters.role} options={options.roles} emptyLabel="Any role" />
+                    <SelectField label="Seniority" name="seniority" value={filters.seniority} options={options.seniorities} emptyLabel="Any seniority" />
+                    <SelectField label="Work mode" name="work_mode" value={filters.work_mode} options={options.workModes} emptyLabel="Any work mode" />
                 </div>
-                <button type="submit" className={`mt-4 ${buttonVariants()}`}>
-                    <ListFilter aria-hidden="true" />
-                    Apply
-                </button>
+                <div className="flex flex-wrap items-center gap-3">
+                    <Button type="submit">
+                        <ListFilter aria-hidden="true" />
+                        Apply
+                    </Button>
+                </div>
                 {Object.values(errors).map((message) => (
-                    <p key={message} role="alert" className="mt-2 text-sm text-destructive">
+                    <p key={message} role="alert" className="text-sm font-medium text-destructive">
                         {message}
                     </p>
                 ))}
             </form>
 
             {context.asOf === null ? (
-                <Alert role="status" className="mt-6 border-warning/30 bg-warning/10 text-warning">
+                <Alert role="status" variant="warning">
                     <Clock aria-hidden="true" />
-                    <AlertTitle className="font-normal text-foreground">
+                    <AlertTitle className="font-normal">
                         No facts have been built for these days yet. They are built every hour; to build them now run{' '}
-                        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">php artisan analytics:rebuild</code>.
+                        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+                            php artisan analytics:rebuild
+                        </code>
+                        .
                     </AlertTitle>
                 </Alert>
             ) : (
-                <div className="mt-6 flex flex-col gap-6">
+                <div className="flex flex-col gap-6">
                     {charts.map((chart) => (
                         <ChartCard
                             key={chart.id}

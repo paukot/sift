@@ -47,7 +47,7 @@ export default function BlockCompanyControl({ employerId, employerName, block, a
     };
     const trigger =
         appearance === 'link'
-            ? ({ variant: 'ghost', size: 'xs', className: '-ml-2 text-muted-foreground' } as const)
+            ? ({ variant: 'ghost', size: 'sm', className: 'text-muted-foreground hover:text-foreground' } as const)
             : ({ variant: 'outline', size: 'default', className: undefined } as const);
 
     if (block !== null) {

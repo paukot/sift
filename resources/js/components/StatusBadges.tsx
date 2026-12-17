@@ -114,7 +114,7 @@ export function StatusPill({ tone, icon: Icon, spin = false, className, children
     return (
         <span
             className={cn(
-                'inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset',
+                'inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset',
                 badgeToneClasses[tone],
                 className,
             )}
@@ -210,4 +210,44 @@ export function MaterialityBadge({ materiality }: { materiality: ChangeMateriali
 
 export function ObservationResultBadge({ result }: { result: ObservationResult }) {
     return <Badge spec={observationResultBadges[result]} />;
+}
+
+const workflowToneMap: Record<string, BadgeTone> = {
+    new: 'info',
+    seen: 'neutral',
+    saved: 'primary',
+    applied: 'success',
+    dismissed: 'neutral',
+    archived: 'neutral',
+};
+
+export function WorkflowStatusBadge({ status, className }: { status: string; className?: string }) {
+    return (
+        <StatusPill tone={workflowToneMap[status] ?? 'info'} className={cn('capitalize', className)}>
+            {status}
+        </StatusPill>
+    );
+}
+
+const outboxToneMap: Record<string, BadgeTone> = {
+    SENT: 'success',
+    PENDING: 'neutral',
+    DEFERRED_QUIET_HOURS: 'warning',
+    SENDING: 'primary',
+    RETRYABLE_FAILURE: 'warning',
+    PERMANENT_FAILURE: 'danger',
+    SUPPRESSED_DUPLICATE: 'neutral',
+    SUPPRESSED_COOLDOWN: 'neutral',
+};
+
+export function OutboxStatusBadge({ status }: { status: string }) {
+    return <StatusPill tone={outboxToneMap[status] ?? 'neutral'}>{status}</StatusPill>;
+}
+
+export function ChannelTypeBadge({ type }: { type: string }) {
+    return (
+        <StatusPill tone={type === 'discord_dm' ? 'info' : 'neutral'}>
+            {type === 'discord_dm' ? 'Discord DM' : 'Discord webhook'}
+        </StatusPill>
+    );
 }

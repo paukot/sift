@@ -1,10 +1,20 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { useState } from 'react';
-import { Bell, FlaskConical, MessageSquare } from 'lucide-react';
+import { Bell, CircleAlert, CircleCheck, FlaskConical, MessageSquare, RotateCw, Trash2, TriangleAlert } from 'lucide-react';
+import { useId, useState } from 'react';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import DataTable from '@/components/DataTable';
 import EmptyState from '@/components/EmptyState';
+import FormField from '@/components/FormField';
 import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
-import { Alert, AlertTitle } from '@/components/ui/alert';
+import SectionHeader from '@/components/SectionHeader';
+import { ChannelTypeBadge, OutboxStatusBadge, StatusPill } from '@/components/StatusBadges';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Switch } from '@/components/ui/switch';
 import type {
     NotificationChannelItem,
     NotificationChannelType,
@@ -12,26 +22,17 @@ import type {
     NotificationRuleItem,
     NotificationsIndexPageProps,
 } from '@/contracts/pages';
-import { buttonVariants } from '@/components/ui/button';
-
-const OUTBOX_STATUS_BADGE: Record<string, string> = {
-    SENT: 'border-success/30 bg-success/10 text-success',
-    PENDING: 'border-border bg-muted text-foreground/90',
-    DEFERRED_QUIET_HOURS: 'border-warning/30 bg-warning/10 text-warning',
-    SENDING: 'border-primary/30 bg-primary/10 text-primary',
-    RETRYABLE_FAILURE: 'border-warning/30 bg-warning/10 text-warning',
-    PERMANENT_FAILURE: 'border-destructive/30 bg-destructive/10 text-destructive',
-    SUPPRESSED_DUPLICATE: 'border-border bg-muted/40 text-muted-foreground',
-    SUPPRESSED_COOLDOWN: 'border-border bg-muted/40 text-muted-foreground',
-};
 
 function ChannelCard({
     channel,
     webhookFallbacks,
+    onDelete,
 }: {
     channel: NotificationChannelItem;
     webhookFallbacks: NotificationChannelItem[];
+    onDelete: (channel: NotificationChannelItem) => void;
 }) {
+    const ids = useId();
     const verifyForm = useForm({ code: '' });
     const updateForm = useForm({
         name: channel.name,
@@ -41,30 +42,24 @@ function ChannelCard({
     });
 
     return (
-        <li className="rounded-xl border bg-card p-5">
+        <li className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
+                <div className="flex flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-semibold text-foreground">{channel.name}</h3>
-                        <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                            {channel.type === 'discord_dm' ? 'Discord DM' : 'Discord Webhook'}
-                        </span>
+                        <h3 className="text-base font-semibold text-foreground">{channel.name}</h3>
+                        <ChannelTypeBadge type={channel.type} />
                         {channel.isVerified ? (
-                            <span className="rounded-full border border-success/30 bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
+                            <StatusPill tone="success" icon={CircleCheck}>
                                 Verified
-                            </span>
+                            </StatusPill>
                         ) : (
-                            <span className="rounded-full border border-warning/30 bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning">
+                            <StatusPill tone="warning" icon={TriangleAlert}>
                                 Pending verification
-                            </span>
+                            </StatusPill>
                         )}
-                        {!channel.enabled && (
-                            <span className="rounded-full border border-input bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                                Disabled
-                            </span>
-                        )}
+                        {!channel.enabled && <StatusPill tone="neutral">Disabled</StatusPill>}
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <p className="text-xs leading-5 text-muted-foreground">
                         {channel.type === 'discord_dm'
                             ? `Discord User ID: ${channel.discordUserId ?? 'unset'}`
                             : channel.hasSecret
@@ -74,78 +69,72 @@ function ChannelCard({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                    <button
-                        type="button"
-                        onClick={() => router.post(channel.urls.test)}
-                        className={buttonVariants({ variant: 'outline' })}
-                    >
+                    <Button type="button" variant="outline" size="sm" onClick={() => router.post(channel.urls.test)}>
                         Send test
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => router.delete(channel.urls.destroy)}
-                        className={buttonVariants({ variant: 'destructive' })}
-                    >
+                    </Button>
+                    <Button type="button" variant="destructive" size="sm" onClick={() => onDelete(channel)}>
+                        <Trash2 aria-hidden="true" />
                         Delete
-                    </button>
+                    </Button>
                 </div>
             </div>
 
             {channel.lastErrorMessage !== null && (
-                <div
-                    role="alert"
-                    className="mt-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-                >
-                    <span className="font-semibold">
-                        Delivery error ({channel.lastErrorCode ?? 'unknown'}):
-                    </span>{' '}
-                    {channel.lastErrorMessage}
-                    {channel.lastFailedAt !== null && (
-                        <span className="ml-2 text-destructive">
-                            (<LocalTime value={channel.lastFailedAt} />)
-                        </span>
-                    )}
-                </div>
+                <Alert variant="destructive">
+                    <CircleAlert aria-hidden="true" />
+                    <AlertDescription>
+                        <span className="font-semibold text-foreground">
+                            Delivery error ({channel.lastErrorCode ?? 'unknown'}):
+                        </span>{' '}
+                        {channel.lastErrorMessage}
+                        {channel.lastFailedAt !== null && (
+                            <span className="ml-2 text-muted-foreground">
+                                (<LocalTime value={channel.lastFailedAt} />)
+                            </span>
+                        )}
+                    </AlertDescription>
+                </Alert>
             )}
 
             {channel.type === 'discord_dm' && !channel.isVerified && (
-                <div className="mt-3 rounded-md border border-warning/30 bg-warning/10 p-3">
-                    <p className="text-xs font-medium text-warning">
-                        Enter the 6-character verification code sent to your Discord DM.
-                    </p>
-                    <form
-                        className="mt-2 flex flex-wrap items-center gap-2"
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            verifyForm.post(channel.urls.verify, {
-                                onSuccess: () => verifyForm.reset('code'),
-                            });
-                        }}
-                    >
-                        <input
-                            type="text"
-                            aria-label="Verification code"
-                            placeholder="ABC234"
-                            value={verifyForm.data.code}
-                            onChange={(event) => verifyForm.setData('code', event.target.value)}
-                            className="field"
-                        />
-                        <button type="submit" disabled={verifyForm.processing} className={buttonVariants()}>
-                            Verify DM
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => router.post(channel.urls.resendVerification)}
-                            className={buttonVariants({ variant: 'outline' })}
+                <Alert variant="warning">
+                    <TriangleAlert aria-hidden="true" />
+                    <AlertTitle>Enter the 6-character verification code sent to your Discord DM.</AlertTitle>
+                    <AlertDescription>
+                        <form
+                            className="mt-2 flex flex-wrap items-center gap-2.5"
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                verifyForm.post(channel.urls.verify, {
+                                    onSuccess: () => verifyForm.reset('code'),
+                                });
+                            }}
                         >
-                            Resend code
-                        </button>
-                    </form>
-                </div>
+                            <Input
+                                type="text"
+                                aria-label="Verification code"
+                                placeholder="ABC234"
+                                value={verifyForm.data.code}
+                                onChange={(event) => verifyForm.setData('code', event.target.value)}
+                                className="w-40"
+                            />
+                            <Button type="submit" disabled={verifyForm.processing}>
+                                Verify DM
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => router.post(channel.urls.resendVerification)}
+                            >
+                                Resend code
+                            </Button>
+                        </form>
+                    </AlertDescription>
+                </Alert>
             )}
 
             <form
-                className="mt-3 grid gap-3 border-t border-border pt-3 sm:grid-cols-3"
+                className="grid gap-4 border-t border-border-subtle pt-4 sm:grid-cols-3 sm:items-end"
                 onSubmit={(event) => {
                     event.preventDefault();
                     updateForm.transform((data) => ({
@@ -159,86 +148,77 @@ function ChannelCard({
                     });
                 }}
             >
-                <label className="text-xs font-medium text-muted-foreground">
-                    Label
-                    <input
+                <FormField label="Label" htmlFor={`${ids}-name`}>
+                    <Input
+                        id={`${ids}-name`}
                         type="text"
                         value={updateForm.data.name}
                         onChange={(event) => updateForm.setData('name', event.target.value)}
-                        className="mt-1 block w-full field"
                     />
-                </label>
+                </FormField>
 
                 {channel.type === 'discord_dm' ? (
-                    <label className="text-xs font-medium text-muted-foreground">
-                        Explicit webhook fallback
-                        <select
+                    <FormField label="Explicit webhook fallback" htmlFor={`${ids}-fallback`}>
+                        <NativeSelect
+                            id={`${ids}-fallback`}
+                            className="w-full"
                             value={updateForm.data.fallback_channel_id}
                             onChange={(event) => updateForm.setData('fallback_channel_id', event.target.value)}
-                            className="mt-1 block w-full field"
                         >
-                            <option value="">None (never silently reroute)</option>
+                            <NativeSelectOption value="">None (never silently reroute)</NativeSelectOption>
                             {webhookFallbacks.map((fallback) => (
-                                <option key={fallback.id} value={fallback.id}>
+                                <NativeSelectOption key={fallback.id} value={fallback.id}>
                                     {fallback.name}
-                                </option>
+                                </NativeSelectOption>
                             ))}
-                        </select>
-                    </label>
+                        </NativeSelect>
+                    </FormField>
                 ) : (
-                    <label className="text-xs font-medium text-muted-foreground">
-                        Rotate webhook URL (optional)
-                        <input
+                    <FormField label="Rotate webhook URL (optional)" htmlFor={`${ids}-webhook`}>
+                        <Input
+                            id={`${ids}-webhook`}
                             type="password"
                             placeholder="https://discord.com/api/webhooks/..."
                             value={updateForm.data.webhook_url}
                             onChange={(event) => updateForm.setData('webhook_url', event.target.value)}
-                            className="mt-1 block w-full field"
                         />
-                    </label>
+                    </FormField>
                 )}
 
-                <div className="flex items-end justify-between gap-3">
-                    <label className="flex items-center gap-2 text-sm text-foreground/90">
-                        <input
-                            type="checkbox"
+                <div className="flex h-9 items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                        <Switch
+                            id={`${ids}-enabled`}
                             checked={updateForm.data.enabled}
-                            onChange={(event) => updateForm.setData('enabled', event.target.checked)}
-                            className="size-4 rounded accent-primary text-primary"
+                            onCheckedChange={(checked) => updateForm.setData('enabled', checked)}
                         />
-                        Enabled
-                    </label>
-                    <button type="submit" disabled={updateForm.processing} className={buttonVariants({ variant: 'outline' })}>
+                        <Label htmlFor={`${ids}-enabled`} className="cursor-pointer font-normal text-foreground-secondary">
+                            Enabled
+                        </Label>
+                    </div>
+                    <Button type="submit" variant="outline" disabled={updateForm.processing}>
                         Save
-                    </button>
+                    </Button>
                 </div>
             </form>
         </li>
     );
 }
 
-function RuleRow({ rule }: { rule: NotificationRuleItem }) {
+function RuleRow({ rule, onDelete }: { rule: NotificationRuleItem; onDelete: (rule: NotificationRuleItem) => void }) {
     return (
-        <li className="rounded-xl border bg-card p-5">
+        <li className="rounded-xl border border-border bg-card p-5 shadow-xs">
             <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
+                <div className="flex flex-col gap-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-foreground">
                             {rule.presetName !== null ? rule.presetName : 'Source Health Alerts'}
                         </span>
-                        <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                            → {rule.channelName}
-                        </span>
-                        <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                            {rule.deliveryMode}
-                        </span>
-                        {!rule.enabled && (
-                            <span className="rounded-full border border-input bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                                Disabled
-                            </span>
-                        )}
+                        <StatusPill tone="neutral">→ {rule.channelName}</StatusPill>
+                        <StatusPill tone="primary">{rule.deliveryMode}</StatusPill>
+                        {!rule.enabled && <StatusPill tone="neutral">Disabled</StatusPill>}
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <p className="text-xs leading-5 text-muted-foreground">
                         Events: {rule.eventTypes.join(', ')}
                         {rule.presetName !== null && ` · Min score: ${rule.minScore}/100`}
                         {rule.deliveryMode === 'daily_digest' && ` · Digest hour: ${rule.digestHour}:00`}
@@ -248,8 +228,10 @@ function RuleRow({ rule }: { rule: NotificationRuleItem }) {
                     </p>
                 </div>
                 <div className="flex items-center gap-2">
-                    <button
+                    <Button
                         type="button"
+                        variant="outline"
+                        size="sm"
                         onClick={() =>
                             router.patch(rule.urls.update, {
                                 channel_id: rule.channelId,
@@ -268,17 +250,13 @@ function RuleRow({ rule }: { rule: NotificationRuleItem }) {
                                 enabled: !rule.enabled,
                             })
                         }
-                        className={buttonVariants({ variant: 'outline' })}
                     >
                         {rule.enabled ? 'Disable' : 'Enable'}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => router.delete(rule.urls.destroy)}
-                        className={buttonVariants({ variant: 'destructive' })}
-                    >
+                    </Button>
+                    <Button type="button" variant="destructive" size="sm" onClick={() => onDelete(rule)}>
+                        <Trash2 aria-hidden="true" />
                         Delete
-                    </button>
+                    </Button>
                 </div>
             </div>
         </li>
@@ -286,19 +264,17 @@ function RuleRow({ rule }: { rule: NotificationRuleItem }) {
 }
 
 function OutboxRow({ item }: { item: NotificationOutboxItem }) {
-    const badgeClass = OUTBOX_STATUS_BADGE[item.status] ?? 'border-border bg-muted text-foreground/90';
-
     return (
-        <tr className="border-t border-border text-sm">
-            <td className="py-3 pr-3 align-top">
-                <span className={`inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${badgeClass}`}>
-                    {item.status}
-                </span>
-                <div className="mt-1 text-xs text-muted-foreground">{item.eventType}</div>
+        <tr>
+            <td>
+                <div className="flex flex-col gap-1">
+                    <OutboxStatusBadge status={item.status} />
+                    <div className="text-xs leading-5 text-muted-foreground">{item.eventType}</div>
+                </div>
             </td>
-            <td className="py-3 pr-3 align-top">
+            <td>
                 <div className="font-medium text-foreground">{item.summaryTitle}</div>
-                <div className="text-xs text-muted-foreground">
+                <div className="mt-0.5 text-xs leading-5 text-muted-foreground">
                     {item.channelName}
                     {item.urls.cluster !== null && (
                         <>
@@ -318,12 +294,12 @@ function OutboxRow({ item }: { item: NotificationOutboxItem }) {
                     )}
                 </div>
                 {item.lastErrorMessage !== null && (
-                    <div className="mt-1 text-xs text-destructive">
+                    <div className="mt-1 text-xs leading-5 text-destructive">
                         {item.lastErrorCode ?? 'error'}: {item.lastErrorMessage}
                     </div>
                 )}
             </td>
-            <td className="py-3 pr-3 align-top text-xs text-muted-foreground">
+            <td className="text-xs leading-5 text-muted-foreground">
                 <div>{item.attempts} attempts</div>
                 {item.sentAt !== null ? (
                     <div>
@@ -335,20 +311,21 @@ function OutboxRow({ item }: { item: NotificationOutboxItem }) {
                     </div>
                 ) : null}
             </td>
-            <td className="py-3 align-top text-right">
+            <td className="text-right">
                 {item.canRetry && item.urls.retry !== null && (
-                    <button
-                        type="button"
-                        onClick={() => router.post(item.urls.retry ?? '')}
-                        className={buttonVariants({ variant: 'outline' })}
-                    >
+                    <Button type="button" variant="outline" size="sm" onClick={() => router.post(item.urls.retry ?? '')}>
+                        <RotateCw aria-hidden="true" />
                         Retry
-                    </button>
+                    </Button>
                 )}
             </td>
         </tr>
     );
 }
+
+type PendingDelete =
+    | { kind: 'channel'; item: NotificationChannelItem }
+    | { kind: 'rule'; item: NotificationRuleItem };
 
 export default function NotificationsIndex({
     fakeMode,
@@ -358,7 +335,10 @@ export default function NotificationsIndex({
     outbox,
     urls,
 }: NotificationsIndexPageProps) {
+    const ids = useId();
     const [ruleKind, setRuleKind] = useState<'match' | 'source_health'>('match');
+    const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
+    const [deleting, setDeleting] = useState(false);
     const isAdmin = usePage().props.auth.user?.isAdmin === true;
 
     const channelForm = useForm<{
@@ -409,6 +389,22 @@ export default function NotificationsIndex({
         (channel) => channel.type === 'discord_webhook' && channel.enabled && channel.isVerified,
     );
 
+    const confirmDelete = () => {
+        if (pendingDelete === null) {
+            return;
+        }
+
+        const url = pendingDelete.item.urls.destroy;
+        router.delete(url, {
+            preserveScroll: true,
+            onStart: () => setDeleting(true),
+            onFinish: () => {
+                setDeleting(false);
+                setPendingDelete(null);
+            },
+        });
+    };
+
     return (
         <>
             <Head title="Notifications" />
@@ -420,38 +416,37 @@ export default function NotificationsIndex({
             />
 
             {fakeMode && (
-                <Alert role="status" className="border-info/30 bg-info/10 text-info">
+                <Alert role="status" variant="info">
                     <FlaskConical aria-hidden="true" />
-                    <AlertTitle className="font-normal text-foreground">
+                    <AlertTitle className="font-normal">
                         <span className="font-semibold text-info">Local fake Discord transport active</span> (test mode is on in
                         Settings). Messages are validated, rendered, and recorded in memory without calling Discord.
                     </AlertTitle>
                 </Alert>
             )}
 
-            <section className="mt-6" aria-labelledby="channels-heading">
-                <h2 id="channels-heading" className="text-base font-semibold">
-                    Channels
-                </h2>
+            <section className="flex flex-col gap-4" aria-labelledby="channels-heading">
+                <SectionHeader id="channels-heading" title="Channels" />
 
                 {channels.length === 0 ? (
-                    <EmptyState className="mt-3" icon={MessageSquare} title="No Discord channels configured yet.">
+                    <EmptyState compact icon={MessageSquare} title="No Discord channels configured yet.">
                         Add a DM user ID or private server webhook below.
                     </EmptyState>
                 ) : (
-                    <ul className="mt-3 flex flex-col gap-3">
+                    <ul className="flex flex-col gap-3">
                         {channels.map((channel) => (
                             <ChannelCard
                                 key={channel.id}
                                 channel={channel}
                                 webhookFallbacks={webhookFallbacks}
+                                onDelete={(item) => setPendingDelete({ kind: 'channel', item })}
                             />
                         ))}
                     </ul>
                 )}
 
                 <form
-                    className="mt-4 rounded-xl border bg-card p-5"
+                    className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
                     onSubmit={(event) => {
                         event.preventDefault();
                         channelForm.transform((data) => ({
@@ -469,109 +464,100 @@ export default function NotificationsIndex({
                         });
                     }}
                 >
-                    <h3 className="text-sm font-semibold text-foreground">Add Discord channel</h3>
-                    <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <label className="text-xs font-medium text-muted-foreground">
-                            Channel type
-                            <select
+                    <h3 className="text-base font-semibold text-foreground">Add Discord channel</h3>
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <FormField label="Channel type" htmlFor={`${ids}-channel-type`}>
+                            <NativeSelect
+                                id={`${ids}-channel-type`}
+                                className="w-full"
                                 value={channelForm.data.type}
                                 onChange={(event) =>
                                     channelForm.setData('type', event.target.value as NotificationChannelType)
                                 }
-                                className="mt-1 block w-full field"
                             >
-                                <option value="discord_dm">Discord Bot DM</option>
-                                <option value="discord_webhook">Private Server Webhook</option>
-                            </select>
-                        </label>
+                                <NativeSelectOption value="discord_dm">Discord Bot DM</NativeSelectOption>
+                                <NativeSelectOption value="discord_webhook">Private Server Webhook</NativeSelectOption>
+                            </NativeSelect>
+                        </FormField>
 
-                        <label className="text-xs font-medium text-muted-foreground">
-                            Name
-                            <input
+                        <FormField label="Name" htmlFor={`${ids}-channel-name`} required>
+                            <Input
+                                id={`${ids}-channel-name`}
                                 type="text"
                                 required
                                 placeholder="Primary Discord"
                                 value={channelForm.data.name}
                                 onChange={(event) => channelForm.setData('name', event.target.value)}
-                                className="mt-1 block w-full field"
                             />
-                        </label>
+                        </FormField>
 
                         {channelForm.data.type === 'discord_dm' ? (
                             <>
-                                <label className="text-xs font-medium text-muted-foreground">
-                                    Discord User ID (snowflake)
-                                    <input
+                                <FormField label="Discord User ID (snowflake)" htmlFor={`${ids}-discord-id`} required>
+                                    <Input
+                                        id={`${ids}-discord-id`}
                                         type="text"
                                         required
                                         placeholder="123456789012345678"
                                         value={channelForm.data.discord_user_id}
-                                        onChange={(event) =>
-                                            channelForm.setData('discord_user_id', event.target.value)
-                                        }
-                                        className="mt-1 block w-full field"
+                                        onChange={(event) => channelForm.setData('discord_user_id', event.target.value)}
                                     />
-                                </label>
-                                <label className="text-xs font-medium text-muted-foreground">
-                                    Fallback webhook (optional)
-                                    <select
+                                </FormField>
+                                <FormField label="Fallback webhook (optional)" htmlFor={`${ids}-channel-fallback`}>
+                                    <NativeSelect
+                                        id={`${ids}-channel-fallback`}
+                                        className="w-full"
                                         value={channelForm.data.fallback_channel_id}
                                         onChange={(event) =>
                                             channelForm.setData('fallback_channel_id', event.target.value)
                                         }
-                                        className="mt-1 block w-full field"
                                     >
-                                        <option value="">None</option>
+                                        <NativeSelectOption value="">None</NativeSelectOption>
                                         {webhookFallbacks.map((fallback) => (
-                                            <option key={fallback.id} value={fallback.id}>
+                                            <NativeSelectOption key={fallback.id} value={fallback.id}>
                                                 {fallback.name}
-                                            </option>
+                                            </NativeSelectOption>
                                         ))}
-                                    </select>
-                                </label>
+                                    </NativeSelect>
+                                </FormField>
                             </>
                         ) : (
-                            <label className="text-xs font-medium text-muted-foreground sm:col-span-2">
-                                Discord Webhook URL
-                                <input
+                            <FormField label="Discord Webhook URL" htmlFor={`${ids}-webhook-url`} required className="sm:col-span-2">
+                                <Input
+                                    id={`${ids}-webhook-url`}
                                     type="password"
                                     required
                                     placeholder="https://discord.com/api/webhooks/..."
                                     value={channelForm.data.webhook_url}
                                     onChange={(event) => channelForm.setData('webhook_url', event.target.value)}
-                                    className="mt-1 block w-full field"
                                 />
-                            </label>
+                            </FormField>
                         )}
                     </div>
-                    <div className="mt-3">
-                        <button type="submit" disabled={channelForm.processing} className={buttonVariants()}>
+                    <div>
+                        <Button type="submit" disabled={channelForm.processing}>
                             Create channel
-                        </button>
+                        </Button>
                     </div>
                 </form>
             </section>
 
-            <section className="mt-8" aria-labelledby="rules-heading">
-                <h2 id="rules-heading" className="text-base font-semibold">
-                    Notification rules
-                </h2>
+            <section className="flex flex-col gap-4" aria-labelledby="rules-heading">
+                <SectionHeader id="rules-heading" title="Notification rules" />
 
                 {rules.length === 0 ? (
-                    <div className="mt-3 rounded-xl border border-dashed bg-card/40 px-5 py-6 text-sm text-muted-foreground">
-                        No notification rules configured yet.
-                    </div>
+                    <EmptyState compact icon={Bell} title="No notification rules configured yet." />
                 ) : (
-                    <ul className="mt-3 flex flex-col gap-3">
+                    <ul className="flex flex-col gap-3">
                         {rules.map((rule) => (
-                            <RuleRow key={rule.id} rule={rule} />
+                            <RuleRow key={rule.id} rule={rule} onDelete={(item) => setPendingDelete({ kind: 'rule', item })} />
                         ))}
                     </ul>
                 )}
 
                 {channels.length > 0 && (
                     <form
-                        className="mt-4 rounded-xl border bg-card p-5"
+                        className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
                         onSubmit={(event) => {
                             event.preventDefault();
                             ruleForm.transform((data) => ({
@@ -592,71 +578,67 @@ export default function NotificationsIndex({
                             ruleForm.post(urls.storeRule);
                         }}
                     >
-                        <h3 className="text-sm font-semibold text-foreground">Add notification rule</h3>
-                        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                            <label className="text-xs font-medium text-muted-foreground">
-                                Rule scope
-                                <select
+                        <h3 className="text-base font-semibold text-foreground">Add notification rule</h3>
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            <FormField label="Rule scope" htmlFor={`${ids}-rule-scope`}>
+                                <NativeSelect
+                                    id={`${ids}-rule-scope`}
+                                    className="w-full"
                                     value={ruleKind}
                                     onChange={(event) =>
                                         setRuleKind(event.target.value as 'match' | 'source_health')
                                     }
-                                    className="mt-1 block w-full field"
                                 >
-                                    <option value="match">Job match alerts</option>
-                                    {isAdmin && <option value="source_health">Source health warnings</option>}
-                                </select>
-                            </label>
+                                    <NativeSelectOption value="match">Job match alerts</NativeSelectOption>
+                                    {isAdmin && <NativeSelectOption value="source_health">Source health warnings</NativeSelectOption>}
+                                </NativeSelect>
+                            </FormField>
 
-                            <label className="text-xs font-medium text-muted-foreground">
-                                Channel
-                                <select
+                            <FormField label="Channel" htmlFor={`${ids}-rule-channel`}>
+                                <NativeSelect
+                                    id={`${ids}-rule-channel`}
+                                    className="w-full"
                                     value={ruleForm.data.channel_id}
                                     onChange={(event) => ruleForm.setData('channel_id', event.target.value)}
-                                    className="mt-1 block w-full field"
                                 >
                                     {channels.map((channel) => (
-                                        <option key={channel.id} value={channel.id}>
+                                        <NativeSelectOption key={channel.id} value={channel.id}>
                                             {channel.name}
-                                        </option>
+                                        </NativeSelectOption>
                                     ))}
-                                </select>
-                            </label>
+                                </NativeSelect>
+                            </FormField>
 
                             {ruleKind === 'match' && (
                                 <>
-                                    <label className="text-xs font-medium text-muted-foreground">
-                                        Preset
-                                        <select
+                                    <FormField label="Preset" htmlFor={`${ids}-rule-preset`}>
+                                        <NativeSelect
+                                            id={`${ids}-rule-preset`}
+                                            className="w-full"
                                             value={ruleForm.data.role_preset_id}
-                                            onChange={(event) =>
-                                                ruleForm.setData('role_preset_id', event.target.value)
-                                            }
-                                            className="mt-1 block w-full field"
+                                            onChange={(event) => ruleForm.setData('role_preset_id', event.target.value)}
                                         >
                                             {presets.map((preset) => (
-                                                <option key={preset.id} value={preset.id}>
+                                                <NativeSelectOption key={preset.id} value={preset.id}>
                                                     {preset.name}
-                                                </option>
+                                                </NativeSelectOption>
                                             ))}
-                                        </select>
-                                    </label>
-                                    <label className="text-xs font-medium text-muted-foreground">
-                                        Min score
-                                        <input
+                                        </NativeSelect>
+                                    </FormField>
+                                    <FormField label="Min score" htmlFor={`${ids}-rule-min-score`}>
+                                        <Input
+                                            id={`${ids}-rule-min-score`}
                                             type="number"
                                             min={0}
                                             max={100}
                                             value={ruleForm.data.min_score}
-                                            onChange={(event) =>
-                                                ruleForm.setData('min_score', Number(event.target.value))
-                                            }
-                                            className="mt-1 block w-full field"
+                                            onChange={(event) => ruleForm.setData('min_score', Number(event.target.value))}
                                         />
-                                    </label>
-                                    <label className="text-xs font-medium text-muted-foreground">
-                                        Delivery mode
-                                        <select
+                                    </FormField>
+                                    <FormField label="Delivery mode" htmlFor={`${ids}-rule-mode`}>
+                                        <NativeSelect
+                                            id={`${ids}-rule-mode`}
+                                            className="w-full"
                                             value={ruleForm.data.delivery_mode}
                                             onChange={(event) =>
                                                 ruleForm.setData(
@@ -664,89 +646,93 @@ export default function NotificationsIndex({
                                                     event.target.value as 'immediate' | 'hourly_batch' | 'daily_digest',
                                                 )
                                             }
-                                            className="mt-1 block w-full field"
                                         >
-                                            <option value="immediate">Immediate</option>
-                                            <option value="hourly_batch">Hourly batch</option>
-                                            <option value="daily_digest">Daily digest</option>
-                                        </select>
-                                    </label>
+                                            <NativeSelectOption value="immediate">Immediate</NativeSelectOption>
+                                            <NativeSelectOption value="hourly_batch">Hourly batch</NativeSelectOption>
+                                            <NativeSelectOption value="daily_digest">Daily digest</NativeSelectOption>
+                                        </NativeSelect>
+                                    </FormField>
                                 </>
                             )}
 
-                            <label className="text-xs font-medium text-muted-foreground">
-                                Quiet start
-                                <input
+                            <FormField label="Quiet start" htmlFor={`${ids}-quiet-start`}>
+                                <Input
+                                    id={`${ids}-quiet-start`}
                                     type="text"
                                     value={ruleForm.data.quiet_hours_start}
-                                    onChange={(event) =>
-                                        ruleForm.setData('quiet_hours_start', event.target.value)
-                                    }
-                                    className="mt-1 block w-full field"
+                                    onChange={(event) => ruleForm.setData('quiet_hours_start', event.target.value)}
                                 />
-                            </label>
-                            <label className="text-xs font-medium text-muted-foreground">
-                                Quiet end
-                                <input
+                            </FormField>
+                            <FormField label="Quiet end" htmlFor={`${ids}-quiet-end`}>
+                                <Input
+                                    id={`${ids}-quiet-end`}
                                     type="text"
                                     value={ruleForm.data.quiet_hours_end}
-                                    onChange={(event) =>
-                                        ruleForm.setData('quiet_hours_end', event.target.value)
-                                    }
-                                    className="mt-1 block w-full field"
+                                    onChange={(event) => ruleForm.setData('quiet_hours_end', event.target.value)}
                                 />
-                            </label>
-                            <label className="text-xs font-medium text-muted-foreground">
-                                Quiet timezone
-                                <input
+                            </FormField>
+                            <FormField label="Quiet timezone" htmlFor={`${ids}-quiet-tz`}>
+                                <Input
+                                    id={`${ids}-quiet-tz`}
                                     type="text"
                                     value={ruleForm.data.quiet_hours_timezone}
-                                    onChange={(event) =>
-                                        ruleForm.setData('quiet_hours_timezone', event.target.value)
-                                    }
-                                    className="mt-1 block w-full field"
+                                    onChange={(event) => ruleForm.setData('quiet_hours_timezone', event.target.value)}
                                 />
-                            </label>
+                            </FormField>
                         </div>
 
-                        <div className="mt-3">
-                            <button type="submit" disabled={ruleForm.processing} className={buttonVariants()}>
+                        <div>
+                            <Button type="submit" disabled={ruleForm.processing}>
                                 Create rule
-                            </button>
+                            </Button>
                         </div>
                     </form>
                 )}
             </section>
 
-            <section className="mt-8" aria-labelledby="outbox-heading">
-                <h2 id="outbox-heading" className="text-base font-semibold">
-                    Delivery diagnostics
-                </h2>
+            <section className="flex flex-col gap-4" aria-labelledby="outbox-heading">
+                <SectionHeader id="outbox-heading" title="Delivery diagnostics" />
 
                 {outbox.length === 0 ? (
-                    <div className="mt-3 rounded-xl border border-dashed bg-card/40 px-5 py-6 text-sm text-muted-foreground">
-                        No notification deliveries recorded yet.
-                    </div>
+                    <EmptyState compact icon={Bell} title="No notification deliveries recorded yet." />
                 ) : (
-                    <div className="relative mt-3 overflow-x-auto rounded-xl border bg-card px-4">
-                        <table className="data-table text-left">
-                            <thead>
-                                <tr className="text-xs uppercase tracking-wide text-muted-foreground">
-                                    <th className="py-3 pr-3">Status</th>
-                                    <th className="py-3 pr-3">Message &amp; target</th>
-                                    <th className="py-3 pr-3">Attempts &amp; timing</th>
-                                    <th className="py-3 text-right">Action</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {outbox.map((item) => (
-                                    <OutboxRow key={item.id} item={item} />
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                    <DataTable label="Delivery diagnostics table, scrollable">
+                        <thead>
+                            <tr>
+                                <th scope="col">Status</th>
+                                <th scope="col">Message &amp; target</th>
+                                <th scope="col">Attempts &amp; timing</th>
+                                <th scope="col" className="text-right">
+                                    Action
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {outbox.map((item) => (
+                                <OutboxRow key={item.id} item={item} />
+                            ))}
+                        </tbody>
+                    </DataTable>
                 )}
             </section>
+
+            <ConfirmDialog
+                open={pendingDelete !== null}
+                title={
+                    pendingDelete?.kind === 'channel'
+                        ? `Delete channel "${pendingDelete.item.name}"?`
+                        : 'Delete this notification rule?'
+                }
+                description={
+                    pendingDelete?.kind === 'channel'
+                        ? 'Rules targeting this channel stop sending notifications and the channel credentials are removed.'
+                        : 'Alerts configured by this rule will no longer be delivered.'
+                }
+                confirmLabel="Delete"
+                processing={deleting}
+                onConfirm={confirmDelete}
+                onCancel={() => setPendingDelete(null)}
+            />
         </>
     );
 }

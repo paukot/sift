@@ -1,64 +1,72 @@
 import { Head, Link } from '@inertiajs/react';
 import { Archive, CircleCheck, CircleDashed, Pencil, Plus, SlidersHorizontal } from 'lucide-react';
+import DataTable from '@/components/DataTable';
 import EmptyState from '@/components/EmptyState';
 import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
 import PresetActions, { PresetEnabledSwitch } from '@/components/PresetActions';
 import { StatusPill } from '@/components/StatusBadges';
-import type { PresetListItem, PresetsIndexPageProps } from '@/contracts/pages';
 import { buttonVariants } from '@/components/ui/button';
+import type { PresetListItem, PresetsIndexPageProps } from '@/contracts/pages';
 
 function PresetRow({ preset }: { preset: PresetListItem }) {
     const isArchived = preset.archivedAt !== null;
 
     return (
         <tr>
-            <th scope="row">
-                <Link href={preset.urls.show} className="link">
+            <th scope="row" className="min-w-64">
+                <Link href={preset.urls.show} className="link font-medium">
                     {preset.name}
                 </Link>
-                {preset.description !== null && <div className="mt-0.5 text-xs text-muted-foreground">{preset.description}</div>}
+                {preset.description !== null && <div className="mt-0.5 text-xs leading-5 text-muted-foreground">{preset.description}</div>}
                 {preset.templateCode !== null && (
-                    <div className="mt-0.5 text-xs text-muted-foreground">From template {preset.templateCode}</div>
+                    <div className="mt-0.5 text-xs leading-5 text-muted-foreground">From template {preset.templateCode}</div>
                 )}
             </th>
             <td>
                 {isArchived ? (
-                    <>
+                    <div className="flex flex-col gap-1">
                         <StatusPill tone="neutral" icon={Archive}>
                             Archived
                         </StatusPill>
-                        <div className="mt-1 text-xs text-muted-foreground">
+                        <div className="text-xs leading-5 text-muted-foreground">
                             <LocalTime value={preset.archivedAt} />
                         </div>
-                    </>
+                    </div>
                 ) : (
                     <PresetEnabledSwitch name={preset.name} enabled={preset.enabled} url={preset.urls.enabled} />
                 )}
             </td>
             <td>
-                {preset.activeVersion === null ? (
-                    <StatusPill tone="neutral" icon={CircleDashed}>
-                        Not active
-                    </StatusPill>
-                ) : (
-                    <>
-                        <StatusPill tone="success" icon={CircleCheck}>
-                            Version {preset.activeVersion.version}
+                <div className="flex flex-col gap-1">
+                    {preset.activeVersion === null ? (
+                        <StatusPill tone="neutral" icon={CircleDashed}>
+                            Not active
                         </StatusPill>
-                        <div className="mt-1 text-xs text-muted-foreground">
-                            Since <LocalTime value={preset.activeVersion.activatedAt} empty="unknown" />
-                        </div>
-                    </>
-                )}
-                {preset.versionCount > 1 && <div className="mt-1 text-xs text-muted-foreground">{preset.versionCount} versions</div>}
+                    ) : (
+                        <>
+                            <StatusPill tone="success" icon={CircleCheck}>
+                                Version {preset.activeVersion.version}
+                            </StatusPill>
+                            <div className="text-xs leading-5 text-muted-foreground">
+                                Since <LocalTime value={preset.activeVersion.activatedAt} empty="unknown" />
+                            </div>
+                        </>
+                    )}
+                    {preset.versionCount > 1 && <div className="text-xs leading-5 text-muted-foreground">{preset.versionCount} versions</div>}
+                </div>
             </td>
-            <td>{preset.priority}</td>
-            <td className="font-medium tabular-nums">{preset.matchCount}</td>
+            <td className="tabular-nums text-foreground">{preset.priority}</td>
+            <td className="font-semibold tabular-nums text-foreground">{preset.matchCount}</td>
             <td>
                 <div className="flex justify-end gap-1.5">
                     {!isArchived && (
-                        <Link href={preset.urls.edit} className={buttonVariants({ variant: 'outline', size: 'icon-sm' })} aria-label={`Edit ${preset.name}`} title="Edit">
+                        <Link
+                            href={preset.urls.edit}
+                            className={buttonVariants({ variant: 'outline', size: 'icon-sm' })}
+                            aria-label={`Edit ${preset.name}`}
+                            title="Edit"
+                        >
                             <Pencil aria-hidden="true" />
                         </Link>
                     )}
@@ -100,31 +108,33 @@ export default function PresetsIndex({ presets, showArchived, archivedCount, url
             {presets.length === 0 ? (
                 <EmptyState icon={SlidersHorizontal} title={archivedCount > 0 ? 'All your presets are archived.' : 'You have no presets yet.'}>
                     Create one, or install the shipped templates with{' '}
-                    <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">php artisan presets:install-templates</code>.
+                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+                        php artisan presets:install-templates
+                    </code>
+                    .
                 </EmptyState>
             ) : (
-                <div className="relative overflow-x-auto rounded-xl border bg-card">
-                    <table className="data-table text-left">
-                        <caption>Your presets</caption>
-                        <thead>
-                            <tr>
-                                <th scope="col" className="min-w-64">Preset</th>
-                                <th scope="col">Matching</th>
-                                <th scope="col">Version</th>
-                                <th scope="col">Priority</th>
-                                <th scope="col">Open matches</th>
-                                <th scope="col">
-                                    <span className="sr-only">Actions</span>
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {presets.map((preset) => (
-                                <PresetRow key={preset.id} preset={preset} />
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                <DataTable label="Presets table, scrollable" caption="Your presets">
+                    <thead>
+                        <tr>
+                            <th scope="col" className="min-w-64">
+                                Preset
+                            </th>
+                            <th scope="col">Matching</th>
+                            <th scope="col">Version</th>
+                            <th scope="col">Priority</th>
+                            <th scope="col">Open matches</th>
+                            <th scope="col">
+                                <span className="sr-only">Actions</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {presets.map((preset) => (
+                            <PresetRow key={preset.id} preset={preset} />
+                        ))}
+                    </tbody>
+                </DataTable>
             )}
         </>
     );

@@ -3,12 +3,12 @@ import { KeyRound, UserPlus, UserX, Users } from 'lucide-react';
 import { type FormEvent, useId, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import DataTable from '@/components/DataTable';
-import FieldError from '@/components/FieldError';
+import FormField from '@/components/FormField';
 import PageHeader from '@/components/PageHeader';
+import { StatusPill } from '@/components/StatusBadges';
 import { Alert, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import type { PeoplePageProps, PersonRow } from '@/contracts/pages';
 
 type Pending = { person: PersonRow; action: 'password' | 'destroy' };
@@ -57,20 +57,26 @@ export default function People({ people, oneTimePassword, urls }: PeoplePageProp
             />
 
             {oneTimePassword !== null && (
-                <Alert role="status" className="mb-6 border-success/30 bg-success/10">
+                <Alert role="status" variant="success">
                     <KeyRound aria-hidden="true" />
-                    <AlertTitle className="font-normal text-foreground">
-                        Password for {oneTimePassword.email}: <code className="font-mono font-semibold select-all">{oneTimePassword.password}</code>
+                    <AlertTitle className="font-normal">
+                        Password for {oneTimePassword.email}:{' '}
+                        <code className="rounded bg-success/15 px-1.5 py-0.5 font-mono font-semibold text-success select-all">
+                            {oneTimePassword.password}
+                        </code>
                         <br />
                         Hand it over now. It cannot be shown again.
                     </AlertTitle>
                 </Alert>
             )}
 
-            <form onSubmit={create} aria-label="Add a member" className="rounded-xl border bg-card p-5">
+            <form
+                onSubmit={create}
+                aria-label="Add a member"
+                className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
+            >
                 <div className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-start">
-                    <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`${ids}-name`}>Name</Label>
+                    <FormField label="Name" htmlFor={`${ids}-name`} error={form.errors.name} required>
                         <Input
                             id={`${ids}-name`}
                             value={form.data.name}
@@ -78,11 +84,10 @@ export default function People({ people, oneTimePassword, urls }: PeoplePageProp
                             maxLength={255}
                             autoComplete="off"
                             onChange={(event) => form.setData('name', event.target.value)}
+                            aria-invalid={form.errors.name !== undefined}
                         />
-                        <FieldError message={form.errors.name} />
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`${ids}-email`}>Email</Label>
+                    </FormField>
+                    <FormField label="Email" htmlFor={`${ids}-email`} error={form.errors.email} required>
                         <Input
                             id={`${ids}-email`}
                             type="email"
@@ -91,17 +96,17 @@ export default function People({ people, oneTimePassword, urls }: PeoplePageProp
                             maxLength={255}
                             autoComplete="off"
                             onChange={(event) => form.setData('email', event.target.value)}
+                            aria-invalid={form.errors.email !== undefined}
                         />
-                        <FieldError message={form.errors.email} />
-                    </div>
-                    <Button type="submit" className="md:mt-6" disabled={form.processing}>
+                    </FormField>
+                    <Button type="submit" className="md:mt-6.5" disabled={form.processing}>
                         <UserPlus aria-hidden="true" />
                         Add member
                     </Button>
                 </div>
             </form>
 
-            <DataTable label="Accounts table, scrollable" className="mt-6">
+            <DataTable label="Accounts table, scrollable">
                 <thead>
                     <tr>
                         <th scope="col">Name</th>
@@ -115,11 +120,15 @@ export default function People({ people, oneTimePassword, urls }: PeoplePageProp
                 <tbody>
                     {people.map((person) => (
                         <tr key={person.id}>
-                            <td className="font-medium">{person.name}</td>
+                            <td className="font-medium text-foreground">{person.name}</td>
                             <td>{person.email}</td>
                             <td>
-                                {person.isAdmin ? 'Admin' : 'Member'}
-                                {person.isDeactivated && <span className="text-muted-foreground"> · deactivated</span>}
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <StatusPill tone={person.isAdmin ? 'primary' : 'neutral'}>
+                                        {person.isAdmin ? 'Admin' : 'Member'}
+                                    </StatusPill>
+                                    {person.isDeactivated && <StatusPill tone="danger">Deactivated</StatusPill>}
+                                </div>
                             </td>
                             <td>
                                 {person.urls !== null && (

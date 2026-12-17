@@ -122,17 +122,17 @@ export default function TagInput({
         <div className="relative">
             <div
                 className={cn(
-                    'flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border border-input bg-input/20 px-2 py-1 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/40',
-                    invalid && 'border-destructive',
+                    'flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border border-input bg-input-bg px-2.5 py-1.5 shadow-xs transition-colors hover:border-ring/60 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
+                    invalid && 'border-destructive focus-within:border-destructive focus-within:ring-destructive/25',
                 )}
             >
                 {values.map((value) => (
-                    <span key={value} className="inline-flex items-center gap-1 rounded-md bg-primary/12 py-0.5 pr-1 pl-2 text-xs font-medium text-primary">
+                    <span key={value} className="inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/14 py-0.5 pr-1 pl-2 text-xs font-medium text-primary">
                         {labelOf(value)}
                         <button
                             type="button"
                             onClick={() => onChange(values.filter((other) => other !== value))}
-                            className="rounded-sm p-0.5 hover:bg-primary/20"
+                            className="rounded-sm p-0.5 transition-colors hover:bg-primary/25"
                             aria-label={`Remove ${labelOf(value)}`}
                         >
                             <X className="size-3" aria-hidden="true" />
@@ -162,7 +162,7 @@ export default function TagInput({
                 />
             </div>
             {showSuggestions && (
-                <ul id={listId} role="listbox" className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border bg-popover p-1 text-sm shadow-lg">
+                <ul id={listId} role="listbox" className="absolute z-20 mt-1.5 max-h-60 w-full overflow-auto rounded-lg border border-border bg-popover p-1 text-sm shadow-xl">
                     {suggestions.map((option, index) => (
                         <li
                             key={option.code}
@@ -174,7 +174,7 @@ export default function TagInput({
                             onMouseDown={(event) => event.preventDefault()}
                             onMouseEnter={() => setHighlighted(index)}
                             onClick={() => pick(option.code)}
-                            className={cn('flex cursor-pointer justify-between gap-3 rounded-md px-2 py-1.5', index === active && 'bg-accent text-accent-foreground')}
+                            className={cn('flex cursor-pointer justify-between gap-3 rounded-md px-2.5 py-1.5', index === active && 'bg-accent text-accent-foreground')}
                         >
                             <span>{option.label}</span>
                             <span className="font-mono text-xs text-muted-foreground">{option.code}</span>

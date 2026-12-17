@@ -15,23 +15,23 @@ export default function FlashMessages() {
     }
 
     return (
-        <div className="mb-6 flex flex-col gap-2">
+        <div className="flex flex-col gap-2">
             {flash.success !== null && (
-                <Alert role="status" className="border-success/30 bg-success/10 text-success">
+                <Alert role="status" variant="success">
                     <CircleCheck aria-hidden="true" />
-                    <AlertTitle className="font-normal text-foreground">{flash.success}</AlertTitle>
+                    <AlertTitle className="font-normal">{flash.success}</AlertTitle>
                 </Alert>
             )}
             {flash.error !== null && (
-                <Alert className="border-destructive/30 bg-destructive/10 text-destructive">
+                <Alert variant="destructive">
                     <CircleAlert aria-hidden="true" />
-                    <AlertTitle className="font-normal text-foreground">{flash.error}</AlertTitle>
+                    <AlertTitle className="font-normal">{flash.error}</AlertTitle>
                 </Alert>
             )}
             {errorMessages.map((message) => (
-                <Alert key={message} className="border-destructive/30 bg-destructive/10 text-destructive">
+                <Alert key={message} variant="destructive">
                     <CircleAlert aria-hidden="true" />
-                    <AlertTitle className="font-normal text-foreground">{message}</AlertTitle>
+                    <AlertTitle className="font-normal">{message}</AlertTitle>
                 </Alert>
             ))}
         </div>

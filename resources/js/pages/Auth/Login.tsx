@@ -1,6 +1,7 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { Funnel, LoaderCircle, LogIn } from 'lucide-react';
 import type { FormEvent } from 'react';
+import FormField from '@/components/FormField';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -27,7 +28,7 @@ export default function Login(_props: LoginPageProps) {
             <main className="relative flex min-h-svh items-center justify-center overflow-hidden px-4 py-12">
                 <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-[-20%] left-1/2 size-[42rem] -translate-x-1/2 rounded-full bg-violet-500/15 blur-3xl"
+                    className="pointer-events-none absolute top-[-20%] left-1/2 size-[42rem] -translate-x-1/2 rounded-full bg-primary/12 blur-3xl"
                 />
                 <div
                     aria-hidden="true"
@@ -35,21 +36,20 @@ export default function Login(_props: LoginPageProps) {
                 />
 
                 <div className="relative flex w-full max-w-sm flex-col items-center gap-6">
-                    <span className="flex size-12 items-center justify-center rounded-2xl bg-linear-to-br from-violet-400 to-indigo-500 text-violet-950 shadow-xl shadow-violet-500/25">
+                    <span className="flex size-12 items-center justify-center rounded-2xl bg-linear-to-br from-brand-from to-brand-to text-primary-foreground shadow-lg">
                         <Funnel className="size-6" aria-hidden="true" />
                     </span>
 
-                    <Card className="w-full bg-card/80 backdrop-blur-xl">
+                    <Card className="w-full bg-card/90 backdrop-blur-xl">
                         <CardHeader className="text-center">
                             <CardTitle>
-                                <h1 className="text-xl font-semibold tracking-tight">Log in to {appName}</h1>
+                                <h1 className="text-xl font-semibold tracking-tight text-foreground">Log in to {appName}</h1>
                             </CardTitle>
                             <CardDescription>Your job market radar.</CardDescription>
                         </CardHeader>
                         <CardContent>
                             <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
-                                <div className="flex flex-col gap-2">
-                                    <Label htmlFor="email">Email</Label>
+                                <FormField label="Email" htmlFor="email" error={errors.email} required>
                                     <Input
                                         id="email"
                                         name="email"
@@ -60,18 +60,10 @@ export default function Login(_props: LoginPageProps) {
                                         value={data.email}
                                         onChange={(event) => setData('email', event.target.value)}
                                         aria-invalid={errors.email !== undefined}
-                                        aria-describedby={errors.email !== undefined ? 'email-error' : undefined}
-                                        className="h-9"
                                     />
-                                    {errors.email !== undefined && (
-                                        <p id="email-error" role="alert" className="text-sm text-destructive">
-                                            {errors.email}
-                                        </p>
-                                    )}
-                                </div>
+                                </FormField>
 
-                                <div className="flex flex-col gap-2">
-                                    <Label htmlFor="password">Password</Label>
+                                <FormField label="Password" htmlFor="password" error={errors.password} required>
                                     <Input
                                         id="password"
                                         name="password"
@@ -81,24 +73,17 @@ export default function Login(_props: LoginPageProps) {
                                         value={data.password}
                                         onChange={(event) => setData('password', event.target.value)}
                                         aria-invalid={errors.password !== undefined}
-                                        aria-describedby={errors.password !== undefined ? 'password-error' : undefined}
-                                        className="h-9"
                                     />
-                                    {errors.password !== undefined && (
-                                        <p id="password-error" role="alert" className="text-sm text-destructive">
-                                            {errors.password}
-                                        </p>
-                                    )}
-                                </div>
+                                </FormField>
 
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-2.5">
                                     <Checkbox
                                         id="remember"
                                         name="remember"
                                         checked={data.remember}
                                         onCheckedChange={(checked) => setData('remember', checked === true)}
                                     />
-                                    <Label htmlFor="remember" className="font-normal">
+                                    <Label htmlFor="remember" className="font-normal text-foreground-secondary">
                                         Remember me
                                     </Label>
                                 </div>

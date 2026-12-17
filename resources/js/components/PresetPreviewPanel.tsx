@@ -1,41 +1,34 @@
 import { Link, usePage } from '@inertiajs/react';
 import { TriangleAlert } from 'lucide-react';
+import DataTable from '@/components/DataTable';
 import LocalTime from '@/components/LocalTime';
 import ReasonLine from '@/components/ReasonLine';
+import StatCard from '@/components/StatCard';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import type { PresetPreviewResult, PreviewSampleItem } from '@/contracts/pages';
-
-function Stat({ label, value, detail }: { label: string; value: number | string; detail?: string }) {
-    return (
-        <div className="rounded-xl border bg-card px-4 py-3">
-            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</dt>
-            <dd className="mt-1 text-2xl font-semibold text-foreground">{value}</dd>
-            {detail !== undefined && <dd className="mt-0.5 text-xs text-muted-foreground">{detail}</dd>}
-        </div>
-    );
-}
 
 function Sample({ sample }: { sample: PreviewSampleItem }) {
     const isAdmin = usePage().props.auth.user?.isAdmin === true;
 
     return (
-        <li className="rounded-xl border bg-card">
+        <li className="rounded-xl border border-border bg-card shadow-xs">
             <details>
-                <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3">
-                    <span className="inline-block min-w-12 font-semibold text-foreground">
+                <summary className="flex w-full cursor-pointer flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 text-sm">
+                    <span className="inline-block min-w-10 font-semibold tabular-nums text-primary">
                         <span className="sr-only">Score </span>
                         {sample.score}
                     </span>
                     <span className="font-medium text-foreground">{sample.title}</span>
-                    {sample.employerName !== null && <span className="text-sm text-muted-foreground">{sample.employerName}</span>}
-                    <span className="text-xs text-muted-foreground">{sample.sourceCode}</span>
+                    {sample.employerName !== null && <span className="text-foreground-secondary">{sample.employerName}</span>}
+                    <span className="font-mono text-xs text-muted-foreground">{sample.sourceCode}</span>
                 </summary>
-                <div className="border-t border-border px-4 py-3">
-                    <ul className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-3 border-t border-border-subtle px-4 py-3.5">
+                    <ul className="flex flex-col gap-2">
                         {sample.reasons.map((reason, index) => (
                             <ReasonLine key={`${reason.code}-${index}`} reason={reason} />
                         ))}
                     </ul>
-                    <p className="mt-3 text-xs text-muted-foreground">
+                    <p className="text-xs leading-5 text-muted-foreground">
                         First seen <LocalTime value={sample.firstSeenAt} />.{' '}
                         {isAdmin && (
                             <Link href={sample.listingUrl} className="link">
@@ -51,13 +44,15 @@ function Sample({ sample }: { sample: PreviewSampleItem }) {
 
 function SampleList({ title, hint, samples }: { title: string; hint: string; samples: PreviewSampleItem[] }) {
     return (
-        <section aria-label={title}>
-            <h4 className="text-sm font-semibold text-foreground">{title}</h4>
-            <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>
+        <section aria-label={title} className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-0.5">
+                <h4 className="text-sm font-semibold text-foreground">{title}</h4>
+                <p className="text-xs leading-5 text-muted-foreground">{hint}</p>
+            </div>
             {samples.length === 0 ? (
-                <p className="mt-2 text-sm text-muted-foreground">None.</p>
+                <p className="text-sm text-muted-foreground">None.</p>
             ) : (
-                <ul className="mt-2 flex flex-col gap-2">
+                <ul className="flex flex-col gap-2.5">
                     {samples.map((sample) => (
                         <Sample key={sample.listingId} sample={sample} />
                     ))}
@@ -79,10 +74,10 @@ export default function PresetPreviewPanel({ result }: PresetPreviewPanelProps) 
     const share = result.evaluatedCount === 0 ? 0 : Math.round((result.eligibleCount * 100) / result.evaluatedCount);
 
     return (
-        <section aria-label="Preview result" className="flex flex-col gap-5 rounded-lg border border-input bg-muted/40 p-4">
-            <header>
+        <section aria-label="Preview result" className="flex flex-col gap-5 rounded-xl border border-border-subtle bg-surface-subtle p-5">
+            <header className="flex flex-col gap-1">
                 <h3 className="text-base font-semibold text-foreground">Preview</h3>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs leading-5 text-muted-foreground">
                     Evaluated <LocalTime value={result.evaluatedAt} /> against the stored listings. Nothing was saved, activated or
                     sent.
                 </p>
@@ -91,54 +86,56 @@ export default function PresetPreviewPanel({ result }: PresetPreviewPanelProps) 
             {result.warnings.length > 0 && (
                 <div className="flex flex-col gap-2">
                     {result.warnings.map((warning) => (
-                        <p
-                            key={warning}
-                            role="status"
-                            className="rounded-md border border-warning/30 bg-warning/10 px-4 py-2 text-sm text-warning"
-                        >
-                            <TriangleAlert className="mr-1 inline size-3.5 -translate-y-px" aria-hidden="true" />
-                            <span className="font-medium">Warning: </span>
-                            {warning}
-                        </p>
+                        <Alert key={warning} role="status" variant="warning">
+                            <TriangleAlert aria-hidden="true" />
+                            <AlertDescription>
+                                <span className="font-semibold text-foreground">Warning: </span>
+                                {warning}
+                            </AlertDescription>
+                        </Alert>
                     ))}
                 </div>
             )}
 
-            <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                <Stat label="Listings evaluated" value={result.evaluatedCount} />
-                <Stat
+            <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
+                <StatCard label="Listings evaluated" value={result.evaluatedCount} tone="muted" />
+                <StatCard
                     label="Selected"
                     value={result.eligibleCount}
-                    detail={`${share}% · score at least ${result.eligibilityThreshold}`}
+                    tone="success"
+                    hint={`${share}% · score at least ${result.eligibilityThreshold}`}
                 />
-                <Stat label="Excluded" value={result.excludedCount} />
-                <Stat
+                <StatCard label="Excluded" value={result.excludedCount} tone="muted" />
+                <StatCard
                     label="Would alert"
                     value={result.alertEligibleCount}
-                    detail={`${result.alertsLastSevenDays} first seen in the last 7 days · score at least ${result.notificationThreshold}`}
+                    tone="info"
+                    hint={`${result.alertsLastSevenDays} first seen in the last 7 days · score at least ${result.notificationThreshold}`}
                 />
             </dl>
 
             {result.exclusions.length > 0 && (
-                <section aria-label="Why listings were excluded">
+                <section aria-label="Why listings were excluded" className="flex flex-col gap-2">
                     <h4 className="text-sm font-semibold text-foreground">Most common reasons for exclusion</h4>
-                    <table className="data-table mt-2 max-w-xl text-left">
+                    <DataTable embedded density="compact" label="Exclusion reasons table, scrollable" className="max-w-xl">
                         <thead>
                             <tr>
                                 <th scope="col">Reason</th>
-                                <th scope="col">Listings</th>
+                                <th scope="col" className="text-right">
+                                    Listings
+                                </th>
                             </tr>
                         </thead>
                         <tbody>
                             {result.exclusions.map((exclusion) => (
                                 <tr key={exclusion.code}>
-                                    <td className="py-1.5 pr-4">{exclusion.label}</td>
-                                    <td className="py-1.5 text-right font-medium">{exclusion.count}</td>
+                                    <td>{exclusion.label}</td>
+                                    <td className="text-right font-semibold tabular-nums text-foreground">{exclusion.count}</td>
                                 </tr>
                             ))}
                         </tbody>
-                    </table>
-                    <p className="mt-1 text-xs text-muted-foreground">A listing that fails several rules is counted under each.</p>
+                    </DataTable>
+                    <p className="text-xs leading-5 text-muted-foreground">A listing that fails several rules is counted under each.</p>
                 </section>
             )}
 

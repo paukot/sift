@@ -6,12 +6,12 @@ import { cn } from '@/lib/utils';
 export type StatTone = 'default' | 'success' | 'warning' | 'danger' | 'info' | 'muted';
 
 const toneClasses: Record<StatTone, string> = {
-    default: 'bg-primary/10 text-primary ring-primary/20',
-    success: 'bg-success/10 text-success ring-success/20',
-    warning: 'bg-warning/10 text-warning ring-warning/20',
-    danger: 'bg-destructive/10 text-destructive ring-destructive/20',
-    info: 'bg-info/10 text-info ring-info/20',
-    muted: 'bg-muted text-muted-foreground ring-border',
+    default: 'border border-primary/25 bg-primary/12 text-primary',
+    success: 'border border-success/25 bg-success/12 text-success',
+    warning: 'border border-warning/25 bg-warning/12 text-warning',
+    danger: 'border border-destructive/25 bg-destructive/12 text-destructive',
+    info: 'border border-info/25 bg-info/12 text-info',
+    muted: 'border border-border-subtle bg-muted text-muted-foreground',
 };
 
 type StatCardProps = {
@@ -36,25 +36,25 @@ export default function StatCard({ label, value, icon: Icon, tone = 'default', h
             <div className="flex items-start justify-between gap-3">
                 <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
                 {Icon !== undefined && (
-                    <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg ring-1', toneClasses[tone])}>
+                    <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', toneClasses[tone])}>
                         <Icon className="size-4" aria-hidden="true" />
                     </span>
                 )}
             </div>
-            <dd className="mt-3 text-3xl font-semibold tracking-tight text-foreground">
+            <dd className="mt-3 text-3xl font-semibold tracking-tight tabular-nums text-foreground">
                 {value}
                 {srSuffix !== undefined && <span className="sr-only"> {srSuffix}</span>}
             </dd>
-            {hint !== undefined && <dd className="mt-1 text-xs text-muted-foreground">{hint}</dd>}
+            {hint !== undefined && <dd className="mt-1 text-xs leading-5 text-muted-foreground">{hint}</dd>}
         </>
     );
 
     const frame =
-        'group relative flex flex-col rounded-xl bg-card p-4 ring-1 ring-foreground/10 transition-colors';
+        'group relative flex flex-col rounded-xl border border-border bg-card p-5 shadow-xs transition-colors';
 
     if (href !== undefined) {
         return (
-            <div className={cn(frame, 'hover:bg-accent/40 hover:ring-primary/30')}>
+            <div className={cn(frame, 'hover:border-primary/45 hover:bg-card')}>
                 {body}
                 <Link
                     href={href}

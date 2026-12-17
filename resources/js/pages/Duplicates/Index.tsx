@@ -1,31 +1,30 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowRight, ArrowUp, ChevronRight, Copy, CopyCheck } from 'lucide-react';
+import { ArrowRight, Copy, CopyCheck } from 'lucide-react';
 import EmptyState from '@/components/EmptyState';
 import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
+import PaginationBar from '@/components/PaginationBar';
+import ScoreTile from '@/components/ScoreTile';
 import { StatusPill } from '@/components/StatusBadges';
-import type { DuplicateQueueItem, DuplicatesIndexPageProps } from '@/contracts/pages';
 import { buttonVariants } from '@/components/ui/button';
+import type { DuplicateQueueItem, DuplicatesIndexPageProps } from '@/contracts/pages';
 
 function CandidateRow({ item }: { item: DuplicateQueueItem }) {
     return (
-        <li className="rounded-xl border bg-card p-5 transition-colors hover:border-primary/25">
+        <li className="rounded-xl border border-border bg-card p-5 shadow-xs transition-colors hover:border-primary/40">
             <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex items-start gap-4">
-                    <div className="flex w-14 shrink-0 flex-col items-center rounded-lg bg-primary/12 py-1.5 text-primary ring-1 ring-primary/25 ring-inset">
-                        <span className="text-xl font-semibold leading-tight tabular-nums">{item.score}</span>
-                        <span className="text-[10px] uppercase tracking-wide opacity-80">score</span>
-                    </div>
-                    <div className="grid gap-3 md:grid-cols-2">
-                        <div>
-                            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{item.left.sourceName}</p>
+                    <ScoreTile score={item.score} size="sm" />
+                    <div className="grid gap-4 md:grid-cols-2">
+                        <div className="flex flex-col gap-0.5">
+                            <p className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">{item.left.sourceName}</p>
                             <p className="font-semibold text-foreground">{item.left.title}</p>
-                            <p className="text-sm text-muted-foreground">{item.left.employerName ?? 'Employer unknown'}</p>
+                            <p className="text-sm text-foreground-secondary">{item.left.employerName ?? 'Employer unknown'}</p>
                         </div>
-                        <div>
-                            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{item.right.sourceName}</p>
+                        <div className="flex flex-col gap-0.5">
+                            <p className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">{item.right.sourceName}</p>
                             <p className="font-semibold text-foreground">{item.right.title}</p>
-                            <p className="text-sm text-muted-foreground">{item.right.employerName ?? 'Employer unknown'}</p>
+                            <p className="text-sm text-foreground-secondary">{item.right.employerName ?? 'Employer unknown'}</p>
                         </div>
                     </div>
                 </div>
@@ -34,7 +33,7 @@ function CandidateRow({ item }: { item: DuplicateQueueItem }) {
                         Review pair
                         <ArrowRight aria-hidden="true" />
                     </Link>
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-xs leading-5 text-muted-foreground">
                         {item.agencyCapped && 'Agency capped · '}
                         {item.ruleVersion} · <LocalTime value={item.createdAt} />
                     </span>
@@ -73,24 +72,12 @@ export default function DuplicatesIndex({ openCount, items, paging }: Duplicates
                 </ul>
             )}
 
-            {(paging.firstUrl !== null || paging.nextUrl !== null) && (
-                <nav aria-label="Duplicate candidate pages" className="mt-6 flex items-center justify-between gap-3">
-                    {paging.firstUrl !== null ? (
-                        <Link href={paging.firstUrl} className={`${buttonVariants({ variant: 'outline' })}`}>
-                            <ArrowUp aria-hidden="true" />
-                            Back to the top
-                        </Link>
-                    ) : (
-                        <span />
-                    )}
-                    {paging.nextUrl !== null && (
-                        <Link href={paging.nextUrl} className={`${buttonVariants({ variant: 'outline' })}`}>
-                            Next
-                            <ChevronRight aria-hidden="true" />
-                        </Link>
-                    )}
-                </nav>
-            )}
+            <PaginationBar
+                label="Duplicate candidate pages"
+                firstUrl={paging.firstUrl}
+                nextUrl={paging.nextUrl}
+                nextLabel="Next"
+            />
         </>
     );
 }

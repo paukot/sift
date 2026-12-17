@@ -1,18 +1,20 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ExternalLink, Pencil, Plus, Search, Send, SearchX, Trash2 } from 'lucide-react';
+import { ExternalLink, Pencil, Plus, Search, SearchX, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import DataTable from '@/components/DataTable';
 import EmptyState from '@/components/EmptyState';
-import FieldError from '@/components/FieldError';
+import FormField from '@/components/FormField';
 import PageHeader from '@/components/PageHeader';
 import SortableHeader from '@/components/SortableHeader';
+import { StatusPill } from '@/components/StatusBadges';
 import TrackApplicationForm from '@/components/TrackApplicationForm';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { NativeSelect } from '@/components/ui/native-select';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Textarea } from '@/components/ui/textarea';
 import type { ApplicationRow, ApplicationsIndexPageProps, FeedOption, VacancyCandidate } from '@/contracts/pages';
 
 const LOOKALIKE_DELAY_MS = 400;
@@ -94,56 +96,64 @@ function EntryForm({
     };
 
     const text = (name: keyof EntryFields, label: string, props: React.ComponentProps<typeof Input> = {}) => (
-        <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${ids}-${name}`}>{label}</Label>
-            <Input id={`${ids}-${name}`} value={form.data[name]} onChange={(event) => form.setData(name, event.target.value)} {...props} />
-            <FieldError message={form.errors[name]} />
-        </div>
+        <FormField label={label} htmlFor={`${ids}-${name}`} error={form.errors[name]} required={props.required}>
+            <Input
+                id={`${ids}-${name}`}
+                value={form.data[name]}
+                onChange={(event) => form.setData(name, event.target.value)}
+                aria-invalid={form.errors[name] !== undefined}
+                {...props}
+            />
+        </FormField>
     );
 
     return (
-        <form onSubmit={submit} aria-label={row === null ? 'Add application' : 'Edit application'} className="flex flex-col gap-3">
+        <form onSubmit={submit} aria-label={row === null ? 'Add application' : 'Edit application'} className="flex flex-col gap-4">
             {text('company', 'Company', { required: true, maxLength: 200 })}
             {text('title', 'Job title', { required: true, maxLength: 200 })}
             <div role="status">
                 {row === null && checked && lookalike !== null && (
-                    <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">
-                        This looks like {lookalike.title} at {lookalike.company} in your feed.{' '}
-                        <Link href={lookalike.url} className="link">
-                            Mark that one instead
-                        </Link>
-                        ?
-                    </p>
+                    <Alert variant="warning">
+                        <TriangleAlert aria-hidden="true" />
+                        <AlertDescription>
+                            This looks like {lookalike.title} at {lookalike.company} in your feed.{' '}
+                            <Link href={lookalike.url} className="link">
+                                Mark that one instead
+                            </Link>
+                            ?
+                        </AlertDescription>
+                    </Alert>
                 )}
             </div>
             {text('url', 'Link (optional)', { type: 'url', maxLength: 2048, placeholder: 'https://' })}
             {text('applied_on', 'Applied on', { type: 'date', required: true, max: today })}
-            <div className="flex flex-col gap-1.5">
-                <Label htmlFor={`${ids}-status`}>Stage</Label>
-                <NativeSelect id={`${ids}-status`} value={form.data.status} onChange={(event) => form.setData('status', event.target.value)}>
+            <FormField label="Stage" htmlFor={`${ids}-status`} error={form.errors.status}>
+                <NativeSelect
+                    id={`${ids}-status`}
+                    className="w-full"
+                    value={form.data.status}
+                    onChange={(event) => form.setData('status', event.target.value)}
+                >
                     {stages.map((stage) => (
-                        <option key={stage.value} value={stage.value}>
+                        <NativeSelectOption key={stage.value} value={stage.value}>
                             {stage.label}
-                        </option>
+                        </NativeSelectOption>
                     ))}
                 </NativeSelect>
-                <FieldError message={form.errors.status} />
-            </div>
+            </FormField>
             {text('channel', 'Channel (optional)', { maxLength: 60, placeholder: 'LinkedIn, referral…' })}
             {text('follow_up_on', 'Follow up on (optional)', { type: 'date' })}
             {text('next_action', 'Next action (optional)', { maxLength: 200 })}
-            <div className="flex flex-col gap-1.5">
-                <Label htmlFor={`${ids}-notes`}>Notes (optional)</Label>
-                <textarea
+            <FormField label="Notes (optional)" htmlFor={`${ids}-notes`} error={form.errors.notes}>
+                <Textarea
                     id={`${ids}-notes`}
                     rows={4}
                     maxLength={5000}
                     value={form.data.notes}
                     onChange={(event) => form.setData('notes', event.target.value)}
-                    className="field w-full"
+                    aria-invalid={form.errors.notes !== undefined}
                 />
-                <FieldError message={form.errors.notes} />
-            </div>
+            </FormField>
             <Button type="submit" disabled={form.processing}>
                 {row === null ? 'Add application' : 'Save changes'}
             </Button>
@@ -182,25 +192,26 @@ function VacancyPicker({
     }, [ready, query]);
 
     return (
-        <div className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1.5">
-                <Label htmlFor={searchId}>Find a fetched vacancy</Label>
+        <div className="flex flex-col gap-4">
+            <FormField label="Find a fetched vacancy" htmlFor={searchId}>
                 <div className="relative">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                    <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                     <Input
                         id={searchId}
                         type="search"
-                        className="pl-8"
+                        className="pl-9"
                         placeholder="Job title or company"
                         value={text}
                         onChange={(event) => setText(event.target.value)}
                         autoComplete="off"
                     />
                 </div>
-            </div>
+            </FormField>
             <div role="status" aria-live="polite">
                 {ready && answered === query && candidates.length === 0 && (
-                    <p className="text-sm text-muted-foreground">Nothing fetched matches “{query}”. Try fewer words, or enter it by hand.</p>
+                    <p className="text-sm leading-6 text-muted-foreground">
+                        Nothing fetched matches “{query}”. Try fewer words, or enter it by hand.
+                    </p>
                 )}
             </div>
             {ready && answered === query && candidates.length > 0 && (
@@ -211,14 +222,14 @@ function VacancyPicker({
                                 type="button"
                                 disabled={!vacancy.isTrackable}
                                 onClick={() => onPick(vacancy)}
-                                className="w-full rounded-lg border p-3 text-left text-sm hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-60"
+                                className="w-full rounded-lg border border-border-subtle bg-surface-subtle p-3.5 text-left text-sm transition-colors hover:border-primary/40 hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-60"
                             >
-                                <span className="block font-medium">{vacancy.title}</span>
-                                <span className="block text-xs text-muted-foreground">
+                                <span className="block font-medium text-foreground">{vacancy.title}</span>
+                                <span className="block text-xs leading-5 text-muted-foreground">
                                     {vacancy.company ?? 'Employer unknown'}
                                     {vacancy.boards.length > 0 && ` · ${vacancy.boards.map((board) => board.sourceName).join(', ')}`}
                                 </span>
-                                {vacancy.reason !== null && <span className="mt-1 block text-xs text-warning">{vacancy.reason}</span>}
+                                {vacancy.reason !== null && <span className="mt-1 block text-xs leading-5 text-warning">{vacancy.reason}</span>}
                             </button>
                         </li>
                     ))}
@@ -258,34 +269,38 @@ function SiftTrackingForm({ row, onDone }: { row: ApplicationRow; onDone: () => 
 
     return (
         <div className="flex flex-col gap-6">
-            <form onSubmit={saveFollowUp} aria-label="Follow-up" className="flex flex-col gap-3">
-                <div className="flex flex-col gap-1.5">
-                    <Label htmlFor={`${ids}-follow-up`}>Follow up on</Label>
-                    <Input id={`${ids}-follow-up`} type="date" value={followUp.data.follow_up_on} onChange={(event) => followUp.setData('follow_up_on', event.target.value)} />
-                    <FieldError message={followUp.errors.follow_up_on} />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                    <Label htmlFor={`${ids}-action`}>Next action</Label>
-                    <Input id={`${ids}-action`} maxLength={200} value={followUp.data.next_action} onChange={(event) => followUp.setData('next_action', event.target.value)} />
-                    <FieldError message={followUp.errors.next_action} />
-                </div>
+            <form onSubmit={saveFollowUp} aria-label="Follow-up" className="flex flex-col gap-4">
+                <FormField label="Follow up on" htmlFor={`${ids}-follow-up`} error={followUp.errors.follow_up_on}>
+                    <Input
+                        id={`${ids}-follow-up`}
+                        type="date"
+                        value={followUp.data.follow_up_on}
+                        onChange={(event) => followUp.setData('follow_up_on', event.target.value)}
+                    />
+                </FormField>
+                <FormField label="Next action" htmlFor={`${ids}-action`} error={followUp.errors.next_action}>
+                    <Input
+                        id={`${ids}-action`}
+                        maxLength={200}
+                        value={followUp.data.next_action}
+                        onChange={(event) => followUp.setData('next_action', event.target.value)}
+                    />
+                </FormField>
                 <Button type="submit" disabled={followUp.processing}>
                     Save follow-up
                 </Button>
             </form>
-            <form onSubmit={addNote} aria-label="Add a note" className="flex flex-col gap-3">
-                <div className="flex flex-col gap-1.5">
-                    <Label htmlFor={`${ids}-note`}>Add a note</Label>
-                    <textarea
+            <form onSubmit={addNote} aria-label="Add a note" className="flex flex-col gap-4 border-t border-border-subtle pt-5">
+                <FormField label="Add a note" htmlFor={`${ids}-note`} error={note.errors.body}>
+                    <Textarea
                         id={`${ids}-note`}
                         rows={3}
                         maxLength={5000}
                         value={note.data.body}
                         onChange={(event) => note.setData('body', event.target.value)}
-                        className="field w-full"
+                        aria-invalid={note.errors.body !== undefined}
                     />
-                    <FieldError message={note.errors.body} />
-                </div>
+                </FormField>
                 <Button type="submit" variant="outline" disabled={note.processing || note.data.body.trim() === ''}>
                     Add note
                 </Button>
@@ -349,16 +364,16 @@ function StageSelect({ row, stages }: { row: ApplicationRow; stages: FeedOption[
     return (
         <NativeSelect
             size="sm"
-            className="min-w-32"
+            className="min-w-34"
             aria-label={`Stage of ${row.title}`}
             value={row.stage}
             disabled={busy || row.moves.length === 0}
             onChange={(event) => change(event.target.value)}
         >
             {[row.stage, ...row.moves].map((value) => (
-                <option key={value} value={value}>
+                <NativeSelectOption key={value} value={value}>
                     {label(value)}
-                </option>
+                </NativeSelectOption>
             ))}
         </NativeSelect>
     );
@@ -422,26 +437,24 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, lookali
                 actions={addButton}
             />
 
-            <div className="flex flex-wrap items-end gap-4 rounded-xl border bg-card p-4">
-                <div className="flex flex-col gap-1.5">
-                    <Label htmlFor={stageId}>Stage</Label>
-                    <NativeSelect id={stageId} value={filters.stage} onChange={(event) => filter({ stage: event.target.value })}>
-                        <option value="">Any stage</option>
+            <div className="flex flex-wrap items-end gap-4 rounded-xl border border-border bg-card p-5 shadow-xs">
+                <FormField label="Stage" htmlFor={stageId} className="min-w-44">
+                    <NativeSelect id={stageId} className="w-full" value={filters.stage} onChange={(event) => filter({ stage: event.target.value })}>
+                        <NativeSelectOption value="">Any stage</NativeSelectOption>
                         {stages.map((stage) => (
-                            <option key={stage.value} value={stage.value}>
+                            <NativeSelectOption key={stage.value} value={stage.value}>
                                 {stage.label}
-                            </option>
+                            </NativeSelectOption>
                         ))}
                     </NativeSelect>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                    <Label htmlFor={kindId}>Kind</Label>
-                    <NativeSelect id={kindId} value={filters.kind} onChange={(event) => filter({ kind: event.target.value })}>
-                        <option value="">Sift and manual</option>
-                        <option value="sift">Sift</option>
-                        <option value="manual">Manual</option>
+                </FormField>
+                <FormField label="Kind" htmlFor={kindId} className="min-w-44">
+                    <NativeSelect id={kindId} className="w-full" value={filters.kind} onChange={(event) => filter({ kind: event.target.value })}>
+                        <NativeSelectOption value="">Sift and manual</NativeSelectOption>
+                        <NativeSelectOption value="sift">Sift</NativeSelectOption>
+                        <NativeSelectOption value="manual">Manual</NativeSelectOption>
                     </NativeSelect>
-                </div>
+                </FormField>
                 {filtered && (
                     <Link href={urls.index} className={buttonVariants({ variant: 'outline' })}>
                         Clear filters
@@ -451,14 +464,14 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, lookali
 
             {rows.length === 0 ? (
                 filtered ? (
-                    <EmptyState className="mt-6" icon={SearchX} title="No applications match these filters." />
+                    <EmptyState icon={SearchX} title="No applications match these filters." />
                 ) : (
-                    <EmptyState className="mt-6" icon={Send} title="No applications yet.">
+                    <EmptyState icon={Send} title="No applications yet.">
                         Add a vacancy Sift fetched, mark one in your feed as applied, or enter one you found elsewhere.
                     </EmptyState>
                 )
             ) : (
-                <DataTable label="Applications table, scrollable" className="mt-6">
+                <DataTable label="Applications table, scrollable">
                     <thead>
                         <tr>
                             <th scope="col">Vacancy</th>
@@ -481,29 +494,33 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, lookali
                                             {row.title}
                                         </Link>
                                     ) : row.externalUrl !== null ? (
-                                        <a href={row.externalUrl} target="_blank" rel="noopener noreferrer" className="link font-medium">
-                                            {row.title}
-                                            <ExternalLink className="ml-1 inline size-3.5" aria-hidden="true" />
+                                        <a href={row.externalUrl} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1 font-medium">
+                                            <span>{row.title}</span>
+                                            <ExternalLink className="size-3.5" aria-hidden="true" />
                                             <span className="sr-only"> (opens in a new tab)</span>
                                         </a>
                                     ) : (
-                                        <span className="font-medium">{row.title}</span>
+                                        <span className="font-medium text-foreground">{row.title}</span>
                                     )}
-                                    <div className="text-xs text-muted-foreground">{row.company ?? 'Employer unknown'}</div>
+                                    <div className="mt-0.5 text-xs leading-5 text-muted-foreground">{row.company ?? 'Employer unknown'}</div>
                                 </td>
-                                <td>{row.kind === 'sift' ? 'Sift' : 'Manual'}</td>
+                                <td>
+                                    <StatusPill tone={row.kind === 'sift' ? 'primary' : 'neutral'}>
+                                        {row.kind === 'sift' ? 'Sift' : 'Manual'}
+                                    </StatusPill>
+                                </td>
                                 <td className="whitespace-nowrap">
-                                    {row.appliedOn ?? '—'}
-                                    {row.channel !== null && <div className="text-xs text-muted-foreground">via {row.channel}</div>}
+                                    <span className="text-foreground">{row.appliedOn ?? '—'}</span>
+                                    {row.channel !== null && <div className="text-xs leading-5 text-muted-foreground">via {row.channel}</div>}
                                 </td>
                                 <td>
                                     <StageSelect row={row} stages={stages} />
                                 </td>
                                 <td>
-                                    <span className="whitespace-nowrap">{row.followUpOn ?? '—'}</span>
-                                    {row.nextAction !== null && <div className="text-xs text-muted-foreground">{row.nextAction}</div>}
+                                    <span className="whitespace-nowrap text-foreground">{row.followUpOn ?? '—'}</span>
+                                    {row.nextAction !== null && <div className="text-xs leading-5 text-muted-foreground">{row.nextAction}</div>}
                                 </td>
-                                <td className="max-w-64 text-xs text-muted-foreground">
+                                <td className="max-w-64 text-xs leading-5 text-muted-foreground">
                                     {row.note !== null && <p className="line-clamp-2 break-words">{row.note}</p>}
                                 </td>
                                 <td>
@@ -512,7 +529,14 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, lookali
                                             <Pencil aria-hidden="true" />
                                         </Button>
                                         {row.kind === 'manual' && (
-                                            <Button type="button" variant="ghost" size="icon-sm" onClick={() => setDeleting(row)} aria-label={`Delete ${row.title}`}>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                onClick={() => setDeleting(row)}
+                                                aria-label={`Delete ${row.title}`}
+                                                className="text-muted-foreground hover:text-destructive"
+                                            >
                                                 <Trash2 aria-hidden="true" />
                                             </Button>
                                         )}
@@ -526,16 +550,16 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, lookali
 
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
-                    <div>
+                    <DialogHeader>
                         <DialogTitle>{editing === null ? 'Add application' : editing.kind === 'sift' ? 'Follow-up and notes' : 'Edit application'}</DialogTitle>
-                        <DialogDescription className="mt-1">
+                        <DialogDescription>
                             {editing === null
                                 ? 'Pick a vacancy Sift fetched, or enter one it does not list.'
                                 : editing.kind === 'sift'
                                   ? `${editing.title} at ${editing.company ?? 'an unknown employer'}.`
                                   : 'An application you made to a vacancy Sift does not list.'}
                         </DialogDescription>
-                    </div>
+                    </DialogHeader>
                     <ApplicationDialogBody
                         key={editing === null ? 'new' : `${editing.kind}-${editing.id}`}
                         row={editing}

@@ -1,29 +1,30 @@
 import { router } from '@inertiajs/react';
+import { LoaderCircle } from 'lucide-react';
 import { useState } from 'react';
 import LocalTime from '@/components/LocalTime';
+import { Button } from '@/components/ui/button';
 import type { AiSummaryDetail, ListingAi } from '@/contracts/pages';
-import { buttonVariants } from '@/components/ui/button';
 
 function SummaryBody({ summary }: { summary: AiSummaryDetail }) {
     return (
-        <>
-            <p className="mt-2 text-sm text-foreground">{summary.text}</p>
+        <div className="flex flex-col gap-4">
+            <p className="max-w-[70ch] text-[0.9375rem] leading-7 text-foreground-secondary">{summary.text}</p>
 
             {summary.sections.map((section) => (
-                <div key={section.title} className="mt-3">
-                    <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{section.title}</h5>
-                    <ul className="mt-1 flex flex-col gap-1">
+                <div key={section.title} className="flex flex-col gap-1.5">
+                    <h5 className="eyebrow">{section.title}</h5>
+                    <ul className="flex flex-col gap-1.5">
                         {section.items.map((item, index) => (
-                            <li key={`${item.text}-${index}`} className="text-sm text-foreground">
+                            <li key={`${item.text}-${index}`} className="text-sm leading-6 text-foreground">
                                 {item.text}
-                                <details className="ml-1 inline-block align-top text-xs text-muted-foreground">
+                                <details className="ml-2 inline-block align-top text-xs text-muted-foreground">
                                     <summary className="cursor-pointer text-primary">
                                         evidence<span className="sr-only"> for: {item.text}</span>
                                     </summary>
-                                    <ul className="mt-1 flex flex-col gap-1">
+                                    <ul className="mt-1 flex flex-col gap-1 rounded-md border border-border-subtle bg-card/80 p-2.5 text-xs leading-5">
                                         {item.evidence.map((evidence) => (
-                                            <li key={evidence.id} className="break-words">
-                                                <span className="font-medium">{evidence.id}</span>
+                                            <li key={evidence.id} className="break-words text-foreground-secondary">
+                                                <span className="font-mono font-medium text-foreground">{evidence.id}</span>
                                                 {evidence.line === null ? ' (the listing text has changed)' : `: ${evidence.line}`}
                                             </li>
                                         ))}
@@ -43,9 +44,9 @@ function SummaryBody({ summary }: { summary: AiSummaryDetail }) {
                 ] as const
             ).map(([title, entries]) =>
                 entries.length === 0 ? null : (
-                    <div key={title} className="mt-3">
-                        <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h5>
-                        <ul className="mt-1 list-disc pl-5 text-sm text-foreground">
+                    <div key={title} className="flex flex-col gap-1.5">
+                        <h5 className="eyebrow">{title}</h5>
+                        <ul className="list-disc space-y-1 pl-5 text-sm leading-6 text-foreground-secondary">
                             {entries.map((entry, index) => (
                                 <li key={`${entry}-${index}`}>{entry}</li>
                             ))}
@@ -54,11 +55,11 @@ function SummaryBody({ summary }: { summary: AiSummaryDetail }) {
                 ),
             )}
 
-            <p className="mt-3 text-xs text-muted-foreground">
+            <p className="text-xs leading-5 text-muted-foreground">
                 Confidence {summary.confidence} · {summary.provider} {summary.model} · {summary.promptVersion} · generated{' '}
                 <LocalTime value={summary.generatedAt} />
             </p>
-        </>
+        </div>
     );
 }
 
@@ -72,24 +73,38 @@ export default function AiSummaryPanel({ ai, sourceName }: { ai: ListingAi; sour
 
     if (ai.state === 'excerpt') {
         return (
-            <section aria-label={`Summary of the listing on ${sourceName}`} className="mt-4 rounded-md border border-border bg-muted/40 p-3">
-                <h4 className="text-sm font-semibold">
-                    Summary <span className="font-normal text-muted-foreground">· start of the source’s description. Gemini is not set up.</span>
+            <section
+                aria-label={`Summary of the listing on ${sourceName}`}
+                className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface-subtle p-4"
+            >
+                <h4 className="text-sm font-semibold text-foreground">
+                    Summary{' '}
+                    <span className="font-normal text-muted-foreground">
+                        · start of the source’s description. Gemini is not set up.
+                    </span>
                 </h4>
-                <p className="mt-1 break-words text-sm text-foreground">{ai.excerpt}</p>
+                <p className="max-w-[70ch] break-words text-[0.9375rem] leading-7 text-foreground-secondary">{ai.excerpt}</p>
             </section>
         );
     }
 
     return (
-        <section aria-label={`AI summary of the listing on ${sourceName}`} className="mt-4 rounded-md border border-primary/30 bg-primary/10 p-3">
+        <section
+            aria-label={`AI summary of the listing on ${sourceName}`}
+            className="flex flex-col gap-3 rounded-lg border border-primary/30 bg-primary/8 p-4"
+        >
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-sm font-semibold">
-                    AI summary <span className="font-normal text-muted-foreground">· generated, may be wrong. Check it against the source.</span>
+                <h4 className="text-sm font-semibold text-foreground">
+                    AI summary{' '}
+                    <span className="font-normal text-muted-foreground">
+                        · generated, may be wrong. Check it against the source.
+                    </span>
                 </h4>
                 {generateUrl !== null && (
-                    <button
+                    <Button
                         type="button"
+                        variant="outline"
+                        size="sm"
                         disabled={processing}
                         onClick={() =>
                             router.post(
@@ -98,14 +113,14 @@ export default function AiSummaryPanel({ ai, sourceName }: { ai: ListingAi; sour
                                 { preserveScroll: true, onStart: () => setProcessing(true), onFinish: () => setProcessing(false) },
                             )
                         }
-                        className={buttonVariants({ variant: 'outline' })}
                     >
+                        {processing && <LoaderCircle className="animate-spin" aria-hidden="true" />}
                         {ai.state === 'failed' ? 'Try again' : 'Summarize'}
                         <span className="sr-only"> the listing on {sourceName}</span>
-                    </button>
+                    </Button>
                 )}
             </div>
-            {ai.message !== null && <p className="mt-1 text-sm text-muted-foreground">{ai.message}</p>}
+            {ai.message !== null && <p className="text-sm leading-6 text-muted-foreground">{ai.message}</p>}
             {ai.summary !== null && <SummaryBody summary={ai.summary} />}
         </section>
     );

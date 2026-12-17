@@ -1,10 +1,10 @@
 import { router, useForm } from '@inertiajs/react';
-import { ExternalLink } from 'lucide-react';
-import { type FormEvent, type RefObject, useRef, useState } from 'react';
+import { ExternalLink, LoaderCircle } from 'lucide-react';
+import { type FormEvent, type ReactNode, type RefObject, useRef, useState } from 'react';
 import ApplicationFields from '@/components/ApplicationFields';
 import FieldError from '@/components/FieldError';
-import { buttonVariants } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { FeedQuickMove, FeedRow } from '@/contracts/pages';
 
 const actions: { status: FeedQuickMove; label: string; name: (title: string) => string }[] = [
@@ -60,11 +60,11 @@ function AppliedDialog({
                     opener.current?.focus();
                 }}
             >
-                <div>
+                <DialogHeader>
                     <DialogTitle>Record your application</DialogTitle>
-                    <DialogDescription className="mt-1">{item.title}</DialogDescription>
-                </div>
-                <form onSubmit={submit} className="grid gap-3">
+                    <DialogDescription>{item.title}</DialogDescription>
+                </DialogHeader>
+                <form onSubmit={submit} className="grid gap-4">
                     <ApplicationFields
                         appliedOn={data.applied_on}
                         listingId={data.applied_listing_id}
@@ -75,14 +75,15 @@ function AppliedDialog({
                         onListingChange={(value) => setData('applied_listing_id', value)}
                     />
                     <FieldError message={errors.status} />
-                    <div className="flex justify-end gap-2">
-                        <button type="button" onClick={close} className={buttonVariants({ variant: 'outline' })}>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={close}>
                             Cancel
-                        </button>
-                        <button type="submit" disabled={processing} className={buttonVariants()}>
+                        </Button>
+                        <Button type="submit" disabled={processing}>
+                            {processing && <LoaderCircle className="animate-spin" aria-hidden="true" />}
                             Mark as applied
-                        </button>
-                    </div>
+                        </Button>
+                    </DialogFooter>
                 </form>
             </DialogContent>
         </Dialog>
@@ -93,7 +94,17 @@ function AppliedDialog({
  * The status moves a vacancy allows, and its link on the board, without opening it. `onDone` is told after a move, so
  * the feed can put focus back on the card: the button that was pressed may be gone by then.
  */
-export default function FeedQuickActions({ item, today, onDone }: { item: FeedRow; today: string; onDone: () => void }) {
+export default function FeedQuickActions({
+    item,
+    today,
+    onDone,
+    trailing,
+}: {
+    item: FeedRow;
+    today: string;
+    onDone: () => void;
+    trailing?: ReactNode;
+}) {
     const [applying, setApplying] = useState(false);
     const [busy, setBusy] = useState(false);
     const appliedButton = useRef<HTMLButtonElement>(null);
@@ -118,31 +129,40 @@ export default function FeedQuickActions({ item, today, onDone }: { item: FeedRo
     };
 
     return (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-            {actions
-                .filter((action) => item.moves.includes(action.status))
-                .map((action) => (
-                    <button
-                        key={action.status}
-                        ref={action.status === 'applied' ? appliedButton : undefined}
-                        type="button"
-                        disabled={busy}
-                        onClick={() => move(action.status)}
-                        aria-label={action.name(item.title)}
-                        className={buttonVariants({ variant: 'outline', size: 'sm' })}
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3">
+            <div className="flex flex-wrap items-center gap-2">
+                {actions
+                    .filter((action) => item.moves.includes(action.status))
+                    .map((action) => (
+                        <Button
+                            key={action.status}
+                            ref={action.status === 'applied' ? appliedButton : undefined}
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => move(action.status)}
+                            aria-label={action.name(item.title)}
+                        >
+                            {action.label}
+                        </Button>
+                    ))}
+                {item.board !== null && (
+                    <a
+                        href={item.board.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={buttonVariants({ variant: 'ghost', size: 'sm' })}
                     >
-                        {action.label}
-                    </button>
-                ))}
-            {item.board !== null && (
-                <a href={item.board.url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-                    <ExternalLink aria-hidden="true" />
-                    Open on board
-                    <span className="sr-only">
-                        : {item.title} on {item.board.name} (opens in a new tab)
-                    </span>
-                </a>
-            )}
+                        <ExternalLink aria-hidden="true" />
+                        Open on board
+                        <span className="sr-only">
+                            : {item.title} on {item.board.name} (opens in a new tab)
+                        </span>
+                    </a>
+                )}
+            </div>
+            {trailing !== undefined && <div className="flex items-center">{trailing}</div>}
             {item.moves.includes('applied') && (
                 <AppliedDialog
                     item={item}

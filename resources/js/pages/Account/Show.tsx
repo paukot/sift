@@ -1,14 +1,13 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { Ban, CircleUser, KeyRound, Save } from 'lucide-react';
 import { type FormEvent, useId } from 'react';
-import FieldError from '@/components/FieldError';
+import FormField from '@/components/FormField';
 import PageHeader from '@/components/PageHeader';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import type { AccountPageProps } from '@/contracts/pages';
 
-const panelClasses = 'flex flex-col gap-4 rounded-xl border bg-card p-5';
+const panelClasses = 'flex flex-col gap-5 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6';
 
 export default function AccountShow({ account, timezones, urls }: AccountPageProps) {
     const { nav } = usePage().props;
@@ -27,8 +26,7 @@ export default function AccountShow({ account, timezones, urls }: AccountPagePro
     };
 
     const secret = (name: keyof typeof password.data, label: string, autoComplete: string) => (
-        <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${ids}-${name}`}>{label}</Label>
+        <FormField label={label} htmlFor={`${ids}-${name}`} error={password.errors[name]} required>
             <Input
                 id={`${ids}-${name}`}
                 type="password"
@@ -36,9 +34,9 @@ export default function AccountShow({ account, timezones, urls }: AccountPagePro
                 required
                 value={password.data[name]}
                 onChange={(event) => password.setData(name, event.target.value)}
+                aria-invalid={password.errors[name] !== undefined}
             />
-            <FieldError message={password.errors[name]} />
-        </div>
+        </FormField>
     );
 
     return (
@@ -58,9 +56,8 @@ export default function AccountShow({ account, timezones, urls }: AccountPagePro
 
             <div className="grid gap-6 lg:grid-cols-2">
                 <form onSubmit={saveDetails} aria-label="Your details" className={panelClasses}>
-                    <h2 className="text-base font-semibold">Your details</h2>
-                    <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`${ids}-name`}>Name</Label>
+                    <h2 className="text-lg font-semibold tracking-tight text-foreground">Your details</h2>
+                    <FormField label="Name" htmlFor={`${ids}-name`} error={details.errors.name} required>
                         <Input
                             id={`${ids}-name`}
                             value={details.data.name}
@@ -68,11 +65,10 @@ export default function AccountShow({ account, timezones, urls }: AccountPagePro
                             maxLength={255}
                             autoComplete="name"
                             onChange={(event) => details.setData('name', event.target.value)}
+                            aria-invalid={details.errors.name !== undefined}
                         />
-                        <FieldError message={details.errors.name} />
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`${ids}-timezone`}>Timezone</Label>
+                    </FormField>
+                    <FormField label="Timezone" htmlFor={`${ids}-timezone`} error={details.errors.timezone} required>
                         <Input
                             id={`${ids}-timezone`}
                             list={`${ids}-timezones`}
@@ -80,14 +76,14 @@ export default function AccountShow({ account, timezones, urls }: AccountPagePro
                             required
                             autoComplete="off"
                             onChange={(event) => details.setData('timezone', event.target.value)}
+                            aria-invalid={details.errors.timezone !== undefined}
                         />
                         <datalist id={`${ids}-timezones`}>
                             {timezones.map((timezone) => (
                                 <option key={timezone} value={timezone} />
                             ))}
                         </datalist>
-                        <FieldError message={details.errors.timezone} />
-                    </div>
+                    </FormField>
                     <Button type="submit" className="self-start" disabled={details.processing}>
                         <Save aria-hidden="true" />
                         Save details
@@ -95,7 +91,7 @@ export default function AccountShow({ account, timezones, urls }: AccountPagePro
                 </form>
 
                 <form onSubmit={changePassword} aria-label="Change password" className={panelClasses}>
-                    <h2 className="text-base font-semibold">Change password</h2>
+                    <h2 className="text-lg font-semibold tracking-tight text-foreground">Change password</h2>
                     {secret('current_password', 'Current password', 'current-password')}
                     {secret('password', 'New password (12 characters or more)', 'new-password')}
                     {secret('password_confirmation', 'New password again', 'new-password')}

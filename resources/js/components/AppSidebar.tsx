@@ -125,7 +125,7 @@ export default function AppSidebar() {
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild tooltip={appName}>
                             <Link href={nav.dashboard} onClick={closeDrawer}>
-                                <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-linear-to-br from-violet-400 to-indigo-500 text-violet-950 shadow-lg shadow-violet-500/20">
+                                <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-linear-to-br from-brand-from to-brand-to text-primary-foreground shadow-sm">
                                     <Funnel className="size-4!" aria-hidden="true" />
                                 </span>
                                 <span className="grid flex-1 text-left leading-tight">

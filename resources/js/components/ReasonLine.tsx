@@ -17,17 +17,17 @@ export default function ReasonLine({ reason }: { reason: PreviewReason }) {
     const style = severityStyles[reason.severity];
 
     return (
-        <li className="flex flex-wrap items-baseline gap-2 text-xs">
+        <li className="flex flex-wrap items-baseline gap-2 text-sm leading-6">
             <StatusPill tone={style.tone} icon={style.icon}>
                 {style.label}
             </StatusPill>
             <span className="font-medium text-foreground">{reason.label}</span>
             {reason.evidence.length > 0 && (
-                <span className="text-muted-foreground">
+                <span className="text-foreground-secondary">
                     {reason.evidence.map((entry) => `${entry.key}: ${entry.value}`).join(' · ')}
                 </span>
             )}
-            <span className="font-mono text-[11px] text-muted-foreground/80">{reason.code}</span>
+            <span className="font-mono text-xs text-muted-foreground">{reason.code}</span>
         </li>
     );
 }

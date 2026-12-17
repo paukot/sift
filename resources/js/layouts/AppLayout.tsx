@@ -77,7 +77,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
                 <AppSidebar />
 
                 <div className="flex min-h-svh min-w-0 flex-1 flex-col">
-                    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur-md supports-backdrop-filter:bg-background/60">
+                    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/85 px-4 backdrop-blur-md supports-backdrop-filter:bg-background/70 sm:px-6">
                         <SidebarTrigger className="-ml-1" />
                         <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
                         <span className="sr-only">{appName}</span>
@@ -87,7 +87,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
                     <main
                         id="main-content"
                         tabIndex={-1}
-                        className="relative mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8"
+                        className="relative mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 outline-none sm:px-6 lg:gap-8 lg:px-8 lg:py-8"
                     >
                         <FlashMessages />
                         {children}

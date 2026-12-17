@@ -124,17 +124,17 @@ export default function SourceActions({ source }: SourceActionsProps) {
             </div>
 
             {blockedReason !== null && (
-                <p id={reasonId} className="max-w-xs text-xs text-muted-foreground">
+                <p id={reasonId} className="max-w-xs text-xs leading-5 text-muted-foreground">
                     {blockedReason}
                 </p>
             )}
             {blockedReason === null && runNote === 'cooldown' && (
-                <p id={reasonId} className="max-w-xs text-xs text-muted-foreground">
+                <p id={reasonId} className="max-w-xs text-xs leading-5 text-muted-foreground">
                     Run now is available again at <LocalTime value={source.run.availableAt} empty="soon" />.
                 </p>
             )}
             {blockedReason === null && runNote === 'outside-window' && (
-                <p id={reasonId} className="max-w-xs text-xs text-muted-foreground">
+                <p id={reasonId} className="max-w-xs text-xs leading-5 text-muted-foreground">
                     Outside polling hours. Run now still works; scheduled polls wait.
                 </p>
             )}

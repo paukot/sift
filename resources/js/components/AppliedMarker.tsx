@@ -5,10 +5,12 @@ import { CircleCheck } from 'lucide-react';
  */
 export default function AppliedMarker({ on, via }: { on: string; via: string | null }) {
     return (
-        <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-success">
-            <CircleCheck className="size-4" aria-hidden="true" />
-            Applied on {on}
-            {via !== null && ` via ${via}`}
+        <p className="flex items-center gap-1.5 text-sm font-medium text-success">
+            <CircleCheck className="size-4 shrink-0" aria-hidden="true" />
+            <span>
+                Applied on {on}
+                {via !== null && ` via ${via}`}
+            </span>
         </p>
     );
 }

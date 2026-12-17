@@ -7,25 +7,32 @@ type EmptyStateProps = {
     children?: ReactNode;
     icon?: LucideIcon;
     action?: ReactNode;
+    compact?: boolean;
     className?: string;
 };
 
 /**
  * What a list shows when it has nothing in it: an icon, a short line and an optional next step.
  */
-export default function EmptyState({ title, children, icon: Icon = Inbox, action, className }: EmptyStateProps) {
+export default function EmptyState({ title, children, icon: Icon = Inbox, action, compact = false, className }: EmptyStateProps) {
     return (
         <div
             className={cn(
-                'flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed bg-card/40 px-6 py-10 text-center',
+                'flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-surface-subtle/60 px-6 text-center',
+                compact ? 'py-6' : 'py-12',
                 className,
             )}
         >
-            <span className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <Icon className="size-5" aria-hidden="true" />
+            <span
+                className={cn(
+                    'flex items-center justify-center rounded-full border border-border-subtle bg-muted text-muted-foreground',
+                    compact ? 'size-9' : 'size-11',
+                )}
+            >
+                <Icon className={compact ? 'size-4' : 'size-5'} aria-hidden="true" />
             </span>
-            {title !== undefined && <p className="text-sm font-medium text-foreground">{title}</p>}
-            {children !== undefined && <div className="max-w-md text-sm text-muted-foreground">{children}</div>}
+            {title !== undefined && <p className="text-sm font-semibold text-foreground">{title}</p>}
+            {children !== undefined && <div className="max-w-md text-sm leading-6 text-muted-foreground">{children}</div>}
             {action}
         </div>
     );

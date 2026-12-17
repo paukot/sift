@@ -65,8 +65,10 @@ export default function ConfirmDialog({
                 <AlertDialogHeader>
                     <span
                         className={cn(
-                            'mb-1 flex size-10 items-center justify-center rounded-full',
-                            confirmTone === 'danger' ? 'bg-destructive/15 text-destructive' : 'bg-primary/15 text-primary',
+                            'mb-1 flex size-10 items-center justify-center rounded-full ring-1 ring-inset',
+                            confirmTone === 'danger'
+                                ? 'bg-destructive/12 text-destructive ring-destructive/25'
+                                : 'bg-primary/12 text-primary ring-primary/25',
                         )}
                         aria-hidden="true"
                     >

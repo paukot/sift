@@ -1,14 +1,17 @@
 import { router, useForm } from '@inertiajs/react';
+import { X } from 'lucide-react';
 import { type FormEvent, useId, useState } from 'react';
 import ApplicationFields from '@/components/ApplicationFields';
 import ConfirmDialog from '@/components/ConfirmDialog';
-import FieldError from '@/components/FieldError';
+import FormField from '@/components/FormField';
 import LocalTime from '@/components/LocalTime';
+import { WorkflowStatusBadge } from '@/components/StatusBadges';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Textarea } from '@/components/ui/textarea';
 import type { ApplicationSource, ClusterWorkflow, WorkflowEvent, WorkflowNote, WorkflowTag, WorkflowUrls } from '@/contracts/pages';
-import { buttonVariants } from '@/components/ui/button';
-
-const inputClasses = `mt-1 w-full field`;
-const labelClasses = 'block text-xs font-medium uppercase tracking-wide text-muted-foreground';
 
 const originLabels: Record<WorkflowEvent['origin'], string> = {
     manual: 'by you',
@@ -37,35 +40,32 @@ function StatusForm({ workflow, urls, sources }: { workflow: ClusterWorkflow; ur
     };
 
     return (
-        <form onSubmit={submit} aria-label="Change status" className="mt-4 grid gap-3 md:grid-cols-2">
-            <div>
-                <label htmlFor={statusId} className={labelClasses}>
-                    Move to
-                </label>
-                <select id={statusId} value={data.status} onChange={(event) => setData('status', event.target.value)} required className={inputClasses}>
-                    <option value="">Choose a status</option>
+        <form onSubmit={submit} aria-label="Change status" className="grid gap-4 md:grid-cols-2">
+            <FormField label="Move to" htmlFor={statusId} error={errors.status} required>
+                <NativeSelect
+                    id={statusId}
+                    value={data.status}
+                    onChange={(event) => setData('status', event.target.value)}
+                    required
+                    className="w-full"
+                >
+                    <NativeSelectOption value="">Choose a status</NativeSelectOption>
                     {workflow.moves.map((move) => (
-                        <option key={move.status} value={move.status}>
+                        <NativeSelectOption key={move.status} value={move.status}>
                             {move.label}
-                        </option>
+                        </NativeSelectOption>
                     ))}
-                </select>
-                <FieldError message={errors.status} />
-            </div>
-            <div>
-                <label htmlFor={reasonId} className={labelClasses}>
-                    Reason (optional)
-                </label>
-                <input
+                </NativeSelect>
+            </FormField>
+            <FormField label="Reason (optional)" htmlFor={reasonId} error={errors.reason}>
+                <Input
                     id={reasonId}
                     type="text"
                     maxLength={500}
                     value={data.reason}
                     onChange={(event) => setData('reason', event.target.value)}
-                    className={inputClasses}
                 />
-                <FieldError message={errors.reason} />
-            </div>
+            </FormField>
             {data.status === 'applied' && (
                 <ApplicationFields
                     appliedOn={data.applied_on}
@@ -77,9 +77,9 @@ function StatusForm({ workflow, urls, sources }: { workflow: ClusterWorkflow; ur
                 />
             )}
             <div className="md:col-span-2">
-                <button type="submit" disabled={processing || data.status === ''} className={buttonVariants()}>
+                <Button type="submit" disabled={processing || data.status === ''}>
                     Change status
-                </button>
+                </Button>
             </div>
         </form>
     );
@@ -103,36 +103,32 @@ function FollowUpForm({ workflow, urls }: { workflow: ClusterWorkflow; urls: Wor
     };
 
     return (
-        <form onSubmit={submit} aria-label="Follow-up" className="grid gap-3 md:grid-cols-3">
-            <div>
-                <label htmlFor={dateId} className={labelClasses}>
-                    Follow up on
-                </label>
-                <input id={dateId} type="date" value={data.follow_up_on} onChange={(event) => setData('follow_up_on', event.target.value)} className={inputClasses} />
-                <FieldError message={errors.follow_up_on} />
-            </div>
-            <div className="md:col-span-2">
-                <label htmlFor={actionId} className={labelClasses}>
-                    Next action
-                </label>
-                <input
+        <form onSubmit={submit} aria-label="Follow-up" className="grid gap-4 md:grid-cols-3">
+            <FormField label="Follow up on" htmlFor={dateId} error={errors.follow_up_on}>
+                <Input
+                    id={dateId}
+                    type="date"
+                    value={data.follow_up_on}
+                    onChange={(event) => setData('follow_up_on', event.target.value)}
+                />
+            </FormField>
+            <FormField label="Next action" htmlFor={actionId} error={errors.next_action} className="md:col-span-2">
+                <Input
                     id={actionId}
                     type="text"
                     maxLength={200}
                     value={data.next_action}
                     onChange={(event) => setData('next_action', event.target.value)}
-                    className={inputClasses}
                 />
-                <FieldError message={errors.next_action} />
-            </div>
-            <div className="flex gap-3 md:col-span-3">
-                <button type="submit" disabled={processing} className={buttonVariants({ variant: 'outline' })}>
+            </FormField>
+            <div className="flex flex-wrap gap-2.5 md:col-span-3">
+                <Button type="submit" variant="outline" disabled={processing}>
                     Save follow-up
-                </button>
+                </Button>
                 {(workflow.followUpOn !== null || workflow.nextAction !== null) && (
-                    <button type="button" onClick={clear} className={buttonVariants({ variant: 'outline' })}>
+                    <Button type="button" variant="outline" onClick={clear}>
                         Clear follow-up
-                    </button>
+                    </Button>
                 )}
             </div>
         </form>
@@ -156,51 +152,49 @@ function Tags({ workflow, urls }: { workflow: ClusterWorkflow; urls: WorkflowUrl
     };
 
     return (
-        <div>
+        <div className="flex flex-col gap-3">
             {workflow.tags.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No tags yet.</p>
+                <p className="text-sm leading-6 text-muted-foreground">No tags yet.</p>
             ) : (
                 <ul className="flex flex-wrap gap-2" aria-label="Tags on this vacancy">
                     {workflow.tags.map((tag) => (
-                        <li key={tag.id} className="inline-flex items-center gap-1 rounded-full border border-input bg-muted/40 py-0.5 pl-2.5 pr-1 text-sm">
-                            {tag.name}
+                        <li
+                            key={tag.id}
+                            className="inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/14 py-0.5 pr-1 pl-2.5 text-xs font-medium text-primary"
+                        >
+                            <span>{tag.name}</span>
                             <button
                                 type="button"
                                 onClick={() => remove(tag)}
                                 aria-label={`Remove the tag ${tag.name}`}
-                                className="rounded-full px-1.5 text-muted-foreground hover:bg-muted/50"
+                                className="rounded-sm p-0.5 transition-colors hover:bg-primary/25"
                             >
-                                <span aria-hidden="true">×</span>
+                                <X className="size-3" aria-hidden="true" />
                             </button>
                         </li>
                     ))}
                 </ul>
             )}
-            <form onSubmit={submit} aria-label="Add a tag" className="mt-3 flex flex-wrap items-end gap-3">
-                <div>
-                    <label htmlFor={nameId} className={labelClasses}>
-                        Add a tag
-                    </label>
-                    <input
+            <form onSubmit={submit} aria-label="Add a tag" className="flex flex-wrap items-end gap-3">
+                <FormField label="Add a tag" htmlFor={nameId} error={errors.name} className="w-full max-w-xs">
+                    <Input
                         id={nameId}
                         type="text"
                         list={listId}
                         maxLength={40}
                         value={data.name}
                         onChange={(event) => setData('name', event.target.value)}
-                        className={inputClasses}
                     />
                     <datalist id={listId}>
                         {suggestions.map((name) => (
                             <option key={name} value={name} />
                         ))}
                     </datalist>
-                </div>
-                <button type="submit" disabled={processing || data.name.trim() === ''} className={buttonVariants({ variant: 'outline' })}>
+                </FormField>
+                <Button type="submit" variant="outline" disabled={processing || data.name.trim() === ''}>
                     Add tag
-                </button>
+                </Button>
             </form>
-            <FieldError message={errors.name} />
         </div>
     );
 }
@@ -232,38 +226,43 @@ function Notes({ workflow, urls }: { workflow: ClusterWorkflow; urls: WorkflowUr
     };
 
     return (
-        <div>
-            <form onSubmit={submit} aria-label="Add a note">
-                <label htmlFor={bodyId} className={labelClasses}>
-                    Add a note
-                </label>
-                <textarea
-                    id={bodyId}
-                    rows={3}
-                    maxLength={5000}
-                    value={data.body}
-                    onChange={(event) => setData('body', event.target.value)}
-                    className={inputClasses}
-                />
-                <FieldError message={errors.body} />
-                <button type="submit" disabled={processing || data.body.trim() === ''} className={`mt-2 ${buttonVariants({ variant: 'outline' })}`}>
+        <div className="flex flex-col gap-4">
+            <form onSubmit={submit} aria-label="Add a note" className="flex flex-col items-start gap-3">
+                <FormField label="Add a note" htmlFor={bodyId} error={errors.body} className="w-full">
+                    <Textarea
+                        id={bodyId}
+                        rows={3}
+                        maxLength={5000}
+                        value={data.body}
+                        onChange={(event) => setData('body', event.target.value)}
+                    />
+                </FormField>
+                <Button type="submit" variant="outline" disabled={processing || data.body.trim() === ''}>
                     Add note
-                </button>
+                </Button>
             </form>
 
             {workflow.notes.length > 0 && (
-                <ul className="mt-4 flex flex-col gap-3" aria-label="Notes on this vacancy">
+                <ul className="flex flex-col gap-3" aria-label="Notes on this vacancy">
                     {workflow.notes.map((note) => (
-                        <li key={note.id} className="rounded-md border border-border bg-muted/40 p-3">
-                            <p className="whitespace-pre-wrap break-words text-sm text-foreground">{note.body}</p>
-                            <p className="mt-2 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                        <li key={note.id} className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface-subtle p-4">
+                            <p className="max-w-[70ch] whitespace-pre-wrap break-words text-[0.9375rem] leading-7 text-foreground-secondary">
+                                {note.body}
+                            </p>
+                            <div className="flex items-center justify-between gap-3 text-xs leading-5 text-muted-foreground">
                                 <span>
                                     <LocalTime value={note.createdAt} />
                                 </span>
-                                <button type="button" onClick={() => setDeleting(note)} className="text-destructive underline">
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="xs"
+                                    onClick={() => setDeleting(note)}
+                                    className="text-destructive hover:bg-destructive/12 hover:text-destructive"
+                                >
                                     Delete<span className="sr-only"> this note</span>
-                                </button>
-                            </p>
+                                </Button>
+                            </div>
                         </li>
                     ))}
                 </ul>
@@ -284,22 +283,30 @@ function Notes({ workflow, urls }: { workflow: ClusterWorkflow; urls: WorkflowUr
 
 function Timeline({ events }: { events: WorkflowEvent[] }) {
     if (events.length === 0) {
-        return <p className="text-sm text-muted-foreground">No status changes yet. Every change you make is recorded here and cannot be edited.</p>;
+        return (
+            <p className="text-sm leading-6 text-muted-foreground">
+                No status changes yet. Every change you make is recorded here and cannot be edited.
+            </p>
+        );
     }
 
     return (
-        <ol className="flex flex-col gap-2" aria-label="Status timeline, newest first">
+        <ol className="flex flex-col gap-3" aria-label="Status timeline, newest first">
             {events.map((event) => (
-                <li key={event.id} className="text-sm">
-                    <span className="font-medium text-foreground">
-                        {event.fromLabel} <span aria-hidden="true">→</span>
-                        <span className="sr-only"> to </span> {event.toLabel}
-                    </span>
-                    <span className="text-muted-foreground">
-                        {' '}
-                        · {originLabels[event.origin]} · <LocalTime value={event.occurredAt} />
-                    </span>
-                    {event.reason !== null && <p className="mt-0.5 whitespace-pre-wrap break-words text-foreground/90">{event.reason}</p>}
+                <li key={event.id} className="flex flex-col gap-1 text-sm leading-6">
+                    <div>
+                        <span className="font-medium text-foreground">
+                            {event.fromLabel} <span aria-hidden="true">→</span>
+                            <span className="sr-only"> to </span> {event.toLabel}
+                        </span>
+                        <span className="text-muted-foreground">
+                            {' '}
+                            · {originLabels[event.origin]} · <LocalTime value={event.occurredAt} />
+                        </span>
+                    </div>
+                    {event.reason !== null && (
+                        <p className="max-w-[70ch] whitespace-pre-wrap break-words text-foreground-secondary">{event.reason}</p>
+                    )}
                 </li>
             ))}
         </ol>
@@ -314,57 +321,65 @@ export default function WorkflowPanel({ workflow, urls, sources }: { workflow: C
     const sourceName = sources.find((source) => source.listingId === workflow.appliedListingId)?.sourceName ?? null;
 
     return (
-        <section aria-labelledby="workflow-heading" className="mt-8 rounded-xl border bg-card p-5">
-            <h2 id="workflow-heading" className="text-base font-semibold">
-                Your workflow
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">Private to you. It stays with this vacancy even when a source removes the listing.</p>
-
-            <p className="mt-3 text-sm">
-                Status: <span className="rounded-full border border-info/30 bg-info/10 px-2 py-0.5 text-xs font-medium text-info">{workflow.statusLabel}</span>
-                {workflow.savedAt !== null && (
-                    <span className="ml-3 text-muted-foreground">
-                        saved <LocalTime value={workflow.savedAt} />
-                    </span>
-                )}
-                {workflow.appliedAt !== null && (
-                    <span className="ml-3 text-muted-foreground">
-                        applied <LocalTime value={workflow.appliedAt} />
-                        {sourceName !== null && ` through ${sourceName}`}
-                    </span>
-                )}
-            </p>
+        <section aria-labelledby="workflow-heading" className="flex flex-col gap-6 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+            <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 id="workflow-heading" className="text-lg font-semibold tracking-tight text-foreground">
+                        Your workflow
+                    </h2>
+                    <div className="flex flex-wrap items-center gap-3 text-sm">
+                        <WorkflowStatusBadge status={workflow.statusLabel} />
+                        {workflow.savedAt !== null && (
+                            <span className="text-xs text-muted-foreground">
+                                saved <LocalTime value={workflow.savedAt} />
+                            </span>
+                        )}
+                        {workflow.appliedAt !== null && (
+                            <span className="text-xs text-muted-foreground">
+                                applied <LocalTime value={workflow.appliedAt} />
+                                {sourceName !== null && ` through ${sourceName}`}
+                            </span>
+                        )}
+                    </div>
+                </div>
+                <p className="text-sm leading-6 text-muted-foreground">
+                    Private to you. It stays with this vacancy even when a source removes the listing.
+                </p>
+            </div>
 
             {workflow.restoreTo !== null && (
-                <div className="mt-3">
-                    <p className="text-sm text-foreground/90">
-                        This vacancy is {workflow.statusLabel.toLowerCase()}, so it is hidden from the feed. Restoring brings it back as {workflow.restoreTo.label.toLowerCase()}.
-                    </p>
-                    <button type="button" onClick={() => router.post(urls.restore, {}, { preserveScroll: true })} className={`mt-2 ${buttonVariants()}`}>
-                        Restore as {workflow.restoreTo.label.toLowerCase()}
-                    </button>
-                </div>
+                <Alert variant="info">
+                    <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+                        <span>
+                            This vacancy is {workflow.statusLabel.toLowerCase()}, so it is hidden from the feed. Restoring brings it
+                            back as {workflow.restoreTo.label.toLowerCase()}.
+                        </span>
+                        <Button type="button" size="sm" onClick={() => router.post(urls.restore, {}, { preserveScroll: true })}>
+                            Restore as {workflow.restoreTo.label.toLowerCase()}
+                        </Button>
+                    </AlertDescription>
+                </Alert>
             )}
 
             <StatusForm key={workflow.status} workflow={workflow} urls={urls} sources={sources} />
 
-            <h3 className="mt-6 text-sm font-semibold">Follow-up</h3>
-            <div className="mt-2">
+            <div className="flex flex-col gap-3 border-t border-border-subtle pt-5">
+                <h3 className="text-base font-semibold text-foreground">Follow-up</h3>
                 <FollowUpForm key={`${workflow.followUpOn}-${workflow.nextAction}`} workflow={workflow} urls={urls} />
             </div>
 
-            <h3 className="mt-6 text-sm font-semibold">Tags</h3>
-            <div className="mt-2">
+            <div className="flex flex-col gap-3 border-t border-border-subtle pt-5">
+                <h3 className="text-base font-semibold text-foreground">Tags</h3>
                 <Tags workflow={workflow} urls={urls} />
             </div>
 
-            <h3 className="mt-6 text-sm font-semibold">Notes</h3>
-            <div className="mt-2">
+            <div className="flex flex-col gap-3 border-t border-border-subtle pt-5">
+                <h3 className="text-base font-semibold text-foreground">Notes</h3>
                 <Notes workflow={workflow} urls={urls} />
             </div>
 
-            <h3 className="mt-6 text-sm font-semibold">Timeline</h3>
-            <div className="mt-2">
+            <div className="flex flex-col gap-3 border-t border-border-subtle pt-5">
+                <h3 className="text-base font-semibold text-foreground">Timeline</h3>
                 <Timeline events={workflow.events} />
             </div>
         </section>

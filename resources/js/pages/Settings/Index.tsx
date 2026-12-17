@@ -1,9 +1,15 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { type FormEvent, useId, useState } from 'react';
 import { Ban, Globe, Save, Send, Settings, SlidersHorizontal } from 'lucide-react';
+import { type FormEvent, useId, useState } from 'react';
+import FormField from '@/components/FormField';
 import PageHeader from '@/components/PageHeader';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import type { SettingField, SettingsGroup, SettingsPageProps } from '@/contracts/pages';
-import { buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 type FieldValue = string | boolean | number[];
 
@@ -27,8 +33,6 @@ const ORIGINS: Record<SettingField['origin'], string> = {
     env: 'From .env',
     default: 'Default',
 };
-
-const inputClass = `mt-1 block w-full field`;
 
 function initialValues(settings: SettingField[]): FormValues {
     return Object.fromEntries(
@@ -82,24 +86,31 @@ function WeekdayPicker({ label, value, onChange, describedBy }: WeekdayPickerPro
         onChange(checked ? [...value.filter((other) => other !== day), day].sort((a, b) => a - b) : value.filter((other) => other !== day));
 
     return (
-        <fieldset aria-describedby={describedBy}>
-            <legend className="text-sm font-medium">{label}</legend>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-                {WEEKDAYS.map(({ day, short, long }) => (
-                    <label
-                        key={day}
-                        className="flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-sm has-checked:border-primary has-checked:bg-primary/12 has-focus-visible:ring-2 has-focus-visible:ring-ring"
-                    >
-                        <input
-                            type="checkbox"
-                            checked={value.includes(day)}
-                            onChange={(event) => toggle(day, event.target.checked)}
-                            className="size-3.5 accent-primary"
-                            aria-label={long}
-                        />
-                        <span aria-hidden="true">{short}</span>
-                    </label>
-                ))}
+        <fieldset aria-describedby={describedBy} className="flex flex-col gap-2">
+            <legend className="text-sm font-medium text-foreground">{label}</legend>
+            <div className="flex flex-wrap gap-2">
+                {WEEKDAYS.map(({ day, short, long }) => {
+                    const active = value.includes(day);
+
+                    return (
+                        <Label
+                            key={day}
+                            className={cn(
+                                'h-9 cursor-pointer rounded-lg border px-3 text-sm transition-colors',
+                                active
+                                    ? 'border-primary bg-primary/15 font-medium text-primary'
+                                    : 'border-input bg-input-bg font-normal text-foreground-secondary hover:border-ring/60',
+                            )}
+                        >
+                            <Checkbox
+                                checked={active}
+                                onCheckedChange={(checked) => toggle(day, checked === true)}
+                                aria-label={long}
+                            />
+                            <span aria-hidden="true">{short}</span>
+                        </Label>
+                    );
+                })}
             </div>
         </fieldset>
     );
@@ -127,26 +138,20 @@ function Field({ setting, value, error, onChange, onReset }: FieldProps) {
     const shared = { id, 'aria-describedby': describedBy, 'aria-invalid': error !== undefined };
 
     return (
-        <div className={setting.type === 'terms' || setting.type === 'weekdays' ? 'sm:col-span-2' : undefined}>
+        <div className={cn('flex flex-col gap-1.5', (setting.type === 'terms' || setting.type === 'weekdays') && 'sm:col-span-2')}>
             {setting.type === 'weekdays' ? (
                 <WeekdayPicker label={setting.label} value={Array.isArray(value) ? value : []} onChange={onChange} describedBy={describedBy} />
             ) : setting.type === 'toggle' ? (
-                <label htmlFor={id} className="flex items-center gap-2 text-sm font-medium">
-                    <input
-                        {...shared}
-                        type="checkbox"
-                        checked={value === true}
-                        onChange={(event) => onChange(event.target.checked)}
-                        className="size-4 rounded accent-primary"
-                    />
-                    {setting.label}
-                </label>
+                <div className="flex items-center gap-3 pt-1">
+                    <Switch {...shared} checked={value === true} onCheckedChange={(checked) => onChange(checked)} />
+                    <Label htmlFor={id} className="cursor-pointer font-medium text-foreground">
+                        {setting.label}
+                    </Label>
+                </div>
             ) : (
                 <>
-                    <label htmlFor={id} className="text-sm font-medium">
-                        {setting.label}
-                    </label>
-                    <input
+                    <Label htmlFor={id}>{setting.label}</Label>
+                    <Input
                         {...shared}
                         type={inputType(setting.type)}
                         step={setting.type === 'dollars' ? 'any' : setting.type === 'time_of_day' ? 60 : undefined}
@@ -156,25 +161,29 @@ function Field({ setting, value, error, onChange, onReset }: FieldProps) {
                         placeholder={setting.type === 'secret' ? (setting.isSet ? 'Set. Type to replace it.' : 'Not set') : undefined}
                         value={String(value)}
                         onChange={(event) => onChange(event.target.value)}
-                        className={inputClass}
                     />
                 </>
             )}
             {setting.help !== null && (
-                <p id={`${id}-help`} className="mt-1 text-xs text-muted-foreground">
+                <p id={`${id}-help`} className="text-xs leading-5 text-muted-foreground">
                     {setting.help}
                 </p>
             )}
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="text-xs leading-5 text-muted-foreground">
                 <span id={`${id}-origin`}>{ORIGINS[setting.origin]}</span>
                 {setting.origin === 'saved' && (
-                    <button type="button" onClick={onReset} className="ml-2 rounded-sm underline" aria-label={`Reset ${setting.label}`}>
+                    <button
+                        type="button"
+                        onClick={onReset}
+                        className="link ml-2 font-normal underline"
+                        aria-label={`Reset ${setting.label}`}
+                    >
                         Reset
                     </button>
                 )}
             </p>
             {error !== undefined && (
-                <p id={`${id}-error`} className="mt-1 text-xs font-medium text-destructive" role="alert">
+                <p id={`${id}-error`} className="text-xs leading-5 font-medium text-destructive" role="alert">
                     {error}
                 </p>
             )}
@@ -190,17 +199,17 @@ function DiscordTest({ url, unsaved }: { url: string; unsaved: boolean }) {
 
     return (
         <div className="mr-auto flex flex-wrap items-center gap-3">
-            <button
+            <Button
                 type="button"
+                variant="outline"
                 disabled={sending || unsaved}
                 aria-describedby={hintId}
                 onClick={() => router.post(url, {}, { onStart: () => setSending(true), onFinish: () => setSending(false) })}
-                className={buttonVariants({ variant: 'outline' })}
             >
                 <Send aria-hidden="true" />
                 Send test message
-            </button>
-            <p id={hintId} className="text-xs text-muted-foreground">
+            </Button>
+            <p id={hintId} className="text-xs leading-5 text-muted-foreground">
                 {unsaved ? (
                     'Save your changes first.'
                 ) : (
@@ -237,16 +246,18 @@ function GroupForm({ group, testUrl }: { group: SettingsGroup; testUrl: string |
     };
 
     return (
-        <section aria-labelledby={headingId} className="rounded-xl border bg-card p-5">
-            <h2 id={headingId} className="text-base font-semibold">
-                {group.title}
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">{group.description}</p>
+        <section aria-labelledby={headingId} className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+            <div className="flex flex-col gap-1">
+                <h2 id={headingId} className="text-lg font-semibold tracking-tight text-foreground">
+                    {group.title}
+                </h2>
+                <p className="text-sm leading-6 text-muted-foreground">{group.description}</p>
+            </div>
 
-            <form onSubmit={save} noValidate className="mt-4 space-y-5">
+            <form onSubmit={save} noValidate className="flex flex-col gap-6">
                 {bySection(group.settings.filter((setting) => isVisible(setting, data))).map(([section, settings]) => (
-                    <fieldset key={section ?? 'general'} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        {section !== null && <legend className="mb-2 text-sm font-semibold">{section}</legend>}
+                    <fieldset key={section ?? 'general'} className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                        {section !== null && <legend className="mb-3 text-base font-semibold text-foreground">{section}</legend>}
                         {settings.map((setting) => (
                             <Field
                                 key={setting.field}
@@ -259,12 +270,12 @@ function GroupForm({ group, testUrl }: { group: SettingsGroup; testUrl: string |
                         ))}
                     </fieldset>
                 ))}
-                <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
+                <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border-subtle pt-4">
                     {testUrl !== null && <DiscordTest url={testUrl} unsaved={isDirty} />}
-                    <button type="submit" disabled={processing || !isDirty} aria-label={`Save ${group.title}`} className={buttonVariants()}>
+                    <Button type="submit" disabled={processing || !isDirty} aria-label={`Save ${group.title}`}>
                         <Save aria-hidden="true" />
                         Save
-                    </button>
+                    </Button>
                 </div>
             </form>
         </section>
@@ -279,7 +290,6 @@ function TimezoneForm({ url, timezone }: { url: string; timezone: string }) {
     const { data, setData, put, processing, errors, isDirty } = useForm({ timezone });
     const headingId = useId();
     const inputId = useId();
-    const describedBy = errors.timezone === undefined ? `${inputId}-help` : `${inputId}-help ${inputId}-error`;
 
     const save = (event: FormEvent): void => {
         event.preventDefault();
@@ -287,18 +297,23 @@ function TimezoneForm({ url, timezone }: { url: string; timezone: string }) {
     };
 
     return (
-        <section aria-labelledby={headingId} className="rounded-xl border bg-card p-5">
-            <h2 id={headingId} className="flex items-center gap-2 text-base font-semibold">
-                <Globe className="size-4 text-muted-foreground" aria-hidden="true" />
-                You
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">Times across Sift are shown in your timezone.</p>
-            <form onSubmit={save} noValidate className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start">
-                <div className="sm:w-96">
-                    <label htmlFor={inputId} className="text-sm font-medium">
-                        Your timezone
-                    </label>
-                    <input
+        <section aria-labelledby={headingId} className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+            <div className="flex flex-col gap-1">
+                <h2 id={headingId} className="flex items-center gap-2 text-lg font-semibold tracking-tight text-foreground">
+                    <Globe className="size-4 text-primary" aria-hidden="true" />
+                    You
+                </h2>
+                <p className="text-sm leading-6 text-muted-foreground">Times across Sift are shown in your timezone.</p>
+            </div>
+            <form onSubmit={save} noValidate className="flex flex-col gap-4 sm:flex-row sm:items-start">
+                <FormField
+                    label="Your timezone"
+                    htmlFor={inputId}
+                    hint="Type to search, for example Europe/Warsaw. The collection window moves with it while both are in the same zone."
+                    error={errors.timezone}
+                    className="sm:w-96"
+                >
+                    <Input
                         id={inputId}
                         type="text"
                         list={TIMEZONE_LIST_ID}
@@ -306,23 +321,13 @@ function TimezoneForm({ url, timezone }: { url: string; timezone: string }) {
                         autoComplete="off"
                         value={data.timezone}
                         onChange={(event) => setData('timezone', event.target.value)}
-                        aria-describedby={describedBy}
                         aria-invalid={errors.timezone !== undefined}
-                        className={inputClass}
                     />
-                    <p id={`${inputId}-help`} className="mt-1 text-xs text-muted-foreground">
-                        Type to search, for example Europe/Warsaw. The collection window moves with it while both are in the same zone.
-                    </p>
-                    {errors.timezone !== undefined && (
-                        <p id={`${inputId}-error`} className="mt-1 text-xs font-medium text-destructive" role="alert">
-                            {errors.timezone}
-                        </p>
-                    )}
-                </div>
-                <button type="submit" disabled={processing || !isDirty} aria-label="Save your timezone" className={`${buttonVariants()} sm:mt-6`}>
+                </FormField>
+                <Button type="submit" disabled={processing || !isDirty} aria-label="Save your timezone" className="sm:mt-6.5">
                     <Save aria-hidden="true" />
                     Save
-                </button>
+                </Button>
             </form>
         </section>
     );
@@ -332,12 +337,17 @@ function BlockedCompaniesCard() {
     const { nav } = usePage().props;
 
     return (
-        <section aria-labelledby="blocked-companies-heading" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-5">
-            <div>
-                <h2 id="blocked-companies-heading" className="text-base font-semibold">
+        <section
+            aria-labelledby="blocked-companies-heading"
+            className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
+        >
+            <div className="flex flex-col gap-1">
+                <h2 id="blocked-companies-heading" className="text-lg font-semibold tracking-tight text-foreground">
                     Blocked companies
                 </h2>
-                <p className="text-sm text-muted-foreground">Hidden from the Feed, Listings and Dashboard, and never alerted.</p>
+                <p className="text-sm leading-6 text-muted-foreground">
+                    Hidden from the Feed, Listings and Dashboard, and never alerted.
+                </p>
             </div>
             <Link href={nav.blockedCompanies} className={buttonVariants({ variant: 'outline' })}>
                 <Ban aria-hidden="true" />
@@ -372,7 +382,7 @@ export default function SettingsIndex({ groups, discordTestUrl, presetsUrl, time
                 ))}
             </datalist>
 
-            <div className="space-y-6">
+            <div className="flex flex-col gap-6">
                 {/* Remount when the saved timezone changes, so the form starts again from it. */}
                 <TimezoneForm key={ownTimezone} url={timezoneUrl} timezone={ownTimezone} />
                 {groups.map((group) => (

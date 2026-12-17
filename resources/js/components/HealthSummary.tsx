@@ -27,7 +27,7 @@ const statTone = (state: SourceHealthState): StatTone => {
  */
 export default function HealthSummary({ counts }: HealthSummaryProps) {
     return (
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
             {order.map(({ state, key }) => (
                 <StatCard
                     key={state}
