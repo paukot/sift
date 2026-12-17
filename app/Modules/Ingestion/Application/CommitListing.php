@@ -19,6 +19,7 @@ use App\Modules\Listings\Domain\ListingWorkMode;
 use App\Modules\Listings\Domain\ObservationKind;
 use App\Modules\Listings\Domain\SalaryPeriod;
 use App\Modules\Listings\Domain\TaxBasis;
+use App\Modules\Listings\Domain\TermRequirement;
 use App\Modules\Sources\Application\Data\AcquiredListing;
 use App\Modules\Sources\Application\Data\ListingCandidate;
 use App\Modules\Sources\Application\Data\SalaryOffer;
@@ -29,6 +30,7 @@ use App\Modules\Taxonomy\Application\Data\NormalizedFacets;
 use App\Modules\Taxonomy\Application\Data\NormalizedLocation;
 use App\Modules\Taxonomy\Application\Data\NormalizedTechnology;
 use App\Modules\Taxonomy\Application\Data\RawListingFacets;
+use App\Modules\Taxonomy\Domain\MatchContext;
 use App\Shared\Clock\Clock;
 
 /**
@@ -151,7 +153,7 @@ final readonly class CommitListing
             workModes: array_map(static fn ($mode): ListingWorkMode => ListingWorkMode::from($mode->value), $facets->workModes),
             locations: $forbids('location') ? [] : array_map($this->location(...), $facets->locations),
             contractCodes: $facets->contractCodes(),
-            technologies: $forbids('technologies') ? [] : array_map(fn (NormalizedTechnology $technology): ObservedTechnology => $this->technology($technology, $facets), $facets->technologies),
+            technologies: $forbids('technologies') ? [] : array_map(fn (NormalizedTechnology $technology): ObservedTechnology => $this->technology($technology, $facets, $candidate), $facets->technologies),
             languageCodes: $this->languageCodes($candidate->languageLabels),
             salaries: $forbids('salary') ? [] : array_map(fn (SalaryOffer $offer): ObservedSalary => $this->salary($source->code, $offer), $candidate->salaries),
             publishedAt: $forbids('published_at') ? null : $candidate->publishedAt,
@@ -221,13 +223,32 @@ final readonly class CommitListing
         );
     }
 
-    private function technology(NormalizedTechnology $technology, NormalizedFacets $facets): ObservedTechnology
+    /**
+     * The requirement is the strongest level the board states for any raw
+     * label that maps to the term (`ListingCandidate::$technologyRequirements`).
+     * A label the board does not classify, and any term read from the title,
+     * counts as `mentioned`.
+     */
+    private function technology(NormalizedTechnology $technology, NormalizedFacets $facets, ListingCandidate $candidate): ObservedTechnology
     {
         $evidence = [];
+        $requirement = null;
 
         foreach ($facets->evidence[NormalizedFacets::FIELD_TECHNOLOGY] ?? [] as $item) {
-            if ($item->termCode === $technology->term->code && $item->rawLabel === $technology->rawLabel) {
+            if ($item->termCode !== $technology->term->code) {
+                continue;
+            }
+
+            if ($item->rawLabel === $technology->rawLabel) {
                 $evidence[] = $item->toArray();
+            }
+
+            $level = $item->sourceField === MatchContext::TechnologyField->value
+                ? TermRequirement::tryFrom($candidate->technologyRequirements[$item->rawLabel] ?? '') ?? TermRequirement::Mentioned
+                : TermRequirement::Mentioned;
+
+            if ($requirement === null || $level->strength() > $requirement->strength()) {
+                $requirement = $level;
             }
         }
 
@@ -236,6 +257,7 @@ final readonly class CommitListing
             rawLabel: $technology->rawLabel,
             confidence: $technology->confidence,
             sourceField: $technology->sourceField,
+            requirement: $requirement ?? TermRequirement::Mentioned,
             evidence: $evidence === [] ? [] : ['matches' => $evidence],
         );
     }

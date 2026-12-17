@@ -31,9 +31,9 @@ final readonly class NoFluffJobsAdapter implements SourceAdapter
 {
     public const SOURCE_CODE = 'no_fluff_jobs';
 
-    public const ADAPTER_VERSION = '2.0.0';
+    public const ADAPTER_VERSION = '2.1.0';
 
-    public const PARSER_VERSION = '2.0.0';
+    public const PARSER_VERSION = '2.1.0';
 
     private const BASE_URL = 'https://nofluffjobs.com';
 

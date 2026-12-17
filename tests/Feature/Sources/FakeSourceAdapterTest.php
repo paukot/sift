@@ -190,6 +190,8 @@ class FakeSourceAdapterTest extends TestCase
             'salary without an amount' => [['salaries' => [new SalaryOffer(null, null, 'PLN', 'month')]], 'salary_amount_missing'],
             'blank salary contract label' => [['salaries' => [new SalaryOffer(100, null, 'PLN', 'month', 'gross', true, ' ')]], 'contract_invalid'],
             'empty technology label' => [['technologies' => ['php', ' ']], 'technology_invalid'],
+            'requirement for an unlisted technology' => [['technologies' => ['php'], 'technologyRequirements' => ['laravel' => 'required']], 'technology_requirement_invalid'],
+            'unknown technology requirement' => [['technologies' => ['php'], 'technologyRequirements' => ['php' => 'must']], 'technology_requirement_invalid'],
             'expiry before publication' => [['publishedAt' => new DateTimeImmutable('2026-12-10'), 'expiresAt' => new DateTimeImmutable('2026-12-09')], 'dates_inverted'],
             'description hash that is not sha256' => [['descriptionHash' => 'ABC'], 'description_hash_invalid'],
         ];

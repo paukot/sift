@@ -190,6 +190,7 @@ final class PracujPlAdapterTest extends TestCase
         $this->assertSame(['Mid', 'Senior'], $candidate->seniorityLabels);
         $this->assertSame(['B2B', 'Employment'], $candidate->contractLabels);
         $this->assertSame(['Warszawa', 'Gdańsk'], $candidate->locationTexts);
+        $this->assertSame(['PHP' => 'required', 'Laravel' => 'required', 'Vue.js' => 'optional'], $candidate->technologyRequirements);
         $this->assertSame(1_800_000, $candidate->salaries[0]->minMinor);
         $this->assertSame('net_plus_vat', $candidate->salaries[0]->taxBasis);
         $this->assertStringContainsString('We build a synthetic logistics platform.', (string) $candidate->description);
@@ -200,6 +201,7 @@ final class PracujPlAdapterTest extends TestCase
         // A page that only adds a description leaves the list card's fields in place.
         $other = $adapter->normalize($adapter->fetch($p1->references[1], $policy), $context);
         $this->assertSame('9001002', $other->externalId);
+        $this->assertSame([], $other->technologyRequirements, 'List-card technologies stay mentioned.');
         $this->assertStringContainsString('Synthetic project text.', (string) $other->description);
 
         // Malformed row (missing companyName) raises InvalidDomainData.

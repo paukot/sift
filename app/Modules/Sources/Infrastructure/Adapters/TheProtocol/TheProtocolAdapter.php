@@ -32,9 +32,9 @@ final readonly class TheProtocolAdapter implements SourceAdapter
 {
     public const SOURCE_CODE = 'the_protocol';
 
-    public const ADAPTER_VERSION = '1.1.0';
+    public const ADAPTER_VERSION = '1.2.0';
 
-    public const PARSER_VERSION = '1.1.0';
+    public const PARSER_VERSION = '1.2.0';
 
     public const SITEMAP_INDEX_URL = 'https://theprotocol.it/sitemaps/CurrentOffers/sitemap_index.xml';
 

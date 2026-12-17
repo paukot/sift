@@ -32,9 +32,9 @@ final readonly class JustJoinItAdapter implements SourceAdapter
 {
     public const SOURCE_CODE = 'just_join_it';
 
-    public const ADAPTER_VERSION = '1.1.0';
+    public const ADAPTER_VERSION = '1.2.0';
 
-    public const PARSER_VERSION = '1.1.0';
+    public const PARSER_VERSION = '1.2.0';
 
     public const SITEMAP_INDEX_URL = 'https://justjoin.it/sitemaps/active-jobs.xml';
 

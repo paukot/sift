@@ -499,6 +499,7 @@ class PresetEvaluatorTest extends TestCase
 
         if (! $eligible && $level !== TermLevel::Excluded) {
             $this->assertContains(ReasonCode::RequiredSkillOptionalOnly->value, $this->codes($result));
+            $this->assertContains(ReasonCode::RequiredSkillMissing->value, $this->hardCodes($result), 'A nice-to-have skill does not meet a required group.');
         }
     }
 

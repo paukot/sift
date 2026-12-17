@@ -10,6 +10,14 @@ namespace App\Modules\Matching\Presentation\Http;
 final class ReasonPresenter
 {
     /**
+     * Labels for codes whose spelled-out form would not explain itself.
+     * Every other code is shown as its words.
+     */
+    private const LABELS = [
+        'REQUIRED_SKILL_OPTIONAL_ONLY' => 'Required skill is only nice-to-have in this offer',
+    ];
+
+    /**
      * @param  array{code: string, severity: string, component: string|null, evidence: array<string, mixed>}  $reason
      * @return array{code: string, label: string, severity: string, component: string|null, evidence: list<array{key: string, value: string}>}
      */
@@ -26,7 +34,7 @@ final class ReasonPresenter
 
     public function label(string $code): string
     {
-        return ucfirst(strtolower(str_replace('_', ' ', $code)));
+        return self::LABELS[$code] ?? ucfirst(strtolower(str_replace('_', ' ', $code)));
     }
 
     /**

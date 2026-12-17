@@ -141,6 +141,26 @@ class CommitListingTest extends TestCase
         $this->assertGreaterThanOrEqual(3, SnapshotTerm::query()->where('snapshot_id', $snapshot->id)->count(), 'Role, seniority and technologies are linked as terms.');
     }
 
+    public function test_skill_terms_keep_the_requirement_level_the_board_states(): void
+    {
+        [$candidate, $acquired] = $this->acquire();
+        $this->assertSame(['php', 'laravel', 'postgresql'], $candidate->technologies);
+
+        $this->commit($this->rebuilt($candidate, ['technologyRequirements' => ['laravel' => 'required', 'postgresql' => 'optional', 'php' => 'optional']]), $acquired);
+
+        $requirements = SnapshotTerm::query()
+            ->join('taxonomy_terms', 'taxonomy_terms.id', '=', 'snapshot_terms.term_id')
+            ->where('snapshot_terms.relation', 'skill')
+            ->orderBy('taxonomy_terms.code')
+            ->toBase()
+            ->pluck('snapshot_terms.requirement', 'taxonomy_terms.code')
+            ->all();
+
+        // PHP is nice-to-have on the board but named in the title, and the
+        // strongest level wins: a title mention outranks optional.
+        $this->assertSame(['laravel' => 'required', 'php' => 'mentioned', 'postgresql' => 'optional'], $requirements);
+    }
+
     public function test_a_salary_keeps_minor_units_and_resolves_its_contract(): void
     {
         [$candidate, $acquired] = $this->acquire();

@@ -53,6 +53,7 @@ final readonly class OfferDetailParser
 
         $employment = is_array($attributes['employment'] ?? null) ? $attributes['employment'] : [];
         $textSections = $offer['textSections'] ?? null;
+        $expectedTechnologies = $this->technologies($textSections, ['technologies-expected']);
 
         return array_filter([
             'job_title' => JsonValues::text($attributes['jobTitle'] ?? null),
@@ -61,7 +62,9 @@ final readonly class OfferDetailParser
             'work_modes' => $this->workModes($employment['workModes'] ?? null),
             'position_levels' => JsonValues::names($employment['positionLevels'] ?? null, 'name', 'pracujPlName'),
             'contract_types' => JsonValues::names($employment['typesOfContracts'] ?? null, 'name', 'pracujPlName'),
-            'technologies' => $this->technologies($textSections),
+            'technologies' => $this->technologies($textSections, ['technologies-expected', 'technologies-optional']),
+            'required_technologies' => $expectedTechnologies,
+            'optional_technologies' => $this->technologies($textSections, ['technologies-optional']),
             'expires_at' => JsonValues::text($publication['expirationDateUtc'] ?? null),
             'description' => TextSectionsDescription::build($textSections),
         ], static fn (mixed $value): bool => $value !== null && $value !== []);
@@ -137,16 +140,19 @@ final readonly class OfferDetailParser
     }
 
     /**
+     * Distinct technology names of the given section types, in page order.
+     *
+     * @param  list<string>  $sectionTypes
      * @return list<string>
      */
-    private function technologies(mixed $textSections): array
+    private function technologies(mixed $textSections, array $sectionTypes): array
     {
         $technologies = [];
 
         foreach (is_array($textSections) ? $textSections : [] as $section) {
             $type = is_array($section) ? ($section['sectionType'] ?? '') : '';
 
-            if (! in_array($type, ['technologies-expected', 'technologies-optional'], true)) {
+            if (! in_array($type, $sectionTypes, true)) {
                 continue;
             }
 

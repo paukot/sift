@@ -52,6 +52,7 @@ class OfferDetailParserTest extends TestCase
         $this->assertSame(['hybrid'], $candidate->workModeLabels);
         $this->assertSame(['senior'], $candidate->seniorityLabels);
         $this->assertSame(['PHP', 'Laravel', 'PostgreSQL'], $candidate->technologies);
+        $this->assertSame(['PHP' => 'required', 'Laravel' => 'required', 'PostgreSQL' => 'optional'], $candidate->technologyRequirements);
         $this->assertSame(['Warszawa'], $candidate->locationTexts);
         $this->assertCount(1, $candidate->salaries);
         $this->assertSame(1800000, $candidate->salaries[0]->minMinor);

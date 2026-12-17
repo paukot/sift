@@ -56,6 +56,8 @@ final class PostingDetailParser
         $salary = is_array($posting['essentials']['originalSalary'] ?? null) ? $posting['essentials']['originalSalary'] : [];
         [$cities, $hasRemotePlace] = $this->places($location['places'] ?? null);
         $salaries = $this->salaries($salary);
+        $musts = JsonValues::names($posting['requirements']['musts'] ?? null, 'value');
+        $nices = JsonValues::names($posting['requirements']['nices'] ?? null, 'value');
 
         return array_filter([
             'title' => JsonValues::text($posting['title'] ?? null),
@@ -67,7 +69,9 @@ final class PostingDetailParser
             'salaries' => $salaries,
             'location_texts' => $cities,
             'work_mode_labels' => $this->workModes($location, $cities, $hasRemotePlace),
-            'technologies' => [...JsonValues::names($posting['requirements']['musts'] ?? null, 'value'), ...JsonValues::names($posting['requirements']['nices'] ?? null, 'value')],
+            'technologies' => [...$musts, ...$nices],
+            'required_technologies' => $musts,
+            'optional_technologies' => $nices,
             'published_at' => $this->postedAt($posting['posted'] ?? null),
             'expires_at' => JsonValues::text($posting['expiresAt'] ?? null),
             'description' => $this->description($posting),

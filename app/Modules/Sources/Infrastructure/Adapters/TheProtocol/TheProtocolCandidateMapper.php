@@ -7,6 +7,7 @@ use App\Modules\Sources\Application\Data\ListingCandidate;
 use App\Modules\Sources\Application\Data\NormalizationContext;
 use App\Modules\Sources\Application\Data\SalaryOffer;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
+use App\Modules\Sources\Infrastructure\Parsing\SkillRequirements;
 use DateTimeImmutable;
 use Throwable;
 
@@ -88,6 +89,7 @@ final class TheProtocolCandidateMapper
             description: $context->mayKeepDescription ? $detail->description : null,
             descriptionHash: $detail->descriptionHash,
             warnings: $warnings,
+            technologyRequirements: SkillRequirements::forLabels($technologies, $detail->expectedTechnologies, $detail->optionalTechnologies),
         );
     }
 

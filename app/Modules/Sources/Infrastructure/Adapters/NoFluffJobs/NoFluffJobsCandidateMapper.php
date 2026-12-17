@@ -9,6 +9,7 @@ use App\Modules\Sources\Application\Data\SalaryOffer;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
 use App\Modules\Sources\Infrastructure\Parsing\DescriptionText;
 use App\Modules\Sources\Infrastructure\Parsing\JsonValues;
+use App\Modules\Sources\Infrastructure\Parsing\SkillRequirements;
 use DateTimeImmutable;
 use Throwable;
 
@@ -82,6 +83,15 @@ final readonly class NoFluffJobsCandidateMapper
         $title = is_string($detail['title'] ?? null) ? $detail['title'] : trim($card->title);
         $company = is_string($detail['company'] ?? null) ? $detail['company'] : trim($card->company);
         $description = is_string($detail['description'] ?? null) ? $detail['description'] : null;
+        $detailTechnologies = JsonValues::nonBlankStrings($detail['technologies'] ?? null);
+        $technologies = $detailTechnologies ?: $card->technologies;
+        // Only the posting page says what is a must and what is nice to have;
+        // the card's tags stay `mentioned`.
+        $technologyRequirements = $detailTechnologies === [] ? [] : SkillRequirements::forLabels(
+            $technologies,
+            JsonValues::nonBlankStrings($detail['required_technologies'] ?? null),
+            JsonValues::nonBlankStrings($detail['optional_technologies'] ?? null),
+        );
         $publishedAt = $this->date($detail['published_at'] ?? null);
         $expiresAt = $this->date($detail['expires_at'] ?? null);
 
@@ -98,13 +108,14 @@ final readonly class NoFluffJobsCandidateMapper
             contractLabels: $contractLabels,
             categoryLabel: is_string($detail['category'] ?? null) ? $detail['category'] : $card->category,
             salaries: $salaries,
-            technologies: JsonValues::nonBlankStrings($detail['technologies'] ?? null) ?: $card->technologies,
+            technologies: $technologies,
             languageLabels: [],
             publishedAt: $publishedAt,
             expiresAt: $publishedAt !== null && $expiresAt !== null && $expiresAt < $publishedAt ? null : $expiresAt,
             description: $context->mayKeepDescription ? $description : null,
             descriptionHash: DescriptionText::hash($description),
             warnings: $warnings,
+            technologyRequirements: $technologyRequirements,
         );
     }
 

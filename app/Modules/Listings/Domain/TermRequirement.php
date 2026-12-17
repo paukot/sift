@@ -13,4 +13,21 @@ enum TermRequirement: string
     case Optional = 'optional';
     case Mentioned = 'mentioned';
     case Excluded = 'excluded';
+
+    /**
+     * Strength used when several raw labels of one listing name the same
+     * term: the strongest level wins. The order matches Matching's
+     * `TermLevel::strength()` (a mentioned term counts as asked for, so it
+     * outranks preferred and optional).
+     */
+    public function strength(): int
+    {
+        return match ($this) {
+            self::Required => 4,
+            self::Mentioned => 3,
+            self::Preferred => 2,
+            self::Optional => 1,
+            self::Excluded => 0,
+        };
+    }
 }

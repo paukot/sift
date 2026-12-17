@@ -7,6 +7,8 @@ use App\Modules\Sources\Application\Data\ListingCandidate;
 use App\Modules\Sources\Application\Data\NormalizationContext;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
 use App\Modules\Sources\Infrastructure\Parsing\DescriptionText;
+use App\Modules\Sources\Infrastructure\Parsing\JsonValues;
+use App\Modules\Sources\Infrastructure\Parsing\SkillRequirements;
 use DateTimeImmutable;
 use Throwable;
 
@@ -82,6 +84,11 @@ final readonly class PracujPlCandidateMapper
             description: $context->mayKeepDescription ? $this->description($listing->data) : null,
             descriptionHash: DescriptionText::hash($this->description($listing->data)),
             warnings: $warnings,
+            technologyRequirements: SkillRequirements::forLabels(
+                $row->technologies,
+                JsonValues::nonBlankStrings($listing->data['required_technologies'] ?? null),
+                JsonValues::nonBlankStrings($listing->data['optional_technologies'] ?? null),
+            ),
         );
     }
 

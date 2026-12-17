@@ -109,6 +109,7 @@ class OfferPageParserTest extends TestCase
         $this->assertSame(['Senior'], $candidate->seniorityLabels);
         $this->assertSame(['B2B', 'Permanent'], $candidate->contractLabels);
         $this->assertSame(['Playwright', 'TypeScript', 'Docker'], $candidate->technologies);
+        $this->assertSame(['Playwright' => 'required', 'TypeScript' => 'required', 'Docker' => 'optional'], $candidate->technologyRequirements);
         $this->assertCount(2, $candidate->salaries);
 
         $this->assertSame(12000, $candidate->salaries[0]->minMinor);

@@ -171,6 +171,7 @@ class BulldogjobAdapterTest extends TestCase
         $this->assertSame(['Gdańsk', 'London'], $candidate->locationTexts);
         $this->assertCount(3, $candidate->workModeLabels);
         $this->assertCount(2, $candidate->salaries);
+        $this->assertSame([], $candidate->technologyRequirements, 'Bulldogjob does not say which skills are required.');
         $this->assertSame([1_600_000, 2_200_000], [$candidate->salaries[0]->minMinor, $candidate->salaries[0]->maxMinor]);
         $this->assertNotContains('list_page_truncated', $candidate->warnings);
         $this->assertNotContains('work_mode_from_remote_possible', $candidate->warnings);

@@ -24,6 +24,10 @@ use DateTimeImmutable;
  *   different range for each contract type).
  * - `expiresAt` is a real expiry the board published, never a value that moves
  *   with every poll (it takes part in the content hash).
+ * - `technologyRequirements` maps a raw label from `technologies` to the
+ *   level the board states for it (`REQUIREMENTS`): required vs nice-to-have
+ *   from a structured skills section. A label the board does not classify is
+ *   left out and counts as `mentioned`; an adapter never guesses a level.
  * - `warnings` are adapter-level data warnings (machine codes, no text from
  *   the page).
  * - `description` is plain text and only present when the policy allows storing
@@ -35,10 +39,14 @@ use DateTimeImmutable;
  * seniority_invalid, contract_invalid, location_invalid, technology_invalid,
  * language_invalid, category_invalid), salary_amount_missing, salary_currency_invalid, salary_period_invalid,
  * salary_tax_basis_invalid, salary_range_invalid, dates_inverted,
- * description_hash_invalid, warning_invalid.
+ * description_hash_invalid, warning_invalid, technology_requirement_invalid
+ * (a requirement for a label that is not in `technologies`, or an unknown
+ * level).
  */
 final readonly class ListingCandidate
 {
+    public const REQUIREMENTS = ['required', 'preferred', 'optional', 'mentioned'];
+
     /**
      * @param  list<string>  $locationTexts
      * @param  list<string>  $workModeLabels
@@ -48,6 +56,7 @@ final readonly class ListingCandidate
      * @param  list<string>  $technologies  Labels as published by the source.
      * @param  list<string>  $languageLabels
      * @param  list<string>  $warnings
+     * @param  array<string, string>  $technologyRequirements  Raw technology label => one of REQUIREMENTS.
      *
      * @throws InvalidDomainData
      */
@@ -71,6 +80,7 @@ final readonly class ListingCandidate
         public ?string $description = null,
         public ?string $descriptionHash = null,
         public array $warnings = [],
+        public array $technologyRequirements = [],
     ) {
         $this->ensure(trim($externalId) !== '', 'external_id_missing', 'The listing has no external id.');
         $this->ensure(trim($title) !== '', 'title_missing', 'The listing has no title.');
@@ -85,6 +95,14 @@ final readonly class ListingCandidate
         $this->ensureLabels($technologies, 'technology_invalid', 'A technology label is empty.');
         $this->ensureLabels($languageLabels, 'language_invalid', 'A language label is empty.');
         $this->ensureLabels($warnings, 'warning_invalid', 'A warning code is empty.');
+
+        foreach ($technologyRequirements as $label => $requirement) {
+            $this->ensure(
+                in_array((string) $label, $technologies, true) && in_array($requirement, self::REQUIREMENTS, true),
+                'technology_requirement_invalid',
+                'A technology requirement names an unlisted label or an unknown level.',
+            );
+        }
 
         foreach ($salaries as $salary) {
             $this->validateSalary($salary);

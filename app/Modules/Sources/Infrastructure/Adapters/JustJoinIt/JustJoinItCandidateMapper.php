@@ -8,6 +8,7 @@ use App\Modules\Sources\Application\Data\NormalizationContext;
 use App\Modules\Sources\Application\Data\SalaryOffer;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
 use App\Modules\Sources\Infrastructure\Parsing\MoneyText;
+use App\Modules\Sources\Infrastructure\Parsing\SkillRequirements;
 use DateTimeImmutable;
 use Throwable;
 
@@ -71,15 +72,9 @@ final class JustJoinItCandidateMapper
             $warnings[] = 'salary_missing';
         }
 
-        $technologies = [];
-
-        foreach ([...$page->requiredSkills, ...$page->optionalSkills] as $skill) {
-            $name = trim($skill['name']);
-
-            if ($name !== '' && ! in_array($name, $technologies, true)) {
-                $technologies[] = $name;
-            }
-        }
+        $requiredSkills = $this->skillNames($page->requiredSkills);
+        $optionalSkills = $this->skillNames($page->optionalSkills);
+        $technologies = array_values(array_unique([...$requiredSkills, ...$optionalSkills]));
 
         $languageLabels = [];
 
@@ -116,7 +111,30 @@ final class JustJoinItCandidateMapper
             description: $context->mayKeepDescription ? $page->description : null,
             descriptionHash: $page->descriptionHash,
             warnings: $warnings,
+            technologyRequirements: SkillRequirements::forLabels($technologies, $requiredSkills, $optionalSkills),
         );
+    }
+
+    /**
+     * Skill names of one section. The per-skill `level` ("Senior", "Regular")
+     * is a proficiency, not a requirement, so it is not read here.
+     *
+     * @param  list<array{name: string, level: ?string}>  $skills
+     * @return list<string>
+     */
+    private function skillNames(array $skills): array
+    {
+        $names = [];
+
+        foreach ($skills as $skill) {
+            $name = trim($skill['name']);
+
+            if ($name !== '' && ! in_array($name, $names, true)) {
+                $names[] = $name;
+            }
+        }
+
+        return $names;
     }
 
     /**
