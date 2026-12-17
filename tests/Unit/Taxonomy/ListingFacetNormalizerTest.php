@@ -177,6 +177,69 @@ class ListingFacetNormalizerTest extends TestCase
         $this->assertSame([$expected], $this->normalize(technology: [$label])->technologyCodes());
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function core4Additions(): array
+    {
+        return [
+            'Jira' => ['Jira', 'jira'],
+            'JIRA in capitals' => ['JIRA', 'jira'],
+            'Xray sits under Jira' => ['Xray', 'xray'],
+            'Postman' => ['Postman', 'postman'],
+            'SoapUI' => ['SoapUI', 'soapui'],
+            'JUnit' => ['JUnit', 'junit'],
+            'NUnit' => ['NUnit', 'nunit'],
+            'ISTQB' => ['ISTQB', 'istqb'],
+            'ISTQB Advanced Test Manager' => ['ISTQB Advanced Test Manager', 'istqb'],
+            'ISEB/ISTQB' => ['ISEB/ISTQB', 'istqb'],
+            'GitLab' => ['GitLab', 'gitlab'],
+            'GitLab CI stays CI' => ['GitLab CI', 'gitlab-ci'],
+            'Swagger is OpenAPI' => ['Swagger', 'openapi'],
+            'Cucumber.js' => ['Cucumber.js', 'cucumber'],
+            'EF Core' => ['EF Core', 'ef-core'],
+            'SAP HANA' => ['SAP HANA', 'sap-hana'],
+            'Amazon RDS' => ['Amazon RDS', 'amazon-rds'],
+            'NgRx' => ['NgRx', 'ngrx'],
+            'k6' => ['k6', 'k6'],
+            'RAG' => ['RAG', 'rag'],
+            'Test automation' => ['Test automation', 'testing'],
+        ];
+    }
+
+    #[DataProvider('core4Additions')]
+    public function test_the_terms_added_in_core_4_resolve(string $label, string $expected): void
+    {
+        $this->assertSame([$expected], $this->normalize(technology: [$label])->technologyCodes());
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function labelsThatNameNoSingleTechnology(): array
+    {
+        return array_map(static fn (string $label): array => [$label], array_combine(
+            ['API', 'AI', 'UI', 'Cloud', 'Storage', 'Agile', 'Scrum', 'UTP', 'containers'],
+            ['API', 'AI', 'UI', 'Cloud', 'Storage', 'Agile', 'Scrum', 'UTP', 'containers'],
+        ));
+    }
+
+    #[DataProvider('labelsThatNameNoSingleTechnology')]
+    public function test_labels_that_name_no_single_technology_stay_unmapped(string $label): void
+    {
+        $facets = $this->normalize(technology: [$label]);
+
+        $this->assertSame([], $facets->technologyCodes());
+        $this->assertContains(NormalizationWarning::UNMAPPED_LABEL, $this->warningCodes($facets));
+    }
+
+    public function test_field_only_aliases_added_in_core_4_are_not_read_from_a_title(): void
+    {
+        $facets = $this->normalize(title: 'Hana Rag, Data Analyst');
+
+        $this->assertSame([], array_values(array_intersect(['sap-hana', 'rag'], $facets->technologyCodes())));
+    }
+
     public function test_testing_is_not_inferred_from_free_text_in_a_title(): void
     {
         $facets = $this->normalize(technology: [], title: 'Senior Developer, testing new ideas');
@@ -418,6 +481,7 @@ class ListingFacetNormalizerTest extends TestCase
             'one label with a separator' => [['B2B / UoP'], ['b2b', 'employment']],
             'same contract twice' => [['B2B', 'Kontrakt B2B'], ['b2b']],
             'polish list' => [['UoP, UZ, B2B'], ['employment', 'mandate', 'b2b']],
+            'substitution contract' => [['Umowa na zastępstwo'], ['employment']],
         ];
     }
 
@@ -588,6 +652,11 @@ class ListingFacetNormalizerTest extends TestCase
             'Katowice' => ['Katowice', 'katowice'],
             'Szczecin' => ['SZCZECIN', 'szczecin'],
             'with a district' => ['Warszawa Mokotów', 'warszawa'],
+            'Jelenia Góra' => ['Jelenia Góra', 'jelenia-gora'],
+            'Środa Wielkopolska' => ['Środa Wielkopolska', 'sroda-wielkopolska'],
+            'Pszczyna' => ['Pszczyna', 'pszczyna'],
+            'Zielonka' => ['Zielonka', 'zielonka'],
+            'Gorzów Wielkopolski' => ['Gorzów Wielkopolski', 'gorzow-wielkopolski'],
         ];
     }
 
@@ -674,7 +743,7 @@ class ListingFacetNormalizerTest extends TestCase
     {
         $facets = $this->normalize();
 
-        $this->assertSame('core-3', $facets->dictionaryVersion);
+        $this->assertSame('core-4', $facets->dictionaryVersion);
         $this->assertSame(ListingFacetNormalizer::NORMALIZER_VERSION, $facets->normalizerVersion);
         $this->assertSame('facets-2', $facets->normalizerVersion);
     }

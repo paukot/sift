@@ -60,7 +60,7 @@ class SyncTaxonomyDictionaryTest extends TestCase
         $this->assertSame('active', $version->status);
         $this->assertSame('core', $version->bundle);
         $this->assertSame($dictionary->contentHash(), $version->content_hash);
-        $this->assertSame('Dictionary core-3', $version->notes);
+        $this->assertSame('Dictionary core-4', $version->notes);
         $this->assertEquals($this->clock->now(), $version->activated_at);
 
         $this->assertSame(count($dictionary->terms()), TaxonomyTermRecord::query()->count());
@@ -106,8 +106,8 @@ class SyncTaxonomyDictionaryTest extends TestCase
 
     public function test_the_artisan_command_is_idempotent(): void
     {
-        $this->command('taxonomy:sync')->expectsOutputToContain('Activated core dictionary core-3')->assertSuccessful();
-        $this->command('taxonomy:sync')->expectsOutputToContain('Unchanged: core dictionary core-3')->assertSuccessful();
+        $this->command('taxonomy:sync')->expectsOutputToContain('Activated core dictionary core-4')->assertSuccessful();
+        $this->command('taxonomy:sync')->expectsOutputToContain('Unchanged: core dictionary core-4')->assertSuccessful();
 
         $this->assertSame(1, TaxonomyVersionRecord::query()->count());
         $this->assertSame(1, TaxonomyVersionRecord::query()->where('status', 'active')->count());
@@ -121,7 +121,7 @@ class SyncTaxonomyDictionaryTest extends TestCase
         $firstAliasCount = TaxonomyAliasRecord::query()->count();
 
         $definition = TaxonomyFixtures::definition();
-        $definition['version'] = 'core-4';
+        $definition['version'] = 'core-5';
         $definition['terms']['technology']['php']['aliases']['any'][] = 'php-lang';
         $definition['terms']['technology']['php']['name'] = 'PHP (language)';
         $this->useDefinition($definition);
@@ -137,7 +137,7 @@ class SyncTaxonomyDictionaryTest extends TestCase
 
         $active = TaxonomyVersionRecord::query()->where('status', 'active')->firstOrFail();
         $this->assertSame(2, $active->version);
-        $this->assertSame('Dictionary core-4', $active->notes);
+        $this->assertSame('Dictionary core-5', $active->notes);
         $this->assertEquals($this->clock->now(), $active->activated_at);
 
         // Term ids are stable; the display name follows the dictionary.
@@ -158,7 +158,7 @@ class SyncTaxonomyDictionaryTest extends TestCase
         $this->app->make(SyncTaxonomyDictionary::class)();
 
         $definition = TaxonomyFixtures::definition();
-        $definition['version'] = 'core-4';
+        $definition['version'] = 'core-5';
         $this->useDefinition($definition);
 
         $this->app->make(SyncTaxonomyDictionary::class)();
@@ -173,7 +173,7 @@ class SyncTaxonomyDictionaryTest extends TestCase
         $this->app->make(SyncTaxonomyDictionary::class)();
 
         $definition = TaxonomyFixtures::definition();
-        $definition['version'] = 'core-4';
+        $definition['version'] = 'core-5';
         unset($definition['terms']['technology']['grpc']);
         $this->useDefinition($definition);
 

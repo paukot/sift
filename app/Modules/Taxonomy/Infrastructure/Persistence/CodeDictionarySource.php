@@ -16,7 +16,7 @@ use LogicException;
  */
 final class CodeDictionarySource implements DictionarySource
 {
-    public const DEFINITION_FILE = 'core-3.php';
+    public const DEFINITION_FILE = 'core-4.php';
 
     private ?Dictionary $dictionary = null;
 

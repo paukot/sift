@@ -133,7 +133,7 @@ class CommitListingTest extends TestCase
         $this->assertNotNull($snapshot->employer_id);
         $this->assertSame('fake-1', $snapshot->adapter_version);
         $this->assertSame('fake-1', $snapshot->parser_version);
-        $this->assertSame('core-3', $snapshot->dictionary_version);
+        $this->assertSame('core-4', $snapshot->dictionary_version);
         $this->assertSame('facets-2', $snapshot->normalizer_version);
         $this->assertSame($this->policy->version, $snapshot->policy_version);
         $this->assertSame('warszawa', $snapshot->locations[0]['city']);

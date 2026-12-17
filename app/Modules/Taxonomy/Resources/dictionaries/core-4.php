@@ -40,9 +40,30 @@
  * Milan, Iași, Yerevan), each with its own country.
  */
 
+/**
+ * core-4 (changes from core-3), from the unmapped labels in real snapshots on
+ * 2026-12-17: technology terms for testing and QA tools (Jira, Confluence,
+ * Postman, SoapUI, Xray, Zephyr, TestRail, qTest, JUnit, TestNG, NUnit, xUnit,
+ * MSTest, Mockito, Cucumber, Appium, Gatling, JMeter, k6, Katalon, ISTQB),
+ * CI and code quality (GitLab, Bitbucket, SonarQube), the JVM (Maven, Gradle,
+ * Hibernate, JPA), observability and platforms (Grafana, Datadog, OpenShift,
+ * Helm), APIs (OpenAPI with Swagger, OAuth, JWT), frontend, mobile, .NET and
+ * data (NgRx, RxJS, Vitest, Android, Blazor, EF Core, SAP, SAP HANA, Amazon
+ * RDS), shells (Bash, PowerShell), pytest, and AI (LangChain, RAG). "Test
+ * automation" now also names the `testing` technology. The contract "umowa na
+ * zastępstwo" (a fixed-term employment contract), the JJIT category
+ * "artificialIntelligence" (ai-ml), and Polish towns boards listed (Jelenia
+ * Góra, Pszczyna, Środa Wielkopolska, Zielonka) plus the larger Polish cities
+ * Sift did not know yet.
+ *
+ * Deliberately left unmapped, because they name no single technology: "API",
+ * "AI", "UI", "Cloud", "Storage", "Agile", "Scrum", "UTP", "containers",
+ * "Security", "Quality assurance", and the region "Trójmiasto".
+ */
+
 return [
     'bundle' => 'core',
-    'version' => 'core-3',
+    'version' => 'core-4',
     'terms' => [
         'seniority' => [
             'intern' => ['name' => 'Intern', 'meta' => ['rank' => 1], 'aliases' => [
@@ -93,7 +114,7 @@ return [
             ]],
             'employment' => ['name' => 'Employment contract', 'aliases' => [
                 'en' => ['permanent', 'permanent contract', 'employment', 'employment contract', 'contract of employment', 'full-time employment', 'fixed-term'],
-                'pl' => ['uop', 'umowa o pracę', 'umowa o pracę na czas nieokreślony', 'umowa o pracę na czas określony', 'umowa na czas nieokreślony'],
+                'pl' => ['uop', 'umowa o pracę', 'umowa o pracę na czas nieokreślony', 'umowa o pracę na czas określony', 'umowa na czas nieokreślony', 'umowa na zastępstwo'],
             ]],
             'mandate' => ['name' => 'Mandate contract', 'aliases' => [
                 'en' => ['mandate', 'mandate contract', 'contract of mandate'],
@@ -197,6 +218,7 @@ return [
                 'any' => [
                     'ai', 'ml', 'ai/ml', 'machine learning', 'artificial intelligence', 'sztuczna inteligencja', 'deep learning',
                     'nlp', 'llm', 'mlops',
+                    ['artificialintelligence', 'context' => 'board_category', 'scope' => 'just_join_it'],
                 ],
             ]],
             'analytics' => ['name' => 'Analytics', 'aliases' => [
@@ -271,6 +293,24 @@ return [
             'koszalin' => ['name' => 'Koszalin', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Koszalin']]],
             'sosnowiec' => ['name' => 'Sosnowiec', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Sosnowiec']]],
             'kostrzyn' => ['name' => 'Kostrzyn', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Kostrzyn']]],
+            'jelenia-gora' => ['name' => 'Jelenia Góra', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Jelenia Góra']]],
+            'pszczyna' => ['name' => 'Pszczyna', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Pszczyna']]],
+            'sroda-wielkopolska' => ['name' => 'Środa Wielkopolska', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Środa Wielkopolska']]],
+            'zielonka' => ['name' => 'Zielonka', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Zielonka']]],
+            'gorzow-wielkopolski' => ['name' => 'Gorzów Wielkopolski', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Gorzów Wielkopolski']]],
+            'elblag' => ['name' => 'Elbląg', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Elbląg']]],
+            'walbrzych' => ['name' => 'Wałbrzych', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Wałbrzych']]],
+            'tarnow' => ['name' => 'Tarnów', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Tarnów']]],
+            'chorzow' => ['name' => 'Chorzów', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Chorzów']]],
+            'kalisz' => ['name' => 'Kalisz', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Kalisz']]],
+            'legnica' => ['name' => 'Legnica', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Legnica']]],
+            'rybnik' => ['name' => 'Rybnik', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Rybnik']]],
+            'ruda-slaska' => ['name' => 'Ruda Śląska', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Ruda Śląska']]],
+            'bytom' => ['name' => 'Bytom', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Bytom']]],
+            'dabrowa-gornicza' => ['name' => 'Dąbrowa Górnicza', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Dąbrowa Górnicza']]],
+            'nowy-sacz' => ['name' => 'Nowy Sącz', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Nowy Sącz']]],
+            'slupsk' => ['name' => 'Słupsk', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Słupsk']]],
+            'siedlce' => ['name' => 'Siedlce', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Siedlce']]],
             'berlin' => ['name' => 'Berlin', 'meta' => ['kind' => 'city', 'country' => 'DE'], 'aliases' => ['any' => ['Berlin']]],
             'london' => ['name' => 'London', 'meta' => ['kind' => 'city', 'country' => 'GB'], 'aliases' => ['en' => ['London'], 'pl' => ['Londyn']]],
             'madrid' => ['name' => 'Madrid', 'meta' => ['kind' => 'city', 'country' => 'ES'], 'aliases' => ['en' => ['Madrid'], 'pl' => ['Madryt']]],
@@ -371,8 +411,57 @@ return [
             'nginx' => ['name' => 'Nginx', 'aliases' => ['any' => ['nginx']]],
             'graphql' => ['name' => 'GraphQL', 'aliases' => ['any' => ['graphql', 'graph ql']]],
             'rest-api' => ['name' => 'REST API', 'aliases' => ['any' => ['rest api', 'rest apis', 'restful', 'restful api', ['rest', 'context' => 'technology_field']]]],
-            'testing' => ['name' => 'Software testing', 'aliases' => ['any' => ['unit testing', 'unit tests', 'integration testing', 'integration tests', 'automated testing', 'automated tests', 'tdd', 'test driven development', ['testing', 'context' => 'technology_field']]]],
+            'testing' => ['name' => 'Software testing', 'aliases' => ['any' => ['test automation', 'unit testing', 'unit tests', 'integration testing', 'integration tests', 'automated testing', 'automated tests', 'tdd', 'test driven development', ['testing', 'context' => 'technology_field']]]],
             'grpc' => ['name' => 'gRPC', 'aliases' => ['any' => ['grpc']]],
+            'jira' => ['name' => 'Jira', 'aliases' => ['any' => ['jira', 'atlassian jira']]],
+            'confluence' => ['name' => 'Confluence', 'aliases' => ['any' => ['confluence']]],
+            'postman' => ['name' => 'Postman', 'aliases' => ['any' => ['postman']]],
+            'soapui' => ['name' => 'SoapUI', 'aliases' => ['any' => ['soapui', 'soap ui', 'readyapi']]],
+            'xray' => ['name' => 'Xray', 'parent' => 'jira', 'aliases' => ['any' => ['xray', 'xray for jira']]],
+            'zephyr' => ['name' => 'Zephyr', 'parent' => 'jira', 'aliases' => ['any' => ['zephyr', 'zephyr scale']]],
+            'testrail' => ['name' => 'TestRail', 'aliases' => ['any' => ['testrail', 'test rail']]],
+            'qtest' => ['name' => 'qTest', 'aliases' => ['any' => ['qtest']]],
+            'junit' => ['name' => 'JUnit', 'parent' => 'java', 'aliases' => ['any' => ['junit', 'junit5', 'junit 5']]],
+            'testng' => ['name' => 'TestNG', 'parent' => 'java', 'aliases' => ['any' => ['testng']]],
+            'mockito' => ['name' => 'Mockito', 'parent' => 'java', 'aliases' => ['any' => ['mockito']]],
+            'nunit' => ['name' => 'NUnit', 'parent' => 'dotnet', 'aliases' => ['any' => ['nunit']]],
+            'xunit' => ['name' => 'xUnit.net', 'parent' => 'dotnet', 'aliases' => ['any' => ['xunit', 'xunit.net']]],
+            'mstest' => ['name' => 'MSTest', 'parent' => 'dotnet', 'aliases' => ['any' => ['mstest']]],
+            'cucumber' => ['name' => 'Cucumber', 'aliases' => ['any' => ['cucumber', 'cucumber.js', 'cucumberjs']]],
+            'appium' => ['name' => 'Appium', 'aliases' => ['any' => ['appium']]],
+            'gatling' => ['name' => 'Gatling', 'aliases' => ['any' => ['gatling']]],
+            'jmeter' => ['name' => 'JMeter', 'aliases' => ['any' => ['jmeter', 'apache jmeter']]],
+            'k6' => ['name' => 'k6', 'aliases' => ['any' => ['k6', 'grafana k6']]],
+            'katalon' => ['name' => 'Katalon', 'aliases' => ['any' => ['katalon', 'katalon studio']]],
+            'istqb' => ['name' => 'ISTQB', 'aliases' => ['any' => [['istqb', 'mode' => 'token']]]],
+            'pytest' => ['name' => 'pytest', 'parent' => 'python', 'aliases' => ['any' => ['pytest']]],
+            'vitest' => ['name' => 'Vitest', 'aliases' => ['any' => ['vitest']]],
+            'gitlab' => ['name' => 'GitLab', 'aliases' => ['any' => ['gitlab']]],
+            'bitbucket' => ['name' => 'Bitbucket', 'aliases' => ['any' => ['bitbucket']]],
+            'sonarqube' => ['name' => 'SonarQube', 'aliases' => ['any' => ['sonarqube', 'sonar qube', 'sonarcloud']]],
+            'maven' => ['name' => 'Maven', 'parent' => 'java', 'aliases' => ['any' => ['maven', 'apache maven']]],
+            'gradle' => ['name' => 'Gradle', 'aliases' => ['any' => ['gradle']]],
+            'hibernate' => ['name' => 'Hibernate', 'parent' => 'java', 'aliases' => ['any' => ['hibernate']]],
+            'jpa' => ['name' => 'JPA', 'parent' => 'java', 'aliases' => ['any' => ['jpa', 'java persistence api', 'spring data jpa']]],
+            'grafana' => ['name' => 'Grafana', 'aliases' => ['any' => ['grafana']]],
+            'datadog' => ['name' => 'Datadog', 'aliases' => ['any' => ['datadog']]],
+            'openshift' => ['name' => 'OpenShift', 'aliases' => ['any' => ['openshift', 'red hat openshift']]],
+            'helm' => ['name' => 'Helm', 'parent' => 'kubernetes', 'aliases' => ['any' => ['helm', 'helm charts']]],
+            'openapi' => ['name' => 'OpenAPI', 'aliases' => ['any' => ['openapi', 'open api', 'swagger']]],
+            'oauth' => ['name' => 'OAuth', 'aliases' => ['any' => ['oauth', 'oauth2', 'oauth 2.0']]],
+            'jwt' => ['name' => 'JWT', 'aliases' => ['any' => ['jwt', 'json web token']]],
+            'ngrx' => ['name' => 'NgRx', 'parent' => 'angular', 'aliases' => ['any' => ['ngrx']]],
+            'rxjs' => ['name' => 'RxJS', 'aliases' => ['any' => ['rxjs']]],
+            'android' => ['name' => 'Android', 'aliases' => ['any' => ['android', 'android sdk']]],
+            'blazor' => ['name' => 'Blazor', 'parent' => 'dotnet', 'aliases' => ['any' => ['blazor']]],
+            'ef-core' => ['name' => 'Entity Framework Core', 'parent' => 'dotnet', 'aliases' => ['any' => ['ef core', 'entity framework core', 'entity framework']]],
+            'sap' => ['name' => 'SAP', 'aliases' => ['any' => ['sap']]],
+            'sap-hana' => ['name' => 'SAP HANA', 'parent' => 'sap', 'aliases' => ['any' => ['sap hana', ['hana', 'context' => 'technology_field']]]],
+            'amazon-rds' => ['name' => 'Amazon RDS', 'parent' => 'aws', 'aliases' => ['any' => ['amazon rds', 'aws rds']]],
+            'bash' => ['name' => 'Bash', 'aliases' => ['any' => ['bash', 'shell scripting']]],
+            'powershell' => ['name' => 'PowerShell', 'aliases' => ['any' => ['powershell']]],
+            'langchain' => ['name' => 'LangChain', 'aliases' => ['any' => ['langchain']]],
+            'rag' => ['name' => 'RAG', 'aliases' => ['any' => [['rag', 'context' => 'technology_field'], 'retrieval augmented generation']]],
         ],
     ],
 ];

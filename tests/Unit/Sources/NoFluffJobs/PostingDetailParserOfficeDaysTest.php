@@ -35,6 +35,6 @@ class PostingDetailParserOfficeDaysTest extends TestCase
 
         $parsed = (new PostingDetailParser)->parse(str_replace(self::FIXTURE_LOCATION, $location, $html));
 
-        $this->assertSame($expected, $parsed['office_days_per_week']);
+        $this->assertSame($expected, $parsed['office_days_per_week'] ?? null, 'An unknown value is left out of the parsed page.');
     }
 }

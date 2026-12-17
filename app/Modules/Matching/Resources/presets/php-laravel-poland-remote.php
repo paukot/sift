@@ -2,7 +2,7 @@
 
 /**
  * Template "php-laravel-poland-remote": the PHP / Laravel preset of docs/06,
- * section 2, expressed in the canonical taxonomy codes of dictionary core-3.
+ * section 2, expressed in the canonical taxonomy codes of dictionary core-4.
  *
  * Shape: code, description, priority and the preset `configuration` document
  * that PresetConfigurationParser validates. Editing this file does not change an
