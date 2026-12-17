@@ -15,6 +15,7 @@ use App\Modules\Sources\Application\Data\SourceCapabilities;
 use App\Modules\Sources\Domain\AcquisitionMethod;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
 use App\Modules\Sources\Domain\SourcePolicy;
+use App\Modules\Sources\Infrastructure\Parsing\JsonValues;
 use App\Shared\Clock\Clock;
 use DateTimeImmutable;
 
@@ -110,7 +111,7 @@ final readonly class FakeSourceAdapter implements SourceAdapter
             seniorityLabels: $this->labelList($data['seniority'] ?? null),
             contractLabels: $this->labelList($data['contract'] ?? null),
             salaries: $this->salariesOf($data),
-            technologies: $this->stringList($data['technologies'] ?? null),
+            technologies: JsonValues::nonBlankStrings($data['technologies'] ?? null),
             publishedAt: $this->dateOrNull($data['published_at'] ?? null),
             description: $this->stringOrNull($data['description'] ?? null),
         );
@@ -167,17 +168,5 @@ final readonly class FakeSourceAdapter implements SourceAdapter
     private function dateOrNull(mixed $value): ?DateTimeImmutable
     {
         return is_string($value) ? new DateTimeImmutable($value) : null;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function stringList(mixed $value): array
-    {
-        if (! is_array($value)) {
-            return [];
-        }
-
-        return array_values(array_filter($value, is_string(...)));
     }
 }

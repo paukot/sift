@@ -3,6 +3,7 @@
 namespace App\Modules\Sources\Infrastructure\Adapters\NoFluffJobs;
 
 use App\Modules\Sources\Domain\Failure\ParseChanged;
+use App\Modules\Sources\Infrastructure\Parsing\JsonValues;
 use DOMDocument;
 use DOMElement;
 use DOMNode;
@@ -121,7 +122,7 @@ final class ListPageParser
                     continue;
                 }
 
-                $label = $this->normalizeText($catNode->textContent);
+                $label = JsonValues::text($catNode->textContent);
 
                 if ($label === null) {
                     continue;
@@ -136,7 +137,7 @@ final class ListPageParser
         }
 
         $locationEl = $this->firstElement($xpath, ".//*[@data-cy='location on the job offer listing']", $card);
-        $locationText = $locationEl instanceof DOMElement ? $this->normalizeText($locationEl->textContent) : null;
+        $locationText = $locationEl instanceof DOMElement ? JsonValues::text($locationEl->textContent) : null;
         $company = '';
         $workModeMarker = null;
 
@@ -144,7 +145,7 @@ final class ListPageParser
             $locationWrapper = $locationEl->parentNode;
 
             if ($locationWrapper instanceof DOMElement) {
-                $wrapperText = $this->normalizeText($locationWrapper->textContent) ?? '';
+                $wrapperText = JsonValues::text($locationWrapper->textContent) ?? '';
 
                 if ($locationText !== null && mb_stripos($locationText, 'Zdalnie') !== false) {
                     $workModeMarker = 'Zdalnie';
@@ -155,7 +156,7 @@ final class ListPageParser
                 $companyNode = $this->previousElementSibling($locationWrapper, 'span');
 
                 if ($companyNode instanceof DOMElement) {
-                    $company = $this->normalizeText($companyNode->textContent) ?? '';
+                    $company = JsonValues::text($companyNode->textContent) ?? '';
                 }
             }
         }
@@ -224,13 +225,6 @@ final class ListPageParser
     {
         $element = $this->firstElement($xpath, $query, $context);
 
-        return $element instanceof DOMElement ? $this->normalizeText($element->textContent) : null;
-    }
-
-    private function normalizeText(string $value): ?string
-    {
-        $clean = trim((string) preg_replace('/[\p{Z}\s]+/u', ' ', $value));
-
-        return $clean === '' ? null : $clean;
+        return $element instanceof DOMElement ? JsonValues::text($element->textContent) : null;
     }
 }

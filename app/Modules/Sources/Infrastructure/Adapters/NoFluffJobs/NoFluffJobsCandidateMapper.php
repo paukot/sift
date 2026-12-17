@@ -8,6 +8,7 @@ use App\Modules\Sources\Application\Data\NormalizationContext;
 use App\Modules\Sources\Application\Data\SalaryOffer;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
 use App\Modules\Sources\Infrastructure\Parsing\DescriptionText;
+use App\Modules\Sources\Infrastructure\Parsing\JsonValues;
 use DateTimeImmutable;
 use Throwable;
 
@@ -36,7 +37,7 @@ final readonly class NoFluffJobsCandidateMapper
 
         $warnings = [];
         $cardContracts = $card->contract === null || trim($card->contract) === '' ? [] : [trim($card->contract)];
-        $contractLabels = $this->strings($detail['contract_labels'] ?? null) ?: $cardContracts;
+        $contractLabels = JsonValues::nonBlankStrings($detail['contract_labels'] ?? null) ?: $cardContracts;
         $salaries = $this->detailSalaries($detail['salaries'] ?? null);
 
         if ($salaries === []) {
@@ -59,20 +60,20 @@ final readonly class NoFluffJobsCandidateMapper
             $warnings[] = 'salary_missing';
         }
 
-        $locationTexts = $this->strings($detail['location_texts'] ?? null);
+        $locationTexts = JsonValues::nonBlankStrings($detail['location_texts'] ?? null);
 
         if ($locationTexts === [] && $card->locationText !== null && trim($card->locationText) !== '') {
             $locationTexts = [trim($card->locationText)];
         }
 
-        $workModeLabels = $this->strings($detail['work_mode_labels'] ?? null)
+        $workModeLabels = JsonValues::nonBlankStrings($detail['work_mode_labels'] ?? null)
             ?: ($card->workModeMarker === null ? [] : [$card->workModeMarker]);
 
         if ($workModeLabels === []) {
             $warnings[] = 'work_mode_unspecified';
         }
 
-        $seniorityLabels = $this->strings($detail['seniority_labels'] ?? null);
+        $seniorityLabels = JsonValues::nonBlankStrings($detail['seniority_labels'] ?? null);
 
         if ($seniorityLabels === [] && ! $this->hasSeniorityCueInTitle($card->title)) {
             $warnings[] = 'seniority_not_in_title';
@@ -97,7 +98,7 @@ final readonly class NoFluffJobsCandidateMapper
             contractLabels: $contractLabels,
             categoryLabel: is_string($detail['category'] ?? null) ? $detail['category'] : $card->category,
             salaries: $salaries,
-            technologies: $this->strings($detail['technologies'] ?? null) ?: $card->technologies,
+            technologies: JsonValues::nonBlankStrings($detail['technologies'] ?? null) ?: $card->technologies,
             languageLabels: [],
             publishedAt: $publishedAt,
             expiresAt: $publishedAt !== null && $expiresAt !== null && $expiresAt < $publishedAt ? null : $expiresAt,
@@ -156,14 +157,6 @@ final readonly class NoFluffJobsCandidateMapper
         } catch (Throwable) {
             return null;
         }
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function strings(mixed $value): array
-    {
-        return is_array($value) ? array_values(array_filter($value, static fn (mixed $item): bool => is_string($item) && trim($item) !== '')) : [];
     }
 
     private function inferredTaxBasis(?string $contract): string

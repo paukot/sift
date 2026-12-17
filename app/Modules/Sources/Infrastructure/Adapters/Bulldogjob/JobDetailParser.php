@@ -5,6 +5,8 @@ namespace App\Modules\Sources\Infrastructure\Adapters\Bulldogjob;
 use App\Modules\Sources\Domain\Failure\ParseChanged;
 use App\Modules\Sources\Domain\ListingUnavailable;
 use App\Modules\Sources\Infrastructure\Parsing\DescriptionText;
+use App\Modules\Sources\Infrastructure\Parsing\JsonValues;
+use App\Modules\Sources\Infrastructure\Parsing\NextDataExtractor;
 
 /**
  * Reads one public Bulldogjob offer page (`/companies/jobs/{id}-{slug}`) from
@@ -35,26 +37,26 @@ final readonly class JobDetailParser
     {
         $pageProps = $this->nextData->extractPageProps($html);
         $job = $this->job($pageProps);
-        $state = $this->text($job['state'] ?? null);
+        $state = JsonValues::text($job['state'] ?? null);
 
         if ($state !== null && $state !== 'published') {
             throw new ListingUnavailable(410, self::SOURCE_CODE);
         }
 
         return array_filter([
-            'position' => $this->text($job['position'] ?? null),
-            'experience_level' => $this->text($job['experienceLevel'] ?? null),
-            'work_modes' => $this->strings($job['workModes'] ?? null),
+            'position' => JsonValues::text($job['position'] ?? null),
+            'experience_level' => JsonValues::text($job['experienceLevel'] ?? null),
+            'work_modes' => JsonValues::stringList($job['workModes'] ?? null),
             'cities' => $this->cities($job['locations'] ?? null),
             'contract_b2b' => is_bool($job['contractB2b'] ?? null) ? $job['contractB2b'] : null,
             'contract_employment' => is_bool($job['contractEmployment'] ?? null) ? $job['contractEmployment'] : null,
             'contract_other' => is_bool($job['contractOther'] ?? null) ? $job['contractOther'] : null,
             'remote' => is_bool($job['remote'] ?? null) ? $job['remote'] : null,
             'salaries' => ($job['showSalary'] ?? false) === true ? $this->salaries($job) : [],
-            'technology_tags' => $this->strings($job['technologyTags'] ?? null),
-            'main_technology' => $this->text($job['mainTechnology'] ?? null),
-            'published_at' => $this->text($job['publishedAt'] ?? null),
-            'expires_at' => $this->text($job['endsAt'] ?? null),
+            'technology_tags' => JsonValues::stringList($job['technologyTags'] ?? null),
+            'main_technology' => JsonValues::text($job['mainTechnology'] ?? null),
+            'published_at' => JsonValues::text($job['publishedAt'] ?? null),
+            'expires_at' => JsonValues::text($job['endsAt'] ?? null),
             'description' => $this->description($job) ?? $this->jsonLdDescription($pageProps),
         ], static fn (mixed $value): bool => $value !== null && $value !== []);
     }
@@ -89,8 +91,8 @@ final readonly class JobDetailParser
             $location = is_array($entry) ? ($entry['location'] ?? null) : null;
             $isPoland = is_array($location) && in_array($location['countryEn'] ?? null, ['Poland', null], true);
             $city = ! is_array($location) ? null : ($isPoland
-                ? ($this->text($location['cityPl'] ?? null) ?? $this->text($location['cityEn'] ?? null))
-                : ($this->text($location['cityEn'] ?? null) ?? $this->text($location['cityPl'] ?? null)));
+                ? (JsonValues::text($location['cityPl'] ?? null) ?? JsonValues::text($location['cityEn'] ?? null))
+                : (JsonValues::text($location['cityEn'] ?? null) ?? JsonValues::text($location['cityPl'] ?? null)));
 
             if ($city !== null && ! in_array($city, $cities, true)) {
                 $cities[] = $city;
@@ -115,11 +117,11 @@ final readonly class JobDetailParser
                 continue;
             }
 
-            $money = $this->text($salary['money'] ?? null);
-            $currency = $this->text($salary['currency'] ?? null);
+            $money = JsonValues::text($salary['money'] ?? null);
+            $currency = JsonValues::text($salary['currency'] ?? null);
 
             if ($money !== null && $currency !== null) {
-                $salaries[] = ['contract' => $contract, 'money' => $money, 'currency' => $currency, 'timeframe' => $this->text($salary['timeframe'] ?? null)];
+                $salaries[] = ['contract' => $contract, 'money' => $money, 'currency' => $currency, 'timeframe' => JsonValues::text($salary['timeframe'] ?? null)];
             }
         }
 
@@ -154,34 +156,5 @@ final readonly class JobDetailParser
         $description = is_array($decoded) ? ($decoded['description'] ?? null) : null;
 
         return DescriptionText::fromHtml(is_string($description) ? $description : null);
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function strings(mixed $value): array
-    {
-        $strings = [];
-
-        foreach (is_array($value) ? $value : [] as $item) {
-            $text = $this->text($item);
-
-            if ($text !== null && ! in_array($text, $strings, true)) {
-                $strings[] = $text;
-            }
-        }
-
-        return $strings;
-    }
-
-    private function text(mixed $value): ?string
-    {
-        if (! is_string($value)) {
-            return null;
-        }
-
-        $clean = trim((string) preg_replace('/\s+/u', ' ', $value));
-
-        return $clean === '' ? null : $clean;
     }
 }

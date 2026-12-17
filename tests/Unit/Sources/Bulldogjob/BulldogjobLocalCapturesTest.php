@@ -6,9 +6,10 @@ use App\Modules\Sources\Application\Data\AcquiredListing;
 use App\Modules\Sources\Application\Data\AcquisitionProvenance;
 use App\Modules\Sources\Application\Data\ListingReference;
 use App\Modules\Sources\Application\Data\NormalizationContext;
+use App\Modules\Sources\Infrastructure\Adapters\Bulldogjob\BulldogjobAdapter;
 use App\Modules\Sources\Infrastructure\Adapters\Bulldogjob\BulldogjobCandidateMapper;
 use App\Modules\Sources\Infrastructure\Adapters\Bulldogjob\JobListParser;
-use App\Modules\Sources\Infrastructure\Adapters\Bulldogjob\NextDataExtractor;
+use App\Modules\Sources\Infrastructure\Parsing\NextDataExtractor;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
@@ -25,7 +26,7 @@ class BulldogjobLocalCapturesTest extends TestCase
         }
 
         $html = (string) file_get_contents($path);
-        $pageProps = (new NextDataExtractor)->extractPageProps($html);
+        $pageProps = (new NextDataExtractor(BulldogjobAdapter::SOURCE_CODE, 'Bulldogjob'))->extractPageProps($html);
         $list = (new JobListParser)->parse($pageProps, 'PHP');
 
         $this->assertCount(12, $list->jobs);

@@ -3,6 +3,7 @@
 namespace App\Modules\Sources\Infrastructure\Adapters\PracujPl;
 
 use App\Modules\Sources\Domain\Failure\ParseChanged;
+use App\Modules\Sources\Infrastructure\Parsing\JsonValues;
 
 /**
  * Parses Pracuj.pl `__NEXT_DATA__` `groupedOffers` into structured
@@ -139,9 +140,9 @@ final class GroupedOffersParser
             jobTitle: is_string($raw['jobTitle'] ?? null) ? trim($raw['jobTitle']) : '',
             companyName: is_string($raw['companyName'] ?? null) ? trim($raw['companyName']) : '',
             workplaces: $workplaces,
-            workModes: $this->stringList($raw['workModes'] ?? []),
-            positionLevels: $this->stringList($raw['positionLevels'] ?? []),
-            contractTypes: $this->stringList($raw['typesOfContract'] ?? []),
+            workModes: $this->trimmedStrings($raw['workModes'] ?? []),
+            positionLevels: $this->trimmedStrings($raw['positionLevels'] ?? []),
+            contractTypes: $this->trimmedStrings($raw['typesOfContract'] ?? []),
             salaryDisplayText: is_string($raw['salaryDisplayText'] ?? null) && trim($raw['salaryDisplayText']) !== ''
                 ? trim($raw['salaryDisplayText'])
                 : null,
@@ -186,26 +187,6 @@ final class GroupedOffersParser
     /**
      * @return list<string>
      */
-    private function stringList(mixed $raw): array
-    {
-        if (! is_array($raw)) {
-            return [];
-        }
-
-        $values = [];
-
-        foreach ($raw as $item) {
-            if (is_string($item) && trim($item) !== '') {
-                $values[] = trim($item);
-            }
-        }
-
-        return $values;
-    }
-
-    /**
-     * @return list<string>
-     */
     private function extractTechnologies(mixed $raw): array
     {
         if (! is_array($raw)) {
@@ -227,5 +208,15 @@ final class GroupedOffersParser
         }
 
         return $values;
+    }
+
+    /**
+     * Trimmed, non-blank strings; inner whitespace is kept as published.
+     *
+     * @return list<string>
+     */
+    private function trimmedStrings(mixed $raw): array
+    {
+        return array_map(trim(...), JsonValues::nonBlankStrings($raw));
     }
 }

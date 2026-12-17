@@ -2,6 +2,8 @@
 
 namespace App\Modules\Sources\Infrastructure\Adapters\JustJoinIt;
 
+use App\Modules\Sources\Infrastructure\Parsing\JsonValues;
+
 /**
  * Raw structural extract of one Just Join IT public offer page (`/job-offer/{slug}`),
  * including the plain-text description and its digest.
@@ -77,13 +79,13 @@ final readonly class ParsedOfferPage
             title: is_string($data['title'] ?? null) ? $data['title'] : '',
             companyName: is_string($data['company_name'] ?? null) ? $data['company_name'] : '',
             categoryLabel: is_string($data['category_label'] ?? null) ? $data['category_label'] : null,
-            locationTexts: self::stringList($data['location_texts'] ?? null),
+            locationTexts: JsonValues::nonBlankStrings($data['location_texts'] ?? null),
             workingTime: is_string($data['working_time'] ?? null) ? $data['working_time'] : null,
-            contractLabels: self::stringList($data['contract_labels'] ?? null),
+            contractLabels: JsonValues::nonBlankStrings($data['contract_labels'] ?? null),
             seniorityLabel: is_string($data['seniority_label'] ?? null) ? $data['seniority_label'] : null,
             workModeLabel: is_string($data['work_mode_label'] ?? null) ? $data['work_mode_label'] : null,
             jobLocationType: is_string($data['job_location_type'] ?? null) ? $data['job_location_type'] : null,
-            employmentTypes: self::stringList($data['employment_types'] ?? null),
+            employmentTypes: JsonValues::nonBlankStrings($data['employment_types'] ?? null),
             visibleSalaries: self::salaryList($data['visible_salaries'] ?? null),
             jsonLdSalaries: self::assocList($data['json_ld_salaries'] ?? null),
             requiredSkills: self::namedLevelList($data['required_skills'] ?? null),
@@ -94,18 +96,6 @@ final readonly class ParsedOfferPage
             descriptionHash: is_string($data['description_hash'] ?? null) ? $data['description_hash'] : null,
             description: is_string($data['description'] ?? null) ? $data['description'] : null,
         );
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function stringList(mixed $value): array
-    {
-        if (! is_array($value)) {
-            return [];
-        }
-
-        return array_values(array_filter($value, is_string(...)));
     }
 
     /**

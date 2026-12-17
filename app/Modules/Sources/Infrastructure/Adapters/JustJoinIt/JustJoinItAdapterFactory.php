@@ -6,6 +6,7 @@ use App\Modules\Sources\Application\Contracts\SourceAdapter;
 use App\Modules\Sources\Application\Contracts\SourceAdapterFactory;
 use App\Modules\Sources\Application\Contracts\SourceHttpClient;
 use App\Modules\Sources\Infrastructure\Parsing\SitemapParser;
+use App\Modules\Sources\Infrastructure\ScopeConfig;
 use App\Shared\Clock\Clock;
 use Illuminate\Contracts\Config\Repository;
 
@@ -25,13 +26,7 @@ final readonly class JustJoinItAdapterFactory implements SourceAdapterFactory
 
     public function make(SourceHttpClient $client): SourceAdapter
     {
-        $configured = $this->config->get('sift.sources.just_join_it.categories', ['php', 'javascript', 'testing']);
-        $categories = is_array($configured)
-            ? array_values(array_filter(array_map(
-                static fn (mixed $item): string => is_string($item) ? strtolower(trim($item)) : '',
-                $configured,
-            ), static fn (string $category): bool => $category !== ''))
-            : ['php', 'javascript', 'testing'];
+        $categories = ScopeConfig::terms($this->config, 'sift.sources.just_join_it.categories', ['php', 'javascript', 'testing']);
 
         return new JustJoinItAdapter(
             client: $client,

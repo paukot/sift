@@ -6,6 +6,7 @@ use App\Modules\Sources\Application\Contracts\SourceAdapter;
 use App\Modules\Sources\Application\Contracts\SourceAdapterFactory;
 use App\Modules\Sources\Application\Contracts\SourceHttpClient;
 use App\Modules\Sources\Infrastructure\Parsing\SitemapParser;
+use App\Modules\Sources\Infrastructure\ScopeConfig;
 use App\Shared\Clock\Clock;
 use Illuminate\Contracts\Config\Repository;
 
@@ -29,13 +30,7 @@ final readonly class TheProtocolAdapterFactory implements SourceAdapterFactory
 
     public function make(SourceHttpClient $client): SourceAdapter
     {
-        $configured = $this->config->get('sift.sources.the_protocol.slug_keywords', self::DEFAULT_KEYWORDS);
-        $keywords = is_array($configured)
-            ? array_values(array_filter(array_map(
-                static fn (mixed $item): string => is_string($item) ? strtolower(trim($item)) : '',
-                $configured,
-            ), static fn (string $keyword): bool => $keyword !== ''))
-            : self::DEFAULT_KEYWORDS;
+        $keywords = ScopeConfig::terms($this->config, 'sift.sources.the_protocol.slug_keywords', self::DEFAULT_KEYWORDS);
 
         return new TheProtocolAdapter(
             client: $client,

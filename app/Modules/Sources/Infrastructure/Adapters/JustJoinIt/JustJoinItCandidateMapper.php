@@ -7,6 +7,7 @@ use App\Modules\Sources\Application\Data\ListingCandidate;
 use App\Modules\Sources\Application\Data\NormalizationContext;
 use App\Modules\Sources\Application\Data\SalaryOffer;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
+use App\Modules\Sources\Infrastructure\Parsing\MoneyText;
 use DateTimeImmutable;
 use Throwable;
 
@@ -188,7 +189,7 @@ final class JustJoinItCandidateMapper
      */
     private function parseVisibleSalaryCard(string $amountText, string $subtitle, string $fallbackPeriod, ?string $defaultContract): SalaryOffer
     {
-        $normalizedAmount = trim((string) preg_replace('/[\p{Z}\s]+/u', ' ', $amountText));
+        $normalizedAmount = MoneyText::squash($amountText);
 
         if (preg_match('/^(.*?)\s+([A-Za-z]{2,10})$/u', $normalizedAmount, $currencyMatches) !== 1) {
             throw new InvalidDomainData('The salary text has no recognizable currency.', self::SOURCE_CODE, 'salary_currency_invalid');
@@ -224,28 +225,15 @@ final class JustJoinItCandidateMapper
      */
     private function parseRangeToMinor(string $rangeText): array
     {
-        if (preg_match('/^(.+?)\s*[-–—]\s*(.+)$/u', $rangeText, $parts) === 1) {
-            $min = $this->parseDecimalToMinor($parts[1]);
-            $max = $this->parseDecimalToMinor($parts[2]);
+        [$minText, $maxText] = MoneyText::rangeBounds($rangeText);
+        $min = $minText === null ? null : $this->parseDecimalToMinor($minText);
+        $max = $maxText === null ? null : $this->parseDecimalToMinor($maxText);
 
-            if ($min > $max) {
-                throw new InvalidDomainData('The minimum salary exceeds the maximum salary.', self::SOURCE_CODE, 'salary_range_invalid');
-            }
-
-            return [$min, $max];
+        if ($min !== null && $max !== null && $min > $max) {
+            throw new InvalidDomainData('The minimum salary exceeds the maximum salary.', self::SOURCE_CODE, 'salary_range_invalid');
         }
 
-        if (preg_match('/^(?:from|od)\s+(.+)$/iu', $rangeText, $fromMatches) === 1) {
-            return [$this->parseDecimalToMinor($fromMatches[1]), null];
-        }
-
-        if (preg_match('/^(?:up\s+to|to|do)\s+(.+)$/iu', $rangeText, $toMatches) === 1) {
-            return [null, $this->parseDecimalToMinor($toMatches[1])];
-        }
-
-        $single = $this->parseDecimalToMinor($rangeText);
-
-        return [$single, $single];
+        return [$min, $max];
     }
 
     /**
@@ -253,7 +241,7 @@ final class JustJoinItCandidateMapper
      */
     private function parseDecimalToMinor(string $value): int
     {
-        $compact = (string) preg_replace('/[\p{Z}\s]+/u', '', trim($value));
+        $compact = MoneyText::compact($value);
 
         if ($compact === '') {
             throw new InvalidDomainData('The salary amount is empty.', self::SOURCE_CODE, 'salary_amount_missing');
@@ -263,17 +251,15 @@ final class JustJoinItCandidateMapper
             throw new InvalidDomainData('The salary amount cannot be negative.', self::SOURCE_CODE, 'salary_range_invalid');
         }
 
-        if (preg_match('/^(\d+)(?:[.,](\d{1,2}))?$/', $compact, $matches) !== 1) {
-            throw new InvalidDomainData('The salary amount cannot be parsed as money.', self::SOURCE_CODE, 'salary_range_invalid');
-        }
-
-        $whole = (int) $matches[1];
-        $fraction = isset($matches[2]) ? (int) str_pad($matches[2], 2, '0', STR_PAD_RIGHT) : 0;
-
-        return ($whole * 100) + $fraction;
+        return MoneyText::decimalToMinor($compact)
+            ?? throw new InvalidDomainData('The salary amount cannot be parsed as money.', self::SOURCE_CODE, 'salary_range_invalid');
     }
 
     /**
+     * Just Join IT salary cards name the basis in a subtitle such as "Net per
+     * month - B2B", where a bare "VAT" means net plus VAT, so this reader stays
+     * board-specific rather than using `MoneyText::taxBasisOf()`.
+     *
      * @return array{0: string, 1: bool}
      */
     private function parseTaxBasis(string $subtitle): array

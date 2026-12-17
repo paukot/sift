@@ -8,9 +8,10 @@ use App\Modules\Sources\Application\Data\ListingReference;
 use App\Modules\Sources\Application\Data\NormalizationContext;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
 use App\Modules\Sources\Domain\Failure\ParseChanged;
+use App\Modules\Sources\Infrastructure\Adapters\Bulldogjob\BulldogjobAdapter;
 use App\Modules\Sources\Infrastructure\Adapters\Bulldogjob\BulldogjobCandidateMapper;
 use App\Modules\Sources\Infrastructure\Adapters\Bulldogjob\JobListParser;
-use App\Modules\Sources\Infrastructure\Adapters\Bulldogjob\NextDataExtractor;
+use App\Modules\Sources\Infrastructure\Parsing\NextDataExtractor;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
@@ -23,7 +24,7 @@ class JobListParserTest extends TestCase
 
     public function test_it_parses_jobs_ranges_min_only_hidden_salaries_work_modes_contracts_and_missing_company(): void
     {
-        $pageProps = (new NextDataExtractor)->extractPageProps($this->fixture('list-php.html'));
+        $pageProps = (new NextDataExtractor(BulldogjobAdapter::SOURCE_CODE, 'Bulldogjob'))->extractPageProps($this->fixture('list-php.html'));
         $list = (new JobListParser)->parse($pageProps, 'PHP');
 
         $this->assertFalse($list->truncated);
@@ -97,7 +98,7 @@ class JobListParserTest extends TestCase
 
     public function test_oversized_total_emits_truncation_warning_and_empty_or_changed_shapes_behave_safely(): void
     {
-        $extractor = new NextDataExtractor;
+        $extractor = new NextDataExtractor(BulldogjobAdapter::SOURCE_CODE, 'Bulldogjob');
         $parser = new JobListParser;
         $mapper = new BulldogjobCandidateMapper;
         $context = new NormalizationContext('bulldogjob', 1, '1.0.0', new DateTimeImmutable('2026-12-11T12:00:00Z'));

@@ -8,6 +8,7 @@ use App\Modules\Sources\Application\Data\NormalizationContext;
 use App\Modules\Sources\Application\Data\SalaryOffer;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
 use App\Modules\Sources\Infrastructure\Parsing\DescriptionText;
+use App\Modules\Sources\Infrastructure\Parsing\JsonValues;
 use DateTimeImmutable;
 use Throwable;
 
@@ -53,7 +54,7 @@ final class BulldogjobCandidateMapper
             $salaries = $this->salariesOf($row, $contractLabels, $warnings);
         }
 
-        $workModeLabels = $this->strings($detail['work_modes'] ?? null) ?: $this->workModesOf($row, $warnings);
+        $workModeLabels = JsonValues::nonBlankStrings($detail['work_modes'] ?? null) ?: $this->workModesOf($row, $warnings);
         $experienceLevel = is_string($detail['experience_level'] ?? null) ? $detail['experience_level'] : $row->experienceLevel;
         $seniorityLabels = $experienceLevel === null ? [] : [$experienceLevel];
 
@@ -61,7 +62,7 @@ final class BulldogjobCandidateMapper
             $warnings[] = 'seniority_missing';
         }
 
-        $locationTexts = $this->strings($detail['cities'] ?? null) ?: ($row->city === '' ? [] : [$row->city]);
+        $locationTexts = JsonValues::nonBlankStrings($detail['cities'] ?? null) ?: ($row->city === '' ? [] : [$row->city]);
         $description = is_string($detail['description'] ?? null) ? $detail['description'] : null;
         $publishedAt = $this->date($detail['published_at'] ?? null);
         $expiresAt = $this->date($detail['expires_at'] ?? null);
@@ -79,7 +80,7 @@ final class BulldogjobCandidateMapper
             contractLabels: $contractLabels,
             categoryLabel: null,
             salaries: $salaries,
-            technologies: $this->strings($detail['technology_tags'] ?? null) ?: $row->technologyTags,
+            technologies: JsonValues::nonBlankStrings($detail['technology_tags'] ?? null) ?: $row->technologyTags,
             languageLabels: [],
             publishedAt: $publishedAt,
             expiresAt: $publishedAt !== null && $expiresAt !== null && $expiresAt < $publishedAt ? null : $expiresAt,
@@ -163,14 +164,6 @@ final class BulldogjobCandidateMapper
         } catch (Throwable) {
             return null;
         }
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function strings(mixed $value): array
-    {
-        return is_array($value) ? array_values(array_filter($value, static fn (mixed $item): bool => is_string($item) && trim($item) !== '')) : [];
     }
 
     /**

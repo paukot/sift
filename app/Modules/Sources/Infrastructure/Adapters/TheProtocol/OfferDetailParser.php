@@ -4,6 +4,7 @@ namespace App\Modules\Sources\Infrastructure\Adapters\TheProtocol;
 
 use App\Modules\Sources\Domain\Failure\ParseChanged;
 use App\Modules\Sources\Infrastructure\Parsing\DescriptionText;
+use App\Modules\Sources\Infrastructure\Parsing\JsonValues;
 use App\Modules\Sources\Infrastructure\Parsing\TextSectionsDescription;
 use DOMDocument;
 use DOMElement;
@@ -38,7 +39,7 @@ final class OfferDetailParser
         $xpath = new DOMXPath($document);
 
         $jobPosting = $this->extractJobPosting($xpath);
-        $title = $this->nonEmptyString($jobPosting['title'] ?? null);
+        $title = JsonValues::text($jobPosting['title'] ?? null);
 
         if ($title === null) {
             throw new ParseChanged('The JobPosting block has no listing title.', self::SOURCE_CODE, 'missing_title');
@@ -57,9 +58,9 @@ final class OfferDetailParser
         return new ParsedOfferDetail(
             title: $title,
             companyName: $companyName,
-            datePosted: $this->nonEmptyString($jobPosting['datePosted'] ?? null),
-            validThrough: $this->nonEmptyString($jobPosting['validThrough'] ?? null),
-            employmentTypes: $this->stringList($jobPosting['employmentType'] ?? null),
+            datePosted: JsonValues::text($jobPosting['datePosted'] ?? null),
+            validThrough: JsonValues::text($jobPosting['validThrough'] ?? null),
+            employmentTypes: $this->textList($jobPosting['employmentType'] ?? null),
             jsonLdLocations: $this->extractJsonLdLocations($jobPosting['jobLocation'] ?? null),
             jsonLdSalaries: $this->extractJsonLdSalaries($jobPosting['baseSalary'] ?? null),
             descriptionHash: DescriptionText::hash($description),
@@ -191,11 +192,11 @@ final class OfferDetailParser
     private function extractCompanyName(mixed $hiringOrganization): ?string
     {
         if (is_string($hiringOrganization)) {
-            return $this->normalizeText($hiringOrganization);
+            return JsonValues::text($hiringOrganization);
         }
 
         if (is_array($hiringOrganization)) {
-            return $this->nonEmptyString($hiringOrganization['name'] ?? null);
+            return JsonValues::text($hiringOrganization['name'] ?? null);
         }
 
         return null;
@@ -219,8 +220,8 @@ final class OfferDetailParser
             }
 
             $address = is_array($entry['address'] ?? null) ? $entry['address'] : $entry;
-            $city = $this->nonEmptyString($address['addressLocality'] ?? null);
-            $country = $this->nonEmptyString($address['addressCountry'] ?? null);
+            $city = JsonValues::text($address['addressLocality'] ?? null);
+            $country = JsonValues::text($address['addressCountry'] ?? null);
 
             if ($city === null && $country === null) {
                 continue;
@@ -312,7 +313,7 @@ final class OfferDetailParser
      */
     private function extractPositionLevelIds(array $offer): array
     {
-        return $this->stringList($offer['attributes']['employment']['positionLevelIds'] ?? null);
+        return $this->textList($offer['attributes']['employment']['positionLevelIds'] ?? null);
     }
 
     /**
@@ -334,7 +335,7 @@ final class OfferDetailParser
                 continue;
             }
 
-            $code = $this->nonEmptyString($entry['code'] ?? ($entry['name'] ?? null));
+            $code = JsonValues::text($entry['code'] ?? ($entry['name'] ?? null));
 
             if ($code !== null && ! in_array($code, $modes, true)) {
                 $modes[] = $code;
@@ -363,7 +364,7 @@ final class OfferDetailParser
                 continue;
             }
 
-            $name = $this->nonEmptyString($entry['name'] ?? null);
+            $name = JsonValues::text($entry['name'] ?? null);
             $salary = is_array($entry['salary'] ?? null) ? $entry['salary'] : null;
 
             if ($name === null && $salary === null) {
@@ -398,8 +399,8 @@ final class OfferDetailParser
                 continue;
             }
 
-            $city = $this->nonEmptyString($entry['city'] ?? null);
-            $country = $this->nonEmptyString($entry['country'] ?? null);
+            $city = JsonValues::text($entry['city'] ?? null);
+            $country = JsonValues::text($entry['country'] ?? null);
 
             if ($city === null && $country === null) {
                 continue;
@@ -430,9 +431,9 @@ final class OfferDetailParser
 
         foreach ($raw as $entry) {
             if (is_string($entry)) {
-                $clean = $this->normalizeText($entry);
+                $clean = JsonValues::text($entry);
             } elseif (is_array($entry)) {
-                $clean = $this->nonEmptyString($entry['name'] ?? null);
+                $clean = JsonValues::text($entry['name'] ?? null);
             } else {
                 $clean = null;
             }
@@ -445,45 +446,13 @@ final class OfferDetailParser
         return $names;
     }
 
-    private function nonEmptyString(mixed $value): ?string
-    {
-        return is_string($value) ? $this->normalizeText($value) : null;
-    }
-
-    private function normalizeText(string $value): ?string
-    {
-        $clean = trim((string) preg_replace('/[\p{Z}\s]+/u', ' ', $value));
-
-        return $clean === '' ? null : $clean;
-    }
-
     /**
+     * One string or a list of strings, cleaned and without repeats.
+     *
      * @return list<string>
      */
-    private function stringList(mixed $value): array
+    private function textList(mixed $value): array
     {
-        if (is_string($value)) {
-            $clean = $this->normalizeText($value);
-
-            return $clean === null ? [] : [$clean];
-        }
-
-        if (! is_array($value)) {
-            return [];
-        }
-
-        $items = [];
-
-        foreach ($value as $item) {
-            if (is_string($item)) {
-                $clean = $this->normalizeText($item);
-
-                if ($clean !== null && ! in_array($clean, $items, true)) {
-                    $items[] = $clean;
-                }
-            }
-        }
-
-        return $items;
+        return JsonValues::stringList(is_string($value) ? [$value] : $value);
     }
 }

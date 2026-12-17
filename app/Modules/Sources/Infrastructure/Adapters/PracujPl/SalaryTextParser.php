@@ -4,6 +4,7 @@ namespace App\Modules\Sources\Infrastructure\Adapters\PracujPl;
 
 use App\Modules\Sources\Application\Data\SalaryOffer;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
+use App\Modules\Sources\Infrastructure\Parsing\MoneyText;
 
 /**
  * Decimal-safe parser for Pracuj.pl `salaryDisplayText` strings into minor-unit
@@ -23,7 +24,7 @@ final class SalaryTextParser
             return null;
         }
 
-        $normalized = trim((string) preg_replace('/[\p{Z}\s]+/u', ' ', $raw));
+        $normalized = MoneyText::squash($raw);
 
         if ($normalized === '' || preg_match('/\d/u', $normalized) !== 1) {
             return null;
@@ -34,11 +35,11 @@ final class SalaryTextParser
 
         if (preg_match('/^(.*?)\s*\/\s*(.+)$/u', $normalized, $unitMatch) === 1) {
             $amountSection = trim($unitMatch[1]);
-            $period = $this->parsePeriod($unitMatch[2]);
+            $period = MoneyText::periodOfUnit($unitMatch[2]);
         }
 
-        $taxBasis = $this->parseTaxBasis($amountSection);
-        $withoutTax = $this->stripTaxTokens($amountSection);
+        $taxBasis = MoneyText::taxBasisOf($amountSection);
+        $withoutTax = MoneyText::withoutTaxTokens($amountSection);
         $currency = $this->parseCurrency($withoutTax);
 
         if ($currency === null) {
@@ -63,52 +64,6 @@ final class SalaryTextParser
             explicit: true,
             contractLabel: $contractLabel,
         );
-    }
-
-    private function parsePeriod(string $rawUnit): string
-    {
-        $unit = mb_strtolower(trim($rawUnit));
-
-        return match (true) {
-            str_starts_with($unit, 'mies'),
-            str_starts_with($unit, 'mo') => 'month',
-            str_starts_with($unit, 'godz'),
-            str_starts_with($unit, 'hour'),
-            $unit === 'h',
-            str_starts_with($unit, 'hr') => 'hour',
-            str_starts_with($unit, 'dzie'),
-            str_starts_with($unit, 'day') => 'day',
-            str_starts_with($unit, 'rok'),
-            str_starts_with($unit, 'year'),
-            str_starts_with($unit, 'yr') => 'year',
-            default => 'unknown',
-        };
-    }
-
-    private function parseTaxBasis(string $text): string
-    {
-        if (preg_match('/(?:netto|net)\s*(?:\(\s*\+\s*vat\s*\)|\+\s*vat)|\+\s*vat/iu', $text) === 1) {
-            return 'net_plus_vat';
-        }
-
-        if (preg_match('/\b(?:netto|net)\b/iu', $text) === 1) {
-            return 'net';
-        }
-
-        if (preg_match('/\b(?:brutto|gross)\b/iu', $text) === 1) {
-            return 'gross';
-        }
-
-        return 'unspecified';
-    }
-
-    private function stripTaxTokens(string $text): string
-    {
-        $stripped = (string) preg_replace('/\(\s*\+\s*vat\s*\)/iu', ' ', $text);
-        $stripped = (string) preg_replace('/\+\s*vat/iu', ' ', $stripped);
-        $stripped = (string) preg_replace('/\b(?:netto|net|brutto|gross)\b/iu', ' ', $stripped);
-
-        return trim((string) preg_replace('/\s+/u', ' ', $stripped));
     }
 
     private function parseCurrency(string $text): ?string
@@ -138,13 +93,9 @@ final class SalaryTextParser
 
     private function stripCurrencyTokens(string $text): string
     {
-        $stripped = (string) preg_replace('/(?:zł|zl|€|\$|£|\b[A-Za-z]{3}\b)/iu', ' ', $text);
-        // Only strip standalone currency remnants; preserve "od", "do", "from", "up to", "to" keywords!
-        // Re-run more selectively so "od"/"do"/"from"/"to" are never touched ([A-Za-z]{3} already excludes 2-letter words, but exclude "from" just in case).
-        $selective = (string) preg_replace('/(?:zł|zl|€|\$|£|\b(?:PLN|EUR|USD|GBP|CHF|CZK)\b)/iu', ' ', $text);
-        unset($stripped);
+        $stripped = (string) preg_replace('/(?:zł|zl|€|\$|£|\b(?:PLN|EUR|USD|GBP|CHF|CZK)\b)/iu', ' ', $text);
 
-        return trim((string) preg_replace('/\s+/u', ' ', $selective));
+        return trim((string) preg_replace('/\s+/u', ' ', $stripped));
     }
 
     /**
@@ -154,53 +105,29 @@ final class SalaryTextParser
      */
     private function parseRange(string $rangeText): ?array
     {
-        if (preg_match('/^(.+?)\s*[-–—]\s*(.+)$/u', $rangeText, $parts) === 1) {
-            $min = $this->parseAmountToMinor($parts[1]);
-            $max = $this->parseAmountToMinor($parts[2]);
+        [$minText, $maxText] = MoneyText::rangeBounds($rangeText);
+        $min = $minText === null ? null : $this->parseAmountToMinor($minText);
+        $max = $maxText === null ? null : $this->parseAmountToMinor($maxText);
 
-            if ($min === null || $max === null) {
-                return null;
-            }
-
-            if ($min > $max) {
-                throw new InvalidDomainData('The Pracuj.pl minimum salary exceeds the maximum salary.', self::SOURCE_CODE, 'salary_range_invalid');
-            }
-
-            return [$min, $max];
+        if (($minText !== null && $min === null) || ($maxText !== null && $max === null)) {
+            return null;
         }
 
-        if (preg_match('/^(?:from|od)\s+(.+)$/iu', $rangeText, $fromMatches) === 1) {
-            $min = $this->parseAmountToMinor($fromMatches[1]);
-
-            return $min === null ? null : [$min, null];
+        if ($min !== null && $max !== null && $min > $max) {
+            throw new InvalidDomainData('The Pracuj.pl minimum salary exceeds the maximum salary.', self::SOURCE_CODE, 'salary_range_invalid');
         }
 
-        if (preg_match('/^(?:up\s+to|to|do)\s+(.+)$/iu', $rangeText, $toMatches) === 1) {
-            $max = $this->parseAmountToMinor($toMatches[1]);
-
-            return $max === null ? null : [null, $max];
-        }
-
-        $single = $this->parseAmountToMinor($rangeText);
-
-        return $single === null ? null : [$single, $single];
+        return [$min, $max];
     }
 
     private function parseAmountToMinor(string $raw): ?int
     {
-        $compact = (string) preg_replace('/[\p{Z}\s]+/u', '', trim($raw));
+        $compact = MoneyText::compact($raw);
 
         if ($compact === '' || str_starts_with($compact, '-')) {
             return null;
         }
 
-        if (preg_match('/^(\d+)(?:[.,](\d{1,2}))?$/', $compact, $matches) !== 1) {
-            return null;
-        }
-
-        $whole = (int) $matches[1];
-        $fraction = isset($matches[2]) ? (int) str_pad($matches[2], 2, '0', STR_PAD_RIGHT) : 0;
-
-        return ($whole * 100) + $fraction;
+        return MoneyText::decimalToMinor($compact);
     }
 }

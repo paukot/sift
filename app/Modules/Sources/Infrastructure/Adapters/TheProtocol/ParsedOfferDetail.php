@@ -2,6 +2,8 @@
 
 namespace App\Modules\Sources\Infrastructure\Adapters\TheProtocol;
 
+use App\Modules\Sources\Infrastructure\Parsing\JsonValues;
+
 /**
  * Structured representation of a parsed the:protocol public offer detail page.
  * Holds the metadata, the plain-text description and its digest.
@@ -73,16 +75,16 @@ final readonly class ParsedOfferDetail
             companyName: self::stringValue($data['company_name'] ?? null) ?? '',
             datePosted: self::stringValue($data['date_posted'] ?? null),
             validThrough: self::stringValue($data['valid_through'] ?? null),
-            employmentTypes: self::stringList($data['employment_types'] ?? null),
+            employmentTypes: self::trimmedStrings($data['employment_types'] ?? null),
             jsonLdLocations: self::locationList($data['json_ld_locations'] ?? null),
             jsonLdSalaries: self::arrayList($data['json_ld_salaries'] ?? null),
             descriptionHash: self::stringValue($data['description_hash'] ?? null),
-            positionLevelIds: self::stringList($data['position_level_ids'] ?? null),
-            workModes: self::stringList($data['work_modes'] ?? null),
+            positionLevelIds: self::trimmedStrings($data['position_level_ids'] ?? null),
+            workModes: self::trimmedStrings($data['work_modes'] ?? null),
             contracts: self::arrayList($data['contracts'] ?? null),
             workplaces: self::locationList($data['workplaces'] ?? null),
-            expectedTechnologies: self::stringList($data['expected_technologies'] ?? null),
-            optionalTechnologies: self::stringList($data['optional_technologies'] ?? null),
+            expectedTechnologies: self::trimmedStrings($data['expected_technologies'] ?? null),
+            optionalTechnologies: self::trimmedStrings($data['optional_technologies'] ?? null),
             hasNextData: (bool) ($data['has_next_data'] ?? false),
             description: is_string($data['description'] ?? null) ? $data['description'] : null,
         );
@@ -91,26 +93,6 @@ final readonly class ParsedOfferDetail
     private static function stringValue(mixed $value): ?string
     {
         return is_string($value) && trim($value) !== '' ? trim($value) : null;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function stringList(mixed $value): array
-    {
-        if (! is_array($value)) {
-            return [];
-        }
-
-        $items = [];
-
-        foreach ($value as $item) {
-            if (is_string($item) && trim($item) !== '') {
-                $items[] = trim($item);
-            }
-        }
-
-        return $items;
     }
 
     /**
@@ -164,5 +146,15 @@ final readonly class ParsedOfferDetail
         }
 
         return $items;
+    }
+
+    /**
+     * Trimmed, non-blank strings; inner whitespace is kept as published.
+     *
+     * @return list<string>
+     */
+    private static function trimmedStrings(mixed $raw): array
+    {
+        return array_map(trim(...), JsonValues::nonBlankStrings($raw));
     }
 }

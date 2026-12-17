@@ -6,8 +6,9 @@ use App\Modules\Sources\Application\Data\SalaryOffer;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
 use App\Modules\Sources\Domain\Failure\ParseChanged;
 use App\Modules\Sources\Infrastructure\Adapters\PracujPl\GroupedOffersParser;
-use App\Modules\Sources\Infrastructure\Adapters\PracujPl\NextDataExtractor;
+use App\Modules\Sources\Infrastructure\Adapters\PracujPl\PracujPlAdapter;
 use App\Modules\Sources\Infrastructure\Adapters\PracujPl\SalaryTextParser;
+use App\Modules\Sources\Infrastructure\Parsing\NextDataExtractor;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -16,7 +17,7 @@ final class PracujPlParserTest extends TestCase
     public function test_next_data_and_grouped_offers_parsers_extract_valid_fixtures(): void
     {
         $html = (string) file_get_contents(__DIR__.'/../../../Fixtures/Sources/pracuj_pl/list-php-page-1.html');
-        $pageProps = (new NextDataExtractor)->extractPageProps($html);
+        $pageProps = (new NextDataExtractor(PracujPlAdapter::SOURCE_CODE, 'Pracuj.pl'))->extractPageProps($html);
         $list = (new GroupedOffersParser)->parse($pageProps, currentPage: 1, pagesPerKeyword: 2, keyword: 'php');
 
         $this->assertCount(4, $list->offers);
@@ -46,7 +47,7 @@ final class PracujPlParserTest extends TestCase
 
     public function test_missing_next_data_and_missing_grouped_offers_throw_parse_changed(): void
     {
-        $extractor = new NextDataExtractor;
+        $extractor = new NextDataExtractor(PracujPlAdapter::SOURCE_CODE, 'Pracuj.pl');
 
         try {
             $extractor->extractPageProps('<html><body><div>No next data</div></body></html>');

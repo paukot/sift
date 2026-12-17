@@ -15,11 +15,12 @@ use App\Modules\Sources\Application\Data\SourceCapabilities;
 use App\Modules\Sources\Domain\AcquisitionMethod;
 use App\Modules\Sources\Domain\Failure\ParseChanged;
 use App\Modules\Sources\Domain\ListingUnavailable;
-use App\Modules\Sources\Domain\RequestTarget;
 use App\Modules\Sources\Domain\SourcePolicy;
 use App\Modules\Sources\Infrastructure\Parsing\ListFingerprint;
+use App\Modules\Sources\Infrastructure\Parsing\PolicyUrlGuard;
 use App\Modules\Sources\Infrastructure\Parsing\SitemapEntry;
 use App\Modules\Sources\Infrastructure\Parsing\SitemapParser;
+use App\Modules\Sources\Infrastructure\Parsing\SitemapPartQueue;
 use App\Shared\Clock\Clock;
 
 /**
@@ -81,7 +82,7 @@ final readonly class JustJoinItAdapter implements SourceAdapter
             return $this->discoverIndex($cursor, $policy);
         }
 
-        $queue = $this->decodeCursorQueue($cursor->position);
+        $queue = SitemapPartQueue::decode($cursor->position);
 
         if ($queue === []) {
             return new DiscoveryPage([], null);
@@ -89,7 +90,7 @@ final readonly class JustJoinItAdapter implements SourceAdapter
 
         $partUrl = array_shift($queue);
 
-        if (! $this->isUrlPermitted($partUrl, $policy)) {
+        if (! PolicyUrlGuard::permits($partUrl, $policy)) {
             throw new ParseChanged(
                 'The queued sitemap part URL is not permitted by policy.',
                 self::SOURCE_CODE,
@@ -124,7 +125,7 @@ final readonly class JustJoinItAdapter implements SourceAdapter
 
         $references = $this->referencesFromEntries($parsed->entries, $policy);
 
-        $nextCursor = $queue === [] ? null : $cursor->advancedTo(implode("\n", $queue));
+        $nextCursor = $queue === [] ? null : $cursor->advancedTo(SitemapPartQueue::encode($queue));
 
         return new DiscoveryPage($references, $nextCursor);
     }
@@ -200,13 +201,13 @@ final readonly class JustJoinItAdapter implements SourceAdapter
         $partUrls = [];
 
         foreach ($parsed->entries as $entry) {
-            if ($this->isUrlPermitted($entry->loc, $policy) && ! in_array($entry->loc, $partUrls, true)) {
+            if (PolicyUrlGuard::permits($entry->loc, $policy) && ! in_array($entry->loc, $partUrls, true)) {
                 $partUrls[] = $entry->loc;
             }
         }
 
         $bounded = array_slice($partUrls, 0, max(1, $this->maxPartsPerRun));
-        $nextCursor = $bounded === [] ? null : $cursor->advancedTo(implode("\n", $bounded));
+        $nextCursor = $bounded === [] ? null : $cursor->advancedTo(SitemapPartQueue::encode($bounded));
 
         return new DiscoveryPage([], $nextCursor);
     }
@@ -222,7 +223,7 @@ final readonly class JustJoinItAdapter implements SourceAdapter
         $normalizedCategories = array_map(strtolower(...), $this->inScopeCategories);
 
         foreach ($entries as $entry) {
-            if (! $this->isUrlPermitted($entry->loc, $policy)) {
+            if (! PolicyUrlGuard::permits($entry->loc, $policy)) {
                 continue;
             }
 
@@ -246,31 +247,6 @@ final readonly class JustJoinItAdapter implements SourceAdapter
         }
 
         return $references;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function decodeCursorQueue(string $position): array
-    {
-        $lines = array_map(trim(...), explode("\n", $position));
-
-        return array_values(array_filter($lines, static fn (string $url): bool => $url !== ''));
-    }
-
-    private function isUrlPermitted(string $url, SourcePolicy $policy): bool
-    {
-        $target = RequestTarget::fromUrl($url);
-
-        if ($target === null) {
-            return false;
-        }
-
-        $terms = $policy->terms;
-
-        return $terms->allowsHost($target->host)
-            && ! $terms->forbidsPath($target)
-            && $terms->allowsPath($target);
     }
 
     private function extractOfferSlug(string $url): ?string

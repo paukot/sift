@@ -5,6 +5,7 @@ namespace App\Modules\Sources\Infrastructure\Adapters\JustJoinIt;
 use App\Modules\Sources\Domain\Failure\ParseChanged;
 use App\Modules\Sources\Domain\ListingUnavailable;
 use App\Modules\Sources\Infrastructure\Parsing\DescriptionText;
+use App\Modules\Sources\Infrastructure\Parsing\JsonValues;
 use DOMDocument;
 use DOMElement;
 use DOMNode;
@@ -60,7 +61,7 @@ final class OfferPageParser
             throw new ParseChanged('The offer page has no <h1> title heading.', self::SOURCE_CODE, 'missing_h1');
         }
 
-        $title = $this->nonEmptyString($jobPosting['title'] ?? null) ?? $this->nodeText($h1);
+        $title = JsonValues::text($jobPosting['title'] ?? null) ?? $this->nodeText($h1);
 
         if ($title === null) {
             throw new ParseChanged('The offer page has no listing title.', self::SOURCE_CODE, 'missing_title');
@@ -69,7 +70,7 @@ final class OfferPageParser
         [$categoryLabel, $headerLocation, $headerCompany, $chips, $visibleSalaries] = $this->extractHeaderMetadata($xpath, $h1);
 
         $hiringOrg = is_array($jobPosting['hiringOrganization'] ?? null) ? $jobPosting['hiringOrganization'] : [];
-        $companyName = $this->nonEmptyString($hiringOrg['name'] ?? null) ?? $headerCompany;
+        $companyName = JsonValues::text($hiringOrg['name'] ?? null) ?? $headerCompany;
 
         if ($companyName === null) {
             throw new ParseChanged('The offer page has no hiring organization name.', self::SOURCE_CODE, 'missing_hiring_organization');
@@ -92,15 +93,15 @@ final class OfferPageParser
             contractLabels: $contractLabels,
             seniorityLabel: $seniorityLabel,
             workModeLabel: $workModeLabel,
-            jobLocationType: $this->nonEmptyString($jobPosting['jobLocationType'] ?? null),
-            employmentTypes: $this->stringList($jobPosting['employmentType'] ?? null),
+            jobLocationType: JsonValues::text($jobPosting['jobLocationType'] ?? null),
+            employmentTypes: $this->employmentTypes($jobPosting['employmentType'] ?? null),
             visibleSalaries: $visibleSalaries,
             jsonLdSalaries: $this->extractJsonLdSalaries($jobPosting),
             requiredSkills: $this->extractSkills($xpath, 'offer-details-required-skill') ?: $this->offerSkills($offer['requiredSkills'] ?? null),
             optionalSkills: $this->extractOptionalSkills($xpath) ?: $this->offerSkills($offer['niceToHaveSkills'] ?? null),
             languages: $this->extractLanguages($xpath),
-            datePosted: $this->nonEmptyString($jobPosting['datePosted'] ?? null),
-            validThrough: $this->nonEmptyString($jobPosting['validThrough'] ?? null),
+            datePosted: JsonValues::text($jobPosting['datePosted'] ?? null),
+            validThrough: JsonValues::text($jobPosting['validThrough'] ?? null),
             descriptionHash: DescriptionText::hash($description),
             description: $description,
         );
@@ -207,7 +208,7 @@ final class OfferPageParser
         $list = [];
 
         foreach (is_array($skills) ? $skills : [] as $skill) {
-            $name = is_array($skill) ? $this->nonEmptyString($skill['name'] ?? null) : null;
+            $name = is_array($skill) ? JsonValues::text($skill['name'] ?? null) : null;
 
             if ($name !== null) {
                 $list[] = ['name' => $name, 'level' => null];
@@ -378,8 +379,8 @@ final class OfferPageParser
                         continue;
                     }
 
-                    $amount = $this->normalizeText($spans[0]->textContent);
-                    $subtitle = $this->normalizeText($spans[1]->textContent);
+                    $amount = JsonValues::text($spans[0]->textContent);
+                    $subtitle = JsonValues::text($spans[1]->textContent);
 
                     if ($amount !== null && $subtitle !== null) {
                         $visibleSalaries[] = [
@@ -415,7 +416,7 @@ final class OfferPageParser
 
         foreach ($places as $place) {
             $address = is_array($place) ? ($place['address'] ?? null) : null;
-            $locality = is_array($address) ? $this->nonEmptyString($address['addressLocality'] ?? null) : null;
+            $locality = is_array($address) ? JsonValues::text($address['addressLocality'] ?? null) : null;
 
             if ($locality !== null && ! in_array($locality, $locations, true)) {
                 $locations[] = $locality;
@@ -511,7 +512,7 @@ final class OfferPageParser
             $name = null;
 
             if ($h4 instanceof DOMElement) {
-                $name = $this->normalizeText($h4->getAttribute('title')) ?? $this->nodeText($h4);
+                $name = JsonValues::text($h4->getAttribute('title')) ?? $this->nodeText($h4);
             }
 
             if ($name === null) {
@@ -588,7 +589,7 @@ final class OfferPageParser
         $labels = [];
 
         foreach ($parts as $part) {
-            $clean = $this->normalizeText($part);
+            $clean = JsonValues::text($part);
 
             if ($clean !== null && ! in_array($clean, $labels, true)) {
                 $labels[] = $clean;
@@ -600,7 +601,7 @@ final class OfferPageParser
 
     private function formatLocationText(string $raw): ?string
     {
-        $text = $this->normalizeText($raw);
+        $text = JsonValues::text($raw);
 
         if ($text === null) {
             return null;
@@ -640,48 +641,17 @@ final class OfferPageParser
 
     private function nodeText(DOMNode $node): ?string
     {
-        return $this->normalizeText($node->textContent);
-    }
-
-    private function nonEmptyString(mixed $value): ?string
-    {
-        return is_string($value) ? $this->normalizeText($value) : null;
-    }
-
-    private function normalizeText(string $value): ?string
-    {
-        $clean = trim((string) preg_replace('/[\p{Z}\s]+/u', ' ', $value));
-
-        return $clean === '' ? null : $clean;
+        return JsonValues::text($node->textContent);
     }
 
     /**
+     * JSON-LD `employmentType` may be one string or a list. Repeated values are
+     * kept as published.
+     *
      * @return list<string>
      */
-    private function stringList(mixed $value): array
+    private function employmentTypes(mixed $value): array
     {
-        if (is_string($value)) {
-            $clean = $this->normalizeText($value);
-
-            return $clean === null ? [] : [$clean];
-        }
-
-        if (! is_array($value)) {
-            return [];
-        }
-
-        $items = [];
-
-        foreach ($value as $item) {
-            if (is_string($item)) {
-                $clean = $this->normalizeText($item);
-
-                if ($clean !== null) {
-                    $items[] = $clean;
-                }
-            }
-        }
-
-        return $items;
+        return JsonValues::stringList(is_string($value) ? [$value] : $value, distinct: false);
     }
 }

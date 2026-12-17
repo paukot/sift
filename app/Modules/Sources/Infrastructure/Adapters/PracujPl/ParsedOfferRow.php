@@ -2,6 +2,8 @@
 
 namespace App\Modules\Sources\Infrastructure\Adapters\PracujPl;
 
+use App\Modules\Sources\Infrastructure\Parsing\JsonValues;
+
 /**
  * One grouped job entry extracted from Pracuj.pl `__NEXT_DATA__` `groupedOffers`.
  */
@@ -66,31 +68,16 @@ final readonly class ParsedOfferRow
             canonicalUrl: is_string($hints['canonical_url'] ?? null) ? $hints['canonical_url'] : '',
             jobTitle: is_string($hints['job_title'] ?? null) ? $hints['job_title'] : '',
             companyName: is_string($hints['company_name'] ?? null) ? $hints['company_name'] : '',
-            workplaces: self::stringList($hints['workplaces'] ?? []),
-            workModes: self::stringList($hints['work_modes'] ?? []),
-            positionLevels: self::stringList($hints['position_levels'] ?? []),
-            contractTypes: self::stringList($hints['contract_types'] ?? []),
+            workplaces: JsonValues::nonBlankStrings($hints['workplaces'] ?? []),
+            workModes: JsonValues::nonBlankStrings($hints['work_modes'] ?? []),
+            positionLevels: JsonValues::nonBlankStrings($hints['position_levels'] ?? []),
+            contractTypes: JsonValues::nonBlankStrings($hints['contract_types'] ?? []),
             salaryDisplayText: is_string($hints['salary_display_text'] ?? null) ? $hints['salary_display_text'] : null,
-            technologies: self::stringList($hints['technologies'] ?? []),
+            technologies: JsonValues::nonBlankStrings($hints['technologies'] ?? []),
             publishedAt: is_string($hints['published_at'] ?? null) ? $hints['published_at'] : null,
             expiresAt: is_string($hints['expires_at'] ?? null) ? $hints['expires_at'] : null,
             keyword: is_string($hints['keyword'] ?? null) ? $hints['keyword'] : null,
             listTruncated: (bool) ($hints['list_truncated'] ?? false),
         );
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function stringList(mixed $raw): array
-    {
-        if (! is_array($raw)) {
-            return [];
-        }
-
-        return array_values(array_filter(
-            $raw,
-            static fn (mixed $item): bool => is_string($item) && trim($item) !== '',
-        ));
     }
 }

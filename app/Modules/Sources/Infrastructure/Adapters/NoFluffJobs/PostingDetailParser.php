@@ -4,6 +4,7 @@ namespace App\Modules\Sources\Infrastructure\Adapters\NoFluffJobs;
 
 use App\Modules\Sources\Domain\Failure\ParseChanged;
 use App\Modules\Sources\Infrastructure\Parsing\DescriptionText;
+use App\Modules\Sources\Infrastructure\Parsing\JsonValues;
 use JsonException;
 
 /**
@@ -57,18 +58,18 @@ final class PostingDetailParser
         $salaries = $this->salaries($salary);
 
         return array_filter([
-            'title' => $this->text($posting['title'] ?? null),
-            'company' => $this->text($posting['company']['name'] ?? null),
-            'category' => $this->text($basics['category'] ?? null),
-            'seniority_labels' => $this->strings($basics['seniority'] ?? null),
+            'title' => JsonValues::text($posting['title'] ?? null),
+            'company' => JsonValues::text($posting['company']['name'] ?? null),
+            'category' => JsonValues::text($basics['category'] ?? null),
+            'seniority_labels' => JsonValues::stringList($basics['seniority'] ?? null),
             'contract_labels' => array_values(array_unique(array_map(static fn (array $offer): string => $offer['contract'], $salaries)))
                 ?: $this->contractsWithoutSalary($salary),
             'salaries' => $salaries,
             'location_texts' => $cities,
             'work_mode_labels' => $this->workModes($location, $cities, $hasRemotePlace),
-            'technologies' => [...$this->values($posting['requirements']['musts'] ?? null), ...$this->values($posting['requirements']['nices'] ?? null)],
+            'technologies' => [...JsonValues::names($posting['requirements']['musts'] ?? null, 'value'), ...JsonValues::names($posting['requirements']['nices'] ?? null, 'value')],
             'published_at' => $this->postedAt($posting['posted'] ?? null),
-            'expires_at' => $this->text($posting['expiresAt'] ?? null),
+            'expires_at' => JsonValues::text($posting['expiresAt'] ?? null),
             'description' => $this->description($posting),
         ], static fn (mixed $value): bool => $value !== null && $value !== []);
     }
@@ -143,7 +144,7 @@ final class PostingDetailParser
                 continue;
             }
 
-            $city = $this->text($place['city'] ?? null);
+            $city = JsonValues::text($place['city'] ?? null);
 
             if ($city === null) {
                 continue;
@@ -181,7 +182,7 @@ final class PostingDetailParser
             $modes[] = 'Remote';
         }
 
-        if (($remoteDays !== null && $remoteDays > 0 && $remoteDays < 5) || $this->text($location['hybridDesc'] ?? null) !== null) {
+        if (($remoteDays !== null && $remoteDays > 0 && $remoteDays < 5) || JsonValues::text($location['hybridDesc'] ?? null) !== null) {
             $modes[] = 'Hybrid';
         }
 
@@ -198,7 +199,7 @@ final class PostingDetailParser
      */
     private function salaries(array $salary): array
     {
-        $currency = strtoupper((string) $this->text($salary['currency'] ?? null));
+        $currency = strtoupper((string) JsonValues::text($salary['currency'] ?? null));
         $types = is_array($salary['types'] ?? null) ? $salary['types'] : [];
         $offers = [];
 
@@ -250,7 +251,7 @@ final class PostingDetailParser
     {
         $parts = [];
         $requirements = $posting['requirements']['description'] ?? null;
-        $tasks = $this->strings($posting['specs']['dailyTasks'] ?? null);
+        $tasks = JsonValues::stringList($posting['specs']['dailyTasks'] ?? null);
         $about = $posting['details']['description'] ?? null;
 
         if (is_string($requirements)) {
@@ -277,52 +278,5 @@ final class PostingDetailParser
         }
 
         return gmdate('Y-m-d\TH:i:s\Z', (int) floor($posted / 1000));
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function values(mixed $entries): array
-    {
-        $values = [];
-
-        foreach (is_array($entries) ? $entries : [] as $entry) {
-            $value = is_array($entry) ? $this->text($entry['value'] ?? null) : null;
-
-            if ($value !== null && ! in_array($value, $values, true)) {
-                $values[] = $value;
-            }
-        }
-
-        return $values;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function strings(mixed $value): array
-    {
-        $strings = [];
-
-        foreach (is_array($value) ? $value : [] as $item) {
-            $text = $this->text($item);
-
-            if ($text !== null && ! in_array($text, $strings, true)) {
-                $strings[] = $text;
-            }
-        }
-
-        return $strings;
-    }
-
-    private function text(mixed $value): ?string
-    {
-        if (! is_string($value)) {
-            return null;
-        }
-
-        $clean = trim((string) preg_replace('/\s+/u', ' ', $value));
-
-        return $clean === '' ? null : $clean;
     }
 }

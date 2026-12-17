@@ -5,6 +5,7 @@ namespace App\Modules\Sources\Infrastructure\Adapters\NoFluffJobs;
 use App\Modules\Sources\Application\Contracts\SourceAdapter;
 use App\Modules\Sources\Application\Contracts\SourceAdapterFactory;
 use App\Modules\Sources\Application\Contracts\SourceHttpClient;
+use App\Modules\Sources\Infrastructure\ScopeConfig;
 use App\Shared\Clock\Clock;
 use Illuminate\Contracts\Config\Repository;
 
@@ -24,16 +25,7 @@ final readonly class NoFluffJobsAdapterFactory implements SourceAdapterFactory
 
     public function make(SourceHttpClient $client): SourceAdapter
     {
-        $configured = $this->config->get(
-            'sift.sources.no_fluff_jobs.lists',
-            ['php', 'laravel', 'typescript', 'playwright', 'testing'],
-        );
-        $lists = is_array($configured)
-            ? array_values(array_filter(array_map(
-                static fn (mixed $item): string => is_string($item) ? strtolower(trim($item)) : '',
-                $configured,
-            ), static fn (string $slug): bool => $slug !== ''))
-            : ['php', 'laravel', 'typescript', 'playwright', 'testing'];
+        $lists = ScopeConfig::terms($this->config, 'sift.sources.no_fluff_jobs.lists', ['php', 'laravel', 'typescript', 'playwright', 'testing']);
 
         return new NoFluffJobsAdapter(
             client: $client,

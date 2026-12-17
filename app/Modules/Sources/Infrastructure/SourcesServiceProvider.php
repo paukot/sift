@@ -12,17 +12,20 @@ use App\Modules\Sources\Application\SourceAdapterRegistry;
 use App\Modules\Sources\Domain\CircuitBreakerConfig;
 use App\Modules\Sources\Infrastructure\Adapters\Bulldogjob\BulldogjobAdapter;
 use App\Modules\Sources\Infrastructure\Adapters\Bulldogjob\BulldogjobAdapterFactory;
+use App\Modules\Sources\Infrastructure\Adapters\Bulldogjob\JobDetailParser;
 use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeSourceAdapter;
 use App\Modules\Sources\Infrastructure\Adapters\Fake\FakeSourceAdapterFactory;
 use App\Modules\Sources\Infrastructure\Adapters\JustJoinIt\JustJoinItAdapter;
 use App\Modules\Sources\Infrastructure\Adapters\JustJoinIt\JustJoinItAdapterFactory;
 use App\Modules\Sources\Infrastructure\Adapters\NoFluffJobs\NoFluffJobsAdapter;
 use App\Modules\Sources\Infrastructure\Adapters\NoFluffJobs\NoFluffJobsAdapterFactory;
+use App\Modules\Sources\Infrastructure\Adapters\PracujPl\OfferDetailParser as PracujPlOfferDetailParser;
 use App\Modules\Sources\Infrastructure\Adapters\PracujPl\PracujPlAdapter;
 use App\Modules\Sources\Infrastructure\Adapters\PracujPl\PracujPlAdapterFactory;
 use App\Modules\Sources\Infrastructure\Adapters\TheProtocol\TheProtocolAdapter;
 use App\Modules\Sources\Infrastructure\Adapters\TheProtocol\TheProtocolAdapterFactory;
 use App\Modules\Sources\Infrastructure\Http\PolicyEnforcingHttpClientFactory;
+use App\Modules\Sources\Infrastructure\Parsing\NextDataExtractor;
 use App\Modules\Sources\Infrastructure\Persistence\EloquentSourceCatalog;
 use App\Modules\Sources\Infrastructure\Persistence\EloquentSourcePolicyRepository;
 use App\Modules\Sources\Infrastructure\Persistence\EloquentSourceRepository;
@@ -59,6 +62,13 @@ final class SourcesServiceProvider extends ServiceProvider
                 maxCooldownSeconds: config()->integer('sift.circuit_breaker.max_cooldown_seconds', 86400),
             ),
         );
+
+        $this->app->when([BulldogjobAdapterFactory::class, JobDetailParser::class])
+            ->needs(NextDataExtractor::class)
+            ->give(fn (): NextDataExtractor => new NextDataExtractor(BulldogjobAdapter::SOURCE_CODE, 'Bulldogjob'));
+        $this->app->when([PracujPlAdapterFactory::class, PracujPlOfferDetailParser::class])
+            ->needs(NextDataExtractor::class)
+            ->give(fn (): NextDataExtractor => new NextDataExtractor(PracujPlAdapter::SOURCE_CODE, 'Pracuj.pl'));
 
         $this->app->singleton(
             SourceAdapterRegistry::class,

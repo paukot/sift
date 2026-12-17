@@ -4,6 +4,8 @@ namespace App\Modules\Sources\Infrastructure\Adapters\PracujPl;
 
 use App\Modules\Sources\Domain\Failure\ParseChanged;
 use App\Modules\Sources\Domain\ListingUnavailable;
+use App\Modules\Sources\Infrastructure\Parsing\JsonValues;
+use App\Modules\Sources\Infrastructure\Parsing\NextDataExtractor;
 use App\Modules\Sources\Infrastructure\Parsing\TextSectionsDescription;
 
 /**
@@ -53,14 +55,14 @@ final readonly class OfferDetailParser
         $textSections = $offer['textSections'] ?? null;
 
         return array_filter([
-            'job_title' => $this->text($attributes['jobTitle'] ?? null),
-            'company_name' => $this->text($attributes['displayEmployerName'] ?? null),
+            'job_title' => JsonValues::text($attributes['jobTitle'] ?? null),
+            'company_name' => JsonValues::text($attributes['displayEmployerName'] ?? null),
             'workplaces' => $this->cities($attributes['workplaces'] ?? null),
             'work_modes' => $this->workModes($employment['workModes'] ?? null),
-            'position_levels' => $this->names($employment['positionLevels'] ?? null),
-            'contract_types' => $this->names($employment['typesOfContracts'] ?? null),
+            'position_levels' => JsonValues::names($employment['positionLevels'] ?? null, 'name', 'pracujPlName'),
+            'contract_types' => JsonValues::names($employment['typesOfContracts'] ?? null, 'name', 'pracujPlName'),
             'technologies' => $this->technologies($textSections),
-            'expires_at' => $this->text($publication['expirationDateUtc'] ?? null),
+            'expires_at' => JsonValues::text($publication['expirationDateUtc'] ?? null),
             'description' => TextSectionsDescription::build($textSections),
         ], static fn (mixed $value): bool => $value !== null && $value !== []);
     }
@@ -99,9 +101,9 @@ final readonly class OfferDetailParser
                 continue;
             }
 
-            $city = $this->text($workplace['inlandLocation']['location']['name'] ?? null)
-                ?? $this->text($workplace['abroadAddress']['city'] ?? null)
-                ?? $this->text($workplace['abroadAddress']['location'] ?? null);
+            $city = JsonValues::text($workplace['inlandLocation']['location']['name'] ?? null)
+                ?? JsonValues::text($workplace['abroadAddress']['city'] ?? null)
+                ?? JsonValues::text($workplace['abroadAddress']['location'] ?? null);
 
             if ($city !== null && ! in_array($city, $cities, true)) {
                 $cities[] = $city;
@@ -123,8 +125,8 @@ final readonly class OfferDetailParser
                 continue;
             }
 
-            $code = $this->text($mode['code'] ?? null);
-            $label = ($code !== null ? (self::WORK_MODE_CODES[$code] ?? null) : null) ?? $this->text($mode['name'] ?? null);
+            $code = JsonValues::text($mode['code'] ?? null);
+            $label = ($code !== null ? (self::WORK_MODE_CODES[$code] ?? null) : null) ?? JsonValues::text($mode['name'] ?? null);
 
             if ($label !== null && ! in_array($label, $labels, true)) {
                 $labels[] = $label;
@@ -132,24 +134,6 @@ final readonly class OfferDetailParser
         }
 
         return $labels;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function names(mixed $entries): array
-    {
-        $names = [];
-
-        foreach (is_array($entries) ? $entries : [] as $entry) {
-            $name = is_array($entry) ? $this->text($entry['name'] ?? $entry['pracujPlName'] ?? null) : null;
-
-            if ($name !== null && ! in_array($name, $names, true)) {
-                $names[] = $name;
-            }
-        }
-
-        return $names;
     }
 
     /**
@@ -167,7 +151,7 @@ final readonly class OfferDetailParser
             }
 
             foreach (is_array($section['textElements'] ?? null) ? $section['textElements'] : [] as $element) {
-                $name = $this->text($element);
+                $name = JsonValues::text($element);
 
                 if ($name !== null && ! in_array($name, $technologies, true)) {
                     $technologies[] = $name;
@@ -176,16 +160,5 @@ final readonly class OfferDetailParser
         }
 
         return $technologies;
-    }
-
-    private function text(mixed $value): ?string
-    {
-        if (! is_string($value)) {
-            return null;
-        }
-
-        $clean = trim((string) preg_replace('/\s+/u', ' ', $value));
-
-        return $clean === '' ? null : $clean;
     }
 }
