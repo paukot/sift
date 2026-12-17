@@ -353,4 +353,18 @@ class SettingsTest extends TestCase
 
         $this->assertSame(self::KEY, config('sift.ai.api_key'));
     }
+
+    public function test_stored_settings_can_be_applied_before_an_application_key_exists(): void
+    {
+        // `composer install` runs `package:discover` before `key:generate` on a fresh checkout.
+        DB::table('app_settings')->delete();
+        $fromEnvironment = config('sift.ai.api_key');
+        config(['app.key' => '']);
+        $this->app->forgetInstance('encrypter');
+        $this->app->forgetInstance(ApplyStoredSettings::class);
+
+        $this->app->make(ApplyStoredSettings::class)();
+
+        $this->assertSame($fromEnvironment, config('sift.ai.api_key'));
+    }
 }
