@@ -68,6 +68,13 @@ No use case in this decision calls Gemini. The gate test switches the fake off (
 - Text search in the feed is a case-insensitive substring match, page size is fixed, and the preset editor edits the JSON document as text.
 - Follow-up dates are stored but nothing reminds the admin of them until notifications exist.
 
+## Amended 2026-12
+
+- **matcher-3:** preset documents are schema 2. Unknown office days of a hybrid listing follow their own `officeFrequency` policy (schema 1 documents read as `penalize`), and the office days a board states are compared with the preset maximum. A preset may leave salary out (`considerSalary: false`).
+- **ranking-2:** the skills component adds stack fit, the share of the listing's required skills the preset knows, when the listing marks skills as required (docs/06, section 5). Listings without required-level skills score as under ranking-1.
+- **period-1:** a preset may opt into period-only salary conversion (`salaryConversion: period`). The conversion version is part of the evaluation identity, so it is per preset. Currency conversion stays rejected, as below.
+- History is still never rewritten. The versions are part of each evaluation's identity, so new evaluations are added next to the old ones: `presets:recalculate` after a deploy, then `feed:rebuild`.
+
 ## Alternatives considered
 
 - **Score with a model or let Gemini rank:** rejected; it would make evaluations non-reproducible and unexplainable, against ADR-0002.
@@ -75,7 +82,7 @@ No use case in this decision calls Gemini. The gate test switches the fake off (
 - **Compute the feed per request from evaluations:** rejected; the join across presets, members and workflow state is the part that grows with the stock, and a projection with a total order is simpler to page and to test.
 - **Workflow state on the source listing:** rejected; cross-source merging would then have to merge decisions.
 - **Offset paging:** rejected; deep pages cost more and shift while the admin works.
-- **Float scoring and currency conversion:** rejected; rounding and exchange-rate drift would break determinism, so comparison happens only between comparable money.
+- **Float scoring and currency conversion:** rejected; rounding and exchange-rate drift would break determinism, so comparison happens only between comparable money. Period conversion with fixed integer factors (amended above) keeps that property.
 
 ## Revisit when
 

@@ -19,7 +19,9 @@ A preset version contains:
 - allowed locations/countries and work modes;
 - maximum office days/frequency;
 - allowed contracts;
+- whether salary is considered at all (`considerSalary`, default true);
 - salary floor by compatible salary context;
+- salary period conversion (`salaryConversion`: `none` by default, or `period`);
 - required languages;
 - employer allow/block lists;
 - agency policy;
@@ -28,6 +30,10 @@ A preset version contains:
 - unknown-value policies;
 - component weights;
 - eligibility and notification thresholds.
+
+The configuration document is schema 2. Unknown-value policies cover salary, seniority, work mode, contract, location and `officeFrequency`: the office days of a hybrid listing that does not state them. A stored schema 1 document is read as schema 2 with `officeFrequency: penalize`, `considerSalary: true` and `salaryConversion: none`; before schema 2, unknown office days reused the work mode policy, which rejected most hybrid listings, because boards rarely state office days.
+
+With `considerSalary: false` no salary rule can fail or penalise a listing (`SALARY_NOT_CONSIDERED`, a note), the salary weight is shared by the other components, and completeness ignores salary. The floors and the conversion setting are kept for when salary is considered again.
 
 ### Example PHP/Laravel preset
 
@@ -143,23 +149,35 @@ Weights are configurable but normalize to 100.
 ### Role/title
 
 - Exact canonical role and desired title phrase: full component.
-- Configured related role: partial fixed score.
+- Role or title alone, when both are configured: 80% or 60%.
+- Configured related role: partial fixed score (not implemented yet).
 - Generic “software engineer” without domain evidence: lower score.
 
 ### Technology
 
 Reference formula:
 
+When the listing marks at least one skill as required (ranking-2):
+
 ```text
-skill_fit = required_coverage × 0.70 + preferred_coverage × 0.30
+stack_fit  = listing's required skills covered by any preset skill (required, preferred or neutral)
+             ÷ listing's required skills
+skill_fit  = required_coverage × 0.60 + preferred_coverage × 0.20 + stack_fit × 0.20
 skill_points = skill_fit × configured_skill_weight
 ```
 
-Coverage uses canonical terms and explicit requirement levels. A preset can separately require a minimum count or percentage.
+Parts the preset does not configure (no preferred skills, say) drop out and the rest is renormalised. `STACK_FIT` carries `{covered, uncovered}` and is a match from 70% up, otherwise a note. A listing with no required-level skill (a board that publishes no levels) keeps the ranking-1 formula:
+
+```text
+skill_fit = required_coverage × 0.70 + preferred_coverage × 0.30
+```
+
+Coverage uses canonical terms and explicit requirement levels. A preset term counted as required is satisfied by a required or mentioned listing term, not by an optional one (`REQUIRED_SKILL_OPTIONAL_ONLY` notes that case).
 
 ### Salary
 
 - Compare only matching contract/currency/period/tax contexts unless an explicit conversion model is enabled.
+- The only conversion model is period conversion (`period-1`, opt in with `salaryConversion: period`): hourly, daily and yearly amounts and floors are compared as monthly, at 168 hours, 21 working days or 1/12 of a year per month, in integer minor units rounded half up. Currency, tax basis and contract are never converted; an unknown period is not convertible. The evidence of a converted comparison states the factor and both monthly amounts.
 - Below hard floor means ineligible.
 - At the floor receives a baseline.
 - Fixed bands above the floor increase score to the component cap.
@@ -198,9 +216,9 @@ The deterministic input identity includes:
 - dictionary version;
 - matcher and ranking versions;
 - evaluation timestamp used for freshness;
-- exchange-rate/conversion versions when enabled.
+- the conversion version: `none`, or `period-1` for a preset that converts salary periods while considering salary.
 
-A matching input hash prevents duplicate evaluations. Activating a new preset or dictionary schedules recalculation without mutating history.
+A matching input hash prevents duplicate evaluations. Activating a preset version, or changing its settings, schedules recalculation without mutating history. Activating a dictionary does not: a new dictionary reaches a listing when it is next observed or fetched and normalised again. A deploy that bumps the matcher, ranking or conversion version recalculates nothing by itself; `php artisan presets:recalculate` queues every active preset version once, then `feed:rebuild` refreshes the feed after the `match` queue drains.
 
 ## 7. Source identity and snapshots
 

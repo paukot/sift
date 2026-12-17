@@ -17,6 +17,7 @@ Effective-dated `source_policies` carry an optional `PollingWindow` (`timezone`,
 
 - `source_cursors` persists an optimistic-locked (`version`) opaque `position`, `pages_fetched`, `run_id`, and `completed` flag in the same PostgreSQL transaction as each committed discovery page. A rate-limited or retried run resumes from its next page rather than restarting from page 1.
 - Two-stage sources record open discovery work in `ingestion_fetch_tasks` (`pending`, `running`, `done`, `failed`, `skipped`, plus `activated_at` and `not_before`). A run activates at most `max_fetches_per_run` new or stale (`recheck_after_days`) tasks and dispatches them cleanly on the `fetch` queue; stale `running` tasks and missed `pending` tasks are recovered by scheduled maintenance commands (`ingestion:dispatch-pending-fetches`, `ingestion:finalize-stuck-runs`).
+- Amended 2026-12: within a priority the backlog is served by **relevance**, then the board's `lastmod` (newest first), then the oldest check. Relevance (0–100, `relevance-1`) is scored once per reference when its task is scheduled, from cheap signals the list already shows (title, technologies, seniority, category) against every active preset: a title phrase 50, a known skill 30, a wanted seniority 20, an excluded title phrase −40, the best preset wins. With no active preset every task scores 0 and the order is the old one. A NEW reference below `min_relevance_for_new` (default 0, off) is not fetched; a tracked one always is. Scores are not recalculated when presets change. The default `max_fetches_per_run` is 120 (was 40): at a policy rate of 6 a minute that is about 20 minutes of fetching in a run that recurs every 2–4 hours.
 
 ### 3. Inline list vs two-stage detail adapters
 
@@ -24,6 +25,7 @@ Effective-dated `source_policies` carry an optional `PollingWindow` (`timezone`,
 
 - **Inline list adapters** (`no_fluff_jobs`, `bulldogjob`) parse structured cards or `props.pageProps.jobs` directly inside `discover()` and commit snapshots in the discovery transaction with zero follow-up detail requests.
 - **Two-stage sitemap + detail adapters** (`just_join_it`, `the_protocol`) walk XML sitemap indexes/parts first, scope entries before detail fetching (category slug or keyword allowlist), and enqueue bounded public offer-page fetches only for new or recheck-due active offers.
+- Amended 2026-12: Just Join IT lists one offer once per city. Sitemap entries whose slugs differ only in the city, in distinct cities, with `lastmod` within 15 minutes of each other, are one offer: the first is fetched, the others are recorded as out-of-scope sightings with a `variant_of` hint, so they are never fetched and never removed while listed.
 
 ### 4. List-scoped lifecycle thresholds
 
