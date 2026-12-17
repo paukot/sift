@@ -1,6 +1,6 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { KeyRound, UserPlus, UserX, Users } from 'lucide-react';
-import { type FormEvent, useId, useState } from 'react';
+import { Check, Copy, KeyRound, UserPlus, UserX, Users } from 'lucide-react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import DataTable from '@/components/DataTable';
 import FormField from '@/components/FormField';
@@ -18,6 +18,21 @@ export default function People({ people, oneTimePassword, urls }: PeoplePageProp
     const form = useForm({ name: '', email: '' });
     const [pending, setPending] = useState<Pending | null>(null);
     const [busy, setBusy] = useState(false);
+    const [copied, setCopied] = useState(false);
+    const copyTimer = useRef<number | undefined>(undefined);
+
+    useEffect(() => () => window.clearTimeout(copyTimer.current), []);
+
+    const copyPassword = async (password: string) => {
+        try {
+            await navigator.clipboard.writeText(password);
+            setCopied(true);
+            window.clearTimeout(copyTimer.current);
+            copyTimer.current = window.setTimeout(() => setCopied(false), 2000);
+        } catch {
+            // Clipboard access may be unavailable in non-secure contexts; select-all remains available.
+        }
+    };
 
     const create = (event: FormEvent) => {
         event.preventDefault();
@@ -59,13 +74,24 @@ export default function People({ people, oneTimePassword, urls }: PeoplePageProp
             {oneTimePassword !== null && (
                 <Alert role="status" variant="success">
                     <KeyRound aria-hidden="true" />
-                    <AlertTitle className="font-normal">
-                        Password for {oneTimePassword.email}:{' '}
-                        <code className="rounded bg-success/15 px-1.5 py-0.5 font-mono font-semibold text-success select-all">
-                            {oneTimePassword.password}
-                        </code>
-                        <br />
-                        Hand it over now. It cannot be shown again.
+                    <AlertTitle className="flex flex-wrap items-center justify-between gap-3 font-normal">
+                        <span>
+                            Password for {oneTimePassword.email}:{' '}
+                            <code className="rounded bg-success/15 px-1.5 py-0.5 font-mono font-semibold text-success select-all">
+                                {oneTimePassword.password}
+                            </code>
+                            <br />
+                            Hand it over now. It cannot be shown again.
+                        </span>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void copyPassword(oneTimePassword.password)}
+                        >
+                            {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                            {copied ? 'Copied' : 'Copy password'}
+                        </Button>
                     </AlertTitle>
                 </Alert>
             )}
@@ -73,8 +99,14 @@ export default function People({ people, oneTimePassword, urls }: PeoplePageProp
             <form
                 onSubmit={create}
                 aria-label="Add a member"
-                className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
+                className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
             >
+                <div className="flex flex-col gap-1 border-b border-border-subtle pb-4">
+                    <h2 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">Add a member</h2>
+                    <p className="text-xs leading-5 text-muted-foreground">
+                        A one-time password is generated and shown once after creation.
+                    </p>
+                </div>
                 <div className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-start">
                     <FormField label="Name" htmlFor={`${ids}-name`} error={form.errors.name} required>
                         <Input
@@ -106,48 +138,54 @@ export default function People({ people, oneTimePassword, urls }: PeoplePageProp
                 </div>
             </form>
 
-            <DataTable label="Accounts table, scrollable">
-                <thead>
-                    <tr>
-                        <th scope="col">Name</th>
-                        <th scope="col">Email</th>
-                        <th scope="col">Role</th>
-                        <th scope="col">
-                            <span className="sr-only">Actions</span>
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {people.map((person) => (
-                        <tr key={person.id}>
-                            <td className="font-medium text-foreground">{person.name}</td>
-                            <td>{person.email}</td>
-                            <td>
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <StatusPill tone={person.isAdmin ? 'primary' : 'neutral'}>
-                                        {person.isAdmin ? 'Admin' : 'Member'}
-                                    </StatusPill>
-                                    {person.isDeactivated && <StatusPill tone="danger">Deactivated</StatusPill>}
-                                </div>
-                            </td>
-                            <td>
-                                {person.urls !== null && (
-                                    <div className="flex justify-end gap-2">
-                                        <Button type="button" variant="outline" size="sm" onClick={() => setPending({ person, action: 'password' })}>
-                                            <KeyRound aria-hidden="true" />
-                                            Reset password
-                                        </Button>
-                                        <Button type="button" variant="outline" size="sm" onClick={() => setPending({ person, action: 'destroy' })}>
-                                            <UserX aria-hidden="true" />
-                                            Deactivate
-                                        </Button>
-                                    </div>
-                                )}
-                            </td>
+            <div className="flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-semibold text-foreground">Accounts</h2>
+                    <StatusPill tone="neutral">{people.length} accounts</StatusPill>
+                </div>
+                <DataTable label="Accounts table, scrollable">
+                    <thead>
+                        <tr>
+                            <th scope="col">Name</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">Role</th>
+                            <th scope="col">
+                                <span className="sr-only">Actions</span>
+                            </th>
                         </tr>
-                    ))}
-                </tbody>
-            </DataTable>
+                    </thead>
+                    <tbody>
+                        {people.map((person) => (
+                            <tr key={person.id}>
+                                <td className="font-medium text-foreground">{person.name}</td>
+                                <td>{person.email}</td>
+                                <td>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <StatusPill tone={person.isAdmin ? 'primary' : 'neutral'}>
+                                            {person.isAdmin ? 'Admin' : 'Member'}
+                                        </StatusPill>
+                                        {person.isDeactivated && <StatusPill tone="danger">Deactivated</StatusPill>}
+                                    </div>
+                                </td>
+                                <td>
+                                    {person.urls !== null && (
+                                        <div className="flex justify-end gap-2">
+                                            <Button type="button" variant="outline" size="sm" onClick={() => setPending({ person, action: 'password' })}>
+                                                <KeyRound aria-hidden="true" />
+                                                Reset password
+                                            </Button>
+                                            <Button type="button" variant="outline" size="sm" onClick={() => setPending({ person, action: 'destroy' })}>
+                                                <UserX aria-hidden="true" />
+                                                Deactivate
+                                            </Button>
+                                        </div>
+                                    )}
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </DataTable>
+            </div>
 
             <ConfirmDialog
                 open={pending !== null}

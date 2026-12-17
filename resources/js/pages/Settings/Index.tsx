@@ -1,193 +1,695 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { Ban, Globe, Save, Send, Settings, SlidersHorizontal } from 'lucide-react';
-import { type FormEvent, useId, useState } from 'react';
+import {
+    Activity,
+    ArrowRight,
+    Ban,
+    Bot,
+    Check,
+    ChevronRight,
+    Clock,
+    Copy,
+    Database,
+    ExternalLink,
+    Gauge,
+    Globe,
+    Layers,
+    type LucideIcon,
+    MessageSquare,
+    Search,
+    Send,
+    Settings,
+    SlidersHorizontal,
+    Sparkles,
+    Users,
+} from 'lucide-react';
+import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import FormField from '@/components/FormField';
 import PageHeader from '@/components/PageHeader';
+import {
+    countSaved,
+    type FormValues,
+    initialValues,
+    isVisible,
+    parseTerms,
+    SettingFieldRow,
+    SettingsFormFooter,
+    TIMEZONE_LIST_ID,
+    WindowSummaryBanner,
+} from '@/components/SettingsField';
+import { StatusPill } from '@/components/StatusBadges';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import type { SettingField, SettingsGroup, SettingsPageProps } from '@/contracts/pages';
 import { cn } from '@/lib/utils';
 
-type FieldValue = string | boolean | number[];
-
-type FormValues = Record<string, FieldValue>;
-
-/** The id of the one list of timezones every timezone field suggests from. */
-const TIMEZONE_LIST_ID = 'settings-timezones';
-
-const WEEKDAYS: { day: number; short: string; long: string }[] = [
-    { day: 1, short: 'Mon', long: 'Monday' },
-    { day: 2, short: 'Tue', long: 'Tuesday' },
-    { day: 3, short: 'Wed', long: 'Wednesday' },
-    { day: 4, short: 'Thu', long: 'Thursday' },
-    { day: 5, short: 'Fri', long: 'Friday' },
-    { day: 6, short: 'Sat', long: 'Saturday' },
-    { day: 7, short: 'Sun', long: 'Sunday' },
-];
-
-const ORIGINS: Record<SettingField['origin'], string> = {
-    saved: 'Saved here',
-    env: 'From .env',
-    default: 'Default',
+type BoardSection = {
+    name: string;
+    settings: SettingField[];
 };
 
-function initialValues(settings: SettingField[]): FormValues {
-    return Object.fromEntries(
-        settings.map((setting) => {
-            if (setting.type === 'toggle') {
-                return [setting.field, setting.value === true];
-            }
+type NavTab = {
+    id: string;
+    label: string;
+    icon: LucideIcon;
+    group: 'workspace' | 'integrations';
+    badge?: ReactNode;
+    dotTone?: 'success' | 'warning' | 'muted';
+};
 
-            if (setting.type === 'weekdays') {
-                return [setting.field, Array.isArray(setting.value) ? setting.value : []];
-            }
+function errorFor(errors: Record<string, string | undefined>, field: string): string | undefined {
+    return errors[field] ?? Object.entries(errors).find(([key]) => key.startsWith(`${field}.`))?.[1];
+}
 
-            return [setting.field, setting.type === 'secret' || setting.value === null ? '' : String(setting.value)];
-        }),
+function CardTitleBar({
+    icon: Icon,
+    title,
+    description,
+    headingId,
+    right,
+}: {
+    icon: LucideIcon;
+    title: string;
+    description?: string;
+    headingId: string;
+    right?: ReactNode;
+}) {
+    return (
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border-subtle px-5 py-4 sm:px-6 sm:py-5">
+            <div className="flex min-w-0 items-start gap-3.5">
+                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
+                    <Icon className="size-4" aria-hidden="true" />
+                </span>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                    <h2 id={headingId} className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
+                        {title}
+                    </h2>
+                    {description !== undefined && <p className="text-sm leading-6 text-muted-foreground">{description}</p>}
+                </div>
+            </div>
+            {right !== undefined && <div className="flex shrink-0 flex-wrap items-center gap-2">{right}</div>}
+        </div>
     );
 }
 
-/** A field shows only while every toggle it depends on has the value it needs, as currently typed. */
-function isVisible(setting: SettingField, data: FormValues): boolean {
-    return Object.entries(setting.visibleWhen).every(([field, expected]) => (data[field] === true) === expected);
+function SubSectionHeader({ icon: Icon, title, description }: { icon?: LucideIcon; title: string; description?: string }) {
+    return (
+        <div className="flex flex-col gap-0.5">
+            <h3 className="flex items-center gap-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                {Icon !== undefined && <Icon className="size-3.5 text-primary" aria-hidden="true" />}
+                {title}
+            </h3>
+            {description !== undefined && <p className="text-xs leading-5 text-muted-foreground">{description}</p>}
+        </div>
+    );
 }
 
-/** Fields under their section headings, in the order the server sent them. */
-function bySection(settings: SettingField[]): [string | null, SettingField[]][] {
-    const sections = new Map<string | null, SettingField[]>();
+function TimezoneCard({ url, timezone, timezones }: { url: string; timezone: string; timezones: string[] }) {
+    const { data, setData, put, processing, errors, isDirty, reset, clearErrors } = useForm({ timezone });
+    const headingId = useId();
+    const inputId = useId();
 
-    for (const setting of settings) {
-        sections.set(setting.section, [...(sections.get(setting.section) ?? []), setting]);
-    }
+    const browserTimezone = useMemo(() => {
+        try {
+            return Intl.DateTimeFormat().resolvedOptions().timeZone;
+        } catch {
+            return null;
+        }
+    }, []);
 
-    return [...sections.entries()];
-}
+    const canUseBrowserTimezone =
+        browserTimezone !== null && timezones.includes(browserTimezone) && data.timezone !== browserTimezone;
 
-type FieldProps = {
-    setting: SettingField;
-    value: FieldValue;
-    error: string | undefined;
-    onChange: (value: FieldValue) => void;
-    onReset: () => void;
-};
-
-type WeekdayPickerProps = {
-    label: string;
-    value: number[];
-    onChange: (days: number[]) => void;
-    describedBy: string;
-};
-
-function WeekdayPicker({ label, value, onChange, describedBy }: WeekdayPickerProps) {
-    const toggle = (day: number, checked: boolean): void =>
-        onChange(checked ? [...value.filter((other) => other !== day), day].sort((a, b) => a - b) : value.filter((other) => other !== day));
+    const save = (event: FormEvent): void => {
+        event.preventDefault();
+        put(url, { preserveScroll: true });
+    };
 
     return (
-        <fieldset aria-describedby={describedBy} className="flex flex-col gap-2">
-            <legend className="text-sm font-medium text-foreground">{label}</legend>
-            <div className="flex flex-wrap gap-2">
-                {WEEKDAYS.map(({ day, short, long }) => {
-                    const active = value.includes(day);
+        <section aria-labelledby={headingId} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+            <CardTitleBar
+                icon={Globe}
+                title="Your timezone"
+                description="Times across Sift are shown in your timezone. The collection window follows it while both stay in the same zone."
+                headingId={headingId}
+            />
+            <form onSubmit={save} noValidate>
+                <div className="flex flex-col gap-4 p-5 sm:p-6">
+                    <FormField
+                        label="Display timezone"
+                        htmlFor={inputId}
+                        hint="Type to search, for example Europe/Warsaw."
+                        error={errors.timezone}
+                    >
+                        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                            <div className="relative flex w-full items-center sm:max-w-sm">
+                                <Globe className="pointer-events-none absolute left-3 size-4 text-muted-foreground" aria-hidden="true" />
+                                <Input
+                                    id={inputId}
+                                    type="text"
+                                    list={TIMEZONE_LIST_ID}
+                                    spellCheck={false}
+                                    autoComplete="off"
+                                    value={data.timezone}
+                                    onChange={(event) => setData('timezone', event.target.value)}
+                                    aria-invalid={errors.timezone !== undefined}
+                                    className="pl-9"
+                                />
+                            </div>
+                            {canUseBrowserTimezone && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setData('timezone', browserTimezone)}
+                                    className="w-fit shrink-0"
+                                >
+                                    Use browser timezone ({browserTimezone})
+                                </Button>
+                            )}
+                        </div>
+                    </FormField>
+                </div>
+                <SettingsFormFooter
+                    isDirty={isDirty}
+                    processing={processing}
+                    onDiscard={() => {
+                        reset();
+                        clearErrors();
+                    }}
+                    saveAriaLabel="Save your timezone"
+                    left={
+                        isDirty ? undefined : (
+                            <p className="text-xs leading-5 text-muted-foreground">Applied immediately across Feed, Listings and Analytics.</p>
+                        )
+                    }
+                />
+            </form>
+        </section>
+    );
+}
+
+function RetentionCard({ url, settings }: { url: string; settings: SettingField[] }) {
+    const { data, setData, put, processing, errors, isDirty, reset, clearErrors } = useForm<FormValues>(initialValues(settings));
+    const headingId = useId();
+    const savedCount = countSaved(settings);
+
+    const save = (event: FormEvent): void => {
+        event.preventDefault();
+        put(url, { preserveScroll: true });
+    };
+
+    return (
+        <section aria-labelledby={headingId} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+            <CardTitleBar
+                icon={Database}
+                title="Fetched pages"
+                description="Control how long raw job board responses are retained on disk for parser debugging."
+                headingId={headingId}
+                right={
+                    savedCount > 0 ? (
+                        <StatusPill tone="primary">{savedCount} customized</StatusPill>
+                    ) : undefined
+                }
+            />
+            <form onSubmit={save} noValidate>
+                <div className="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                    {settings
+                        .filter((setting) => isVisible(setting, data))
+                        .map((setting) => (
+                            <SettingFieldRow
+                                key={setting.field}
+                                setting={setting}
+                                value={data[setting.field] ?? ''}
+                                error={errorFor(errors, setting.field)}
+                                onChange={(value) => setData(setting.field, value)}
+                                onReset={() => router.put(url, { reset: [setting.field] }, { preserveScroll: true })}
+                            />
+                        ))}
+                </div>
+                <SettingsFormFooter
+                    isDirty={isDirty}
+                    processing={processing}
+                    onDiscard={() => {
+                        reset();
+                        clearErrors();
+                    }}
+                    saveAriaLabel="Save fetched pages"
+                />
+            </form>
+        </section>
+    );
+}
+
+function ShortcutCards({ presetsUrl }: { presetsUrl: string }) {
+    const { nav } = usePage().props;
+
+    const shortcuts = [
+        {
+            title: 'Blocked companies',
+            description: 'Hidden from the Feed, Listings and Dashboard, and never alerted.',
+            href: nav.blockedCompanies,
+            icon: Ban,
+        },
+        {
+            title: 'Matching presets',
+            description: 'Configure roles, skills, salary targets and alert thresholds.',
+            href: presetsUrl,
+            icon: SlidersHorizontal,
+        },
+    ];
+
+    return (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {shortcuts.map((shortcut) => (
+                <Link
+                    key={shortcut.href}
+                    href={shortcut.href}
+                    className="group flex items-start justify-between gap-4 rounded-xl border border-border bg-card p-5 shadow-xs transition-colors hover:border-primary/45 hover:bg-surface-subtle/60"
+                >
+                    <div className="flex min-w-0 items-start gap-3.5">
+                        <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface-subtle text-muted-foreground transition-colors group-hover:border-primary/25 group-hover:bg-primary/10 group-hover:text-primary">
+                            <shortcut.icon className="size-4" aria-hidden="true" />
+                        </span>
+                        <div className="flex min-w-0 flex-col gap-1">
+                            <span className="text-sm font-semibold text-foreground">{shortcut.title}</span>
+                            <span className="text-xs leading-5 text-muted-foreground">{shortcut.description}</span>
+                        </div>
+                    </div>
+                    <ArrowRight
+                        className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                        aria-hidden="true"
+                    />
+                </Link>
+            ))}
+        </div>
+    );
+}
+
+function CollectionWindowCard({ url, settings }: { url: string; settings: SettingField[] }) {
+    const { data, setData, put, processing, errors, isDirty, reset, clearErrors } = useForm<FormValues>(initialValues(settings));
+    const headingId = useId();
+    const visible = settings.filter((setting) => isVisible(setting, data));
+    const anyTimeSetting = visible.find((setting) => setting.field === 'collection_window_any_time');
+    const detailSettings = visible.filter((setting) => setting.field !== 'collection_window_any_time');
+    const anyTime = data.collection_window_any_time === true;
+    const savedCount = countSaved(settings);
+
+    const save = (event: FormEvent): void => {
+        event.preventDefault();
+        put(url, { preserveScroll: true });
+    };
+
+    return (
+        <section aria-labelledby={headingId} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+            <CardTitleBar
+                icon={Clock}
+                title="Default collection window"
+                description="Days and hours when Sift may contact job boards. Individual boards inherit this unless they use their own window."
+                headingId={headingId}
+                right={
+                    <div className="flex flex-wrap items-center gap-2">
+                        <StatusPill tone={anyTime ? 'info' : 'primary'}>
+                            {anyTime ? '24/7 polling' : 'Scheduled window'}
+                        </StatusPill>
+                        {savedCount > 0 && <StatusPill tone="primary">{savedCount} customized</StatusPill>}
+                    </div>
+                }
+            />
+            <form onSubmit={save} noValidate>
+                <div className="flex flex-col gap-5 p-5 sm:p-6">
+                    <WindowSummaryBanner
+                        anyTime={anyTime}
+                        days={Array.isArray(data.collection_window_days) ? data.collection_window_days : []}
+                        start={String(data.collection_window_start ?? '')}
+                        end={String(data.collection_window_end ?? '')}
+                        timezone={String(data.collection_window_timezone ?? '')}
+                    />
+
+                    {anyTimeSetting !== undefined && (
+                        <SettingFieldRow
+                            setting={anyTimeSetting}
+                            value={data[anyTimeSetting.field] ?? false}
+                            error={errorFor(errors, anyTimeSetting.field)}
+                            onChange={(value) => setData(anyTimeSetting.field, value)}
+                            onReset={() => router.put(url, { reset: [anyTimeSetting.field] }, { preserveScroll: true })}
+                        />
+                    )}
+
+                    {detailSettings.length > 0 && (
+                        <div className="grid grid-cols-1 gap-5 rounded-xl border border-border-subtle bg-surface-subtle/40 p-4 sm:grid-cols-2 sm:p-5">
+                            {detailSettings.map((setting) => (
+                                <SettingFieldRow
+                                    key={setting.field}
+                                    setting={setting}
+                                    value={data[setting.field] ?? ''}
+                                    error={errorFor(errors, setting.field)}
+                                    onChange={(value) => setData(setting.field, value)}
+                                    onReset={() => router.put(url, { reset: [setting.field] }, { preserveScroll: true })}
+                                    className={setting.type === 'timezone' ? 'sm:col-span-2' : undefined}
+                                />
+                            ))}
+                        </div>
+                    )}
+                </div>
+                <SettingsFormFooter
+                    isDirty={isDirty}
+                    processing={processing}
+                    onDiscard={() => {
+                        reset();
+                        clearErrors();
+                    }}
+                    saveAriaLabel="Save collection window"
+                />
+            </form>
+        </section>
+    );
+}
+
+function boardOverview(board: BoardSection): { termCount: number; interval: string | null; ownWindow: boolean; savedCount: number } {
+    const termsField = board.settings.find((setting) => setting.type === 'terms');
+    const intervalField = board.settings.find((setting) => setting.field.endsWith('_interval'));
+    const ownWindowField = board.settings.find((setting) => setting.field.endsWith('_window_own'));
+
+    return {
+        termCount: termsField ? parseTerms(String(termsField.value ?? '')).length : 0,
+        interval: intervalField && intervalField.value !== null ? String(intervalField.value) : null,
+        ownWindow: ownWindowField?.value === true,
+        savedCount: countSaved(board.settings),
+    };
+}
+
+function BoardSettingsCard({ board, url }: { board: BoardSection; url: string }) {
+    const { data, setData, put, processing, errors, isDirty, reset, clearErrors } = useForm<FormValues>(initialValues(board.settings));
+    const headingId = useId();
+    const visible = board.settings.filter((setting) => isVisible(setting, data));
+    const savedCount = countSaved(board.settings);
+
+    const isWindowField = (field: string): boolean => field.includes('_window_');
+    const isRateOrScheduleField = (field: string): boolean =>
+        field.endsWith('_interval') || field.endsWith('_requests_per_minute') || field.endsWith('_max_concurrency');
+
+    const scopeSettings = visible.filter((setting) => !isWindowField(setting.field) && !isRateOrScheduleField(setting.field));
+    const rateSettings = visible.filter((setting) => isRateOrScheduleField(setting.field));
+    const windowSettings = visible.filter((setting) => isWindowField(setting.field));
+
+    const ownToggle = windowSettings.find((setting) => setting.field.endsWith('_window_own'));
+    const windowAnyTime = windowSettings.find((setting) => setting.field.endsWith('_window_any_time'));
+    const windowDays = windowSettings.find((setting) => setting.type === 'weekdays');
+    const windowStart = windowSettings.find((setting) => setting.field.endsWith('_window_start'));
+    const windowEnd = windowSettings.find((setting) => setting.field.endsWith('_window_end'));
+    const windowTimezone = windowSettings.find((setting) => setting.type === 'timezone');
+    const windowSubFields = windowSettings.filter((setting) => !setting.field.endsWith('_window_own'));
+    const hasOwnWindow = ownToggle ? data[ownToggle.field] === true : false;
+
+    const save = (event: FormEvent): void => {
+        event.preventDefault();
+        put(url, { preserveScroll: true });
+    };
+
+    const renderField = (setting: SettingField, className?: string) => (
+        <SettingFieldRow
+            key={setting.field}
+            setting={setting}
+            value={data[setting.field] ?? ''}
+            error={errorFor(errors, setting.field)}
+            onChange={(value) => setData(setting.field, value)}
+            onReset={() => router.put(url, { reset: [setting.field] }, { preserveScroll: true })}
+            className={className}
+        />
+    );
+
+    return (
+        <section aria-labelledby={headingId} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+            <CardTitleBar
+                icon={Layers}
+                title={board.name}
+                description="Search terms, polling cadence, rate limits and optional board-specific schedule."
+                headingId={headingId}
+                right={
+                    <div className="flex flex-wrap items-center gap-2">
+                        <StatusPill tone={hasOwnWindow ? 'info' : 'neutral'}>
+                            {hasOwnWindow ? 'Custom window' : 'Default window'}
+                        </StatusPill>
+                        {savedCount > 0 && <StatusPill tone="primary">{savedCount} customized</StatusPill>}
+                    </div>
+                }
+            />
+
+            <form onSubmit={save} noValidate>
+                <div className="flex flex-col divide-y divide-border-subtle">
+                    {scopeSettings.length > 0 && (
+                        <div className="flex flex-col gap-4 p-5 sm:p-6">
+                            <SubSectionHeader icon={Search} title="Search scope" />
+                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                                {scopeSettings.map((setting) => renderField(setting))}
+                            </div>
+                        </div>
+                    )}
+
+                    {rateSettings.length > 0 && (
+                        <div className="flex flex-col gap-4 p-5 sm:p-6">
+                            <SubSectionHeader
+                                icon={Gauge}
+                                title="Schedule & rate limits"
+                                description="Rate changes publish a new board policy version enforced from the next run."
+                            />
+                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+                                {rateSettings.map((setting) => renderField(setting))}
+                            </div>
+                        </div>
+                    )}
+
+                    {windowSettings.length > 0 && (
+                        <div className="flex flex-col gap-4 p-5 sm:p-6">
+                            <SubSectionHeader icon={Clock} title="Collection window" />
+                            <div className="flex flex-col gap-4">
+                                {ownToggle !== undefined && renderField(ownToggle)}
+
+                                {hasOwnWindow && windowSubFields.length > 0 && (
+                                    <div className="flex flex-col gap-5 rounded-xl border border-border-subtle bg-surface-subtle/40 p-4 sm:p-5">
+                                        <WindowSummaryBanner
+                                            anyTime={windowAnyTime ? data[windowAnyTime.field] === true : false}
+                                            days={windowDays && Array.isArray(data[windowDays.field]) ? (data[windowDays.field] as number[]) : []}
+                                            start={windowStart ? String(data[windowStart.field] ?? '') : ''}
+                                            end={windowEnd ? String(data[windowEnd.field] ?? '') : ''}
+                                            timezone={windowTimezone ? String(data[windowTimezone.field] ?? '') : ''}
+                                        />
+                                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                                            {windowSubFields.map((setting) =>
+                                                renderField(setting, setting.type === 'timezone' ? 'sm:col-span-2' : undefined),
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                <SettingsFormFooter
+                    isDirty={isDirty}
+                    processing={processing}
+                    onDiscard={() => {
+                        reset();
+                        clearErrors();
+                    }}
+                    saveAriaLabel={`Save ${board.name}`}
+                />
+            </form>
+        </section>
+    );
+}
+
+function BoardsPanel({
+    boards,
+    collectionUrl,
+    selectedBoard,
+    onSelectBoard,
+}: {
+    boards: BoardSection[];
+    collectionUrl: string;
+    selectedBoard: string;
+    onSelectBoard: (name: string) => void;
+}) {
+    const { nav } = usePage().props;
+    const activeBoard = boards.find((board) => board.name === selectedBoard) ?? boards[0];
+
+    if (activeBoard === undefined) {
+        return null;
+    }
+
+    return (
+        <div className="flex flex-col gap-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-muted-foreground">
+                    Choose a board to adjust its search terms, polling cadence and rate limits.
+                </p>
+                <Link href={nav.sources} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                    <Activity aria-hidden="true" />
+                    Sources health
+                </Link>
+            </div>
+
+            <div role="tablist" aria-label="Job boards" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
+                {boards.map((board) => {
+                    const active = board.name === activeBoard.name;
+                    const summary = boardOverview(board);
 
                     return (
-                        <Label
-                            key={day}
+                        <button
+                            key={board.name}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => onSelectBoard(board.name)}
                             className={cn(
-                                'h-9 cursor-pointer rounded-lg border px-3 text-sm transition-colors',
+                                'flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition-all',
                                 active
-                                    ? 'border-primary bg-primary/15 font-medium text-primary'
-                                    : 'border-input bg-input-bg font-normal text-foreground-secondary hover:border-ring/60',
+                                    ? 'border-primary/60 bg-primary/10 text-foreground shadow-xs'
+                                    : 'border-border bg-card text-foreground-secondary hover:border-ring/50 hover:bg-surface-subtle/60 hover:text-foreground',
                             )}
                         >
-                            <Checkbox
-                                checked={active}
-                                onCheckedChange={(checked) => toggle(day, checked === true)}
-                                aria-label={long}
-                            />
-                            <span aria-hidden="true">{short}</span>
-                        </Label>
+                            <div className="flex w-full items-center justify-between gap-2">
+                                <span className="truncate text-sm font-semibold text-foreground">{board.name}</span>
+                                {summary.savedCount > 0 && (
+                                    <span
+                                        title={`${summary.savedCount} customized settings`}
+                                        className="size-2 shrink-0 rounded-full bg-primary"
+                                        aria-label={`${summary.savedCount} customized`}
+                                    />
+                                )}
+                            </div>
+                            <span className="text-xs text-muted-foreground tabular-nums">
+                                {summary.termCount} {summary.termCount === 1 ? 'term' : 'terms'}
+                                {summary.interval !== null ? ` · ${summary.interval}m` : ''}
+                            </span>
+                            {summary.ownWindow && (
+                                <span className="rounded-md bg-info/12 px-1.5 py-0.5 text-[10px] font-medium text-info">
+                                    Own window
+                                </span>
+                            )}
+                        </button>
                     );
                 })}
             </div>
-        </fieldset>
+
+            <BoardSettingsCard
+                key={`${activeBoard.name}:${JSON.stringify(activeBoard.settings)}`}
+                board={activeBoard}
+                url={collectionUrl}
+            />
+        </div>
     );
 }
 
-function inputType(type: SettingField['type']): string {
-    switch (type) {
-        case 'secret':
-            return 'password';
-        case 'integer':
-        case 'dollars':
-            return 'number';
-        case 'time_of_day':
-            return 'time';
-        default:
-            return 'text';
-    }
-}
+function AiSettingsCard({ group }: { group: SettingsGroup }) {
+    const { nav } = usePage().props;
+    const { data, setData, put, processing, errors, isDirty, reset, clearErrors } = useForm<FormValues>(initialValues(group.settings));
+    const headingId = useId();
+    const visible = group.settings.filter((setting) => isVisible(setting, data));
+    const apiKeySetting = group.settings.find((setting) => setting.field === 'gemini_api_key');
 
-function Field({ setting, value, error, onChange, onReset }: FieldProps) {
-    const id = useId();
-    const describedBy = [setting.help === null ? null : `${id}-help`, `${id}-origin`, error === undefined ? null : `${id}-error`]
-        .filter((part) => part !== null)
-        .join(' ');
-    const shared = { id, 'aria-describedby': describedBy, 'aria-invalid': error !== undefined };
+    const providerSettings = visible.filter((setting) => setting.section === null);
+    const limitSettings = visible.filter((setting) => setting.section === 'Daily limits');
+    const priceSettings = visible.filter((setting) => setting.section === 'Prices');
+    const otherSettings = visible.filter(
+        (setting) => setting.section !== null && setting.section !== 'Daily limits' && setting.section !== 'Prices',
+    );
+
+    const save = (event: FormEvent): void => {
+        event.preventDefault();
+        put(group.url, {
+            preserveScroll: true,
+            onSuccess: () =>
+                setData((current) => ({
+                    ...current,
+                    ...Object.fromEntries(group.settings.filter((setting) => setting.type === 'secret').map((setting) => [setting.field, ''])),
+                })),
+        });
+    };
+
+    const renderField = (setting: SettingField) => (
+        <SettingFieldRow
+            key={setting.field}
+            setting={setting}
+            value={data[setting.field] ?? ''}
+            error={errorFor(errors, setting.field)}
+            onChange={(value) => setData(setting.field, value)}
+            onReset={() => router.put(group.url, { reset: [setting.field] }, { preserveScroll: true })}
+        />
+    );
 
     return (
-        <div className={cn('flex flex-col gap-1.5', (setting.type === 'terms' || setting.type === 'weekdays') && 'sm:col-span-2')}>
-            {setting.type === 'weekdays' ? (
-                <WeekdayPicker label={setting.label} value={Array.isArray(value) ? value : []} onChange={onChange} describedBy={describedBy} />
-            ) : setting.type === 'toggle' ? (
-                <div className="flex items-center gap-3 pt-1">
-                    <Switch {...shared} checked={value === true} onCheckedChange={(checked) => onChange(checked)} />
-                    <Label htmlFor={id} className="cursor-pointer font-medium text-foreground">
-                        {setting.label}
-                    </Label>
+        <section aria-labelledby={headingId} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+            <CardTitleBar
+                icon={Sparkles}
+                title={group.title}
+                description={group.description}
+                headingId={headingId}
+                right={
+                    <div className="flex flex-wrap items-center gap-2">
+                        {apiKeySetting !== undefined && (
+                            <StatusPill tone={apiKeySetting.isSet ? 'success' : 'warning'}>
+                                {apiKeySetting.isSet ? 'API key set' : 'No API key'}
+                            </StatusPill>
+                        )}
+                        <Link href={nav.summaries} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                            <Sparkles aria-hidden="true" />
+                            Open AI summaries
+                        </Link>
+                    </div>
+                }
+            />
+
+            <form onSubmit={save} noValidate>
+                <div className="flex flex-col divide-y divide-border-subtle">
+                    {providerSettings.length > 0 && (
+                        <div className="flex flex-col gap-4 p-5 sm:p-6">
+                            <SubSectionHeader title="Provider & model" />
+                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                                {providerSettings.map(renderField)}
+                            </div>
+                        </div>
+                    )}
+
+                    {limitSettings.length > 0 && (
+                        <div className="flex flex-col gap-4 p-5 sm:p-6">
+                            <SubSectionHeader title="Daily limits" />
+                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+                                {limitSettings.map(renderField)}
+                            </div>
+                        </div>
+                    )}
+
+                    {priceSettings.length > 0 && (
+                        <div className="flex flex-col gap-4 p-5 sm:p-6">
+                            <SubSectionHeader
+                                title="Token pricing"
+                                description="Used to estimate daily USD spend and enforce the cost cap above."
+                            />
+                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                                {priceSettings.map(renderField)}
+                            </div>
+                        </div>
+                    )}
+
+                    {otherSettings.length > 0 && (
+                        <div className="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                            {otherSettings.map(renderField)}
+                        </div>
+                    )}
                 </div>
-            ) : (
-                <>
-                    <Label htmlFor={id}>{setting.label}</Label>
-                    <Input
-                        {...shared}
-                        type={inputType(setting.type)}
-                        step={setting.type === 'dollars' ? 'any' : setting.type === 'time_of_day' ? 60 : undefined}
-                        list={setting.type === 'timezone' ? TIMEZONE_LIST_ID : undefined}
-                        spellCheck={setting.type === 'timezone' ? false : undefined}
-                        autoComplete={setting.type === 'secret' ? 'new-password' : 'off'}
-                        placeholder={setting.type === 'secret' ? (setting.isSet ? 'Set. Type to replace it.' : 'Not set') : undefined}
-                        value={String(value)}
-                        onChange={(event) => onChange(event.target.value)}
-                    />
-                </>
-            )}
-            {setting.help !== null && (
-                <p id={`${id}-help`} className="text-xs leading-5 text-muted-foreground">
-                    {setting.help}
-                </p>
-            )}
-            <p className="text-xs leading-5 text-muted-foreground">
-                <span id={`${id}-origin`}>{ORIGINS[setting.origin]}</span>
-                {setting.origin === 'saved' && (
-                    <button
-                        type="button"
-                        onClick={onReset}
-                        className="link ml-2 font-normal underline"
-                        aria-label={`Reset ${setting.label}`}
-                    >
-                        Reset
-                    </button>
-                )}
-            </p>
-            {error !== undefined && (
-                <p id={`${id}-error`} className="text-xs leading-5 font-medium text-destructive" role="alert">
-                    {error}
-                </p>
-            )}
-        </div>
+
+                <SettingsFormFooter
+                    isDirty={isDirty}
+                    processing={processing}
+                    onDiscard={() => {
+                        reset();
+                        clearErrors();
+                    }}
+                    saveAriaLabel={`Save ${group.title}`}
+                />
+            </form>
+        </section>
     );
 }
 
@@ -198,10 +700,11 @@ function DiscordTest({ url, unsaved }: { url: string; unsaved: boolean }) {
     const hintId = useId();
 
     return (
-        <div className="mr-auto flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
             <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 disabled={sending || unsaved}
                 aria-describedby={hintId}
                 onClick={() => router.post(url, {}, { onStart: () => setSending(true), onFinish: () => setSending(false) })}
@@ -226,12 +729,81 @@ function DiscordTest({ url, unsaved }: { url: string; unsaved: boolean }) {
     );
 }
 
-function GroupForm({ group, testUrl }: { group: SettingsGroup; testUrl: string | null }) {
-    const { data, setData, put, processing, errors, isDirty } = useForm<FormValues>(initialValues(group.settings));
-    const headingId = useId();
+const DISCORD_APPLICATION_ID_RE = /^[0-9]{17,22}$/;
 
-    const errorFor = (field: string): string | undefined =>
-        errors[field] ?? Object.entries(errors).find(([key]) => key.startsWith(`${field}.`))?.[1];
+function DiscordInvitePreview({ applicationId, notificationsUrl }: { applicationId: string; notificationsUrl: string }) {
+    const [copied, setCopied] = useState(false);
+    const installUrl = `https://discord.com/oauth2/authorize?client_id=${applicationId}`;
+    const serverUrl = `https://discord.com/oauth2/authorize?client_id=${applicationId}&permissions=0&scope=bot`;
+
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(installUrl);
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 2000);
+        } catch {
+            // Clipboard access may be restricted in non-secure contexts.
+        }
+    };
+
+    return (
+        <div className="flex flex-col gap-3 rounded-xl border border-primary/25 bg-primary/8 p-4 sm:col-span-2">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex min-w-0 items-start gap-3">
+                    <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/12 text-primary">
+                        <Bot className="size-4" aria-hidden="true" />
+                    </span>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                        <span className="text-sm font-medium text-foreground">Bot invite link preview</span>
+                        <span className="text-xs leading-5 text-muted-foreground">
+                            Once saved, every user sees this invite card on{' '}
+                            <Link href={notificationsUrl} className="link">
+                                Notifications
+                            </Link>
+                            . In Discord Developer Portal → Installation, enable User Install and/or Guild Install.
+                        </span>
+                    </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <a
+                        href={installUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={buttonVariants({ variant: 'default', size: 'sm' })}
+                    >
+                        <ExternalLink aria-hidden="true" />
+                        Open in Discord
+                    </a>
+                    <a
+                        href={serverUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                    >
+                        <ExternalLink aria-hidden="true" />
+                        Server-only link
+                    </a>
+                    <Button type="button" variant="outline" size="sm" onClick={copy}>
+                        {copied ? <Check className="text-success" aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                        {copied ? 'Copied' : 'Copy link'}
+                    </Button>
+                </div>
+            </div>
+            <div className="overflow-x-auto rounded-lg border border-border-subtle bg-card/80 px-3 py-2 font-mono text-xs text-foreground-secondary select-all">
+                {installUrl}
+            </div>
+        </div>
+    );
+}
+
+function DiscordSettingsCard({ group, testUrl }: { group: SettingsGroup; testUrl: string }) {
+    const { nav } = usePage().props;
+    const { data, setData, put, processing, errors, isDirty, reset, clearErrors } = useForm<FormValues>(initialValues(group.settings));
+    const headingId = useId();
+    const visible = group.settings.filter((setting) => isVisible(setting, data));
+    const isTestMode = data.discord_test_mode === true;
+    const applicationId = String(data.discord_application_id ?? '').trim();
+    const hasValidApplicationId = DISCORD_APPLICATION_ID_RE.test(applicationId);
 
     const save = (event: FormEvent): void => {
         event.preventDefault();
@@ -246,120 +818,249 @@ function GroupForm({ group, testUrl }: { group: SettingsGroup; testUrl: string |
     };
 
     return (
-        <section aria-labelledby={headingId} className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
-            <div className="flex flex-col gap-1">
-                <h2 id={headingId} className="text-lg font-semibold tracking-tight text-foreground">
-                    {group.title}
-                </h2>
-                <p className="text-sm leading-6 text-muted-foreground">{group.description}</p>
-            </div>
+        <section aria-labelledby={headingId} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+            <CardTitleBar
+                icon={MessageSquare}
+                title={group.title}
+                description={group.description}
+                headingId={headingId}
+                right={
+                    <div className="flex flex-wrap items-center gap-2">
+                        <StatusPill tone={isTestMode ? 'warning' : 'success'}>
+                            {isTestMode ? 'Test mode' : 'Live delivery'}
+                        </StatusPill>
+                        <Link href={nav.notifications} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                            Manage channels
+                        </Link>
+                    </div>
+                }
+            />
 
-            <form onSubmit={save} noValidate className="flex flex-col gap-6">
-                {bySection(group.settings.filter((setting) => isVisible(setting, data))).map(([section, settings]) => (
-                    <fieldset key={section ?? 'general'} className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                        {section !== null && <legend className="mb-3 text-base font-semibold text-foreground">{section}</legend>}
-                        {settings.map((setting) => (
-                            <Field
-                                key={setting.field}
-                                setting={setting}
-                                value={data[setting.field] ?? ''}
-                                error={errorFor(setting.field)}
-                                onChange={(value) => setData(setting.field, value)}
-                                onReset={() => router.put(group.url, { reset: [setting.field] }, { preserveScroll: true })}
-                            />
-                        ))}
-                    </fieldset>
-                ))}
-                <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border-subtle pt-4">
-                    {testUrl !== null && <DiscordTest url={testUrl} unsaved={isDirty} />}
-                    <Button type="submit" disabled={processing || !isDirty} aria-label={`Save ${group.title}`}>
-                        <Save aria-hidden="true" />
-                        Save
-                    </Button>
+            <form onSubmit={save} noValidate>
+                <div className="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                    {visible.map((setting) => (
+                        <SettingFieldRow
+                            key={setting.field}
+                            setting={setting}
+                            value={data[setting.field] ?? ''}
+                            error={errorFor(errors, setting.field)}
+                            onChange={(value) => setData(setting.field, value)}
+                            onReset={() => router.put(group.url, { reset: [setting.field] }, { preserveScroll: true })}
+                        />
+                    ))}
+
+                    {hasValidApplicationId && (
+                        <DiscordInvitePreview applicationId={applicationId} notificationsUrl={nav.notifications} />
+                    )}
                 </div>
+
+                <SettingsFormFooter
+                    isDirty={isDirty}
+                    processing={processing}
+                    onDiscard={() => {
+                        reset();
+                        clearErrors();
+                    }}
+                    saveAriaLabel={`Save ${group.title}`}
+                    left={<DiscordTest url={testUrl} unsaved={isDirty} />}
+                />
             </form>
         </section>
     );
 }
 
-/**
- * The admin's own timezone: every time in the app is shown in it, and the collection window follows it while the two
- * are the same.
- */
-function TimezoneForm({ url, timezone }: { url: string; timezone: string }) {
-    const { data, setData, put, processing, errors, isDirty } = useForm({ timezone });
+function GenericGroupCard({ group }: { group: SettingsGroup }) {
+    const { data, setData, put, processing, errors, isDirty, reset, clearErrors } = useForm<FormValues>(initialValues(group.settings));
     const headingId = useId();
-    const inputId = useId();
+    const visible = group.settings.filter((setting) => isVisible(setting, data));
 
     const save = (event: FormEvent): void => {
         event.preventDefault();
-        put(url, { preserveScroll: true });
+        put(group.url, {
+            preserveScroll: true,
+            onSuccess: () =>
+                setData((current) => ({
+                    ...current,
+                    ...Object.fromEntries(group.settings.filter((setting) => setting.type === 'secret').map((setting) => [setting.field, ''])),
+                })),
+        });
     };
 
     return (
-        <section aria-labelledby={headingId} className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
-            <div className="flex flex-col gap-1">
-                <h2 id={headingId} className="flex items-center gap-2 text-lg font-semibold tracking-tight text-foreground">
-                    <Globe className="size-4 text-primary" aria-hidden="true" />
-                    You
-                </h2>
-                <p className="text-sm leading-6 text-muted-foreground">Times across Sift are shown in your timezone.</p>
-            </div>
-            <form onSubmit={save} noValidate className="flex flex-col gap-4 sm:flex-row sm:items-start">
-                <FormField
-                    label="Your timezone"
-                    htmlFor={inputId}
-                    hint="Type to search, for example Europe/Warsaw. The collection window moves with it while both are in the same zone."
-                    error={errors.timezone}
-                    className="sm:w-96"
-                >
-                    <Input
-                        id={inputId}
-                        type="text"
-                        list={TIMEZONE_LIST_ID}
-                        spellCheck={false}
-                        autoComplete="off"
-                        value={data.timezone}
-                        onChange={(event) => setData('timezone', event.target.value)}
-                        aria-invalid={errors.timezone !== undefined}
-                    />
-                </FormField>
-                <Button type="submit" disabled={processing || !isDirty} aria-label="Save your timezone" className="sm:mt-6.5">
-                    <Save aria-hidden="true" />
-                    Save
-                </Button>
+        <section aria-labelledby={headingId} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+            <CardTitleBar icon={Settings} title={group.title} description={group.description} headingId={headingId} />
+            <form onSubmit={save} noValidate>
+                <div className="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                    {visible.map((setting) => (
+                        <SettingFieldRow
+                            key={setting.field}
+                            setting={setting}
+                            value={data[setting.field] ?? ''}
+                            error={errorFor(errors, setting.field)}
+                            onChange={(value) => setData(setting.field, value)}
+                            onReset={() => router.put(group.url, { reset: [setting.field] }, { preserveScroll: true })}
+                        />
+                    ))}
+                </div>
+                <SettingsFormFooter
+                    isDirty={isDirty}
+                    processing={processing}
+                    onDiscard={() => {
+                        reset();
+                        clearErrors();
+                    }}
+                    saveAriaLabel={`Save ${group.title}`}
+                />
             </form>
-        </section>
-    );
-}
-
-function BlockedCompaniesCard() {
-    const { nav } = usePage().props;
-
-    return (
-        <section
-            aria-labelledby="blocked-companies-heading"
-            className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
-        >
-            <div className="flex flex-col gap-1">
-                <h2 id="blocked-companies-heading" className="text-lg font-semibold tracking-tight text-foreground">
-                    Blocked companies
-                </h2>
-                <p className="text-sm leading-6 text-muted-foreground">
-                    Hidden from the Feed, Listings and Dashboard, and never alerted.
-                </p>
-            </div>
-            <Link href={nav.blockedCompanies} className={buttonVariants({ variant: 'outline' })}>
-                <Ban aria-hidden="true" />
-                Manage blocked companies
-            </Link>
         </section>
     );
 }
 
 export default function SettingsIndex({ groups, discordTestUrl, presetsUrl, timezoneUrl, timezones }: SettingsPageProps) {
-    const { auth } = usePage().props;
+    const { auth, nav } = usePage().props;
     const ownTimezone = auth.user?.timezone ?? 'UTC';
+
+    const collectionGroup = groups.find((group) => group.key === 'collection');
+    const aiGroup = groups.find((group) => group.key === 'ai');
+    const discordGroup = groups.find((group) => group.key === 'discord');
+    const extraGroups = groups.filter((group) => !['collection', 'ai', 'discord'].includes(group.key));
+
+    const { scheduleSettings, retentionSettings, boardSections } = useMemo(() => {
+        const schedule: SettingField[] = [];
+        const retention: SettingField[] = [];
+        const boardsMap = new Map<string, SettingField[]>();
+
+        for (const setting of collectionGroup?.settings ?? []) {
+            if (setting.section === 'Collection window') {
+                schedule.push(setting);
+            } else if (setting.section === 'Fetched pages' || setting.section === null) {
+                retention.push(setting);
+            } else {
+                boardsMap.set(setting.section, [...(boardsMap.get(setting.section) ?? []), setting]);
+            }
+        }
+
+        return {
+            scheduleSettings: schedule,
+            retentionSettings: retention,
+            boardSections: [...boardsMap.entries()].map(([name, settings]) => ({ name, settings })),
+        };
+    }, [collectionGroup]);
+
+    const tabs = useMemo<NavTab[]>(() => {
+        const items: NavTab[] = [
+            { id: 'general', label: 'General', icon: Globe, group: 'workspace' },
+        ];
+
+        if (scheduleSettings.length > 0) {
+            const anyTime = scheduleSettings.find((setting) => setting.field === 'collection_window_any_time')?.value === true;
+            items.push({
+                id: 'schedule',
+                label: 'Schedule',
+                icon: Clock,
+                group: 'workspace',
+                badge: anyTime ? (
+                    <span className="rounded-md bg-info/15 px-1.5 py-0.5 text-[10px] font-medium text-info">24/7</span>
+                ) : undefined,
+            });
+        }
+
+        if (boardSections.length > 0) {
+            items.push({
+                id: 'boards',
+                label: 'Job boards',
+                icon: Layers,
+                group: 'workspace',
+                badge: (
+                    <span className="rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+                        {boardSections.length}
+                    </span>
+                ),
+            });
+        }
+
+        if (aiGroup !== undefined) {
+            const hasKey = aiGroup.settings.find((setting) => setting.field === 'gemini_api_key')?.isSet === true;
+            items.push({
+                id: 'ai',
+                label: 'AI summaries',
+                icon: Sparkles,
+                group: 'integrations',
+                dotTone: hasKey ? 'success' : 'muted',
+            });
+        }
+
+        if (discordGroup !== undefined) {
+            const testMode = discordGroup.settings.find((setting) => setting.field === 'discord_test_mode')?.value === true;
+            items.push({
+                id: 'discord',
+                label: 'Discord',
+                icon: MessageSquare,
+                group: 'integrations',
+                dotTone: testMode ? 'warning' : 'success',
+            });
+        }
+
+        for (const extra of extraGroups) {
+            items.push({
+                id: extra.key,
+                label: extra.title,
+                icon: Settings,
+                group: 'integrations',
+            });
+        }
+
+        return items;
+    }, [scheduleSettings, boardSections.length, aiGroup, discordGroup, extraGroups]);
+
+    const validTabIds = useMemo(() => new Set(tabs.map((tab) => tab.id)), [tabs]);
+
+    const [activeTab, setActiveTab] = useState<string>(() => {
+        if (typeof window === 'undefined') {
+            return 'general';
+        }
+
+        const hash = window.location.hash.slice(1);
+
+        return validTabIds.has(hash) ? hash : 'general';
+    });
+
+    const [selectedBoard, setSelectedBoard] = useState<string>(() => boardSections[0]?.name ?? '');
+
+    useEffect(() => {
+        const onHashChange = () => {
+            const hash = window.location.hash.slice(1);
+
+            if (validTabIds.has(hash)) {
+                setActiveTab(hash);
+            }
+        };
+
+        window.addEventListener('hashchange', onHashChange);
+
+        return () => window.removeEventListener('hashchange', onHashChange);
+    }, [validTabIds]);
+
+    const selectTab = (tabId: string) => {
+        setActiveTab(tabId);
+
+        if (typeof window !== 'undefined') {
+            window.history.replaceState(null, '', `#${tabId}`);
+        }
+    };
+
+    const currentTab = validTabIds.has(activeTab) ? activeTab : 'general';
+    const workspaceTabs = tabs.filter((tab) => tab.group === 'workspace');
+    const integrationTabs = tabs.filter((tab) => tab.group === 'integrations');
+
+    const shortcuts = [
+        { label: 'Blocked companies', href: nav.blockedCompanies, icon: Ban },
+        { label: 'People', href: nav.people, icon: Users },
+        { label: 'Matching presets', href: presetsUrl, icon: SlidersHorizontal },
+    ];
+
+    const dotClass = (tone: NavTab['dotTone']) =>
+        tone === 'success' ? 'bg-success' : tone === 'warning' ? 'bg-warning' : 'bg-muted-foreground/50';
 
     return (
         <>
@@ -382,19 +1083,179 @@ export default function SettingsIndex({ groups, discordTestUrl, presetsUrl, time
                 ))}
             </datalist>
 
-            <div className="flex flex-col gap-6">
-                {/* Remount when the saved timezone changes, so the form starts again from it. */}
-                <TimezoneForm key={ownTimezone} url={timezoneUrl} timezone={ownTimezone} />
-                {groups.map((group) => (
-                    // Remount when the server's values change, so the form starts again from them.
-                    <GroupForm
-                        key={`${group.key}:${JSON.stringify(group.settings)}`}
-                        group={group}
-                        testUrl={group.key === 'discord' ? discordTestUrl : null}
-                    />
-                ))}
+            {/* Mobile & tablet category strip */}
+            <nav aria-label="Settings categories" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:hidden">
+                {tabs.map((tab) => {
+                    const active = currentTab === tab.id;
 
-                <BlockedCompaniesCard />
+                    return (
+                        <button
+                            key={tab.id}
+                            type="button"
+                            aria-current={active ? 'page' : undefined}
+                            onClick={() => selectTab(tab.id)}
+                            className={cn(
+                                'inline-flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors',
+                                active
+                                    ? 'border-primary/40 bg-primary/12 text-foreground shadow-xs'
+                                    : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                            )}
+                        >
+                            <tab.icon className={cn('size-4', active ? 'text-primary' : 'text-muted-foreground')} aria-hidden="true" />
+                            <span>{tab.label}</span>
+                            {tab.badge}
+                        </button>
+                    );
+                })}
+            </nav>
+
+            <div className="lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:items-start lg:gap-8">
+                {/* Desktop sticky category rail */}
+                <aside className="hidden lg:sticky lg:top-[calc(var(--topbar-height)+1.5rem)] lg:flex lg:flex-col lg:gap-5">
+                    <nav aria-label="Settings navigation" className="flex flex-col gap-5">
+                        <div className="flex flex-col gap-1">
+                            <p className="eyebrow px-2.5 pb-1">Workspace</p>
+                            {workspaceTabs.map((tab) => {
+                                const active = currentTab === tab.id;
+
+                                return (
+                                    <button
+                                        key={tab.id}
+                                        type="button"
+                                        aria-current={active ? 'page' : undefined}
+                                        onClick={() => selectTab(tab.id)}
+                                        className={cn(
+                                            'flex w-full items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium transition-colors',
+                                            active
+                                                ? 'bg-primary/12 text-foreground ring-1 ring-primary/25 ring-inset'
+                                                : 'text-muted-foreground hover:bg-surface-subtle hover:text-foreground',
+                                        )}
+                                    >
+                                        <span className="flex min-w-0 items-center gap-2.5">
+                                            <tab.icon
+                                                className={cn('size-4 shrink-0', active ? 'text-primary' : 'text-muted-foreground')}
+                                                aria-hidden="true"
+                                            />
+                                            <span className="truncate">{tab.label}</span>
+                                        </span>
+                                        {tab.badge}
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        {integrationTabs.length > 0 && (
+                            <div className="flex flex-col gap-1">
+                                <p className="eyebrow px-2.5 pb-1">Integrations</p>
+                                {integrationTabs.map((tab) => {
+                                    const active = currentTab === tab.id;
+
+                                    return (
+                                        <button
+                                            key={tab.id}
+                                            type="button"
+                                            aria-current={active ? 'page' : undefined}
+                                            onClick={() => selectTab(tab.id)}
+                                            className={cn(
+                                                'flex w-full items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium transition-colors',
+                                                active
+                                                    ? 'bg-primary/12 text-foreground ring-1 ring-primary/25 ring-inset'
+                                                    : 'text-muted-foreground hover:bg-surface-subtle hover:text-foreground',
+                                            )}
+                                        >
+                                            <span className="flex min-w-0 items-center gap-2.5">
+                                                <tab.icon
+                                                    className={cn('size-4 shrink-0', active ? 'text-primary' : 'text-muted-foreground')}
+                                                    aria-hidden="true"
+                                                />
+                                                <span className="truncate">{tab.label}</span>
+                                            </span>
+                                            {tab.dotTone !== undefined && (
+                                                <span className={cn('size-2 shrink-0 rounded-full', dotClass(tab.dotTone))} aria-hidden="true" />
+                                            )}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </nav>
+
+                    <div className="border-t border-border-subtle pt-4">
+                        <p className="eyebrow px-2.5 pb-1.5">Shortcuts</p>
+                        <div className="flex flex-col gap-1">
+                            {shortcuts.map((shortcut) => (
+                                <Link
+                                    key={shortcut.href}
+                                    href={shortcut.href}
+                                    className="group flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground"
+                                >
+                                    <span className="flex min-w-0 items-center gap-2.5">
+                                        <shortcut.icon className="size-4 shrink-0" aria-hidden="true" />
+                                        <span className="truncate">{shortcut.label}</span>
+                                    </span>
+                                    <ChevronRight
+                                        className="size-3.5 shrink-0 opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100"
+                                        aria-hidden="true"
+                                    />
+                                </Link>
+                            ))}
+                        </div>
+                    </div>
+                </aside>
+
+                {/* Active category content */}
+                <div className="flex min-w-0 flex-col gap-6">
+                    {currentTab === 'general' && (
+                        <>
+                            {/* Remount when the saved timezone changes, so the form starts again from it. */}
+                            <TimezoneCard key={ownTimezone} url={timezoneUrl} timezone={ownTimezone} timezones={timezones} />
+                            {collectionGroup !== undefined && retentionSettings.length > 0 && (
+                                <RetentionCard
+                                    key={`retention:${JSON.stringify(retentionSettings)}`}
+                                    url={collectionGroup.url}
+                                    settings={retentionSettings}
+                                />
+                            )}
+                            <ShortcutCards presetsUrl={presetsUrl} />
+                        </>
+                    )}
+
+                    {currentTab === 'schedule' && collectionGroup !== undefined && scheduleSettings.length > 0 && (
+                        <CollectionWindowCard
+                            key={`schedule:${JSON.stringify(scheduleSettings)}`}
+                            url={collectionGroup.url}
+                            settings={scheduleSettings}
+                        />
+                    )}
+
+                    {currentTab === 'boards' && collectionGroup !== undefined && boardSections.length > 0 && (
+                        <BoardsPanel
+                            boards={boardSections}
+                            collectionUrl={collectionGroup.url}
+                            selectedBoard={selectedBoard}
+                            onSelectBoard={setSelectedBoard}
+                        />
+                    )}
+
+                    {currentTab === 'ai' && aiGroup !== undefined && (
+                        <AiSettingsCard key={`${aiGroup.key}:${JSON.stringify(aiGroup.settings)}`} group={aiGroup} />
+                    )}
+
+                    {currentTab === 'discord' && discordGroup !== undefined && (
+                        <DiscordSettingsCard
+                            key={`${discordGroup.key}:${JSON.stringify(discordGroup.settings)}`}
+                            group={discordGroup}
+                            testUrl={discordTestUrl}
+                        />
+                    )}
+
+                    {extraGroups.map(
+                        (group) =>
+                            currentTab === group.key && (
+                                <GenericGroupCard key={`${group.key}:${JSON.stringify(group.settings)}`} group={group} />
+                            ),
+                    )}
+                </div>
             </div>
         </>
     );

@@ -12,6 +12,8 @@ type TagInputProps = {
     /** Codes already used elsewhere, left out of the suggestions. */
     unavailable?: string[];
     placeholder?: string;
+    /** Shown in the input once at least one chip is already present. */
+    addPlaceholder?: string;
     /** For short codes and title words that are often pasted as a comma-separated list. */
     splitOnComma?: boolean;
     format?: (text: string) => string;
@@ -30,6 +32,7 @@ export default function TagInput({
     options,
     unavailable = [],
     placeholder,
+    addPlaceholder,
     splitOnComma = false,
     format = (text) => text,
     invalid = false,
@@ -143,7 +146,7 @@ export default function TagInput({
                     id={id}
                     type="text"
                     value={text}
-                    placeholder={values.length === 0 ? placeholder : undefined}
+                    placeholder={values.length === 0 ? placeholder : addPlaceholder}
                     autoComplete="off"
                     role={options === undefined ? undefined : 'combobox'}
                     aria-expanded={options === undefined ? undefined : showSuggestions}
@@ -160,6 +163,16 @@ export default function TagInput({
                     }}
                     className="h-6 min-w-32 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
                 />
+                {options === undefined && text.trim() !== '' && (
+                    <button
+                        type="button"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={commit}
+                        className="rounded-md bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary transition-colors hover:bg-primary/25"
+                    >
+                        Add
+                    </button>
+                )}
             </div>
             {showSuggestions && (
                 <ul id={listId} role="listbox" className="absolute z-20 mt-1.5 max-h-60 w-full overflow-auto rounded-lg border border-border bg-popover p-1 text-sm shadow-xl">

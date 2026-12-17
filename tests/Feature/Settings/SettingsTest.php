@@ -367,4 +367,32 @@ class SettingsTest extends TestCase
 
         $this->assertSame($fromEnvironment, config('sift.ai.api_key'));
     }
+
+    public function test_discord_application_id_can_be_saved_validated_and_cleared(): void
+    {
+        $this->save('discord', ['discord_test_mode' => false, 'discord_application_id' => '']);
+        $this->assertNull(config('sift.discord.application_id'));
+
+        $this->put(route('settings.update', 'discord'), ['discord_application_id' => 'not-an-id'])
+            ->assertSessionHasErrors('discord_application_id');
+        $this->put(route('settings.update', 'discord'), ['discord_application_id' => '12345'])
+            ->assertSessionHasErrors('discord_application_id');
+
+        $this->save('discord', ['discord_application_id' => '123456789012345678']);
+
+        $stored = DB::table('app_settings')->where('key', 'sift.discord.application_id')->sole();
+        $this->assertFalse((bool) $stored->is_secret);
+        $this->assertSame('123456789012345678', config('sift.discord.application_id'));
+
+        $this->get(route('settings.index'))->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('groups.2.settings.2.field', 'discord_application_id')
+            ->where('groups.2.settings.2.value', '123456789012345678')
+            ->where('groups.2.settings.2.isSet', true)
+            ->where('groups.2.settings.2.origin', 'saved')
+        );
+
+        $this->save('discord', ['discord_application_id' => '']);
+        $this->assertSame(0, DB::table('app_settings')->where('key', 'sift.discord.application_id')->count());
+        $this->assertNull(config('sift.discord.application_id'));
+    }
 }

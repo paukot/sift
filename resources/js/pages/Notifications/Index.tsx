@@ -1,5 +1,18 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { Bell, CircleAlert, CircleCheck, FlaskConical, MessageSquare, RotateCw, Trash2, TriangleAlert } from 'lucide-react';
+import {
+    Bell,
+    Bot,
+    Check,
+    CircleAlert,
+    CircleCheck,
+    Copy,
+    ExternalLink,
+    FlaskConical,
+    MessageSquare,
+    RotateCw,
+    Trash2,
+    TriangleAlert,
+} from 'lucide-react';
 import { useId, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import DataTable from '@/components/DataTable';
@@ -10,12 +23,13 @@ import PageHeader from '@/components/PageHeader';
 import SectionHeader from '@/components/SectionHeader';
 import { ChannelTypeBadge, OutboxStatusBadge, StatusPill } from '@/components/StatusBadges';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Switch } from '@/components/ui/switch';
 import type {
+    DiscordBotInvite,
     NotificationChannelItem,
     NotificationChannelType,
     NotificationOutboxItem,
@@ -323,12 +337,67 @@ function OutboxRow({ item }: { item: NotificationOutboxItem }) {
     );
 }
 
+function DiscordBotInviteBanner({ botInvite }: { botInvite: DiscordBotInvite }) {
+    const [copied, setCopied] = useState(false);
+
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(botInvite.installUrl);
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 2000);
+        } catch {
+            // Clipboard access may be restricted in non-secure contexts.
+        }
+    };
+
+    return (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-primary/25 bg-primary/8 p-4 sm:px-5">
+            <div className="flex min-w-0 items-start gap-3.5">
+                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/12 text-primary">
+                    <Bot className="size-4" aria-hidden="true" />
+                </span>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                    <h3 className="text-sm font-semibold text-foreground">Add the Sift bot on Discord</h3>
+                    <p className="text-xs leading-5 text-muted-foreground">
+                        To receive Direct Messages, add the bot to your Discord apps or to a server you share with it.
+                    </p>
+                </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+                <a
+                    href={botInvite.installUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={buttonVariants({ variant: 'default', size: 'sm' })}
+                >
+                    <ExternalLink aria-hidden="true" />
+                    Add bot to Discord
+                </a>
+                <a
+                    href={botInvite.serverUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                >
+                    <ExternalLink aria-hidden="true" />
+                    Add to a server
+                </a>
+                <Button type="button" variant="outline" size="sm" onClick={copy}>
+                    {copied ? <Check className="text-success" aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                    {copied ? 'Copied' : 'Copy invite link'}
+                </Button>
+            </div>
+        </div>
+    );
+}
+
 type PendingDelete =
     | { kind: 'channel'; item: NotificationChannelItem }
     | { kind: 'rule'; item: NotificationRuleItem };
 
 export default function NotificationsIndex({
     fakeMode,
+    botInvite,
     channels,
     rules,
     presets,
@@ -339,7 +408,8 @@ export default function NotificationsIndex({
     const [ruleKind, setRuleKind] = useState<'match' | 'source_health'>('match');
     const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
     const [deleting, setDeleting] = useState(false);
-    const isAdmin = usePage().props.auth.user?.isAdmin === true;
+    const { auth, nav } = usePage().props;
+    const isAdmin = auth.user?.isAdmin === true;
 
     const channelForm = useForm<{
         type: NotificationChannelType;
@@ -445,6 +515,8 @@ export default function NotificationsIndex({
                     </ul>
                 )}
 
+                {botInvite !== null && <DiscordBotInviteBanner botInvite={botInvite} />}
+
                 <form
                     className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
                     onSubmit={(event) => {
@@ -534,10 +606,19 @@ export default function NotificationsIndex({
                             </FormField>
                         )}
                     </div>
-                    <div>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                         <Button type="submit" disabled={channelForm.processing}>
                             Create channel
                         </Button>
+                        {botInvite === null && isAdmin && channelForm.data.type === 'discord_dm' && (
+                            <p className="text-xs leading-5 text-muted-foreground">
+                                Tip: set your Bot Application ID in{' '}
+                                <Link href={`${nav.settings}#discord`} className="link">
+                                    Discord settings
+                                </Link>{' '}
+                                to display a one-click bot invite link here.
+                            </p>
+                        )}
                     </div>
                 </form>
             </section>

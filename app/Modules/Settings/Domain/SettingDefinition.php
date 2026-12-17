@@ -33,5 +33,6 @@ final readonly class SettingDefinition
         public ?string $policySource = null,
         public array $visibleWhen = [],
         public ?string $laterThan = null,
+        public bool $nullable = false,
     ) {}
 }

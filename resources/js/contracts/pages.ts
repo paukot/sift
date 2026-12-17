@@ -1240,8 +1240,15 @@ export type NotificationOutboxItem = {
     };
 };
 
+export type DiscordBotInvite = {
+    applicationId: string;
+    installUrl: string;
+    serverUrl: string;
+};
+
 export type NotificationsIndexPageProps = {
     fakeMode: boolean;
+    botInvite: DiscordBotInvite | null;
     channels: NotificationChannelItem[];
     rules: NotificationRuleItem[];
     presets: { id: string; name: string; enabled: boolean }[];

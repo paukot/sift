@@ -35,6 +35,11 @@ final class NotificationsPresenter
 
         return [
             'fakeMode' => $view->fakeMode,
+            'botInvite' => $view->botInvite === null ? null : [
+                'applicationId' => $view->botInvite->applicationId,
+                'installUrl' => $view->botInvite->installUrl,
+                'serverUrl' => $view->botInvite->serverUrl,
+            ],
             'channels' => array_map(
                 static fn (NotificationChannelRecord $channel): array => [
                     'id' => $channel->id,

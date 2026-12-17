@@ -2,6 +2,8 @@
 
 namespace App\Modules\Notifications\Application\Data;
 
+use App\Modules\Notifications\Domain\DiscordBotInvite;
+
 /**
  * Aggregated notifications view model passed from Application to Presentation.
  */
@@ -19,5 +21,6 @@ final readonly class NotificationsIndexView
         public array $presets,
         public array $outbox,
         public bool $fakeMode,
+        public ?DiscordBotInvite $botInvite = null,
     ) {}
 }

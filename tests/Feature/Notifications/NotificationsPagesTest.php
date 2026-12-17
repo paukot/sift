@@ -163,4 +163,31 @@ final class NotificationsPagesTest extends TestCase
         $this->delete(route('notifications.channels.destroy', $dmModel->id))
             ->assertRedirect(route('notifications.index'));
     }
+
+    public function test_notifications_page_exposes_bot_invite_links_when_application_id_is_configured(): void
+    {
+        $this->actingAs($this->admin);
+        config()->set('sift.discord.application_id', null);
+
+        $this->get(route('notifications.index'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Notifications/Index')
+                ->where('botInvite', null)
+            );
+
+        config()->set('sift.discord.application_id', '123456789012345678');
+
+        foreach ([$this->admin, User::factory()->create(['email' => 'member2@sift.test'])] as $viewer) {
+            $this->actingAs($viewer)
+                ->get(route('notifications.index'))
+                ->assertOk()
+                ->assertInertia(fn (AssertableInertia $page) => $page
+                    ->component('Notifications/Index')
+                    ->where('botInvite.applicationId', '123456789012345678')
+                    ->where('botInvite.installUrl', 'https://discord.com/oauth2/authorize?client_id=123456789012345678')
+                    ->where('botInvite.serverUrl', 'https://discord.com/oauth2/authorize?client_id=123456789012345678&permissions=0&scope=bot')
+                );
+        }
+    }
 }

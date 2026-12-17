@@ -60,7 +60,9 @@ final class SettingsForm
             $rules[$setting->field] = match ($setting->type) {
                 SettingType::Terms => ['sometimes', 'required', 'array', 'min:'.$setting->min, 'max:'.$setting->max],
                 SettingType::Integer => ['sometimes', 'required', 'integer', 'min:'.$setting->min, 'max:'.$setting->max],
-                SettingType::Text => ['sometimes', 'required', 'string', 'regex:'.$setting->pattern],
+                SettingType::Text => $setting->nullable
+                    ? ['sometimes', 'nullable', 'string', 'regex:'.$setting->pattern]
+                    : ['sometimes', 'required', 'string', 'regex:'.$setting->pattern],
                 SettingType::Secret => ['sometimes', 'nullable', 'string', 'regex:'.$setting->pattern],
                 SettingType::Toggle => ['sometimes', 'required', 'boolean'],
                 SettingType::Dollars => ['sometimes', 'required', 'numeric', 'min:0', 'max:1000'],
@@ -121,6 +123,7 @@ final class SettingsForm
                 SettingType::Toggle => filter_var($value, FILTER_VALIDATE_BOOLEAN),
                 SettingType::Dollars => (int) round((float) $value * self::MICRO),
                 SettingType::Weekdays => self::weekdays($value),
+                SettingType::Text => $setting->nullable && blank($value) ? null : $value,
                 default => $value,
             };
         }

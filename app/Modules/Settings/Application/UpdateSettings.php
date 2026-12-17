@@ -10,6 +10,7 @@ use App\Modules\Settings\Domain\SettingType;
 use App\Modules\Sources\Application\PublishCatalogPolicy;
 use App\Modules\Sources\Domain\SourceNotSeeded;
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Support\Env;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -39,6 +40,7 @@ final readonly class UpdateSettings
     {
         $resolved = SettingGroup::from($group);
         ($this->apply)();
+        $stored = $this->store->all();
         $changed = [];
         $policies = [];
 
@@ -51,6 +53,8 @@ final readonly class UpdateSettings
                 continue;
             } elseif ($secret ? blank($values[$setting->field]) : $values[$setting->field] === $this->config->get($setting->key)) {
                 continue;
+            } elseif (! $secret && $setting->nullable && blank($values[$setting->field]) && blank(Env::get($setting->env)) && array_key_exists($setting->key, $stored)) {
+                $this->store->forget($setting->key);
             } else {
                 $this->store->put($setting->key, $values[$setting->field], $secret);
             }

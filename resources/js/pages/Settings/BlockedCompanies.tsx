@@ -7,6 +7,7 @@ import EmptyState from '@/components/EmptyState';
 import FormField from '@/components/FormField';
 import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
+import { StatusPill } from '@/components/StatusBadges';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { BlockedCompaniesPageProps } from '@/contracts/pages';
@@ -62,9 +63,16 @@ export default function BlockedCompanies({ companies, suggestions, settingsUrl }
             <form
                 onSubmit={submit}
                 aria-label="Block a company"
-                className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
+                className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
             >
-                <div className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
+                <div className="flex flex-col gap-1 border-b border-border-subtle pb-4">
+                    <h2 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">Block a company</h2>
+                    <p className="text-xs leading-5 text-muted-foreground">
+                        The whole name must match, ignoring case, punctuation and Polish diacritics. “Acme” and “Acme Sp. z o.o.” are
+                        separate companies.
+                    </p>
+                </div>
+                <div className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-start">
                     <FormField label="Company name" htmlFor={nameId} error={form.errors.name} required>
                         <Input
                             id={nameId}
@@ -91,58 +99,60 @@ export default function BlockedCompanies({ companies, suggestions, settingsUrl }
                             aria-invalid={form.errors.reason !== undefined}
                         />
                     </FormField>
-                    <Button type="submit" disabled={form.processing}>
+                    <Button type="submit" disabled={form.processing} className="md:mt-6.5">
                         {form.processing ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Ban aria-hidden="true" />}
                         Block company
                     </Button>
                 </div>
-                <p className="text-xs leading-5 text-muted-foreground">
-                    The whole name must match, ignoring case, punctuation and Polish diacritics. “Acme” and “Acme Sp. z o.o.” are
-                    separate companies.
-                </p>
             </form>
 
             {companies.length === 0 ? (
                 <EmptyState icon={Ban} title="No companies are blocked." />
             ) : (
-                <DataTable label="Blocked companies table, scrollable">
-                    <thead>
-                        <tr>
-                            <th scope="col">Company</th>
-                            <th scope="col">Reason</th>
-                            <th scope="col">Blocked</th>
-                            <th scope="col">
-                                <span className="sr-only">Actions</span>
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {companies.map((company) => (
-                            <tr key={company.id}>
-                                <th scope="row" className="font-medium text-foreground">
-                                    {company.name}
+                <div className="flex flex-col gap-3">
+                    <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-sm font-semibold text-foreground">Blocked list</h2>
+                        <StatusPill tone="neutral">{companies.length} blocked</StatusPill>
+                    </div>
+                    <DataTable label="Blocked companies table, scrollable">
+                        <thead>
+                            <tr>
+                                <th scope="col">Company</th>
+                                <th scope="col">Reason</th>
+                                <th scope="col">Blocked</th>
+                                <th scope="col">
+                                    <span className="sr-only">Actions</span>
                                 </th>
-                                <td className="text-foreground-secondary">{company.reason ?? '—'}</td>
-                                <td className="text-xs whitespace-nowrap text-muted-foreground">
-                                    <LocalTime value={company.blockedAt} />
-                                </td>
-                                <td className="text-right">
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={unblocking === company.unblockUrl}
-                                        onClick={() => unblock(company.unblockUrl)}
-                                    >
-                                        <Undo2 aria-hidden="true" />
-                                        Unblock
-                                        <span className="sr-only"> {company.name}</span>
-                                    </Button>
-                                </td>
                             </tr>
-                        ))}
-                    </tbody>
-                </DataTable>
+                        </thead>
+                        <tbody>
+                            {companies.map((company) => (
+                                <tr key={company.id}>
+                                    <th scope="row" className="font-medium text-foreground">
+                                        {company.name}
+                                    </th>
+                                    <td className="text-foreground-secondary">{company.reason ?? '—'}</td>
+                                    <td className="text-xs whitespace-nowrap text-muted-foreground">
+                                        <LocalTime value={company.blockedAt} />
+                                    </td>
+                                    <td className="text-right">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={unblocking === company.unblockUrl}
+                                            onClick={() => unblock(company.unblockUrl)}
+                                        >
+                                            <Undo2 aria-hidden="true" />
+                                            Unblock
+                                            <span className="sr-only"> {company.name}</span>
+                                        </Button>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </DataTable>
+                </div>
             )}
         </>
     );

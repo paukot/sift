@@ -1,26 +1,51 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ChevronDown, CircleMinus, Download, Layers, ListFilter, Rss, SearchX, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { type FormEvent, useEffect, useId, useState } from 'react';
+import {
+    Banknote,
+    Briefcase,
+    CircleMinus,
+    Code2,
+    Download,
+    FileText,
+    Globe,
+    GraduationCap,
+    Laptop,
+    Layers,
+    LoaderCircle,
+    MapPin,
+    RefreshCw,
+    Rss,
+    Search,
+    SearchX,
+    SlidersHorizontal,
+    Sparkles,
+    Tag,
+    X,
+} from 'lucide-react';
+import { type FormEvent, useEffect, useState } from 'react';
 import AppliedMarker from '@/components/AppliedMarker';
 import BlockCompanyControl from '@/components/BlockCompanyControl';
 import BlockedBadge from '@/components/BlockedBadge';
 import EmptyState from '@/components/EmptyState';
+import {
+    ActiveFilterChips,
+    buildFeedQuery,
+    MultiSelectFilter,
+    ScoreFilterPopover,
+    SingleSelectFilter,
+    VisibilityFilterPopover,
+} from '@/components/FeedFilterControls';
 import FeedQuickActions from '@/components/FeedQuickActions';
-import FormField from '@/components/FormField';
 import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
 import PaginationBar from '@/components/PaginationBar';
 import ScoreTile from '@/components/ScoreTile';
 import { StatusPill, WorkflowStatusBadge } from '@/components/StatusBadges';
 import TechChip from '@/components/TechChip';
-import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import type { FeedFilters, FeedIndexPageProps, FeedOption, FeedRow } from '@/contracts/pages';
+import type { FeedFilters, FeedIndexPageProps, FeedRow } from '@/contracts/pages';
 import { cn } from '@/lib/utils';
 
 function hasActiveFilters(filters: FeedFilters): boolean {
@@ -41,74 +66,6 @@ function hasActiveFilters(filters: FeedFilters): boolean {
         filters.employer !== '' ||
         filters.onlyNew ||
         filters.onlyChanged
-    );
-}
-
-function countAdvancedFilters(filters: FeedFilters): number {
-    return (
-        filters.workMode.length +
-        filters.seniority.length +
-        filters.technology.length +
-        filters.city.length +
-        filters.contract.length +
-        filters.status.length +
-        (filters.onlyNew ? 1 : 0) +
-        (filters.onlyChanged ? 1 : 0) +
-        (filters.closed ? 1 : 0) +
-        (filters.showBlocked ? 1 : 0)
-    );
-}
-
-function CheckGroup({ legend, name, options, selected }: { legend: string; name: string; options: FeedOption[]; selected: string[] }) {
-    if (options.length === 0) {
-        return null;
-    }
-
-    return (
-        <fieldset className="flex flex-col gap-2">
-            <legend className="text-sm font-medium text-foreground">{legend}</legend>
-            <div className="flex flex-wrap gap-x-5 gap-y-2.5">
-                {options.map((option) => {
-                    const id = `${name}-${option.value}`;
-
-                    return (
-                        <Label key={option.value} htmlFor={id} className="cursor-pointer font-normal text-foreground-secondary">
-                            <Checkbox id={id} name={name} value={option.value} defaultChecked={selected.includes(option.value)} />
-                            <span>{option.label}</span>
-                        </Label>
-                    );
-                })}
-            </div>
-        </fieldset>
-    );
-}
-
-function SelectField({
-    label,
-    name,
-    value,
-    options,
-    emptyLabel,
-}: {
-    label: string;
-    name: string;
-    value: string;
-    options: FeedOption[];
-    emptyLabel: string;
-}) {
-    const id = useId();
-
-    return (
-        <FormField label={label} htmlFor={id}>
-            <NativeSelect id={id} name={name} defaultValue={value} className="w-full">
-                <NativeSelectOption value="">{emptyLabel}</NativeSelectOption>
-                {options.map((option) => (
-                    <NativeSelectOption key={option.value} value={option.value}>
-                        {option.label}
-                    </NativeSelectOption>
-                ))}
-            </NativeSelect>
-        </FormField>
     );
 }
 
@@ -137,22 +94,32 @@ function FeedCard({ item, today, selected, onToggle, onActed }: FeedCardProps) {
                 <ScoreTile score={item.score} size="sm" />
 
                 <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-                    <div className="flex flex-col gap-1">
-                        <h2 className="text-base font-semibold leading-snug">
-                            <Link href={item.urls.show} className="rounded-xs text-foreground transition-colors hover:text-primary">
-                                {item.title}
-                            </Link>
-                        </h2>
-                        <p className="text-sm text-muted-foreground">
-                            {item.urls.employer !== null && item.employerName !== null ? (
-                                <Link href={item.urls.employer} className="link font-normal text-foreground-secondary hover:text-primary">
-                                    {item.employerName}
-                                    <span className="sr-only">: show only this employer</span>
+                    <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                            <h2 className="text-base font-semibold leading-snug">
+                                <Link href={item.urls.show} className="rounded-xs text-foreground transition-colors hover:text-primary">
+                                    {item.title}
                                 </Link>
-                            ) : (
-                                (item.employerName ?? 'Employer unknown')
-                            )}
-                        </p>
+                            </h2>
+                            <p className="text-sm text-muted-foreground">
+                                {item.urls.employer !== null && item.employerName !== null ? (
+                                    <Link href={item.urls.employer} className="link font-normal text-foreground-secondary hover:text-primary">
+                                        {item.employerName}
+                                        <span className="sr-only">: show only this employer</span>
+                                    </Link>
+                                ) : (
+                                    (item.employerName ?? 'Employer unknown')
+                                )}
+                            </p>
+                        </div>
+
+                        {item.salary !== null ? (
+                            <span className="inline-flex w-fit shrink-0 items-center rounded-lg border border-border-subtle bg-surface-subtle/80 px-2.5 py-1 text-xs font-semibold text-foreground tabular-nums">
+                                {item.salary}
+                            </span>
+                        ) : (
+                            <span className="shrink-0 text-xs text-muted-foreground">Salary not published</span>
+                        )}
                     </div>
 
                     {(item.isNew ||
@@ -184,24 +151,28 @@ function FeedCard({ item, today, selected, onToggle, onActed }: FeedCardProps) {
                         </div>
                     )}
 
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-6 text-foreground-secondary">
-                        <span>{item.workModes.length > 0 ? item.workModes.join(' or ') : (item.workMode ?? 'Work mode unspecified')}</span>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-5 text-foreground-secondary">
+                        <span className="inline-flex items-center gap-1.5">
+                            <Laptop className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                            {item.workModes.length > 0 ? item.workModes.join(' or ') : (item.workMode ?? 'Work mode unspecified')}
+                        </span>
                         {item.seniority !== null && (
                             <>
                                 <span aria-hidden="true" className="text-border">
                                     ·
                                 </span>
-                                <span>{item.seniority}</span>
+                                <span className="inline-flex items-center gap-1.5">
+                                    <Briefcase className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                                    {item.seniority}
+                                </span>
                             </>
                         )}
                         <span aria-hidden="true" className="text-border">
                             ·
                         </span>
-                        {item.salary !== null ? (
-                            <span className="font-medium text-foreground">{item.salary}</span>
-                        ) : (
-                            <span className="text-muted-foreground">Salary not published</span>
-                        )}
+                        <span className="text-muted-foreground">
+                            {item.sourceCount === 1 ? 'Listed on' : `Listed on ${item.sourceCount} sources:`} {item.sources.join(', ')}
+                        </span>
                     </div>
 
                     {item.technologies.length > 0 && (
@@ -215,8 +186,8 @@ function FeedCard({ item, today, selected, onToggle, onActed }: FeedCardProps) {
                     )}
 
                     <p className="text-xs leading-5 text-muted-foreground">
-                        {item.sourceCount === 1 ? 'Listed on' : `Listed on ${item.sourceCount} sources:`} {item.sources.join(', ')} · matched by{' '}
-                        {item.presetName} · {item.publishedAt !== null ? 'published ' : 'first seen '}
+                        Matched by <span className="font-medium text-foreground-secondary">{item.presetName}</span> ·{' '}
+                        {item.publishedAt !== null ? 'published ' : 'first seen '}
                         <LocalTime value={item.publishedAt ?? item.firstSeenAt} />
                         {item.materialChangeAt !== null && (
                             <>
@@ -246,19 +217,17 @@ function FeedCard({ item, today, selected, onToggle, onActed }: FeedCardProps) {
 
 export default function FeedIndex({ filters, options, items, today, paging, urls }: FeedIndexPageProps) {
     const filtered = hasActiveFilters(filters);
-    const advancedCount = countAdvancedFilters(filters);
-    const searchId = useId();
-    const scoreId = useId();
-    const newId = useId();
-    const changedId = useId();
-    const closedId = useId();
-    const showBlockedId = useId();
-    const [advancedOpen, setAdvancedOpen] = useState(() => advancedCount > 0);
+    const [searchText, setSearchText] = useState(filters.q);
+    const [filtering, setFiltering] = useState(false);
     const [picked, setPicked] = useState<string[]>([]);
     const [busy, setBusy] = useState(false);
     const chosen = picked.filter((id) => items.some((item) => item.clusterId === id));
     const allChosen = items.length > 0 && chosen.length === items.length;
     const [acted, setActed] = useState<{ clusterId: string; position: number } | null>(null);
+
+    useEffect(() => {
+        setSearchText(filters.q);
+    }, [filters.q]);
 
     // After a quick action focus goes back to the card, or to the one that took its place when the action hid it.
     useEffect(() => {
@@ -274,6 +243,35 @@ export default function FeedIndex({ filters, options, items, today, paging, urls
 
         setActed(null);
     }, [acted, items]);
+
+    const navigate = (nextFilters: FeedFilters) => {
+        router.get(urls.feed, buildFeedQuery(nextFilters), {
+            preserveScroll: true,
+            onStart: () => setFiltering(true),
+            onFinish: () => setFiltering(false),
+        });
+    };
+
+    const updateFilter = (patch: Partial<FeedFilters>) => {
+        navigate({
+            ...filters,
+            q: searchText.trim(),
+            ...patch,
+        });
+    };
+
+    const submitSearch = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        updateFilter({ q: searchText.trim() });
+    };
+
+    const clearSearch = () => {
+        setSearchText('');
+
+        if (filters.q !== '') {
+            navigate({ ...filters, q: '' });
+        }
+    };
 
     const toggle = (clusterId: string) => {
         setPicked(chosen.includes(clusterId) ? chosen.filter((id) => id !== clusterId) : [...chosen, clusterId]);
@@ -292,36 +290,6 @@ export default function FeedIndex({ filters, options, items, today, paging, urls
         );
     };
 
-    const apply = (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        const query: Record<string, string | string[]> = {};
-
-        for (const name of ['preset', 'source', 'salary', 'q', 'min_score', 'employer']) {
-            const value = String(form.get(name) ?? '').trim();
-
-            if (value !== '') {
-                query[name] = value;
-            }
-        }
-
-        for (const name of ['status', 'work_mode', 'seniority', 'technology', 'city', 'contract']) {
-            const values = form.getAll(name).map(String);
-
-            if (values.length > 0) {
-                query[name] = values;
-            }
-        }
-
-        for (const name of ['closed', 'show_blocked', 'new', 'changed']) {
-            if (form.get(name) === '1') {
-                query[name] = '1';
-            }
-        }
-
-        router.get(urls.feed, query, { preserveScroll: false });
-    };
-
     return (
         <>
             <Head title="Feed" />
@@ -333,7 +301,7 @@ export default function FeedIndex({ filters, options, items, today, paging, urls
                         One entry per vacancy, even when several sources list it. Best match first; open an entry to see where it
                         is listed and why it matched.
                         {filters.status.length === 0 &&
-                            ' Dismissed and archived vacancies are hidden; tick them under Status to see and restore them.'}
+                            ' Dismissed and archived vacancies are hidden; select them under Status to view or restore.'}
                     </>
                 }
                 actions={
@@ -351,105 +319,196 @@ export default function FeedIndex({ filters, options, items, today, paging, urls
                 }
             />
 
-            <form
-                key={JSON.stringify(filters)}
-                onSubmit={apply}
-                aria-label="Feed filters"
-                className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
-            >
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
-                    <FormField label="Search title or employer" htmlFor={searchId} className="sm:col-span-2">
-                        <Input id={searchId} name="q" type="search" maxLength={100} defaultValue={filters.q} placeholder="Keyword or company…" />
-                    </FormField>
-                    <SelectField label="Preset" name="preset" value={filters.preset} options={options.presets} emptyLabel="Any preset" />
-                    <FormField label="Minimum score" htmlFor={scoreId}>
+            <section aria-label="Feed filters" className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+                <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4">
+                    <form onSubmit={submitSearch} className="relative flex min-w-0 flex-1 items-center">
+                        <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" aria-hidden="true" />
                         <Input
-                            id={scoreId}
-                            name="min_score"
-                            type="number"
-                            min={0}
-                            max={100}
-                            defaultValue={filters.minScore}
-                            placeholder="0–100"
+                            type="search"
+                            aria-label="Search title or employer"
+                            maxLength={100}
+                            value={searchText}
+                            onChange={(event) => setSearchText(event.target.value)}
+                            placeholder="Search job title or employer…"
+                            className="pr-24 pl-9"
                         />
-                    </FormField>
-                    <SelectField label="Source" name="source" value={filters.source} options={options.sources} emptyLabel="Any source" />
-                    <SelectField label="Salary" name="salary" value={filters.salary} options={options.salaryPresence} emptyLabel="Any" />
+                        <div className="absolute right-1.5 flex items-center gap-1">
+                            {(searchText !== '' || filters.q !== '') && (
+                                <button
+                                    type="button"
+                                    onClick={clearSearch}
+                                    aria-label="Clear search"
+                                    className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                >
+                                    <X className="size-3.5" aria-hidden="true" />
+                                </button>
+                            )}
+                            {searchText.trim() !== filters.q && (
+                                <Button type="submit" size="xs" variant="secondary">
+                                    Search
+                                </Button>
+                            )}
+                        </div>
+                    </form>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            aria-pressed={filters.onlyNew}
+                            onClick={() => updateFilter({ onlyNew: !filters.onlyNew })}
+                            className={cn(
+                                'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors',
+                                filters.onlyNew
+                                    ? 'border-success/45 bg-success/12 text-success'
+                                    : 'border-border bg-surface-subtle/60 text-foreground-secondary hover:border-ring/50 hover:text-foreground',
+                            )}
+                        >
+                            <Sparkles className="size-3.5" aria-hidden="true" />
+                            New
+                        </button>
+                        <button
+                            type="button"
+                            aria-pressed={filters.onlyChanged}
+                            onClick={() => updateFilter({ onlyChanged: !filters.onlyChanged })}
+                            className={cn(
+                                'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors',
+                                filters.onlyChanged
+                                    ? 'border-warning/45 bg-warning/12 text-warning'
+                                    : 'border-border bg-surface-subtle/60 text-foreground-secondary hover:border-ring/50 hover:text-foreground',
+                            )}
+                        >
+                            <RefreshCw className="size-3.5" aria-hidden="true" />
+                            Changed
+                        </button>
+                        <VisibilityFilterPopover
+                            closed={filters.closed}
+                            showBlocked={filters.showBlocked}
+                            onChange={(patch) => updateFilter(patch)}
+                        />
+                    </div>
                 </div>
 
-                {filters.employer !== '' && (
-                    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2 text-sm">
-                        <input type="hidden" name="employer" value={filters.employer} />
-                        <span className="text-foreground-secondary">Filtering by employer:</span>
-                        <span className="font-medium text-foreground">{filters.employerName ?? 'One employer'}</span>
-                        <Link href={urls.withoutEmployer} className="link ml-auto text-xs">
-                            Show every employer
-                        </Link>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle bg-surface-subtle/35 px-4 py-3 sm:px-5">
+                    <div className="flex flex-wrap items-center gap-2">
+                        {options.presets.length > 0 && (
+                            <SingleSelectFilter
+                                label="Preset"
+                                icon={SlidersHorizontal}
+                                options={options.presets}
+                                value={filters.preset}
+                                emptyLabel="Any preset"
+                                onChange={(preset) => updateFilter({ preset })}
+                            />
+                        )}
+
+                        <ScoreFilterPopover value={filters.minScore} onChange={(minScore) => updateFilter({ minScore })} />
+
+                        <MultiSelectFilter
+                            label="Work mode"
+                            icon={Laptop}
+                            options={options.workModes}
+                            selected={filters.workMode}
+                            matchHint="Matches any selected work mode"
+                            onChange={(workMode) => updateFilter({ workMode })}
+                        />
+
+                        {options.seniorities.length > 0 && (
+                            <MultiSelectFilter
+                                label="Seniority"
+                                icon={GraduationCap}
+                                options={options.seniorities}
+                                selected={filters.seniority}
+                                matchHint="Matches any selected level"
+                                onChange={(seniority) => updateFilter({ seniority })}
+                            />
+                        )}
+
+                        {options.technologies.length > 0 && (
+                            <MultiSelectFilter
+                                label="Technology"
+                                icon={Code2}
+                                options={options.technologies}
+                                selected={filters.technology}
+                                searchable
+                                searchPlaceholder="Search stack…"
+                                matchHint="Vacancy must include all selected"
+                                onChange={(technology) => updateFilter({ technology })}
+                            />
+                        )}
+
+                        {options.cities.length > 0 && (
+                            <MultiSelectFilter
+                                label="City"
+                                icon={MapPin}
+                                options={options.cities}
+                                selected={filters.city}
+                                searchable
+                                searchPlaceholder="Search city…"
+                                matchHint="Matches any selected city"
+                                onChange={(city) => updateFilter({ city })}
+                            />
+                        )}
+
+                        {options.contractTypes.length > 0 && (
+                            <MultiSelectFilter
+                                label="Contract"
+                                icon={FileText}
+                                options={options.contractTypes}
+                                selected={filters.contract}
+                                matchHint="Matches any selected contract"
+                                onChange={(contract) => updateFilter({ contract })}
+                            />
+                        )}
+
+                        {options.sources.length > 0 && (
+                            <SingleSelectFilter
+                                label="Source"
+                                icon={Globe}
+                                options={options.sources}
+                                value={filters.source}
+                                emptyLabel="Any source"
+                                onChange={(source) => updateFilter({ source })}
+                            />
+                        )}
+
+                        <SingleSelectFilter
+                            label="Salary"
+                            icon={Banknote}
+                            options={options.salaryPresence}
+                            value={filters.salary}
+                            emptyLabel="Any salary"
+                            onChange={(salary) => updateFilter({ salary })}
+                        />
+
+                        {options.statuses.length > 0 && (
+                            <MultiSelectFilter
+                                label="Status"
+                                icon={Tag}
+                                options={options.statuses}
+                                selected={filters.status}
+                                matchHint="Dismissed & archived stay hidden unless selected"
+                                onChange={(status) => updateFilter({ status })}
+                            />
+                        )}
                     </div>
+
+                    {filtering && (
+                        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" role="status">
+                            <LoaderCircle className="size-3.5 animate-spin text-primary" aria-hidden="true" />
+                            Updating…
+                        </span>
+                    )}
+                </div>
+
+                {filtered && (
+                    <ActiveFilterChips
+                        filters={filters}
+                        options={options}
+                        clearAllUrl={urls.feed}
+                        onUpdate={updateFilter}
+                    />
                 )}
-
-                <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen} className="flex flex-col gap-4 border-t border-border-subtle pt-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <CollapsibleTrigger asChild>
-                            <Button type="button" variant="outline" size="sm">
-                                <SlidersHorizontal aria-hidden="true" />
-                                More filters
-                                {advancedCount > 0 && (
-                                    <Badge variant="secondary" className="ml-1 bg-primary/15 px-1.5 text-primary">
-                                        {advancedCount}
-                                    </Badge>
-                                )}
-                                <ChevronDown
-                                    className={cn('ml-0.5 size-3.5 transition-transform', advancedOpen && 'rotate-180')}
-                                    aria-hidden="true"
-                                />
-                            </Button>
-                        </CollapsibleTrigger>
-
-                        <div className="flex flex-wrap items-center gap-2.5">
-                            {filtered && (
-                                <Link href={urls.feed} className={buttonVariants({ variant: 'outline' })}>
-                                    Clear filters
-                                </Link>
-                            )}
-                            <Button type="submit">
-                                <ListFilter aria-hidden="true" />
-                                Apply filters
-                            </Button>
-                        </div>
-                    </div>
-
-                    <CollapsibleContent forceMount className="flex flex-col gap-5 pt-2 data-[state=closed]:hidden">
-                        <div className="grid gap-5 lg:grid-cols-2">
-                            <CheckGroup legend="Work mode" name="work_mode" options={options.workModes} selected={filters.workMode} />
-                            <CheckGroup legend="Seniority" name="seniority" options={options.seniorities} selected={filters.seniority} />
-                            <CheckGroup legend="Technology (all of)" name="technology" options={options.technologies} selected={filters.technology} />
-                            <CheckGroup legend="City (any of)" name="city" options={options.cities} selected={filters.city} />
-                            <CheckGroup legend="Contract (any of)" name="contract" options={options.contractTypes} selected={filters.contract} />
-                            <CheckGroup legend="Status" name="status" options={options.statuses} selected={filters.status} />
-                        </div>
-
-                        <div className="flex flex-wrap gap-x-6 gap-y-3 border-t border-border-subtle pt-4">
-                            <Label htmlFor={newId} className="cursor-pointer font-normal text-foreground-secondary">
-                                <Checkbox id={newId} name="new" value="1" defaultChecked={filters.onlyNew} />
-                                <span>Only new since your last visit</span>
-                            </Label>
-                            <Label htmlFor={changedId} className="cursor-pointer font-normal text-foreground-secondary">
-                                <Checkbox id={changedId} name="changed" value="1" defaultChecked={filters.onlyChanged} />
-                                <span>Only changed since your last visit</span>
-                            </Label>
-                            <Label htmlFor={closedId} className="cursor-pointer font-normal text-foreground-secondary">
-                                <Checkbox id={closedId} name="closed" value="1" defaultChecked={filters.closed} />
-                                <span>Include vacancies that are no longer listed</span>
-                            </Label>
-                            <Label htmlFor={showBlockedId} className="cursor-pointer font-normal text-foreground-secondary">
-                                <Checkbox id={showBlockedId} name="show_blocked" value="1" defaultChecked={filters.showBlocked} />
-                                <span>Show blocked companies</span>
-                            </Label>
-                        </div>
-                    </CollapsibleContent>
-                </Collapsible>
-            </form>
+            </section>
 
             {items.length === 0 ? (
                 filtered ? (
@@ -478,8 +537,17 @@ export default function FeedIndex({ filters, options, items, today, paging, urls
                                 <span>Select all on this page</span>
                             </Label>
                             <span role="status" className="text-sm font-medium text-muted-foreground tabular-nums">
-                                {chosen.length} selected
+                                {chosen.length > 0 ? `${chosen.length} selected` : `${items.length} shown`}
                             </span>
+                            {chosen.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => setPicked([])}
+                                    className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                                >
+                                    Clear selection
+                                </button>
+                            )}
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                             <Button type="button" variant="outline" size="sm" disabled={chosen.length === 0 || busy} onClick={() => act('seen')}>

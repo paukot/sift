@@ -98,6 +98,17 @@ final class SettingsCatalog
         return [
             new SettingDefinition('discord_test_mode', 'sift.fakes.discord', 'SIFT_FAKE_DISCORD', SettingGroup::Discord, SettingType::Toggle, 'Test mode: send nothing to Discord', help: 'Turn this off to receive real messages.'),
             new SettingDefinition('discord_bot_token', 'sift.discord.bot_token', 'SIFT_DISCORD_BOT_TOKEN', SettingGroup::Discord, SettingType::Secret, 'Bot token', help: 'Needed for direct messages only; webhook channels work without it.', pattern: self::SECRET),
+            new SettingDefinition(
+                'discord_application_id',
+                'sift.discord.application_id',
+                'SIFT_DISCORD_APPLICATION_ID',
+                SettingGroup::Discord,
+                SettingType::Text,
+                'Bot Application ID',
+                help: 'Found in Discord Developer Portal under General Information. Shows a one-click invite link on Notifications so users can add the bot to their apps or a server.',
+                pattern: '/^[0-9]{17,22}$/',
+                nullable: true,
+            ),
         ];
     }
 

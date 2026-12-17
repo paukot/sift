@@ -8,6 +8,7 @@ use App\Modules\Notifications\Application\Contracts\NotificationChannelRepositor
 use App\Modules\Notifications\Application\Contracts\NotificationOutboxRepository;
 use App\Modules\Notifications\Application\Contracts\NotificationRuleRepository;
 use App\Modules\Notifications\Application\Data\NotificationsIndexView;
+use App\Modules\Notifications\Domain\DiscordBotInvite;
 
 /**
  * Loads channels, rules, presets, and recent outbox diagnostics for the notifications page.
@@ -45,12 +46,15 @@ final readonly class GetNotificationsOverview
             ];
         }
 
+        $applicationId = config('sift.discord.application_id');
+
         return new NotificationsIndexView(
             channels: $channels,
             rules: $rules,
             presets: $presets,
             outbox: $outbox,
             fakeMode: config()->boolean('sift.fakes.discord'),
+            botInvite: DiscordBotInvite::fromApplicationId(is_string($applicationId) ? $applicationId : null),
         );
     }
 }

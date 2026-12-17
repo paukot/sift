@@ -429,6 +429,7 @@ return [
 
     'discord' => [
         'bot_token' => env('SIFT_DISCORD_BOT_TOKEN'),
+        'application_id' => env('SIFT_DISCORD_APPLICATION_ID') ?: null,
         'api_base' => rtrim((string) env('SIFT_DISCORD_API_BASE', 'https://discord.com/api/v10'), '/'),
         'timeout_seconds' => (int) env('SIFT_DISCORD_TIMEOUT_SECONDS', 10),
     ],
