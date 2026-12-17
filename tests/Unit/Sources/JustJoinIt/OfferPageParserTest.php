@@ -58,7 +58,7 @@ class OfferPageParserTest extends TestCase
         $this->assertSame('Drupal PHP Engineer', $candidate->title);
         $this->assertSame('Northwind Software', $candidate->companyName);
         $this->assertSame('PHP', $candidate->categoryLabel);
-        $this->assertSame(['Warszawa, Warszawa'], $candidate->locationTexts);
+        $this->assertSame(['Warszawa'], $candidate->locationTexts);
         $this->assertSame(['Remote'], $candidate->workModeLabels);
         $this->assertSame(['Mid'], $candidate->seniorityLabels);
         $this->assertSame(['B2B'], $candidate->contractLabels);
@@ -88,7 +88,7 @@ class OfferPageParserTest extends TestCase
         $this->assertSame('React Developer (She/He/They)', $candidate->title);
         $this->assertSame('Example Corp', $candidate->companyName);
         $this->assertSame('JavaScript', $candidate->categoryLabel);
-        $this->assertSame(['-, Warszawa +1 Location'], $candidate->locationTexts);
+        $this->assertSame(['Warszawa', '+1'], $candidate->locationTexts);
         $this->assertSame(['Hybrid'], $candidate->workModeLabels);
         $this->assertSame(['Mid'], $candidate->seniorityLabels);
         $this->assertSame(['Permanent'], $candidate->contractLabels);

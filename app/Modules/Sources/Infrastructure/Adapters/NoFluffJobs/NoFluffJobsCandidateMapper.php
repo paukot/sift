@@ -7,10 +7,16 @@ use App\Modules\Sources\Application\Data\ListingCandidate;
 use App\Modules\Sources\Application\Data\NormalizationContext;
 use App\Modules\Sources\Application\Data\SalaryOffer;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
+use App\Modules\Sources\Infrastructure\Parsing\DescriptionText;
+use DateTimeImmutable;
+use Throwable;
 
 /**
- * Converts inline No Fluff Jobs list-card data into a validated
- * ListingCandidate without touching detail pages or transfer state JSON.
+ * Converts the No Fluff Jobs card hints, with the offer page's fields under
+ * `detail` (PostingDetailParser), into a validated ListingCandidate. Each
+ * facet comes from the offer page when it has it and from the card
+ * otherwise; the card-only warnings (`seniority_not_in_title`,
+ * `work_mode_unspecified`) are raised only when neither says anything.
  */
 final readonly class NoFluffJobsCandidateMapper
 {
@@ -26,62 +32,138 @@ final readonly class NoFluffJobsCandidateMapper
             $listing->reference->url,
             $listing->data,
         );
+        $detail = is_array($listing->data['detail'] ?? null) ? $listing->data['detail'] : [];
 
         $warnings = [];
-        $contractLabels = $card->contract === null || trim($card->contract) === '' ? [] : [trim($card->contract)];
+        $cardContracts = $card->contract === null || trim($card->contract) === '' ? [] : [trim($card->contract)];
+        $contractLabels = $this->strings($detail['contract_labels'] ?? null) ?: $cardContracts;
+        $salaries = $this->detailSalaries($detail['salaries'] ?? null);
 
-        $parsedSalary = $this->salaryParser->parse($card->salaryText);
-        $salaries = [];
+        if ($salaries === []) {
+            $parsedSalary = $this->salaryParser->parse($card->salaryText);
 
-        if ($parsedSalary === null) {
-            $warnings[] = 'salary_missing';
-        } else {
-            $salaries[] = new SalaryOffer(
-                minMinor: $parsedSalary->minMinor,
-                maxMinor: $parsedSalary->maxMinor,
-                currency: $parsedSalary->currency,
-                period: $parsedSalary->period,
-                taxBasis: $this->inferredTaxBasis($card->contract),
-                explicit: false,
-                contractLabel: $card->contract,
-            );
+            if ($parsedSalary !== null) {
+                $salaries[] = new SalaryOffer(
+                    minMinor: $parsedSalary->minMinor,
+                    maxMinor: $parsedSalary->maxMinor,
+                    currency: $parsedSalary->currency,
+                    period: $parsedSalary->period,
+                    taxBasis: $this->inferredTaxBasis($card->contract),
+                    explicit: false,
+                    contractLabel: $card->contract,
+                );
+            }
         }
 
-        $locationTexts = $card->locationText === null || trim($card->locationText) === ''
-            ? []
-            : [trim($card->locationText)];
+        if ($salaries === []) {
+            $warnings[] = 'salary_missing';
+        }
 
-        $workModeLabels = $card->workModeMarker === null ? [] : [$card->workModeMarker];
+        $locationTexts = $this->strings($detail['location_texts'] ?? null);
+
+        if ($locationTexts === [] && $card->locationText !== null && trim($card->locationText) !== '') {
+            $locationTexts = [trim($card->locationText)];
+        }
+
+        $workModeLabels = $this->strings($detail['work_mode_labels'] ?? null)
+            ?: ($card->workModeMarker === null ? [] : [$card->workModeMarker]);
 
         if ($workModeLabels === []) {
             $warnings[] = 'work_mode_unspecified';
         }
 
-        if (! $this->hasSeniorityCueInTitle($card->title)) {
+        $seniorityLabels = $this->strings($detail['seniority_labels'] ?? null);
+
+        if ($seniorityLabels === [] && ! $this->hasSeniorityCueInTitle($card->title)) {
             $warnings[] = 'seniority_not_in_title';
         }
+
+        $title = is_string($detail['title'] ?? null) ? $detail['title'] : trim($card->title);
+        $company = is_string($detail['company'] ?? null) ? $detail['company'] : trim($card->company);
+        $description = is_string($detail['description'] ?? null) ? $detail['description'] : null;
+        $publishedAt = $this->date($detail['published_at'] ?? null);
+        $expiresAt = $this->date($detail['expires_at'] ?? null);
 
         return new ListingCandidate(
             sourceCode: $context->sourceCode,
             externalId: $card->externalId,
             canonicalUrl: $listing->provenance->canonicalUrl,
-            title: trim($card->title),
-            companyName: trim($card->company),
+            title: $title,
+            companyName: $company,
             provenance: $listing->provenance,
             locationTexts: $locationTexts,
             workModeLabels: $workModeLabels,
-            seniorityLabels: [],
+            seniorityLabels: $seniorityLabels,
             contractLabels: $contractLabels,
-            categoryLabel: $card->category,
+            categoryLabel: is_string($detail['category'] ?? null) ? $detail['category'] : $card->category,
             salaries: $salaries,
-            technologies: $card->technologies,
+            technologies: $this->strings($detail['technologies'] ?? null) ?: $card->technologies,
             languageLabels: [],
-            publishedAt: null,
-            expiresAt: null,
-            description: null,
-            descriptionHash: null,
+            publishedAt: $publishedAt,
+            expiresAt: $publishedAt !== null && $expiresAt !== null && $expiresAt < $publishedAt ? null : $expiresAt,
+            description: $context->mayKeepDescription ? $description : null,
+            descriptionHash: DescriptionText::hash($description),
             warnings: $warnings,
         );
+    }
+
+    /**
+     * @return list<SalaryOffer>
+     */
+    private function detailSalaries(mixed $raw): array
+    {
+        $salaries = [];
+
+        foreach (is_array($raw) ? $raw : [] as $entry) {
+            if (! is_array($entry) || ! is_string($entry['contract'] ?? null) || ! is_string($entry['currency'] ?? null) || ! is_string($entry['period'] ?? null)) {
+                continue;
+            }
+
+            $min = $this->minor($entry['min'] ?? null);
+            $max = $this->minor($entry['max'] ?? null);
+
+            if (($min === null && $max === null) || ($min !== null && $max !== null && $min > $max)) {
+                continue;
+            }
+
+            $salaries[] = new SalaryOffer(
+                minMinor: $min,
+                maxMinor: $max,
+                currency: $entry['currency'],
+                period: $entry['period'],
+                taxBasis: $this->inferredTaxBasis($entry['contract']),
+                explicit: true,
+                contractLabel: $entry['contract'],
+            );
+        }
+
+        return $salaries;
+    }
+
+    private function minor(mixed $amount): ?int
+    {
+        return is_int($amount) || is_float($amount) ? (int) round($amount * 100) : null;
+    }
+
+    private function date(mixed $value): ?DateTimeImmutable
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
+
+        try {
+            return new DateTimeImmutable($value);
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function strings(mixed $value): array
+    {
+        return is_array($value) ? array_values(array_filter($value, static fn (mixed $item): bool => is_string($item) && trim($item) !== '')) : [];
     }
 
     private function inferredTaxBasis(?string $contract): string

@@ -155,9 +155,11 @@ export default function ListingShow({ listing }: ListingDetailPageProps) {
                                     </span>
                                 </Fact>
                                 <Fact term="Role">{current.roleName ?? 'Unspecified'}</Fact>
-                                <Fact term="Seniority">{current.seniorityName ?? 'Unspecified'}</Fact>
+                                <Fact term="Seniority">
+                                    {current.seniorityNames.length > 0 ? current.seniorityNames.join(', ') : (current.seniorityName ?? 'Unspecified')}
+                                </Fact>
                                 <Fact term="Work mode">
-                                    {current.workMode ?? 'Unspecified'}
+                                    {current.workModes.length > 0 ? current.workModes.join(', ') : (current.workMode ?? 'Unspecified')}
                                     {current.officeFrequency !== null && <span> ({current.officeFrequency})</span>}
                                 </Fact>
                                 <Fact term="Locations">
@@ -185,8 +187,19 @@ export default function ListingShow({ listing }: ListingDetailPageProps) {
                                     </p>
                                     <ul className="mt-2 flex flex-col gap-2 text-sm">
                                         {current.warnings.map((warning) => (
-                                            <li key={warning.code}>
+                                            <li key={`${warning.code}:${warning.title}`}>
                                                 <p className="font-medium text-foreground">{warning.title}</p>
+                                                {warning.details.length > 0 && (
+                                                    <p className="text-foreground/90">
+                                                        <span className="text-muted-foreground">Found: </span>
+                                                        {warning.details.map((detail, index) => (
+                                                            <span key={detail}>
+                                                                {index > 0 && ', '}
+                                                                <q>{detail}</q>
+                                                            </span>
+                                                        ))}
+                                                    </p>
+                                                )}
                                                 <p className="text-muted-foreground">{warning.meaning}</p>
                                                 <p className="font-mono text-[11px] text-muted-foreground/80">{warning.code}</p>
                                             </li>

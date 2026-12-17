@@ -6,12 +6,14 @@ use App\Modules\Sources\Application\Data\AcquiredListing;
 use App\Modules\Sources\Application\Data\ListingCandidate;
 use App\Modules\Sources\Application\Data\NormalizationContext;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
+use App\Modules\Sources\Infrastructure\Parsing\DescriptionText;
 use DateTimeImmutable;
 use Throwable;
 
 /**
- * Converts one inline Pracuj.pl `ParsedOfferRow` into a validated
- * `ListingCandidate` (metadata-only: no description stored or read).
+ * Converts the Pracuj.pl list hints, overlaid with the offer page's fields
+ * (`ParsedOfferRow` keys plus `description`), into a validated
+ * `ListingCandidate`. The description is kept only when the policy allows it.
  */
 final readonly class PracujPlCandidateMapper
 {
@@ -77,10 +79,20 @@ final readonly class PracujPlCandidateMapper
             languageLabels: [],
             publishedAt: $publishedAt,
             expiresAt: $expiresAt,
-            description: null,
-            descriptionHash: null,
+            description: $context->mayKeepDescription ? $this->description($listing->data) : null,
+            descriptionHash: DescriptionText::hash($this->description($listing->data)),
             warnings: $warnings,
         );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function description(array $data): ?string
+    {
+        $description = $data['description'] ?? null;
+
+        return is_string($description) && trim($description) !== '' ? $description : null;
     }
 
     /**
@@ -159,10 +171,12 @@ final readonly class PracujPlCandidateMapper
             $lower = mb_strtolower(trim($label));
 
             $canonical = match (true) {
+                str_contains($lower, 'praktykant') || str_contains($lower, 'stażysta') || str_contains($lower, 'stazysta') || str_contains($lower, 'trainee') || str_contains($lower, 'intern') => 'Intern',
                 str_contains($lower, 'senior') || str_contains($lower, 'starszy') => 'Senior',
-                str_contains($lower, 'junior') || str_contains($lower, 'młodszy') || str_contains($lower, 'mlodszy') || str_contains($lower, 'asystent') || str_contains($lower, 'praktykant') || str_contains($lower, 'stażysta') => 'Junior',
-                str_contains($lower, 'ekspert') || str_contains($lower, 'expert') || str_contains($lower, 'lead') || str_contains($lower, 'kierownik') || str_contains($lower, 'menedżer') || str_contains($lower, 'manager') || str_contains($lower, 'dyrektor') => 'Lead',
-                str_contains($lower, 'mid') || str_contains($lower, 'regular') || str_contains($lower, 'specjalista') => 'Mid',
+                str_contains($lower, 'junior') || str_contains($lower, 'młodszy') || str_contains($lower, 'mlodszy') || str_contains($lower, 'asystent') || str_contains($lower, 'assistant') => 'Junior',
+                str_contains($lower, 'ekspert') || str_contains($lower, 'expert') => 'Expert',
+                str_contains($lower, 'lead') || str_contains($lower, 'kierownik') || str_contains($lower, 'menedżer') || str_contains($lower, 'manager') || str_contains($lower, 'dyrektor') || str_contains($lower, 'director') => 'Lead',
+                str_contains($lower, 'mid') || str_contains($lower, 'regular') || str_contains($lower, 'specjalista') || str_contains($lower, 'specialist') => 'Mid',
                 default => null,
             };
 

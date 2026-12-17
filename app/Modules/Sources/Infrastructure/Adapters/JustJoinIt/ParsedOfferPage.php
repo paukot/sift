@@ -3,8 +3,8 @@
 namespace App\Modules\Sources\Infrastructure\Adapters\JustJoinIt;
 
 /**
- * Raw structural extract of one Just Join IT public offer page (`/job-offer/{slug}`).
- * Holds zero prose descriptions (only the sha256 digest of the normalized description).
+ * Raw structural extract of one Just Join IT public offer page (`/job-offer/{slug}`),
+ * including the plain-text description and its digest.
  */
 final readonly class ParsedOfferPage
 {
@@ -37,6 +37,7 @@ final readonly class ParsedOfferPage
         public ?string $datePosted,
         public ?string $validThrough,
         public ?string $descriptionHash,
+        public ?string $description = null,
     ) {}
 
     /**
@@ -63,6 +64,7 @@ final readonly class ParsedOfferPage
             'date_posted' => $this->datePosted,
             'valid_through' => $this->validThrough,
             'description_hash' => $this->descriptionHash,
+            'description' => $this->description,
         ];
     }
 
@@ -90,6 +92,7 @@ final readonly class ParsedOfferPage
             datePosted: is_string($data['date_posted'] ?? null) ? $data['date_posted'] : null,
             validThrough: is_string($data['valid_through'] ?? null) ? $data['valid_through'] : null,
             descriptionHash: is_string($data['description_hash'] ?? null) ? $data['description_hash'] : null,
+            description: is_string($data['description'] ?? null) ? $data['description'] : null,
         );
     }
 

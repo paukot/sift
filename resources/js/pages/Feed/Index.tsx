@@ -172,7 +172,7 @@ function FeedCard({ item, today, selected, onToggle, onActed }: FeedCardProps) {
                     </p>
 
                     <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-foreground/90">
-                        <span>{item.workMode ?? 'Work mode unspecified'}</span>
+                        <span>{item.workModes.length > 0 ? item.workModes.join(' or ') : (item.workMode ?? 'Work mode unspecified')}</span>
                         {item.seniority !== null && <span>{item.seniority}</span>}
                         {item.salary !== null ? <span className="font-medium">{item.salary}</span> : <span className="text-muted-foreground">Salary not published</span>}
                     </p>

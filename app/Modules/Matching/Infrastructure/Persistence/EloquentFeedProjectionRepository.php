@@ -20,7 +20,7 @@ final class EloquentFeedProjectionRepository implements FeedProjectionRepository
         'preset_version_id', 'preset_name', 'score', 'published_at', 'first_seen_at', 'material_change_at',
         'cluster_status', 'source_count', 'source_codes', 'title', 'employer_name', 'role_code',
         'seniority_code', 'work_mode', 'has_salary', 'salary_max_minor', 'salary_currency', 'salary_period',
-        'technologies', 'projection_version', 'projected_at', 'employer_id', 'cities', 'contract_types',
+        'technologies', 'projection_version', 'projected_at', 'employer_id', 'cities', 'contract_types', 'seniority_codes', 'work_modes',
     ];
 
     public function upsert(array $items): void
@@ -97,6 +97,8 @@ final class EloquentFeedProjectionRepository implements FeedProjectionRepository
             'technologies' => json_encode($item->technologies, JSON_THROW_ON_ERROR),
             'cities' => json_encode($item->cities, JSON_THROW_ON_ERROR),
             'contract_types' => json_encode($item->contractTypes, JSON_THROW_ON_ERROR),
+            'seniority_codes' => json_encode($item->seniorityCodes, JSON_THROW_ON_ERROR),
+            'work_modes' => json_encode($item->workModes, JSON_THROW_ON_ERROR),
             'projection_version' => $item->projectionVersion,
             'projected_at' => $this->time($item->projectedAt),
         ];

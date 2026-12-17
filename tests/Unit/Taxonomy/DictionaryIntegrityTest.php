@@ -15,19 +15,19 @@ use Tests\Support\TaxonomyFixtures;
 class DictionaryIntegrityTest extends TestCase
 {
     /**
-     * Pinned hash of dictionary core-2. A failing assertion here means the
+     * Pinned hash of dictionary core-3. A failing assertion here means the
      * dictionary content changed: bump the dictionary `version`, rename the
      * file (and CodeDictionarySource::DEFINITION_FILE), bump
      * ListingFacetNormalizer::NORMALIZER_VERSION when matching behaviour
      * changed, and pin the new hash.
      */
-    private const CORE_2_HASH = '470db46df3b96b5bb80ec3d6d1f05674405610302ca5f4635c9e32154b658343';
+    private const CORE_2_HASH = '58a2dcaac175ce8b72ab40befd368bdee0431fbd97527cdf8ec43a30e8fd123a';
 
     public function test_the_dictionary_content_is_pinned_to_its_version(): void
     {
         $dictionary = TaxonomyFixtures::dictionary();
 
-        $this->assertSame('core-2', $dictionary->version);
+        $this->assertSame('core-3', $dictionary->version);
         $this->assertSame(
             self::CORE_2_HASH,
             $dictionary->contentHash(),

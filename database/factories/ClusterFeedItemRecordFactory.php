@@ -13,7 +13,9 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /**
  * A feed row with its parts created on demand: a user, a cluster, a snapshot
  * and an evaluation. Override `user_id`, `cluster_id`, `score` and the dates to
- * build a specific feed; the referenced rows only have to exist.
+ * build a specific feed; the referenced rows only have to exist. Unless given,
+ * `seniority_codes` and `work_modes` hold just the primary seniority and work
+ * mode, as the projection writes them for a single-valued vacancy.
  *
  * @extends Factory<ClusterFeedItemRecord>
  */
@@ -50,6 +52,8 @@ class ClusterFeedItemRecordFactory extends Factory
             'role_code' => 'backend',
             'seniority_code' => 'senior',
             'work_mode' => 'remote',
+            'seniority_codes' => static fn (array $attributes): array => $attributes['seniority_code'] === null ? [] : [$attributes['seniority_code']],
+            'work_modes' => static fn (array $attributes): array => $attributes['work_mode'] === null ? [] : [$attributes['work_mode']],
             'has_salary' => true,
             'salary_max_minor' => 2_800_000,
             'salary_currency' => 'PLN',

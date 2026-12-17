@@ -108,7 +108,7 @@ final class CandidateScoringPipelineTest extends TestCase
             'run-1',
             hash('sha256', 'content-b2'),
             'hash-1',
-            'core-2',
+            'core-3',
             'facets-1',
             true,
         ));

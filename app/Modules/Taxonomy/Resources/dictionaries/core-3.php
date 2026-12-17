@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Taxonomy dictionary "core-2": the single source of truth for canonical terms
+ * Taxonomy dictionary "core-3": the single source of truth for canonical terms
  * and the aliases that map Polish and English listing text to them
  * (docs/05, section 6). `php artisan taxonomy:sync` materialises it into the
  * taxonomy tables.
@@ -30,9 +30,19 @@
  * walks from a term up its parent chain.
  */
 
+/**
+ * core-3 (changes from core-2), from the gaps seen in real board data: the
+ * Bulldogjob level "medium" (mid); the work-mode labels boards send as codes
+ * or phrases ("home office", "full office", "remote work", "praca
+ * stacjonarna"); the NFJ category "Sys. Administrator" (devops); cities that
+ * boards listed and Sift did not know (Cieszyn, Koszalin, Sosnowiec, Kostrzyn)
+ * and foreign cities that Polish boards advertise (Berlin, London, Madrid,
+ * Milan, Iași, Yerevan), each with its own country.
+ */
+
 return [
     'bundle' => 'core',
-    'version' => 'core-2',
+    'version' => 'core-3',
     'terms' => [
         'seniority' => [
             'intern' => ['name' => 'Intern', 'meta' => ['rank' => 1], 'aliases' => [
@@ -44,7 +54,7 @@ return [
                 'pl' => ['młodszy'],
             ]],
             'mid' => ['name' => 'Mid', 'meta' => ['rank' => 3], 'aliases' => [
-                'en' => ['mid', 'regular', 'middle', 'mid level', 'intermediate'],
+                'en' => ['mid', 'regular', 'middle', 'mid level', 'intermediate', ['medium', 'context' => 'seniority_label']],
                 'pl' => ['regularny', 'średni', 'średniozaawansowany'],
             ]],
             'senior' => ['name' => 'Senior', 'meta' => ['rank' => 4], 'aliases' => [
@@ -63,16 +73,16 @@ return [
 
         'work_mode' => [
             'remote' => ['name' => 'Remote', 'aliases' => [
-                'en' => ['remote', 'full remote', 'fully remote', '100% remote', 'telecommute', 'telework', 'work from home', 'wfh'],
+                'en' => ['remote', 'full remote', 'fully remote', '100% remote', 'remote work', 'telecommute', 'telework', 'work from home', 'wfh', ['home office', 'context' => 'work_mode_label']],
                 'pl' => ['zdalnie', 'zdalna', 'zdalny', 'całkowicie zdalnie', ['praca zdalna', 'mode' => 'token']],
             ]],
             'hybrid' => ['name' => 'Hybrid', 'aliases' => [
-                'en' => ['hybrid', 'partially remote'],
+                'en' => ['hybrid', 'partially remote', 'hybrid work'],
                 'pl' => ['hybrydowo', 'hybrydowa', 'hybrydowy', 'częściowo zdalnie', ['praca hybrydowa', 'mode' => 'token']],
             ]],
             'onsite' => ['name' => 'On-site', 'aliases' => [
-                'en' => ['onsite', 'on-site', 'office', 'in office', 'work from office'],
-                'pl' => ['stacjonarnie', 'stacjonarna', 'stacjonarny', 'w biurze', 'biuro', 'praca w biurze'],
+                'en' => ['onsite', 'on-site', 'office', 'in office', 'work from office', 'full office', 'office work'],
+                'pl' => ['stacjonarnie', 'stacjonarna', 'stacjonarny', 'praca stacjonarna', 'w biurze', 'biuro', 'praca w biurze'],
             ]],
         ],
 
@@ -140,6 +150,7 @@ return [
                     'devops', 'dev ops', 'devsecops', 'sre', 'site reliability', 'platform engineer', 'cloud engineer',
                     'sysadmin', 'system administrator', 'infrastructure engineer',
                     ['administrator systemów', 'confidence' => 80],
+                    ['sys. administrator', 'context' => 'board_category'],
                     ['admin', 'context' => 'board_category', 'scope' => 'just_join_it', 'confidence' => 60],
                 ],
             ]],
@@ -256,6 +267,16 @@ return [
             'bielsko-biala' => ['name' => 'Bielsko-Biała', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Bielsko-Biała']]],
             'plock' => ['name' => 'Płock', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Płock']]],
             'tychy' => ['name' => 'Tychy', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Tychy']]],
+            'cieszyn' => ['name' => 'Cieszyn', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Cieszyn']]],
+            'koszalin' => ['name' => 'Koszalin', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Koszalin']]],
+            'sosnowiec' => ['name' => 'Sosnowiec', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Sosnowiec']]],
+            'kostrzyn' => ['name' => 'Kostrzyn', 'meta' => ['kind' => 'city', 'country' => 'PL'], 'aliases' => ['pl' => ['Kostrzyn']]],
+            'berlin' => ['name' => 'Berlin', 'meta' => ['kind' => 'city', 'country' => 'DE'], 'aliases' => ['any' => ['Berlin']]],
+            'london' => ['name' => 'London', 'meta' => ['kind' => 'city', 'country' => 'GB'], 'aliases' => ['en' => ['London'], 'pl' => ['Londyn']]],
+            'madrid' => ['name' => 'Madrid', 'meta' => ['kind' => 'city', 'country' => 'ES'], 'aliases' => ['en' => ['Madrid'], 'pl' => ['Madryt']]],
+            'milan' => ['name' => 'Milan', 'meta' => ['kind' => 'city', 'country' => 'IT'], 'aliases' => ['en' => ['Milan'], 'pl' => ['Mediolan'], 'any' => ['Milano']]],
+            'iasi' => ['name' => 'Iași', 'meta' => ['kind' => 'city', 'country' => 'RO'], 'aliases' => ['any' => ['Iași', 'Iasi']]],
+            'yerevan' => ['name' => 'Yerevan', 'meta' => ['kind' => 'city', 'country' => 'AM'], 'aliases' => ['en' => ['Yerevan'], 'pl' => ['Erywań']]],
         ],
 
         'technology' => [

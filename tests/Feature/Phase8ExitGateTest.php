@@ -23,14 +23,17 @@ use App\Modules\Sources\Domain\SourcePermissions;
 use App\Shared\Http\HostResolver;
 use App\Shared\Observability\CorrelationId;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Tests\Support\DrainsFetchTasks;
 use Tests\Support\FakeHostResolver;
 use Tests\Support\FrozenClock;
 use Tests\Support\OperatesSources;
+use Tests\Support\SourceDetailPages;
 use Tests\TestCase;
 
 /**
@@ -40,6 +43,7 @@ use Tests\TestCase;
  */
 final class Phase8ExitGateTest extends TestCase
 {
+    use DrainsFetchTasks;
     use OperatesSources;
     use RefreshDatabase;
 
@@ -66,7 +70,11 @@ final class Phase8ExitGateTest extends TestCase
         config(['sift.sources.no_fluff_jobs.lists' => ['php'], 'sift.sources.no_fluff_jobs.pages_per_list' => 1]);
         app(SetSourceEnabled::class)('no_fluff_jobs', true);
         $markup = (string) file_get_contents(base_path('tests/Fixtures/Sources/no_fluff_jobs/list-page-1.html'));
-        Http::fake(function () use ($markup) {
+        Http::fake(function (Request $request) use ($markup) {
+            if (($offer = SourceDetailPages::response($request->url())) !== null) {
+                return $offer;
+            }
+
             return Http::response($this->sourceIsBroken ? '<html><body><h1>We redesigned!</h1></body></html>' : $markup, 200, ['Content-Type' => 'text/html']);
         });
 
@@ -137,7 +145,7 @@ final class Phase8ExitGateTest extends TestCase
         config(['sift.sources.no_fluff_jobs.lists' => ['php'], 'sift.sources.no_fluff_jobs.pages_per_list' => 1]);
         app(SetSourceEnabled::class)('no_fluff_jobs', true);
         $markup = (string) file_get_contents(base_path('tests/Fixtures/Sources/no_fluff_jobs/list-page-1.html'));
-        Http::fake(fn () => Http::response($markup, 200, ['Content-Type' => 'text/html']));
+        Http::fake(fn (Request $request) => SourceDetailPages::response($request->url()) ?? Http::response($markup, 200, ['Content-Type' => 'text/html']));
         $this->poll('good');
 
         $clusterId = (string) DB::table('salary_ranges')
@@ -172,7 +180,7 @@ final class Phase8ExitGateTest extends TestCase
             metadata: [...$policy->terms->permissions->metadata, 'salary' => MetadataPermission::Denied, 'employer' => MetadataPermission::Denied],
         )));
         $markup = (string) file_get_contents(base_path('tests/Fixtures/Sources/no_fluff_jobs/list-page-1.html'));
-        Http::fake(fn () => Http::response($markup, 200, ['Content-Type' => 'text/html']));
+        Http::fake(fn (Request $request) => SourceDetailPages::response($request->url()) ?? Http::response($markup, 200, ['Content-Type' => 'text/html']));
 
         $this->poll('good');
 
@@ -188,6 +196,7 @@ final class Phase8ExitGateTest extends TestCase
             1,
             1,
         );
+        $this->drainFetchTasks($outcome->runId, '5f2504e0-4f89-41d3-9a0c-0305e82c3310');
 
         return IngestionRunRecord::query()->findOrFail($outcome->runId);
     }

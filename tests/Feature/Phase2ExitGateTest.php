@@ -38,6 +38,7 @@ use Tests\Support\FakeHostResolver;
 use Tests\Support\FrozenClock;
 use Tests\Support\OperatesSources;
 use Tests\Support\RunsArtisanCommands;
+use Tests\Support\SourceDetailPages;
 use Tests\TestCase;
 
 /**
@@ -137,7 +138,7 @@ class Phase2ExitGateTest extends TestCase
         return IngestionRunRecord::query()->findOrFail($outcome->runId);
     }
 
-    public function test_all_four_adapters_are_idempotent_record_single_mutation_and_keep_raw_pages_but_no_description_prose(): void
+    public function test_all_four_adapters_are_idempotent_record_single_mutation_and_keep_raw_pages_and_descriptions(): void
     {
         Queue::fake();
 
@@ -172,6 +173,10 @@ class Phase2ExitGateTest extends TestCase
         ]);
 
         Http::fake(function (Request $request) use ($routes) {
+            if (($offer = SourceDetailPages::response($request->url())) !== null) {
+                return $offer;
+            }
+
             [$status, $body, $headers] = $routes[$request->url()] ?? [404, 'Not found: '.$request->url(), ['Content-Type' => 'text/plain']];
 
             return Http::response($body, $status, $headers);
@@ -186,9 +191,9 @@ class Phase2ExitGateTest extends TestCase
         $this->assertSame(15, SourceListing::query()->count());
         $this->assertSame(15, ListingSnapshot::query()->count());
         $this->assertSame(15, ListingObservation::query()->count());
-        // ADR 0011 lets every board keep raw pages (for the retention window); adapters still extract no description prose.
-        $this->assertSame(6, RawSourceRecord::query()->count());
-        $this->assertSame(0, ListingSnapshot::query()->whereNotNull('description')->count());
+        // ADR 0011 lets every board keep raw pages (for the retention window) and descriptions: every listing's offer page was read.
+        $this->assertSame(15, RawSourceRecord::query()->count());
+        $this->assertSame(15, ListingSnapshot::query()->whereNotNull('description')->count());
 
         // Pass 2a (inside recheck_after_days=3): snapshots identical, +15 seen observations (+1 per listing).
         $this->clock->travelTo('2026-12-11 14:00:00');
@@ -218,7 +223,8 @@ class Phase2ExitGateTest extends TestCase
             ['Content-Type' => 'text/html'],
         ];
 
-        $this->clock->travelTo('2026-12-21 10:00:00');
+        // Past recheck_after_days=3 counted from pass 2b's last fetch (its tasks drain over a few minutes after 10:00).
+        $this->clock->travelTo('2026-12-21 12:00:00');
         $run3 = $this->pollAndDrain('just_join_it', 'gate-jji-3');
         $this->assertSame(IngestionRunStatus::Succeeded, $run3->status);
         $this->assertSame(16, ListingSnapshot::query()->count());
@@ -251,6 +257,10 @@ class Phase2ExitGateTest extends TestCase
 
         Http::fake(function (Request $request) use ($state) {
             $url = $request->url();
+
+            if (($offer = SourceDetailPages::response($url)) !== null) {
+                return $offer;
+            }
 
             if ($url === 'https://nofluffjobs.com/pl/php') {
                 return Http::response((string) $state['nfj_body'], (int) $state['nfj_status'], ['Content-Type' => 'text/html']);

@@ -148,7 +148,7 @@ final class CrossSourceFixtures
                 canonicalUrl: (string) $entry['canonicalUrl'],
                 title: $title,
                 normalizedTitle: $textNormalizer->forTitle($title),
-                versions: new ContentVersions('1.0.0', '1.0.0', 'facets-1', 'core-2', $policy->version),
+                versions: new ContentVersions('1.0.0', '1.0.0', 'facets-1', 'core-3', $policy->version),
                 employerName: is_string($entry['employerName'] ?? null) ? $entry['employerName'] : null,
                 roleCode: is_string($entry['role'] ?? null) ? $entry['role'] : null,
                 seniorityCode: is_string($entry['seniority'] ?? null) ? $entry['seniority'] : null,

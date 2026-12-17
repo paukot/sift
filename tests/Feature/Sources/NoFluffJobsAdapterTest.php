@@ -4,6 +4,7 @@ namespace Tests\Feature\Sources;
 
 use App\Modules\Sources\Application\Contracts\SourceHttpClientFactory;
 use App\Modules\Sources\Application\Data\DiscoveryCursor;
+use App\Modules\Sources\Application\Data\NormalizationContext;
 use App\Modules\Sources\Application\GetEffectivePolicy;
 use App\Modules\Sources\Application\PublishSourcePolicyVersion;
 use App\Modules\Sources\Application\SetSourceEnabled;
@@ -11,16 +12,19 @@ use App\Modules\Sources\Application\SourceAdapterRegistry;
 use App\Modules\Sources\Domain\DenialReason;
 use App\Modules\Sources\Domain\Failure\AccessBlocked;
 use App\Modules\Sources\Domain\Failure\PolicyBlocked;
+use App\Modules\Sources\Domain\ListingUnavailable;
 use App\Modules\Sources\Domain\SourcePolicy;
 use App\Modules\Sources\Domain\SourcePolicyTerms;
 use App\Modules\Sources\Infrastructure\Adapters\NoFluffJobs\NoFluffJobsAdapter;
 use App\Shared\Http\HostResolver;
+use DateTimeImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\Support\FakeHostResolver;
 use Tests\Support\FrozenClock;
 use Tests\Support\OperatesSources;
+use Tests\Support\SourceDetailPages;
 use Tests\TestCase;
 
 class NoFluffJobsAdapterTest extends TestCase
@@ -78,7 +82,7 @@ class NoFluffJobsAdapterTest extends TestCase
         return $policy;
     }
 
-    public function test_adapter_is_registered_in_all_environments_with_inline_capabilities(): void
+    public function test_adapter_is_registered_in_all_environments_and_fetches_offer_pages(): void
     {
         $this->app['env'] = 'production';
         $registry = $this->app->make(SourceAdapterRegistry::class);
@@ -87,11 +91,13 @@ class NoFluffJobsAdapterTest extends TestCase
         $capabilities = $registry->adapterFor('no_fluff_jobs')->capabilities();
 
         $this->assertSame(NoFluffJobsAdapter::ADAPTER_VERSION, $capabilities->adapterVersion);
-        $this->assertFalse($capabilities->requiresDetailFetch);
+        $this->assertTrue($capabilities->requiresDetailFetch);
+        $this->assertSame(40, $capabilities->maxFetchesPerRun);
+        $this->assertSame(3, $capabilities->recheckAfterDays);
         $this->assertTrue($capabilities->supportsIncrementalCursor);
-        $this->assertFalse($capabilities->providesPublicationDate);
-        $this->assertFalse($capabilities->supportsRawRetention);
-        $this->assertFalse($capabilities->supportsDescriptionRetention);
+        $this->assertTrue($capabilities->providesPublicationDate);
+        $this->assertTrue($capabilities->supportsRawRetention);
+        $this->assertTrue($capabilities->supportsDescriptionRetention);
         $this->assertFalse($capabilities->allowsAiProcessing);
         $this->assertSame(2, $capabilities->safeRequestsPerMinute);
         $this->assertSame(15, $capabilities->maxDiscoveryPagesPerRun);
@@ -134,7 +140,7 @@ class NoFluffJobsAdapterTest extends TestCase
             || str_contains($req->url(), 'api.nofluffjobs.com'));
     }
 
-    public function test_cumulative_paging_deduplicates_slugs_stops_when_no_new_slugs_appear_and_fetch_sends_zero_requests(): void
+    public function test_cumulative_paging_deduplicates_slugs_and_stops_when_no_new_slugs_appear(): void
     {
         $this->app->make(SetSourceEnabled::class)('no_fluff_jobs', true);
         config(['sift.sources.no_fluff_jobs.lists' => ['php', 'laravel']]);
@@ -174,12 +180,65 @@ class NoFluffJobsAdapterTest extends TestCase
         $this->assertNull($p4->nextCursor);
 
         Http::assertSentCount(4);
+    }
 
-        // Inline fetch() sends zero network requests.
-        $acquired = $adapter->fetch($p1->references[0], $policy);
-        $this->assertNull($acquired->rawBody);
-        $this->assertNull($acquired->httpStatus);
-        Http::assertSentCount(4);
+    public function test_fetch_reads_every_level_place_salary_and_the_description_from_the_offer_page(): void
+    {
+        $this->app->make(SetSourceEnabled::class)('no_fluff_jobs', true);
+        config(['sift.sources.no_fluff_jobs.lists' => ['php'], 'sift.sources.no_fluff_jobs.pages_per_list' => 1]);
+        $policy = $this->policy(60);
+
+        Http::fake([
+            'https://nofluffjobs.com/pl/php' => Http::response($this->fixture('list-page-1.html'), 200, ['Content-Type' => 'text/html']),
+            ...SourceDetailPages::stubs(['https://nofluffjobs.com/pl/job/senior-php-developer-northwind-remote' => 'offer-full.html']),
+        ]);
+
+        $adapter = $this->app->make(SourceAdapterRegistry::class)->adapterFor('no_fluff_jobs');
+        $references = $adapter->discover(DiscoveryCursor::initial(), $policy)->references;
+        $this->assertSame('senior-php-developer-northwind-remote', $references[0]->externalId);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', (string) $references[0]->hints['list_fingerprint']);
+
+        $acquired = $adapter->fetch($references[0], $policy);
+        $this->assertSame(200, $acquired->httpStatus);
+        $this->assertStringContainsString('serverApp-state', (string) $acquired->rawBody);
+
+        $context = new NormalizationContext('no_fluff_jobs', $policy->version, NoFluffJobsAdapter::PARSER_VERSION, new DateTimeImmutable('2026-12-11T12:00:00Z'), mayKeepDescription: true);
+        $candidate = $adapter->normalize($acquired, $context);
+
+        $this->assertSame(['Mid', 'Senior'], $candidate->seniorityLabels);
+        $this->assertSame(['B2B', 'Permanent'], $candidate->contractLabels);
+        $this->assertSame(['Warszawa', 'Kraków'], $candidate->locationTexts);
+        $this->assertSame(['Remote', 'Hybrid'], $candidate->workModeLabels);
+        $this->assertCount(2, $candidate->salaries);
+        $this->assertSame([1_800_000, 2_400_000, 'PLN', 'month'], [$candidate->salaries[0]->minMinor, $candidate->salaries[0]->maxMinor, $candidate->salaries[0]->currency, $candidate->salaries[0]->period]);
+        $this->assertSame('2026-12-11T09:00:00+00:00', $candidate->publishedAt?->format(DATE_ATOM));
+        $this->assertNotContains('seniority_not_in_title', $candidate->warnings);
+        $this->assertStringContainsString("• 5+ years with PHP\n• Laravel", (string) $candidate->description);
+        $this->assertStringContainsString("Daily tasks\n• Design APIs", (string) $candidate->description);
+        $this->assertStringContainsString('Northwind is a synthetic company.', (string) $candidate->description);
+
+        // Without the policy's consent the description is dropped, the facts stay.
+        $withoutDescription = $adapter->normalize($acquired, new NormalizationContext('no_fluff_jobs', $policy->version, NoFluffJobsAdapter::PARSER_VERSION, new DateTimeImmutable('2026-12-11T12:00:00Z')));
+        $this->assertNull($withoutDescription->description);
+        $this->assertSame(['Mid', 'Senior'], $withoutDescription->seniorityLabels);
+    }
+
+    public function test_a_missing_offer_page_is_unavailable(): void
+    {
+        $this->app->make(SetSourceEnabled::class)('no_fluff_jobs', true);
+        config(['sift.sources.no_fluff_jobs.lists' => ['php'], 'sift.sources.no_fluff_jobs.pages_per_list' => 1]);
+        $policy = $this->policy(60);
+
+        Http::fake([
+            'https://nofluffjobs.com/pl/php' => Http::response($this->fixture('list-page-1.html'), 200, ['Content-Type' => 'text/html']),
+            'https://nofluffjobs.com/pl/job/*' => Http::response('Not found', 404, ['Content-Type' => 'text/html']),
+        ]);
+
+        $adapter = $this->app->make(SourceAdapterRegistry::class)->adapterFor('no_fluff_jobs');
+        $reference = $adapter->discover(DiscoveryCursor::initial(), $policy)->references[0];
+
+        $this->expectException(ListingUnavailable::class);
+        $adapter->fetch($reference, $policy);
     }
 
     public function test_closed_window_sends_zero_requests(): void

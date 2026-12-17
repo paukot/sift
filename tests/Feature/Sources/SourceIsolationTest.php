@@ -28,6 +28,7 @@ use Tests\Support\FakeHostResolver;
 use Tests\Support\FrozenClock;
 use Tests\Support\OperatesSources;
 use Tests\Support\RunsArtisanCommands;
+use Tests\Support\SourceDetailPages;
 use Tests\TestCase;
 
 /**
@@ -83,6 +84,10 @@ final class SourceIsolationTest extends TestCase
         ];
 
         Http::fake(static function (Request $request) use ($routes) {
+            if (($offer = SourceDetailPages::response($request->url())) !== null) {
+                return $offer;
+            }
+
             [$status, $body, $headers] = $routes[$request->url()] ?? [404, 'Not found', ['Content-Type' => 'text/plain']];
 
             return Http::response($body, $status, $headers);

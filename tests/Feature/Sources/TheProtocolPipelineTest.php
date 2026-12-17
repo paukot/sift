@@ -179,8 +179,8 @@ class TheProtocolPipelineTest extends TestCase
 
         $phpListing = SourceListing::query()->where('external_id', '11111111-1111-1111-1111-111111111111')->sole();
         $snapshot = ListingSnapshot::query()->where('id', $phpListing->current_snapshot_id)->sole();
-        // Allowed since ADR 0011, but this adapter reads no description yet.
-        $this->assertNull($snapshot->description);
+        // Allowed since ADR 0011: the description text is kept with its hash.
+        $this->assertSame('Build modular Laravel services with PostgreSQL and Redis.', $snapshot->description);
         $this->assertNotNull($snapshot->description_hash);
         $this->assertSame('warszawa', $snapshot->locations[0]['city'] ?? null);
         $this->assertSame(1800000, $snapshot->salaryRanges()->firstOrFail()->amount_min_minor);

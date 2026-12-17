@@ -147,7 +147,7 @@ final readonly class RecordListingObservation
         }
 
         $this->listings->markSeen($listing->listingId, $context->observedAt);
-        $this->listings->markChecked($listing->listingId, $context->observedAt, $context->kind === ObservationKind::Detail);
+        $this->listings->markChecked($listing->listingId, $context->observedAt, $context->kind === ObservationKind::Detail, $context->listFingerprint);
 
         $observationId = $this->observations->insertIfAbsent(new NewObservation(
             listingId: $listing->listingId,

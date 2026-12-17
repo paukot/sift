@@ -73,7 +73,7 @@ final readonly class EloquentListingRepository implements ListingRepository
         ]);
     }
 
-    public function markChecked(string $listingId, DateTimeImmutable $checkedAt, bool $detailFetched): void
+    public function markChecked(string $listingId, DateTimeImmutable $checkedAt, bool $detailFetched, ?string $listFingerprint = null): void
     {
         $now = $this->clock->now();
 
@@ -86,7 +86,10 @@ final readonly class EloquentListingRepository implements ListingRepository
             SourceListing::query()
                 ->whereKey($listingId)
                 ->where(fn ($query) => $query->whereNull('last_detail_fetched_at')->orWhere('last_detail_fetched_at', '<', $checkedAt))
-                ->update(['last_detail_fetched_at' => $checkedAt, 'updated_at' => $now]);
+                ->update(array_filter(
+                    ['last_detail_fetched_at' => $checkedAt, 'list_fingerprint' => $listFingerprint, 'updated_at' => $now],
+                    static fn (mixed $value): bool => $value !== null,
+                ));
         }
     }
 
@@ -198,6 +201,7 @@ final readonly class EloquentListingRepository implements ListingRepository
             currentSnapshotId: $record->current_snapshot_id,
             lastSeenAt: $record->last_seen_at->toDateTimeImmutable(),
             lastDetailFetchedAt: $record->last_detail_fetched_at?->toDateTimeImmutable(),
+            listFingerprint: $record->list_fingerprint,
         );
     }
 }

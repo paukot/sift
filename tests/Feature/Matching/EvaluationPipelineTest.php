@@ -24,6 +24,7 @@ use App\Modules\Matching\Application\Data\PresetVersion;
 use App\Modules\Matching\Application\EvaluateSnapshots;
 use App\Modules\Matching\Application\RecalculatePresetVersion;
 use App\Modules\Matching\Domain\InputLocation;
+use App\Modules\Matching\Domain\MatchingVersions;
 use App\Modules\Matching\Domain\TermLevel;
 use App\Modules\Matching\Infrastructure\Jobs\EvaluateSnapshotsJob;
 use App\Modules\Matching\Infrastructure\Jobs\RecalculatePresetVersionJob;
@@ -133,7 +134,7 @@ class EvaluationPipelineTest extends TestCase
         $this->assertSame($preset->id, $row->preset_version_id);
         $this->assertTrue($row->eligible);
         $this->assertGreaterThan(0, $row->score);
-        $this->assertSame('matcher-1', $row->matcher_version);
+        $this->assertSame(MatchingVersions::MATCHER, $row->matcher_version);
         $this->assertSame('ranking-1', $row->ranking_version);
         $this->assertSame('core-1', $row->dictionary_version);
         $this->assertSame(64, strlen($row->input_hash));
@@ -366,8 +367,8 @@ class EvaluationPipelineTest extends TestCase
         // Real ids are UUIDs, and other listeners of the same event look them up.
         [$first, $second] = [(string) Str::uuid7(), (string) Str::uuid7()];
 
-        Event::dispatch(new ListingDiscovered('l', 's', $first, 'r', 'h', 'content-1', 'core-2', 'facets-1'));
-        Event::dispatch(new ListingSnapshotChanged('l', 's', $first, $second, 2, 'r', 'h', 'content-1', 'core-2', 'facets-1', true));
+        Event::dispatch(new ListingDiscovered('l', 's', $first, 'r', 'h', 'content-1', 'core-3', 'facets-1'));
+        Event::dispatch(new ListingSnapshotChanged('l', 's', $first, $second, 2, 'r', 'h', 'content-1', 'core-3', 'facets-1', true));
 
         Queue::assertPushed(EvaluateSnapshotsJob::class, fn (EvaluateSnapshotsJob $job): bool => $job->snapshotIds === [$first]);
         Queue::assertPushed(EvaluateSnapshotsJob::class, fn (EvaluateSnapshotsJob $job): bool => $job->snapshotIds === [$second]);

@@ -170,6 +170,27 @@ final readonly class ListingDetailQuery
             shortContentHash: $snapshot->shortContentHash,
             salaryRanges: $salaries,
             termsByRelation: $termsByRelation,
+            workModes: $snapshot->workModes,
+            seniorityNames: $this->seniorityNames($termsByRelation['seniority'] ?? [], $seniority?->displayName),
         );
+    }
+
+    /**
+     * Every seniority level by name, the primary (lowest) one first.
+     *
+     * @param  list<SnapshotTermDetail>  $terms
+     * @return list<string>
+     */
+    private function seniorityNames(array $terms, ?string $primary): array
+    {
+        $names = $primary === null ? [] : [$primary];
+
+        foreach ($terms as $term) {
+            if (! in_array($term->displayName, $names, true)) {
+                $names[] = $term->displayName;
+            }
+        }
+
+        return $names;
     }
 }

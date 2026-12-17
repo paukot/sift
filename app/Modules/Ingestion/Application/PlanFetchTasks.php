@@ -25,7 +25,13 @@ use Psr\Log\LoggerInterface;
  * plan(), inside each discovery page's transaction, decides which in-scope
  * references NEED a detail fetch and stores them as BACKLOG entries:
  * - an untracked listing needs one (priority NEW);
- * - a tracked listing needs one only when its last detail fetch is older than
+ * - a tracked listing whose `list_fingerprint` hint differs from the one
+ *   stored at its last detail fetch needs one at once (priority CHANGED),
+ *   whatever its age. Adapters fold their version into the fingerprint, so
+ *   this covers both changed list-page data and a newer adapter (which reads
+ *   more, such as a description) meeting listings committed before it; a
+ *   listing that never stored a fingerprint counts as changed;
+ * - any other tracked listing needs one only when its last detail fetch is older than
  *   the budget's recheck interval. A hint `lastmod` newer than the last fetch
  *   raises the priority of such a recheck but is NOT a trigger by itself,
  *   because boards bump lastmod on thousands of offers per day.
@@ -119,6 +125,12 @@ final readonly class PlanFetchTasks implements DispatchesFetchTasks
     {
         if ($tracked === null) {
             return self::PRIORITY_NEW;
+        }
+
+        $fingerprint = $reference->hints['list_fingerprint'] ?? null;
+
+        if (is_string($fingerprint) && $fingerprint !== $tracked->listFingerprint) {
+            return self::PRIORITY_CHANGED;
         }
 
         $lastFetched = $tracked->lastDetailFetchedAt;

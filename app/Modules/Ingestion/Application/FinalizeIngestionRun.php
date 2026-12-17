@@ -42,8 +42,10 @@ use Psr\Log\LoggerInterface;
  *
  * Status (docs/04, section 9). Failures and successes are counted over
  * discovery and tasks together: a rejected listing or a failed or skipped task
- * is a failure; a normalized listing or a done task (also an unavailable page)
- * is a success. No failure: succeeded. Successes only: partial. No success:
+ * is a failure; a normalized listing, a done task (also an unavailable page)
+ * or an in-scope listing that discovery saw and that needed no fetch is a
+ * success, so one rejected new listing does not fail a run that read every
+ * known listing. No failure: succeeded. Successes only: partial. No success:
  * failed. A recorded stop reason wins: access_blocked and policy_blocked end
  * the run blocked, cancelled ends it cancelled.
  *
@@ -127,8 +129,10 @@ final readonly class FinalizeIngestionRun
         $normalized = $this->integerMetric($run, 'normalized');
         $invalid = $this->integerMetric($run, 'invalid');
         $parseFailures = $this->integerMetric($run, 'parse_failures');
-        $successes = $normalized + $summary->done;
         $failures = $invalid + $parseFailures + $summary->failed + $summary->skipped;
+        // A known listing the list page showed unchanged needs no fetch: it was read, so it counts as a success.
+        $seenWithoutFetch = max(0, $run->counts->discovered - $this->integerMetric($run, 'skipped_out_of_scope') - $normalized - $invalid - $parseFailures - $summary->total());
+        $successes = $normalized + $summary->done + $seenWithoutFetch;
 
         $status = match (true) {
             $stop === self::STOP_ACCESS_BLOCKED, $stop === self::STOP_POLICY_BLOCKED => IngestionRunStatus::Blocked,

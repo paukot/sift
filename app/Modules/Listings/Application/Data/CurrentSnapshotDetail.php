@@ -10,9 +10,11 @@ final readonly class CurrentSnapshotDetail
     /**
      * @param  list<array<string, mixed>>  $locations
      * @param  list<string>  $languages
-     * @param  list<string>  $warnings
+     * @param  list<array{code: string, field: ?string, detail: ?string}>  $warnings
      * @param  list<SalaryRangeSummary>  $salaryRanges
      * @param  array<string, list<SnapshotTermDetail>>  $termsByRelation
+     * @param  list<ListingWorkMode>  $workModes  every work mode offered; workMode is the most remote
+     * @param  list<string>  $seniorityNames  every seniority level, lowest first; seniorityName is the lowest
      */
     public function __construct(
         public string $id,
@@ -42,5 +44,7 @@ final readonly class CurrentSnapshotDetail
         public string $shortContentHash,
         public array $salaryRanges,
         public array $termsByRelation,
+        public array $workModes = [],
+        public array $seniorityNames = [],
     ) {}
 }

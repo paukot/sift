@@ -112,6 +112,8 @@ final readonly class InspectListingQuery
                     $current->salaryRanges,
                 ),
                 termsByRelation: $termsByRelation,
+                seniorityNames: $current->seniorityNames,
+                workModes: array_map(static fn ($mode): string => $mode->value, $current->workModes),
             );
         }
 

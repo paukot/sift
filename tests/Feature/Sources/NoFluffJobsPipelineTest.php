@@ -23,15 +23,19 @@ use App\Modules\Taxonomy\Infrastructure\Models\TaxonomyTermRecord;
 use App\Shared\Http\HostResolver;
 use App\Shared\Observability\CorrelationId;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Tests\Support\DrainsFetchTasks;
 use Tests\Support\FakeHostResolver;
 use Tests\Support\FrozenClock;
 use Tests\Support\OperatesSources;
 use Tests\Support\RunsArtisanCommands;
+use Tests\Support\SourceDetailPages;
 use Tests\TestCase;
 
 class NoFluffJobsPipelineTest extends TestCase
 {
+    use DrainsFetchTasks;
     use OperatesSources, RefreshDatabase, RunsArtisanCommands;
 
     private const CORRELATION = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
@@ -90,6 +94,8 @@ class NoFluffJobsPipelineTest extends TestCase
             3,
         );
 
+        $this->drainFetchTasks($outcome->runId, self::CORRELATION);
+
         return IngestionRunRecord::query()->findOrFail($outcome->runId);
     }
 
@@ -101,7 +107,11 @@ class NoFluffJobsPipelineTest extends TestCase
 
         $body = $this->fixture('list-page-1.html');
 
-        Http::fake(function () use (&$body) {
+        Http::fake(function (Request $request) use (&$body) {
+            if (($offer = SourceDetailPages::response($request->url())) !== null) {
+                return $offer;
+            }
+
             return Http::response($body, 200, ['Content-Type' => 'text/html']);
         });
 
@@ -176,6 +186,7 @@ class NoFluffJobsPipelineTest extends TestCase
         config(['sift.sources.no_fluff_jobs.pages_per_list' => 1]);
 
         Http::fake([
+            ...SourceDetailPages::stubs(),
             'https://nofluffjobs.com/pl/php' => Http::sequence()
                 ->push($this->fixture('list-page-1-changed-salary.html'), 200, ['Content-Type' => 'text/html'])
                 ->push($this->fixture('list-structure-changed.html'), 200, ['Content-Type' => 'text/html'])

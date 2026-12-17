@@ -254,24 +254,30 @@ class ListingFacetNormalizerTest extends TestCase
         $this->assertSame(95, $facets->confidence['seniority']);
     }
 
-    public function test_a_range_label_collapses_to_the_lowest_level_with_a_warning(): void
+    public function test_a_range_label_keeps_every_level_with_the_lowest_as_primary(): void
     {
         $facets = $this->normalize(seniority: ['Mid/Senior']);
 
         $this->assertSame('mid', $facets->seniority?->code);
-        $this->assertSame(50, $facets->confidence['seniority']);
-        $this->assertContains(NormalizationWarning::SENIORITY_RANGE_COLLAPSED, $this->warningCodes($facets));
+        $this->assertSame(['mid', 'senior'], $facets->seniorityCodes());
         $this->assertCount(2, $facets->evidence['seniority']);
-        $collapsed = array_values(array_filter($facets->warnings, fn (NormalizationWarning $warning): bool => $warning->code === NormalizationWarning::SENIORITY_RANGE_COLLAPSED));
-        $this->assertSame('mid, senior', $collapsed[0]->detail);
+        $this->assertSame(['role_not_found'], $this->warningCodes($facets));
     }
 
-    public function test_a_range_given_as_two_labels_collapses_the_same_way(): void
+    public function test_levels_given_as_separate_labels_are_ordered_by_rank(): void
     {
-        $facets = $this->normalize(seniority: ['Senior', 'Lead']);
+        $facets = $this->normalize(seniority: ['Lead', 'Senior']);
 
         $this->assertSame('senior', $facets->seniority?->code);
-        $this->assertSame(50, $facets->confidence['seniority']);
+        $this->assertSame(['senior', 'lead'], $facets->seniorityCodes());
+        $this->assertSame(95, $facets->confidence['seniority']);
+    }
+
+    public function test_the_bulldogjob_level_medium_is_mid(): void
+    {
+        $facets = $this->normalize(seniority: ['medium']);
+
+        $this->assertSame(['mid'], $facets->seniorityCodes());
     }
 
     public function test_seniority_falls_back_to_the_title_at_lower_confidence(): void
@@ -347,21 +353,22 @@ class ListingFacetNormalizerTest extends TestCase
         $this->assertGreaterThan(0, $facets->confidence['work_mode']);
     }
 
-    public function test_conflicting_work_modes_give_null_and_a_warning(): void
+    public function test_several_work_modes_are_all_kept_with_the_most_remote_as_primary(): void
     {
-        $facets = $this->normalize(workMode: ['Remote', 'Hybrid']);
+        $facets = $this->normalize(workMode: ['Stacjonarnie', 'Hybrid', 'Remote']);
 
-        $this->assertNull($facets->workMode);
-        $this->assertSame(0, $facets->confidence['work_mode']);
-        $this->assertContains(NormalizationWarning::WORK_MODE_CONFLICT, $this->warningCodes($facets));
+        $this->assertSame(WorkMode::Remote, $facets->workMode);
+        $this->assertSame([WorkMode::Remote, WorkMode::Hybrid, WorkMode::Onsite], $facets->workModes);
+        $this->assertGreaterThan(0, $facets->confidence['work_mode']);
+        $this->assertNotContains('work_mode_conflict', $this->warningCodes($facets));
     }
 
-    public function test_the_same_work_mode_twice_is_not_a_conflict(): void
+    public function test_the_same_work_mode_twice_is_kept_once(): void
     {
         $facets = $this->normalize(workMode: ['Zdalnie', 'Remote']);
 
         $this->assertSame(WorkMode::Remote, $facets->workMode);
-        $this->assertNotContains(NormalizationWarning::WORK_MODE_CONFLICT, $this->warningCodes($facets));
+        $this->assertSame([WorkMode::Remote], $facets->workModes);
     }
 
     public function test_work_mode_is_read_from_location_texts(): void
@@ -513,10 +520,18 @@ class ListingFacetNormalizerTest extends TestCase
 
     public function test_an_unmapped_category_falls_back_to_the_title(): void
     {
-        $facets = $this->normalize(title: 'Frontend Developer', category: 'JavaScript');
+        $facets = $this->normalize(title: 'Frontend Developer', category: 'Origami');
 
         $this->assertSame('frontend', $facets->role?->code);
         $this->assertContains(NormalizationWarning::UNMAPPED_LABEL, $this->warningCodes($facets));
+    }
+
+    public function test_a_technology_category_without_a_role_hint_is_not_an_unmapped_label(): void
+    {
+        $facets = $this->normalize(title: 'Frontend Developer', category: 'JavaScript');
+
+        $this->assertSame('frontend', $facets->role?->code);
+        $this->assertNotContains(NormalizationWarning::UNMAPPED_LABEL, $this->warningCodes($facets));
     }
 
     public function test_two_equally_strong_roles_in_a_title_give_the_leftmost_with_a_warning(): void
@@ -659,9 +674,9 @@ class ListingFacetNormalizerTest extends TestCase
     {
         $facets = $this->normalize();
 
-        $this->assertSame('core-2', $facets->dictionaryVersion);
+        $this->assertSame('core-3', $facets->dictionaryVersion);
         $this->assertSame(ListingFacetNormalizer::NORMALIZER_VERSION, $facets->normalizerVersion);
-        $this->assertSame('facets-1', $facets->normalizerVersion);
+        $this->assertSame('facets-2', $facets->normalizerVersion);
     }
 
     public function test_every_field_has_a_confidence_and_an_evidence_entry(): void

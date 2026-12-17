@@ -308,6 +308,8 @@ export type ListingWarning = {
     code: string;
     title: string;
     meaning: string;
+    /** What exactly was missing or not recognised, such as the board's label or the place name. */
+    details: string[];
 };
 
 export type ListingSummaryRow = {
@@ -467,7 +469,11 @@ export type ListingDetailPageProps = {
             description: string | null;
             roleName: string | null;
             seniorityName: string | null;
+            /** Every level the listing is open to, lowest first. */
+            seniorityNames: string[];
             workMode: WorkMode | null;
+            /** Every work mode offered, most remote first. */
+            workModes: WorkMode[];
             officeFrequency: string | null;
             locations: string[];
             languages: string[];
@@ -688,6 +694,9 @@ export type FeedRow = {
     isClosed: boolean;
     workflowStatus: string;
     workMode: WorkMode | null;
+    /** Every work mode offered, most remote first. */
+    workModes: WorkMode[];
+    /** Every level the vacancy is open to, by name ("Mid, Senior"). */
     seniority: string | null;
     sourceCount: number;
     sources: string[];

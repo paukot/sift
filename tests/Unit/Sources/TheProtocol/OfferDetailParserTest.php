@@ -40,7 +40,7 @@ class OfferDetailParserTest extends TestCase
         return new NormalizationContext('the_protocol', 1, '1.0.0', new DateTimeImmutable('2026-12-11T10:00:00Z'));
     }
 
-    public function test_it_parses_and_maps_json_ld_plus_next_data_without_retaining_description_prose(): void
+    public function test_it_parses_and_maps_json_ld_plus_next_data_and_keeps_the_description_only_with_consent(): void
     {
         $acquired = $this->acquired($this->fixture('offer-php-full.html'));
         $candidate = (new TheProtocolCandidateMapper)->map($acquired, $this->context());
@@ -60,7 +60,11 @@ class OfferDetailParserTest extends TestCase
         $this->assertSame('month', $candidate->salaries[0]->period);
         $this->assertSame('net_plus_vat', $candidate->salaries[0]->taxBasis);
         $this->assertSame([], $candidate->warnings);
-        $this->assertArrayNotHasKey('description', $acquired->data);
+        $this->assertNull($candidate->description);
+
+        $withConsent = (new TheProtocolCandidateMapper)->map($acquired, new NormalizationContext('the_protocol', 1, '1.0.0', new DateTimeImmutable('2026-12-11T10:00:00Z'), mayKeepDescription: true));
+        $this->assertSame('Build modular Laravel services with PostgreSQL and Redis.', $withConsent->description);
+        $this->assertSame($candidate->descriptionHash, $withConsent->descriptionHash);
     }
 
     /**

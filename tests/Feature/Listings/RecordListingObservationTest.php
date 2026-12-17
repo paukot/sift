@@ -86,7 +86,7 @@ class RecordListingObservationTest extends TestCase
         $this->assertEquals($this->clock->now(), $snapshot->valid_from);
         $this->assertSame('Senior PHP Developer', $snapshot->title);
         $this->assertSame('senior php developer', $snapshot->normalized_title);
-        $this->assertSame('content-1', $snapshot->hash_version);
+        $this->assertSame('content-2', $snapshot->hash_version);
         $this->assertSame('adapter-1', $snapshot->adapter_version);
         $this->assertSame('parser-1', $snapshot->parser_version);
         $this->assertSame('facets-1', $snapshot->normalizer_version);
@@ -415,7 +415,7 @@ class RecordListingObservationTest extends TestCase
         $first = $this->record($this->newRun());
         Event::assertDispatched(ListingDiscovered::class, fn (ListingDiscovered $event): bool => $event->listingId === $first->listingId
             && $event->snapshotId === $first->snapshotId
-            && $event->hashVersion === 'content-1'
+            && $event->hashVersion === 'content-2'
             && $event->dictionaryVersion === 'core-1'
             && $event->normalizerVersion === 'facets-1');
         Event::assertNotDispatched(ListingSnapshotChanged::class);
@@ -464,16 +464,16 @@ class RecordListingObservationTest extends TestCase
         $this->record($this->newRun(), [
             'technologies' => [new ObservedTechnology('php', 'PHP'), new ObservedTechnology('brandnewlang', 'BrandNewLang')],
             'roleCode' => 'not-a-role',
-            'warnings' => ['unknown_city'],
+            'warnings' => [['code' => 'unknown_city', 'field' => 'location', 'detail' => 'Piaseczno']],
         ]);
 
         $snapshot = ListingSnapshot::query()->sole();
         $this->assertNull($snapshot->role_term_id);
         $this->assertContainsEquals(['type' => 'technology', 'code' => 'brandnewlang'], $snapshot->source_attributes['unmapped_terms']);
         $this->assertContainsEquals(['type' => 'role', 'code' => 'not-a-role'], $snapshot->source_attributes['unmapped_terms']);
-        $this->assertContains('unmapped_term:technology:brandnewlang', $snapshot->warnings);
-        $this->assertContains('unmapped_term:role:not-a-role', $snapshot->warnings);
-        $this->assertContains('unknown_city', $snapshot->warnings);
+        $this->assertContains(['code' => 'unmapped_term', 'field' => 'technology', 'detail' => 'brandnewlang'], $snapshot->warnings);
+        $this->assertContains(['code' => 'unmapped_term', 'field' => 'role', 'detail' => 'not-a-role'], $snapshot->warnings);
+        $this->assertContains(['code' => 'unknown_city', 'field' => 'location', 'detail' => 'Piaseczno'], $snapshot->warnings);
         $this->assertSame($termsBefore, TaxonomyTermRecord::query()->count());
         $this->assertSame(1, SnapshotTerm::query()->where('relation', TermRelation::Skill->value)->count());
     }

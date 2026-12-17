@@ -3,17 +3,19 @@
 namespace App\Modules\Sources\Infrastructure\Adapters\TheProtocol;
 
 use App\Modules\Sources\Domain\Failure\ParseChanged;
+use App\Modules\Sources\Infrastructure\Parsing\DescriptionText;
+use App\Modules\Sources\Infrastructure\Parsing\TextSectionsDescription;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use JsonException;
-use Normalizer;
 
 /**
  * Extracts structured facts from a the:protocol public offer page via its
  * required `<script type="application/ld+json">` JobPosting block and optional
- * `<script id="__NEXT_DATA__">` `props.pageProps.offer` block. Never retains
- * description prose (computes a normalized SHA-256 digest only).
+ * `<script id="__NEXT_DATA__">` `props.pageProps.offer` block. The description
+ * is built from the offer's `textSections` (headings and bullets kept); the
+ * JSON-LD `description` is the fallback.
  */
 final class OfferDetailParser
 {
@@ -49,6 +51,8 @@ final class OfferDetailParser
         }
 
         $offer = $this->extractOptionalOffer($xpath);
+        $description = TextSectionsDescription::build($offer['textSections'] ?? null)
+            ?? DescriptionText::fromHtml(is_string($jobPosting['description'] ?? null) ? $jobPosting['description'] : null);
 
         return new ParsedOfferDetail(
             title: $title,
@@ -58,7 +62,7 @@ final class OfferDetailParser
             employmentTypes: $this->stringList($jobPosting['employmentType'] ?? null),
             jsonLdLocations: $this->extractJsonLdLocations($jobPosting['jobLocation'] ?? null),
             jsonLdSalaries: $this->extractJsonLdSalaries($jobPosting['baseSalary'] ?? null),
-            descriptionHash: $this->hashDescription($jobPosting['description'] ?? null),
+            descriptionHash: DescriptionText::hash($description),
             positionLevelIds: $offer !== null ? $this->extractPositionLevelIds($offer) : [],
             workModes: $offer !== null ? $this->extractWorkModes($offer) : [],
             contracts: $offer !== null ? $this->extractContracts($offer) : [],
@@ -66,6 +70,7 @@ final class OfferDetailParser
             expectedTechnologies: $offer !== null ? $this->extractTechnologies($offer, 'expected') : [],
             optionalTechnologies: $offer !== null ? $this->extractTechnologies($offer, 'optional') : [],
             hasNextData: $offer !== null,
+            description: $description,
         );
     }
 
@@ -438,24 +443,6 @@ final class OfferDetailParser
         }
 
         return $names;
-    }
-
-    private function hashDescription(mixed $description): ?string
-    {
-        if (! is_string($description) || trim($description) === '') {
-            return null;
-        }
-
-        $plain = html_entity_decode(strip_tags($description), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-
-        if (class_exists(Normalizer::class)) {
-            $plain = Normalizer::normalize($plain, Normalizer::FORM_C) ?: $plain;
-        }
-
-        $plain = (string) preg_replace('/[\x{00AD}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+/u', '', $plain);
-        $plain = trim((string) preg_replace('/[\p{Z}\s]+/u', ' ', $plain));
-
-        return $plain === '' ? null : hash('sha256', $plain);
     }
 
     private function nonEmptyString(mixed $value): ?string

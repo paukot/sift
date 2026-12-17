@@ -20,7 +20,7 @@ use DateTimeZone;
  * Taxonomy lookup, which never creates a term: a code the dictionary tables do
  * not hold (for example before `taxonomy:sync` ran) is kept under
  * `source_attributes.unmapped_terms` and reported as an
- * `unmapped_term:{type}:{code}` warning, and the snapshot is written without
+ * `unmapped_term` warning (field: the term type, detail: the code), and the snapshot is written without
  * that link. Human languages have no dictionary terms yet, so an unmapped
  * language is only kept in the snapshot's `languages` column, without warning.
  */
@@ -43,7 +43,8 @@ final readonly class AssembleSnapshot
         $languageCodes = $this->sorted($listing->languageCodes);
 
         $roleIds = $this->idsFor(TaxonomyType::Role, $listing->roleCode === null ? [] : [$listing->roleCode]);
-        $seniorityIds = $this->idsFor(TaxonomyType::Seniority, $listing->seniorityCode === null ? [] : [$listing->seniorityCode]);
+        $seniorityCodes = $listing->allSeniorityCodes();
+        $seniorityIds = $this->idsFor(TaxonomyType::Seniority, $seniorityCodes);
         $contractIds = $this->idsFor(TaxonomyType::Contract, $contractCodes);
         $technologyIds = $this->idsFor(TaxonomyType::Technology, $technologyCodes);
         $locationIds = $this->idsFor(TaxonomyType::Location, $locationCodes);
@@ -51,7 +52,9 @@ final readonly class AssembleSnapshot
 
         $terms = [];
         $this->addTerm($terms, $roleIds[$listing->roleCode ?? ''] ?? null, TermRelation::Role, TermRequirement::Mentioned, $listing->fieldConfidence['role'] ?? 100, ['code' => $listing->roleCode]);
-        $this->addTerm($terms, $seniorityIds[$listing->seniorityCode ?? ''] ?? null, TermRelation::Seniority, TermRequirement::Mentioned, $listing->fieldConfidence['seniority'] ?? 100, ['code' => $listing->seniorityCode]);
+        foreach ($seniorityCodes as $code) {
+            $this->addTerm($terms, $seniorityIds[$code] ?? null, TermRelation::Seniority, TermRequirement::Mentioned, $listing->fieldConfidence['seniority'] ?? 100, ['code' => $code, 'primary' => $code === $listing->seniorityCode]);
+        }
 
         foreach ($contractCodes as $code) {
             $this->addTerm($terms, $contractIds[$code] ?? null, TermRelation::Contract, TermRequirement::Mentioned, $listing->fieldConfidence['contract'] ?? 100, ['code' => $code]);
@@ -85,7 +88,7 @@ final readonly class AssembleSnapshot
 
         $unmapped = $this->unmapped([
             [TaxonomyType::Role, $listing->roleCode === null ? [] : [$listing->roleCode], $roleIds],
-            [TaxonomyType::Seniority, $listing->seniorityCode === null ? [] : [$listing->seniorityCode], $seniorityIds],
+            [TaxonomyType::Seniority, $seniorityCodes, $seniorityIds],
             [TaxonomyType::Contract, $contractCodes, $contractIds],
             [TaxonomyType::Technology, $technologyCodes, $technologyIds],
             [TaxonomyType::Location, $locationCodes, $locationIds],
@@ -104,7 +107,7 @@ final readonly class AssembleSnapshot
             $sourceAttributes['unmapped_terms'] = $unmapped;
         }
 
-        $warnings = array_map(fn (array $term): string => 'unmapped_term:'.$term['type'].':'.$term['code'], $unmapped);
+        $warnings = array_map(fn (array $term): array => ['code' => 'unmapped_term', 'field' => $term['type'], 'detail' => $term['code']], $unmapped);
 
         return new NewSnapshot(
             listingId: $listingId,
@@ -128,7 +131,7 @@ final readonly class AssembleSnapshot
             languages: $languageCodes,
             sourceAttributes: $sourceAttributes,
             fieldConfidence: $listing->fieldConfidence,
-            warnings: array_values(array_unique([...$listing->warnings, ...$warnings])),
+            warnings: [...$listing->warnings, ...$warnings],
             canonicalContent: $fingerprint->payload,
             salaries: array_map(fn ($salary): NewSalaryRange => new NewSalaryRange(
                 contractTermId: $salary->contractCode === null ? null : ($contractIds[$salary->contractCode] ?? null),
@@ -142,6 +145,7 @@ final readonly class AssembleSnapshot
             ), $listing->salaries),
             terms: $terms,
             rawRecordId: $listing->rawRecordId,
+            workModes: $listing->allWorkModes(),
         );
     }
 

@@ -17,6 +17,7 @@ final readonly class BulldogjobAdapterFactory implements SourceAdapterFactory
     public function __construct(
         private NextDataExtractor $nextData,
         private JobListParser $parser,
+        private JobDetailParser $detailParser,
         private BulldogjobCandidateMapper $mapper,
         private Clock $clock,
         private Repository $config,
@@ -36,9 +37,12 @@ final readonly class BulldogjobAdapterFactory implements SourceAdapterFactory
             client: $client,
             nextData: $this->nextData,
             parser: $this->parser,
+            detailParser: $this->detailParser,
             mapper: $this->mapper,
             clock: $this->clock,
             skills: $skills,
+            maxFetchesPerRun: max(0, $this->config->integer('sift.sources.bulldogjob.max_fetches_per_run', 40)),
+            recheckAfterDays: max(1, $this->config->integer('sift.sources.bulldogjob.recheck_after_days', 3)),
         );
     }
 }

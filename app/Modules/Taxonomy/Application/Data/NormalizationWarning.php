@@ -17,8 +17,6 @@ final readonly class NormalizationWarning
 
     public const ADDITIONAL_LOCATIONS_HIDDEN = 'additional_locations_hidden';
 
-    public const SENIORITY_RANGE_COLLAPSED = 'seniority_range_collapsed';
-
     public const SENIORITY_NOT_FOUND = 'seniority_not_found';
 
     public const ROLE_NOT_FOUND = 'role_not_found';
@@ -26,8 +24,6 @@ final readonly class NormalizationWarning
     public const ROLE_AMBIGUOUS = 'role_ambiguous';
 
     public const ROLE_CATEGORY_TITLE_CONFLICT = 'role_category_title_conflict';
-
-    public const WORK_MODE_CONFLICT = 'work_mode_conflict';
 
     public function __construct(
         public string $code,

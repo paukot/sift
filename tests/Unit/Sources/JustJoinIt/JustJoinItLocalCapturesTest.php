@@ -77,7 +77,7 @@ class JustJoinItLocalCapturesTest extends TestCase
         $this->assertSame('React Developer (She/He/They)', $candidate->title);
         $this->assertSame('Accenture', $candidate->companyName);
         $this->assertSame('JavaScript', $candidate->categoryLabel);
-        $this->assertSame(['-, Warszawa +1 Location'], $candidate->locationTexts);
+        $this->assertSame(['Warszawa', 'Łódź'], $candidate->locationTexts);
         $this->assertSame(['Hybrid'], $candidate->workModeLabels);
         $this->assertSame(['Mid'], $candidate->seniorityLabels);
         $this->assertSame(['Permanent'], $candidate->contractLabels);
@@ -105,7 +105,7 @@ class JustJoinItLocalCapturesTest extends TestCase
         $this->assertSame('Drupal Software Engineer', $candidate->title);
         $this->assertSame('act digital', $candidate->companyName);
         $this->assertSame('PHP', $candidate->categoryLabel);
-        $this->assertSame(['Warszawa, Warszawa'], $candidate->locationTexts);
+        $this->assertSame(['Warszawa'], $candidate->locationTexts);
         $this->assertSame(['Remote'], $candidate->workModeLabels);
         $this->assertSame(['Mid'], $candidate->seniorityLabels);
         $this->assertSame(['B2B'], $candidate->contractLabels);

@@ -34,9 +34,9 @@ interface ListingRepository
 
     /**
      * Records a successful content check (last_checked_at) and, for a detail
-     * fetch, last_detail_fetched_at.
+     * fetch, last_detail_fetched_at and the list fingerprint it was made for.
      */
-    public function markChecked(string $listingId, DateTimeImmutable $checkedAt, bool $detailFetched): void;
+    public function markChecked(string $listingId, DateTimeImmutable $checkedAt, bool $detailFetched, ?string $listFingerprint = null): void;
 
     public function attachSnapshot(
         string $listingId,

@@ -17,6 +17,7 @@ final readonly class PracujPlAdapterFactory implements SourceAdapterFactory
     public function __construct(
         private NextDataExtractor $nextData,
         private GroupedOffersParser $parser,
+        private OfferDetailParser $detailParser,
         private PracujPlCandidateMapper $mapper,
         private Clock $clock,
         private Repository $config,
@@ -38,15 +39,20 @@ final readonly class PracujPlAdapterFactory implements SourceAdapterFactory
 
         $rawPages = $this->config->get('sift.sources.pracuj_pl.pages_per_keyword', 2);
         $pagesPerKeyword = is_numeric($rawPages) ? max(1, (int) $rawPages) : 2;
+        $maxFetches = $this->config->get('sift.sources.pracuj_pl.max_fetches_per_run', 40);
+        $recheckDays = $this->config->get('sift.sources.pracuj_pl.recheck_after_days', 3);
 
         return new PracujPlAdapter(
             client: $client,
             nextData: $this->nextData,
             parser: $this->parser,
+            detailParser: $this->detailParser,
             mapper: $this->mapper,
             clock: $this->clock,
             keywords: $keywords,
             pagesPerKeyword: $pagesPerKeyword,
+            maxFetchesPerRun: is_numeric($maxFetches) ? max(0, (int) $maxFetches) : 40,
+            recheckAfterDays: is_numeric($recheckDays) ? max(1, (int) $recheckDays) : 3,
         );
     }
 }

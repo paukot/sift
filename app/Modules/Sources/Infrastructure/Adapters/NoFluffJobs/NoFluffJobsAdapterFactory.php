@@ -16,6 +16,7 @@ final readonly class NoFluffJobsAdapterFactory implements SourceAdapterFactory
 {
     public function __construct(
         private ListPageParser $parser,
+        private PostingDetailParser $detailParser,
         private NoFluffJobsCandidateMapper $mapper,
         private Clock $clock,
         private Repository $config,
@@ -37,10 +38,13 @@ final readonly class NoFluffJobsAdapterFactory implements SourceAdapterFactory
         return new NoFluffJobsAdapter(
             client: $client,
             parser: $this->parser,
+            detailParser: $this->detailParser,
             mapper: $this->mapper,
             clock: $this->clock,
             listSlugs: $lists,
             pagesPerList: max(1, $this->config->integer('sift.sources.no_fluff_jobs.pages_per_list', 3)),
+            maxFetchesPerRun: max(0, $this->config->integer('sift.sources.no_fluff_jobs.max_fetches_per_run', 40)),
+            recheckAfterDays: max(1, $this->config->integer('sift.sources.no_fluff_jobs.recheck_after_days', 3)),
         );
     }
 }

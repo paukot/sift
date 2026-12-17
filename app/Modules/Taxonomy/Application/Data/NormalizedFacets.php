@@ -12,6 +12,11 @@ use App\Modules\Taxonomy\Domain\WorkMode;
  * reports the lowest confidence of its members. `evidence` lists, per field,
  * why each term was chosen. Anything that could not be mapped, or was left
  * unguessed on purpose, is a warning; nothing is invented.
+ *
+ * A listing can name several seniority levels ("Mid / Senior") and several
+ * work modes (remote or hybrid): `seniorities` and `workModes` hold all of
+ * them, `seniority` is the lowest level (the entry bar) and `workMode` the
+ * most remote mode, for readers that need one value.
  */
 final readonly class NormalizedFacets
 {
@@ -28,6 +33,8 @@ final readonly class NormalizedFacets
     public const FIELD_LOCATION = 'location';
 
     /**
+     * @param  list<TermRef>  $seniorities  ordered by rank, lowest first
+     * @param  list<WorkMode>  $workModes  most remote first
      * @param  list<TermRef>  $contracts
      * @param  list<NormalizedTechnology>  $technologies
      * @param  list<NormalizedLocation>  $locations
@@ -48,7 +55,17 @@ final readonly class NormalizedFacets
         public array $warnings,
         public string $dictionaryVersion,
         public string $normalizerVersion,
+        public array $seniorities = [],
+        public array $workModes = [],
     ) {}
+
+    /**
+     * @return list<string>
+     */
+    public function seniorityCodes(): array
+    {
+        return array_map(fn (TermRef $term): string => $term->code, $this->seniorities);
+    }
 
     /**
      * @return list<string>

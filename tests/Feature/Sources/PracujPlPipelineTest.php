@@ -25,14 +25,17 @@ use ArrayObject;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Tests\Support\DrainsFetchTasks;
 use Tests\Support\FakeHostResolver;
 use Tests\Support\FrozenClock;
 use Tests\Support\OperatesSources;
 use Tests\Support\RunsArtisanCommands;
+use Tests\Support\SourceDetailPages;
 use Tests\TestCase;
 
 final class PracujPlPipelineTest extends TestCase
 {
+    use DrainsFetchTasks;
     use OperatesSources, RefreshDatabase, RunsArtisanCommands;
 
     private const CORRELATION = '7f2504e0-4f89-41d3-9a0c-0305e82c3307';
@@ -91,6 +94,8 @@ final class PracujPlPipelineTest extends TestCase
             3,
         );
 
+        $this->drainFetchTasks($outcome->runId, self::CORRELATION);
+
         return IngestionRunRecord::query()->findOrFail($outcome->runId);
     }
 
@@ -112,6 +117,10 @@ final class PracujPlPipelineTest extends TestCase
         $challenge = $this->fixture('challenge.html');
 
         Http::fake(static function (Request $request) use ($state, $empty, $challenge) {
+            if (($offer = SourceDetailPages::response($request->url())) !== null) {
+                return $offer;
+            }
+
             if ($state['mode'] === 'challenge') {
                 return Http::response($challenge, 200, ['Content-Type' => 'text/html']);
             }
@@ -138,7 +147,9 @@ final class PracujPlPipelineTest extends TestCase
         $snap1 = $l1->snapshots()->latest('observed_at')->firstOrFail();
         $this->assertSame(ListingWorkMode::Remote, $snap1->work_mode);
         $this->assertSame('warszawa', $snap1->locations[0]['city']);
-        $this->assertNull($snap1->description);
+        $this->assertSame("Synthetic project text.\n\n• Synthetic duty", $snap1->description);
+        $this->assertNotContains('description_missing', array_column($snap1->warnings, 'code'));
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', (string) $l1->list_fingerprint);
         $this->assertNotNull($l1->published_at);
 
         // Run 2 with identical payloads produces 0 new snapshots (idempotent).

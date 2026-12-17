@@ -98,12 +98,13 @@ final readonly class CommitListing
         ), $policy);
 
         $recorded = ($this->record)(
-            $this->observed($source, $policy, $candidate, $facets, $rawRecordId),
+            $this->observed($source, $policy, $candidate, $facets, $rawRecordId, $kind),
             new ObservationContext(
                 runId: $runId,
                 kind: $kind,
                 observedAt: $observedAt,
                 httpStatus: $acquired->httpStatus,
+                listFingerprint: $kind === ObservationKind::Detail ? $this->listFingerprint($acquired) : null,
             ),
         );
 
@@ -120,7 +121,7 @@ final readonly class CommitListing
         );
     }
 
-    private function observed(SourceIdentity $source, SourcePolicy $policy, ListingCandidate $candidate, NormalizedFacets $facets, ?string $rawRecordId): ObservedListing
+    private function observed(SourceIdentity $source, SourcePolicy $policy, ListingCandidate $candidate, NormalizedFacets $facets, ?string $rawRecordId, ObservationKind $kind): ObservedListing
     {
         $keepsDescription = $policy->terms->permissions->storeDescription;
         // A field the policy refuses is dropped here, whatever the adapter read.
@@ -145,7 +146,9 @@ final readonly class CommitListing
             employerName: $forbids('employer') ? null : $candidate->companyName,
             roleCode: $facets->role?->code,
             seniorityCode: $facets->seniority?->code,
+            seniorityCodes: $facets->seniorityCodes(),
             workMode: $facets->workMode === null ? null : ListingWorkMode::from($facets->workMode->value),
+            workModes: array_map(static fn ($mode): ListingWorkMode => ListingWorkMode::from($mode->value), $facets->workModes),
             locations: $forbids('location') ? [] : array_map($this->location(...), $facets->locations),
             contractCodes: $facets->contractCodes(),
             technologies: $forbids('technologies') ? [] : array_map(fn (NormalizedTechnology $technology): ObservedTechnology => $this->technology($technology, $facets), $facets->technologies),
@@ -157,10 +160,54 @@ final readonly class CommitListing
             descriptionHash: $descriptionHash,
             sourceAttributes: array_diff_key($this->sourceAttributes($candidate), $forbids('location') ? ['location_texts' => true] : []),
             fieldConfidence: $facets->confidence,
-            warnings: array_values(array_unique([...$facets->warningCodes(), ...$candidate->warnings])),
+            warnings: $this->warnings($facets, $candidate, $kind === ObservationKind::Detail && $keepsDescription && $description === null),
             provenance: new ContentProvenance($candidate->provenance->canonicalUrl, $candidate->provenance->acquiredAt),
             rawRecordId: $rawRecordId,
         );
+    }
+
+    /**
+     * The snapshot's data gaps, each as {code, field, detail}: the normalizer's
+     * warnings keep the label that failed, an adapter warning has no detail.
+     * `description_missing` marks a detail page read with no description
+     * although the policy would have kept one.
+     *
+     * @return list<array{code: string, field: ?string, detail: ?string}>
+     */
+    private function warnings(NormalizedFacets $facets, ListingCandidate $candidate, bool $descriptionMissing): array
+    {
+        $warnings = [];
+
+        foreach ($facets->warnings as $warning) {
+            $warnings[] = ['code' => $warning->code, 'field' => $warning->field, 'detail' => $warning->detail === '' ? null : $warning->detail];
+        }
+
+        foreach ($candidate->warnings as $code) {
+            $warnings[] = ['code' => $code, 'field' => null, 'detail' => null];
+        }
+
+        if ($descriptionMissing) {
+            $warnings[] = ['code' => 'description_missing', 'field' => 'description', 'detail' => null];
+        }
+
+        $unique = [];
+
+        foreach ($warnings as $warning) {
+            $unique[$warning['code']."\0".$warning['field']."\0".$warning['detail']] = $warning;
+        }
+
+        return array_values($unique);
+    }
+
+    /**
+     * The list-page fingerprint the adapter put into the reference hints
+     * (`list_fingerprint`), if any.
+     */
+    private function listFingerprint(AcquiredListing $acquired): ?string
+    {
+        $fingerprint = $acquired->reference->hints['list_fingerprint'] ?? null;
+
+        return is_string($fingerprint) && preg_match('/^[0-9a-f]{64}$/', $fingerprint) === 1 ? $fingerprint : null;
     }
 
     private function location(NormalizedLocation $location): ObservedLocation

@@ -3,17 +3,20 @@
 namespace App\Modules\Sources\Infrastructure\Adapters\JustJoinIt;
 
 use App\Modules\Sources\Domain\Failure\ParseChanged;
+use App\Modules\Sources\Infrastructure\Parsing\DescriptionText;
 use DOMDocument;
 use DOMElement;
 use DOMNode;
 use DOMXPath;
-use Normalizer;
 
 /**
  * Extracts structured facts from a Just Join IT public offer page using its
  * `<script type="application/ld+json">` JobPosting block, structural header/chip
  * DOM around `<h1>`, and stable `data-testid` skill and language attributes.
- * Never depends on hashed CSS class names and never retains description prose.
+ * Never depends on hashed CSS class names. The description is the JSON-LD
+ * `description` as plain text. Every city of a multi-location offer comes from
+ * the `multilocation` list of the page's React flight payload; without it the
+ * JSON-LD localities, then the header text, are used.
  */
 final class OfferPageParser
 {
@@ -53,7 +56,8 @@ final class OfferPageParser
             throw new ParseChanged('The offer page has no hiring organization name.', self::SOURCE_CODE, 'missing_hiring_organization');
         }
 
-        $locationTexts = $this->resolveLocations($headerLocation, $jobPosting);
+        $locationTexts = $this->resolveLocations($headerLocation, $jobPosting, $this->multilocationCities($html));
+        $description = DescriptionText::fromHtml(is_string($jobPosting['description'] ?? null) ? $jobPosting['description'] : null);
         $workingTime = $chips[0] ?? null;
         $contractChip = $chips[1] ?? null;
         $seniorityLabel = $chips[2] ?? null;
@@ -78,7 +82,8 @@ final class OfferPageParser
             languages: $this->extractLanguages($xpath),
             datePosted: $this->nonEmptyString($jobPosting['datePosted'] ?? null),
             validThrough: $this->nonEmptyString($jobPosting['validThrough'] ?? null),
-            descriptionHash: $this->hashDescription($jobPosting['description'] ?? null),
+            descriptionHash: DescriptionText::hash($description),
+            description: $description,
         );
     }
 
@@ -320,46 +325,135 @@ final class OfferPageParser
     }
 
     /**
+     * The offer's cities, most specific source first: the flight payload's
+     * `multilocation` list (every city of the offer), the JSON-LD localities,
+     * and only then the header text, whose street part is dropped.
+     *
      * @param  array<string, mixed>  $jobPosting
+     * @param  list<string>  $multilocationCities
      * @return list<string>
      */
-    private function resolveLocations(?string $headerLocation, array $jobPosting): array
+    private function resolveLocations(?string $headerLocation, array $jobPosting, array $multilocationCities): array
     {
+        if ($multilocationCities !== []) {
+            return $multilocationCities;
+        }
+
         $locations = [];
-
-        if ($headerLocation !== null) {
-            $locations[] = $headerLocation;
-
-            return $locations;
-        }
-
         $jobLocation = $jobPosting['jobLocation'] ?? null;
-
-        if (! is_array($jobLocation)) {
-            return [];
-        }
-
-        $places = array_is_list($jobLocation) ? $jobLocation : [$jobLocation];
+        $places = is_array($jobLocation) ? (array_is_list($jobLocation) ? $jobLocation : [$jobLocation]) : [];
 
         foreach ($places as $place) {
-            if (! is_array($place)) {
-                continue;
-            }
-
-            $address = $place['address'] ?? null;
-
-            if (! is_array($address)) {
-                continue;
-            }
-
-            $locality = $this->nonEmptyString($address['addressLocality'] ?? null);
+            $address = is_array($place) ? ($place['address'] ?? null) : null;
+            $locality = is_array($address) ? $this->nonEmptyString($address['addressLocality'] ?? null) : null;
 
             if ($locality !== null && ! in_array($locality, $locations, true)) {
                 $locations[] = $locality;
             }
         }
 
-        return $locations;
+        if ($locations !== []) {
+            if ($headerLocation !== null && preg_match('/\+\s*\d+/u', $headerLocation, $more) === 1) {
+                $locations[] = $more[0];
+            }
+
+            return $locations;
+        }
+
+        if ($headerLocation === null) {
+            return [];
+        }
+
+        $parts = array_map(trim(...), explode(',', $headerLocation));
+
+        return [count($parts) > 1 ? (string) end($parts) : $headerLocation];
+    }
+
+    /**
+     * Cities of the `"multilocation":[...]` list in the React flight payload
+     * (`self.__next_f.push([1,"..."])` chunks). Empty when the page has none.
+     *
+     * @return list<string>
+     */
+    private function multilocationCities(string $html): array
+    {
+        $payload = '';
+
+        foreach (array_slice(explode('self.__next_f.push([1,', $html), 1) as $chunk) {
+            $end = strpos($chunk, '])</script>');
+
+            if ($end === false) {
+                continue;
+            }
+
+            $decoded = json_decode(substr($chunk, 0, $end), true);
+
+            if (is_string($decoded)) {
+                $payload .= $decoded;
+            }
+        }
+
+        $start = strpos($payload, '"multilocation":[');
+
+        if ($start === false) {
+            return [];
+        }
+
+        $list = $this->balancedJson($payload, $start + strlen('"multilocation":'));
+        $decoded = $list === null ? null : json_decode($list, true);
+        $cities = [];
+
+        foreach (is_array($decoded) ? $decoded : [] as $place) {
+            $city = is_array($place) ? $this->nonEmptyString($place['city'] ?? null) : null;
+
+            if ($city !== null && ! in_array($city, $cities, true)) {
+                $cities[] = $city;
+            }
+        }
+
+        return $cities;
+    }
+
+    /**
+     * The JSON array or object that starts at `$offset`, matched by brackets
+     * outside of strings.
+     */
+    private function balancedJson(string $text, int $offset): ?string
+    {
+        $depth = 0;
+        $inString = false;
+        $escaped = false;
+        $length = strlen($text);
+
+        for ($index = $offset; $index < $length; $index++) {
+            $char = $text[$index];
+
+            if ($inString) {
+                if ($escaped) {
+                    $escaped = false;
+                } elseif ($char === '\\') {
+                    $escaped = true;
+                } elseif ($char === '"') {
+                    $inString = false;
+                }
+
+                continue;
+            }
+
+            if ($char === '"') {
+                $inString = true;
+            } elseif ($char === '[' || $char === '{') {
+                $depth++;
+            } elseif ($char === ']' || $char === '}') {
+                $depth--;
+
+                if ($depth === 0) {
+                    return substr($text, $offset, $index - $offset + 1);
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -500,24 +594,6 @@ final class OfferPageParser
         }
 
         return $languages;
-    }
-
-    private function hashDescription(mixed $description): ?string
-    {
-        if (! is_string($description) || trim($description) === '') {
-            return null;
-        }
-
-        $plain = html_entity_decode(strip_tags($description), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-
-        if (class_exists(Normalizer::class)) {
-            $plain = Normalizer::normalize($plain, Normalizer::FORM_C) ?: $plain;
-        }
-
-        $plain = (string) preg_replace('/[\x{00AD}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+/u', '', $plain);
-        $plain = trim((string) preg_replace('/[\p{Z}\s]+/u', ' ', $plain));
-
-        return $plain === '' ? null : hash('sha256', $plain);
     }
 
     /**

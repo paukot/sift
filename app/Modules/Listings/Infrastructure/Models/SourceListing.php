@@ -31,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $last_seen_at
  * @property CarbonImmutable|null $last_checked_at
  * @property CarbonImmutable|null $last_detail_fetched_at
+ * @property string|null $list_fingerprint
  * @property int $missing_run_count
  * @property CarbonImmutable|null $removed_at
  * @property CarbonImmutable|null $reactivated_at
@@ -39,7 +40,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 #[Fillable([
     'source_id', 'external_id', 'canonical_url', 'employer_id', 'current_snapshot_id', 'lifecycle_status', 'published_at',
-    'expires_at', 'first_seen_at', 'last_seen_at', 'last_checked_at', 'last_detail_fetched_at', 'missing_run_count',
+    'expires_at', 'first_seen_at', 'last_seen_at', 'last_checked_at', 'last_detail_fetched_at', 'list_fingerprint', 'missing_run_count',
     'removed_at', 'reactivated_at',
 ])]
 #[UseFactory(SourceListingFactory::class)]

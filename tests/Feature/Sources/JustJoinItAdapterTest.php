@@ -98,7 +98,7 @@ class JustJoinItAdapterTest extends TestCase
         $this->assertTrue($capabilities->supportsIncrementalCursor);
         $this->assertTrue($capabilities->requiresDetailFetch);
         $this->assertFalse($capabilities->supportsRawRetention);
-        $this->assertFalse($capabilities->supportsDescriptionRetention);
+        $this->assertTrue($capabilities->supportsDescriptionRetention);
         $this->assertFalse($capabilities->allowsAiProcessing);
         $this->assertSame(2, $capabilities->safeRequestsPerMinute);
         $this->assertSame(1, $capabilities->safeConcurrency);

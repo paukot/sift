@@ -13,14 +13,21 @@ use InvalidArgumentException;
  * integer minor units, and the description is present only when the source
  * policy allows storing it (otherwise just its hash, or nothing).
  *
+ * `seniorityCodes` and `workModes` hold every level and mode the listing
+ * names; `seniorityCode` (the lowest level) and `workMode` (the most remote
+ * mode) are the primary values, and are members of those lists.
+ *
  * `fieldConfidence` is keyed by facet (role, seniority, work_mode, contract,
- * technology, location) with 0-100 values. `warnings` are normalizer warning
- * codes such as `unknown_city` or `ambiguous_alias_skipped`. `sourceAttributes`
+ * technology, location) with 0-100 values. `warnings` are the data gaps as
+ * {code, field, detail}, such as `unknown_city` with the place that was not
+ * recognised; adapter warnings carry no field or detail. `sourceAttributes`
  * is board-specific JSON-safe data that does not take part in the content hash.
  */
 final readonly class ObservedListing
 {
     /**
+     * @param  list<string>  $seniorityCodes
+     * @param  list<ListingWorkMode>  $workModes
      * @param  list<ObservedLocation>  $locations
      * @param  list<string>  $contractCodes
      * @param  list<ObservedTechnology>  $technologies
@@ -28,7 +35,7 @@ final readonly class ObservedListing
      * @param  list<ObservedSalary>  $salaries
      * @param  array<string, mixed>  $sourceAttributes
      * @param  array<string, int>  $fieldConfidence
-     * @param  list<string>  $warnings
+     * @param  list<array{code: string, field: ?string, detail: ?string}>  $warnings
      */
     public function __construct(
         public string $sourceId,
@@ -55,6 +62,8 @@ final readonly class ObservedListing
         public array $warnings = [],
         public ?ContentProvenance $provenance = null,
         public ?string $rawRecordId = null,
+        public array $seniorityCodes = [],
+        public array $workModes = [],
     ) {
         if (trim($sourceId) === '' || trim($externalId) === '' || trim($canonicalUrl) === '') {
             throw new InvalidArgumentException('An observed listing needs a source id, an external id and a canonical url.');
@@ -67,5 +76,37 @@ final readonly class ObservedListing
         if ($descriptionHash !== null && preg_match('/^[0-9a-f]{64}$/', $descriptionHash) !== 1) {
             throw new InvalidArgumentException('The description hash must be a lowercase sha256 hex digest.');
         }
+    }
+
+    /**
+     * Every seniority level, the primary one included even when the list was not given.
+     *
+     * @return list<string>
+     */
+    public function allSeniorityCodes(): array
+    {
+        $codes = $this->seniorityCodes;
+
+        if ($this->seniorityCode !== null && ! in_array($this->seniorityCode, $codes, true)) {
+            array_unshift($codes, $this->seniorityCode);
+        }
+
+        return array_values(array_unique($codes));
+    }
+
+    /**
+     * Every work mode, the primary one included even when the list was not given.
+     *
+     * @return list<ListingWorkMode>
+     */
+    public function allWorkModes(): array
+    {
+        $modes = $this->workModes;
+
+        if ($this->workMode !== null && ! in_array($this->workMode, $modes, true)) {
+            array_unshift($modes, $this->workMode);
+        }
+
+        return array_values($modes);
     }
 }

@@ -210,6 +210,20 @@ class FeedQueryTest extends TestCase
         $this->assertSame([$other->cluster_id], $this->ids(new FeedCriteria(hasSalary: false)));
     }
 
+    public function test_a_vacancy_open_to_several_levels_and_modes_matches_a_filter_on_any_of_them(): void
+    {
+        $range = $this->row([
+            'seniority_code' => 'mid', 'seniority_codes' => ['mid', 'senior'],
+            'work_mode' => 'remote', 'work_modes' => ['remote', 'hybrid'],
+        ]);
+        $onsite = $this->row(['seniority_code' => 'junior', 'work_mode' => 'onsite']);
+
+        $this->assertSame([$range->cluster_id], $this->ids(new FeedCriteria(seniorityCodes: ['senior'])));
+        $this->assertSame([$range->cluster_id], $this->ids(new FeedCriteria(workModes: ['hybrid'])));
+        $this->assertSame([$onsite->cluster_id], $this->ids(new FeedCriteria(workModes: ['onsite'])));
+        $this->assertSame([], $this->ids(new FeedCriteria(seniorityCodes: ['lead'])));
+    }
+
     public function test_text_search_matches_every_word_in_the_title_or_employer_without_wildcards(): void
     {
         $laravel = $this->row(['title' => 'Senior Laravel Engineer', 'employer_name' => 'Northwind Software', 'score' => 80]);

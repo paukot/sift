@@ -13,6 +13,8 @@ use DateTimeImmutable;
  * whether the snapshot is still the one its listing points at. `lifecycleStatus`
  * and `lastSeenAt` belong to the listing, `lastMaterialChangeAt` is the latest
  * detected material field change (null when none was ever detected).
+ * `workModes` is every work mode the listing offers (`workMode` is the most
+ * remote of them); every seniority level is a seniority term in `terms`.
  */
 final readonly class SnapshotFacts
 {
@@ -21,6 +23,7 @@ final readonly class SnapshotFacts
      * @param  list<string>  $languages
      * @param  list<SnapshotSalaryFact>  $salaries
      * @param  list<SnapshotTermFact>  $terms  every term link of the snapshot, any relation
+     * @param  list<ListingWorkMode>  $workModes
      */
     public function __construct(
         public string $snapshotId,
@@ -52,5 +55,6 @@ final readonly class SnapshotFacts
         public ?string $employerId = null,
         public ?string $employerNormalizedName = null,
         public ?string $employerDomain = null,
+        public array $workModes = [],
     ) {}
 }

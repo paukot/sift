@@ -17,6 +17,7 @@ use App\Modules\Listings\Application\Data\SnapshotHistoryItem;
 use App\Modules\Listings\Application\Data\SnapshotTermDetail;
 use App\Modules\Listings\Application\Data\StatusEventDetail;
 use App\Modules\Listings\Domain\ListingSortKey;
+use App\Modules\Listings\Domain\ListingWorkMode;
 use App\Modules\Listings\Domain\SortDirection;
 use App\Modules\Listings\Infrastructure\Models\ListingChangeEvent;
 use App\Modules\Listings\Infrastructure\Models\ListingObservation;
@@ -279,7 +280,10 @@ final class EloquentListingReadRepository implements ListingReadRepository
         if ($criteria->workMode !== null) {
             $workMode = $criteria->workMode->value;
             $query->whereHas('currentSnapshot', static function (Builder $snapshot) use ($workMode): void {
-                $snapshot->where('work_mode', $workMode);
+                $snapshot->where(static function (Builder $modes) use ($workMode): void {
+                    $modes->where('work_mode', $workMode)
+                        ->orWhereRaw('work_modes @> ?::jsonb', [json_encode([$workMode], JSON_THROW_ON_ERROR)]);
+                });
             });
         }
 
@@ -391,6 +395,7 @@ final class EloquentListingReadRepository implements ListingReadRepository
             shortContentHash: substr($snapshot->content_hash, 0, self::SHORT_HASH_LENGTH),
             salaryRanges: array_values($snapshot->salaryRanges->map($this->toSalaryRange(...))->all()),
             termsByRelation: $termsByRelation,
+            workModes: array_values(array_filter(array_map(static fn (mixed $mode): ?ListingWorkMode => is_string($mode) ? ListingWorkMode::tryFrom($mode) : null, $snapshot->work_modes ?? []))),
         );
     }
 

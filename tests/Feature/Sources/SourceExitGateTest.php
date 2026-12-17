@@ -31,6 +31,10 @@ use App\Modules\Sources\Domain\MetadataPermission;
 use App\Modules\Sources\Domain\SourcePermissions;
 use App\Modules\Sources\Domain\SourcePolicyStatus;
 use App\Modules\Sources\Domain\SourcePolicyTerms;
+use App\Modules\Sources\Infrastructure\Adapters\Bulldogjob\BulldogjobAdapter;
+use App\Modules\Sources\Infrastructure\Adapters\JustJoinIt\JustJoinItAdapter;
+use App\Modules\Sources\Infrastructure\Adapters\NoFluffJobs\NoFluffJobsAdapter;
+use App\Modules\Sources\Infrastructure\Adapters\PracujPl\PracujPlAdapter;
 use App\Modules\Sources\Infrastructure\Adapters\TheProtocol\TheProtocolAdapter;
 use App\Modules\Sources\Infrastructure\Models\Source;
 use App\Shared\Http\HostResolver;
@@ -46,6 +50,7 @@ use Tests\Support\FakeHostResolver;
 use Tests\Support\FrozenClock;
 use Tests\Support\OperatesSources;
 use Tests\Support\RunsArtisanCommands;
+use Tests\Support\SourceDetailPages;
 use Tests\TestCase;
 
 /**
@@ -73,6 +78,17 @@ final class SourceExitGateTest extends TestCase
     /**
      * @return array<string, array{0: string}>
      */
+    /**
+     * @var array<string, string>
+     */
+    private const PARSER_VERSIONS = [
+        'just_join_it' => JustJoinItAdapter::PARSER_VERSION,
+        'no_fluff_jobs' => NoFluffJobsAdapter::PARSER_VERSION,
+        'bulldogjob' => BulldogjobAdapter::PARSER_VERSION,
+        'the_protocol' => TheProtocolAdapter::PARSER_VERSION,
+        'pracuj_pl' => PracujPlAdapter::PARSER_VERSION,
+    ];
+
     public static function sourceProvider(): array
     {
         return [
@@ -134,7 +150,7 @@ final class SourceExitGateTest extends TestCase
 
         $slug = str_replace('_', '-', $code);
 
-        // Pass 1: parses fixtures cleanly, stores 0 raw bodies and 0 descriptions, records parser_version=1.0.0.
+        // Pass 1: parses fixtures cleanly, stores 0 raw bodies and 0 descriptions (this policy keeps neither), records the adapter's parser version.
         $run1 = $this->pollAndDrain($code, "parse-1-{$slug}");
         $this->assertContains($run1->status, [IngestionRunStatus::Succeeded, IngestionRunStatus::Partial]);
 
@@ -144,7 +160,7 @@ final class SourceExitGateTest extends TestCase
         $this->assertSame($listingsCount, ListingSnapshot::query()->count());
         $this->assertSame(0, RawSourceRecord::query()->count());
         $this->assertSame(0, ListingSnapshot::query()->whereNotNull('description')->count());
-        $this->assertSame('1.0.0', ListingSnapshot::query()->firstOrFail()->parser_version);
+        $this->assertSame(self::PARSER_VERSIONS[$code], ListingSnapshot::query()->firstOrFail()->parser_version);
 
         // Pass 2 (past recheck_after_days=3 with identical fixtures): observations only, zero extra snapshots.
         $this->clock->travelTo('2026-12-18 10:00:00');
@@ -160,7 +176,7 @@ final class SourceExitGateTest extends TestCase
             canonicalUrl: 'https://example.test/offer/'.$code,
             title: 'Senior PHP Developer',
             normalizedTitle: 'senior php developer',
-            versions: new ContentVersions('1.0.0', '1.0.0', 'facets-1', 'core-2', 1),
+            versions: new ContentVersions('1.0.0', '1.0.0', 'facets-1', 'core-3', 1),
             employerName: 'Acme Corp',
             workMode: ListingWorkMode::Remote,
             languageCodes: ['en'],
@@ -176,7 +192,7 @@ final class SourceExitGateTest extends TestCase
             canonicalUrl: 'https://example.test/offer/'.$code,
             title: 'Senior PHP Developer',
             normalizedTitle: 'senior php developer',
-            versions: new ContentVersions('1.0.0', '1.0.1', 'facets-1', 'core-2', 1),
+            versions: new ContentVersions('1.0.0', '1.0.1', 'facets-1', 'core-3', 1),
             employerName: 'Acme Corp',
             workMode: ListingWorkMode::Remote,
             languageCodes: ['en'],
@@ -379,6 +395,10 @@ final class SourceExitGateTest extends TestCase
 
             if ($state['mode'] === 'challenge') {
                 return Http::response($challenge, 200, ['Content-Type' => 'text/html']);
+            }
+
+            if (($offer = SourceDetailPages::response($request->url())) !== null) {
+                return $offer;
             }
 
             [$status, $body, $headers] = $routes[$request->url()] ?? [404, 'Not found', ['Content-Type' => 'text/plain']];

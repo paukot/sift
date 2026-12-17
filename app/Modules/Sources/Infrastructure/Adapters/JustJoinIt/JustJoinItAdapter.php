@@ -17,6 +17,7 @@ use App\Modules\Sources\Domain\Failure\ParseChanged;
 use App\Modules\Sources\Domain\ListingUnavailable;
 use App\Modules\Sources\Domain\RequestTarget;
 use App\Modules\Sources\Domain\SourcePolicy;
+use App\Modules\Sources\Infrastructure\Parsing\ListFingerprint;
 use App\Modules\Sources\Infrastructure\Parsing\SitemapEntry;
 use App\Modules\Sources\Infrastructure\Parsing\SitemapParser;
 use App\Shared\Clock\Clock;
@@ -30,9 +31,9 @@ final readonly class JustJoinItAdapter implements SourceAdapter
 {
     public const SOURCE_CODE = 'just_join_it';
 
-    public const ADAPTER_VERSION = '1.0.0';
+    public const ADAPTER_VERSION = '1.1.0';
 
-    public const PARSER_VERSION = '1.0.0';
+    public const PARSER_VERSION = '1.1.0';
 
     public const SITEMAP_INDEX_URL = 'https://justjoin.it/sitemaps/active-jobs.xml';
 
@@ -63,7 +64,7 @@ final readonly class JustJoinItAdapter implements SourceAdapter
             providesPublicationDate: true,
             providesExpiration: true,
             supportsRawRetention: false,
-            supportsDescriptionRetention: false,
+            supportsDescriptionRetention: true,
             allowsAiProcessing: false,
             safeRequestsPerMinute: 2,
             safeConcurrency: 1,
@@ -232,7 +233,7 @@ final readonly class JustJoinItAdapter implements SourceAdapter
             }
 
             $seenIds[$externalId] = true;
-            $hints = SlugHints::extract($externalId, $entry->lastmod);
+            $hints = [...SlugHints::extract($externalId, $entry->lastmod), 'list_fingerprint' => ListFingerprint::of(self::ADAPTER_VERSION, ['id' => $externalId])];
             $inScope = $hints['category'] !== null && in_array($hints['category'], $normalizedCategories, true);
 
             $references[] = new ListingReference(

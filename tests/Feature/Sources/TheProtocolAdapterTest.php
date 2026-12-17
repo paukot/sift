@@ -85,7 +85,7 @@ class TheProtocolAdapterTest extends TestCase
         $capabilities = $registry->adapterFor('the_protocol')->capabilities();
         $this->assertTrue($capabilities->requiresDetailFetch);
         $this->assertTrue($capabilities->providesPublicationDate);
-        $this->assertFalse($capabilities->supportsDescriptionRetention);
+        $this->assertTrue($capabilities->supportsDescriptionRetention);
         $this->assertSame(TheProtocolAdapter::MAX_SITEMAP_BYTES, $capabilities->maxResponseBytes);
 
         $this->app->make(SetSourceEnabled::class)('the_protocol', true);

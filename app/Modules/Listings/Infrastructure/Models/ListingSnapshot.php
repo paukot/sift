@@ -39,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $role_term_id
  * @property string|null $seniority_term_id
  * @property ListingWorkMode|null $work_mode
+ * @property list<string> $work_modes
  * @property string|null $office_frequency
  * @property CarbonImmutable|null $published_at
  * @property CarbonImmutable|null $expires_at
@@ -46,7 +47,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property list<string> $languages
  * @property array<string, mixed> $source_attributes
  * @property array<string, int> $field_confidence
- * @property list<string> $warnings
+ * @property list<array{code: string, field: ?string, detail: ?string}> $warnings
  * @property array<string, mixed> $canonical_content
  * @property string|null $raw_record_id
  * @property int $policy_version
@@ -56,7 +57,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'source_listing_id', 'snapshot_number', 'observed_at', 'valid_from', 'valid_to', 'adapter_version', 'parser_version',
     'normalizer_version', 'dictionary_version', 'hash_version', 'content_hash', 'title', 'normalized_title', 'description',
-    'description_hash', 'employer_id', 'role_term_id', 'seniority_term_id', 'work_mode', 'office_frequency', 'published_at',
+    'description_hash', 'employer_id', 'role_term_id', 'seniority_term_id', 'work_mode', 'work_modes', 'office_frequency', 'published_at',
     'expires_at', 'locations', 'languages', 'source_attributes', 'field_confidence', 'warnings', 'canonical_content',
     'raw_record_id', 'policy_version',
 ])]
@@ -88,6 +89,7 @@ class ListingSnapshot extends Model
             'source_attributes' => 'array',
             'field_confidence' => 'array',
             'warnings' => 'array',
+            'work_modes' => 'array',
             'canonical_content' => 'array',
             'policy_version' => 'integer',
             'created_at' => 'immutable_datetime',

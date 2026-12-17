@@ -16,6 +16,9 @@ return new class extends Migration
      * because listing_snapshots does not exist yet. last_checked_at is the last
      * successful content check, last_seen_at the last sighting in discovery or
      * detail, last_detail_fetched_at the last detail fetch (drives rechecks).
+     * list_fingerprint is the digest of the list-page data the last detail
+     * fetch was made for: when discovery sees different list data, the detail
+     * page is fetched again before the recheck interval ends.
      * missing_run_count counts successive SUCCESSFUL, COMPLETE runs that did
      * not list the listing; failed, partial or truncated runs never change it.
      * removed_at keeps the last removal time even after reactivation; the
@@ -37,6 +40,7 @@ return new class extends Migration
             $table->timestampTz('last_seen_at');
             $table->timestampTz('last_checked_at')->nullable();
             $table->timestampTz('last_detail_fetched_at')->nullable();
+            $table->char('list_fingerprint', 64)->nullable();
             $table->unsignedInteger('missing_run_count')->default(0);
             $table->timestampTz('removed_at')->nullable();
             $table->timestampTz('reactivated_at')->nullable();

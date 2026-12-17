@@ -18,6 +18,8 @@ final readonly class NewFeedItem
      * @param  list<string>  $technologies
      * @param  list<string>  $cities  city codes of the places the vacancy is listed in
      * @param  list<string>  $contractTypes  contract type codes the vacancy offers
+     * @param  list<string>  $seniorityCodes  every seniority level the vacancy is open to
+     * @param  list<string>  $workModes  every work mode the vacancy offers
      */
     public function __construct(
         public string $id,
@@ -52,5 +54,7 @@ final readonly class NewFeedItem
         public ?string $employerId = null,
         public array $cities = [],
         public array $contractTypes = [],
+        public array $seniorityCodes = [],
+        public array $workModes = [],
     ) {}
 }

@@ -14,25 +14,33 @@ use App\Modules\Sources\Application\Data\NormalizationContext;
 use App\Modules\Sources\Application\Data\SourceCapabilities;
 use App\Modules\Sources\Domain\AcquisitionMethod;
 use App\Modules\Sources\Domain\Failure\ParseChanged;
+use App\Modules\Sources\Domain\ListingUnavailable;
 use App\Modules\Sources\Domain\SourcePolicy;
+use App\Modules\Sources\Infrastructure\Parsing\ListFingerprint;
 use App\Shared\Clock\Clock;
 
 /**
- * Inline adapter for Pracuj.pl: fetches configured public keyword list pages
- * (`/praca/{keyword};kw` and `?pn={page}`) and reads metadata strictly from
- * `__NEXT_DATA__` `groupedOffers`.
+ * Adapter for Pracuj.pl: discovers offers on configured public keyword list
+ * pages (`/praca/{keyword};kw` and `?pn={page}`, `__NEXT_DATA__`
+ * `groupedOffers`), then reads each new, changed or stale offer's public page
+ * for what the list does not show: every position level and work mode, the
+ * workplace cities and the description. The offer page's fields win; the list
+ * hints fill what the page lacks (the salary text, the publication date).
  */
 final readonly class PracujPlAdapter implements SourceAdapter
 {
     public const SOURCE_CODE = 'pracuj_pl';
 
-    public const ADAPTER_VERSION = '1.0.0';
+    public const ADAPTER_VERSION = '2.0.0';
 
-    public const PARSER_VERSION = '1.0.0';
+    public const PARSER_VERSION = '2.0.0';
 
     private const BASE_URL = 'https://www.pracuj.pl';
 
     private const MAX_SEEN_IN_CURSOR = 2000;
+
+    /** List hints that move with every poll and stay out of the list fingerprint. */
+    private const VOLATILE_HINTS = ['keyword', 'list_truncated', 'published_at', 'expires_at'];
 
     /**
      * @param  list<string>  $keywords
@@ -41,10 +49,13 @@ final readonly class PracujPlAdapter implements SourceAdapter
         private SourceHttpClient $client,
         private NextDataExtractor $nextData,
         private GroupedOffersParser $parser,
+        private OfferDetailParser $detailParser,
         private PracujPlCandidateMapper $mapper,
         private Clock $clock,
         private array $keywords,
         private int $pagesPerKeyword = 2,
+        private int $maxFetchesPerRun = 40,
+        private int $recheckAfterDays = 3,
     ) {}
 
     public function capabilities(): SourceCapabilities
@@ -53,15 +64,17 @@ final readonly class PracujPlAdapter implements SourceAdapter
             adapterVersion: self::ADAPTER_VERSION,
             acquisitionMethods: [AcquisitionMethod::Http],
             supportsIncrementalCursor: true,
-            requiresDetailFetch: false,
+            requiresDetailFetch: true,
             providesPublicationDate: true,
             providesExpiration: true,
-            supportsRawRetention: false,
-            supportsDescriptionRetention: false,
+            supportsRawRetention: true,
+            supportsDescriptionRetention: true,
             allowsAiProcessing: false,
             safeRequestsPerMinute: 2,
             safeConcurrency: 1,
             maxDiscoveryPagesPerRun: max(1, count($this->keywords) * max(1, $this->pagesPerKeyword)),
+            maxFetchesPerRun: max(0, $this->maxFetchesPerRun),
+            recheckAfterDays: max(1, $this->recheckAfterDays),
         );
     }
 
@@ -101,11 +114,13 @@ final readonly class PracujPlAdapter implements SourceAdapter
             }
 
             $seenMap[$row->externalId] = true;
+            $hints = $row->toHints();
+            $hints['list_fingerprint'] = ListFingerprint::of(self::ADAPTER_VERSION, array_diff_key($hints, array_flip(self::VOLATILE_HINTS)));
             $references[] = new ListingReference(
                 sourceCode: self::SOURCE_CODE,
                 externalId: $row->externalId,
                 url: $row->canonicalUrl,
-                hints: $row->toHints(),
+                hints: $hints,
                 inScope: true,
             );
         }
@@ -123,6 +138,22 @@ final readonly class PracujPlAdapter implements SourceAdapter
 
     public function fetch(ListingReference $reference, SourcePolicy $policy): AcquiredListing
     {
+        $response = $this->client->get($reference->url);
+
+        if ($response->status === 404 || $response->status === 410) {
+            throw new ListingUnavailable($response->status, self::SOURCE_CODE);
+        }
+
+        if (! $response->isSuccessful()) {
+            throw new ParseChanged(
+                'The Pracuj.pl offer page answered HTTP '.$response->status.'.',
+                self::SOURCE_CODE,
+                'detail_http_'.$response->status,
+            );
+        }
+
+        $data = [...$reference->hints, ...$this->detailParser->parse($response->body), 'list_truncated' => false];
+
         return new AcquiredListing(
             reference: $reference,
             provenance: new AcquisitionProvenance(
@@ -131,12 +162,12 @@ final readonly class PracujPlAdapter implements SourceAdapter
                 acquiredAt: $this->clock->now()->toDateTimeImmutable(),
                 policyVersion: $policy->version,
                 adapterVersion: self::ADAPTER_VERSION,
-                contentHash: hash('sha256', json_encode($reference->hints, JSON_THROW_ON_ERROR)),
+                contentHash: hash('sha256', json_encode($data, JSON_THROW_ON_ERROR)),
             ),
-            data: $reference->hints,
-            rawBody: null,
-            httpStatus: null,
-            contentType: null,
+            data: $data,
+            rawBody: $response->body,
+            httpStatus: $response->status,
+            contentType: $response->contentType,
         );
     }
 

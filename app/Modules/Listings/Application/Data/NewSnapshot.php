@@ -16,10 +16,11 @@ final readonly class NewSnapshot
      * @param  list<string>  $languages
      * @param  array<string, mixed>  $sourceAttributes
      * @param  array<string, int>  $fieldConfidence
-     * @param  list<string>  $warnings
+     * @param  list<array{code: string, field: ?string, detail: ?string}>  $warnings
      * @param  array<string, mixed>  $canonicalContent
      * @param  list<NewSalaryRange>  $salaries
      * @param  list<NewSnapshotTerm>  $terms
+     * @param  list<ListingWorkMode>  $workModes
      */
     public function __construct(
         public string $listingId,
@@ -48,5 +49,6 @@ final readonly class NewSnapshot
         public array $salaries,
         public array $terms,
         public ?string $rawRecordId = null,
+        public array $workModes = [],
     ) {}
 }

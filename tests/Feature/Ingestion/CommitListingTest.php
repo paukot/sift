@@ -8,6 +8,7 @@ use App\Modules\Ingestion\Application\StartIngestionRun;
 use App\Modules\Ingestion\Domain\RunSlot;
 use App\Modules\Listings\Application\ContentHasher;
 use App\Modules\Listings\Domain\ListingIdentityConflict;
+use App\Modules\Listings\Domain\ObservationKind;
 use App\Modules\Listings\Domain\ObservationOutcome;
 use App\Modules\Listings\Infrastructure\Models\ListingObservation;
 use App\Modules\Listings\Infrastructure\Models\ListingSnapshot;
@@ -124,13 +125,14 @@ class CommitListingTest extends TestCase
         $snapshot = ListingSnapshot::query()->sole();
         $this->assertSame('Senior Backend Developer (PHP)', $snapshot->title);
         $this->assertSame('hybrid', $snapshot->work_mode?->value);
+        $this->assertSame(['hybrid'], $snapshot->work_modes);
         $this->assertNotNull($snapshot->role_term_id);
         $this->assertNotNull($snapshot->seniority_term_id);
         $this->assertNotNull($snapshot->employer_id);
         $this->assertSame('fake-1', $snapshot->adapter_version);
         $this->assertSame('fake-1', $snapshot->parser_version);
-        $this->assertSame('core-2', $snapshot->dictionary_version);
-        $this->assertSame('facets-1', $snapshot->normalizer_version);
+        $this->assertSame('core-3', $snapshot->dictionary_version);
+        $this->assertSame('facets-2', $snapshot->normalizer_version);
         $this->assertSame($this->policy->version, $snapshot->policy_version);
         $this->assertSame('warszawa', $snapshot->locations[0]['city']);
         $this->assertSame('2026-12-08T09:00:00+00:00', $snapshot->published_at?->toIso8601String());
@@ -241,6 +243,42 @@ class CommitListingTest extends TestCase
         $this->assertSame($text, $snapshot->description);
         $this->assertSame($this->app->make(ContentHasher::class)->descriptionHash($text), $snapshot->description_hash);
         $this->assertSame($policy->version, $snapshot->policy_version);
+    }
+
+    public function test_a_detail_page_without_a_description_is_a_visible_gap_only_when_the_policy_would_keep_one(): void
+    {
+        [$candidate, $acquired] = $this->acquire();
+        $withoutText = $this->rebuilt($candidate, ['description' => null, 'descriptionHash' => null]);
+
+        $this->app->make(CommitListing::class)($this->source, $this->policyStoringDescriptions(false), $this->firstRunId, $withoutText, $acquired, ObservationKind::Detail);
+        $this->assertNotContains('description_missing', array_column(ListingSnapshot::query()->sole()->warnings, 'code'), 'A policy that keeps no description reports no gap.');
+
+        $this->app->make(CommitListing::class)($this->source, $this->policyStoringDescriptions(true), $this->newRun('slot-0002-bbbb'), $this->rebuilt($withoutText, ['title' => 'Senior Backend Engineer (PHP)']), $acquired, ObservationKind::Detail);
+
+        $warnings = ListingSnapshot::query()->latest('snapshot_number')->firstOrFail()->warnings;
+        $this->assertContains(['code' => 'description_missing', 'field' => 'description', 'detail' => null], $warnings);
+    }
+
+    private function policyStoringDescriptions(bool $store): SourcePolicy
+    {
+        $this->app->make(PublishSourcePolicyVersion::class)('fake_source', $this->policy->terms->withPermissions(new SourcePermissions(
+            automatedAccess: true,
+            storeDescription: $store,
+            metadata: $this->policy->terms->permissions->metadata,
+        )));
+        $policy = $this->effectivePolicy();
+        $this->assertSame($store, $policy->terms->permissions->storeDescription);
+
+        return $policy;
+    }
+
+    public function test_warnings_keep_the_label_that_failed(): void
+    {
+        [$candidate, $acquired] = $this->acquire();
+
+        $this->commit($this->rebuilt($candidate, ['seniorityLabels' => ['Wizard']]), $acquired);
+
+        $this->assertContains(['code' => 'unmapped_label', 'field' => 'seniority', 'detail' => 'Wizard'], ListingSnapshot::query()->sole()->warnings);
     }
 
     public function test_a_hash_supplied_by_the_adapter_is_used_when_there_is_no_description(): void

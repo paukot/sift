@@ -29,17 +29,20 @@ use App\Modules\Taxonomy\Domain\WorkMode;
  * version. Both are stored with every snapshot so a re-normalization can be
  * told apart from a content change.
  *
- * Rules (facets-1):
+ * Rules (facets-2):
  * - Role: the board category and the title are both read. An explicit category
  *   (confidence >= 85) wins over the title; a language category ("PHP") only
  *   hints, so a title that says "Frontend" wins. Two roles of equal weight in
  *   one text give the leftmost at confidence 40 and a role_ambiguous warning.
- * - Seniority: explicit labels win over the title. A label range such as
- *   "Mid/Senior" collapses to its LOWEST level (the entry bar) at confidence
- *   50 with a seniority_range_collapsed warning that names the candidates.
+ * - Seniority: explicit labels win over the title. Every level found is kept
+ *   (a "Mid/Senior" listing is open to both), ordered by rank; the primary
+ *   seniority is the LOWEST level (the entry bar).
  * - Work mode comes from work-mode labels and from work-mode words inside
- *   location texts ("Zdalnie", "Hybrydowo"). Candidates that disagree give
- *   null and a work_mode_conflict warning: no guess is made.
+ *   location texts ("Zdalnie", "Hybrydowo"). Every mode found is kept (a
+ *   listing can be remote or hybrid); the primary work mode is the most
+ *   remote one.
+ * - A board category that names a technology rather than a role ("JavaScript")
+ *   is not an unmapped label: it only failed to hint at a role.
  * - Contracts and technologies are lists in order of first appearance, one
  *   entry per term. Technologies are read from the technology labels and, at a
  *   lower confidence, from the title; aliases that are only valid in a
@@ -55,15 +58,13 @@ use App\Modules\Taxonomy\Domain\WorkMode;
  */
 final class ListingFacetNormalizer implements NormalizesListingFacets
 {
-    public const NORMALIZER_VERSION = 'facets-1';
+    public const NORMALIZER_VERSION = 'facets-2';
 
     private const TITLE_CONFIDENCE_CAP = 70;
 
     private const TITLE_TECHNOLOGY_CONFIDENCE_CAP = 60;
 
     private const PARTIAL_COVERAGE_PENALTY = 10;
-
-    private const COLLAPSED_SENIORITY_CONFIDENCE = 50;
 
     private const AMBIGUOUS_ROLE_CONFIDENCE = 40;
 
@@ -86,16 +87,16 @@ final class ListingFacetNormalizer implements NormalizesListingFacets
         $locationResult = $this->locations($raw, $dictionary, $matcher, $collector);
 
         [$role, $roleConfidence] = $this->role($raw, $cleanTitle, $dictionary, $matcher, $collector);
-        [$seniority, $seniorityConfidence] = $this->seniority($raw, $cleanTitle, $dictionary, $matcher, $collector);
-        [$workMode, $workModeConfidence] = $this->workMode($raw, $locationResult['workModeMatches'], $matcher, $collector);
+        [$seniorities, $seniorityConfidence] = $this->seniority($raw, $cleanTitle, $dictionary, $matcher, $collector);
+        [$workModes, $workModeConfidence] = $this->workMode($raw, $locationResult['workModeMatches'], $matcher, $collector);
         [$contracts, $contractConfidence] = $this->contracts($raw, $dictionary, $matcher, $collector);
         [$technologies, $technologyConfidence] = $this->technologies($raw, $cleanTitle, $dictionary, $matcher, $collector);
 
         return new NormalizedFacets(
             normalizedTitle: $this->textNormalizer->forMatching($cleanTitle),
             role: $role,
-            seniority: $seniority,
-            workMode: $workMode,
+            seniority: $seniorities[0] ?? null,
+            workMode: $workModes[0] ?? null,
             contracts: $contracts,
             technologies: $technologies,
             locations: $locationResult['locations'],
@@ -111,6 +112,8 @@ final class ListingFacetNormalizer implements NormalizesListingFacets
             warnings: $collector->warnings(),
             dictionaryVersion: $dictionary->version,
             normalizerVersion: self::NORMALIZER_VERSION,
+            seniorities: $seniorities,
+            workModes: $workModes,
         );
     }
 
@@ -125,7 +128,7 @@ final class ListingFacetNormalizer implements NormalizesListingFacets
         if ($raw->boardCategory !== null && trim($raw->boardCategory) !== '') {
             $category = $this->scan($matcher, TaxonomyType::Role, $raw->boardCategory, MatchContext::BoardCategory, $raw, $field, $collector);
 
-            if ($category === []) {
+            if ($category === [] && $matcher->match(TaxonomyType::Technology, $raw->boardCategory, MatchContext::BoardCategory, $raw->sourceCode)->matches === []) {
                 $collector->warn(NormalizationWarning::UNMAPPED_LABEL, $field, $raw->boardCategory);
             }
         }
@@ -167,7 +170,7 @@ final class ListingFacetNormalizer implements NormalizesListingFacets
     }
 
     /**
-     * @return array{0: ?TermRef, 1: int}
+     * @return array{0: list<TermRef>, 1: int}
      */
     private function seniority(RawListingFacets $raw, string $cleanTitle, Dictionary $dictionary, AliasMatcher $matcher, FacetCollector $collector): array
     {
@@ -191,31 +194,26 @@ final class ListingFacetNormalizer implements NormalizesListingFacets
         if ($scanned === []) {
             $collector->warn(NormalizationWarning::SENIORITY_NOT_FOUND, $field, $raw->title);
 
-            return [null, 0];
+            return [[], 0];
         }
 
         $confidenceByCode = $this->confidenceByTerm($scanned);
-        $codes = array_keys($confidenceByCode);
-        $confidence = $this->highest($confidenceByCode);
-
-        if (count($codes) > 1) {
-            usort($codes, fn (string $left, string $right): int => $this->seniorityRank($dictionary, $left) <=> $this->seniorityRank($dictionary, $right));
-            $collector->warn(NormalizationWarning::SENIORITY_RANGE_COLLAPSED, $field, implode(', ', $codes));
-            $confidence = min($confidence, self::COLLAPSED_SENIORITY_CONFIDENCE);
-        }
-
-        $chosenCode = $codes[0];
+        $codes = array_map(strval(...), array_keys($confidenceByCode));
+        usort($codes, fn (string $left, string $right): int => $this->seniorityRank($dictionary, $left) <=> $this->seniorityRank($dictionary, $right));
 
         foreach ($scanned as $match) {
             $collector->evidence($field, $match);
         }
 
-        return [$this->ref($dictionary, TaxonomyType::Seniority, $chosenCode), $confidence];
+        return [
+            array_map(fn (string $code): TermRef => $this->ref($dictionary, TaxonomyType::Seniority, $code), $codes),
+            min($confidenceByCode),
+        ];
     }
 
     /**
      * @param  list<ScannedMatch>  $locationWorkModes
-     * @return array{0: ?WorkMode, 1: int}
+     * @return array{0: list<WorkMode>, 1: int}
      */
     private function workMode(RawListingFacets $raw, array $locationWorkModes, AliasMatcher $matcher, FacetCollector $collector): array
     {
@@ -239,20 +237,18 @@ final class ListingFacetNormalizer implements NormalizesListingFacets
         }
 
         $confidenceByCode = $this->confidenceByTerm($scanned);
+        $modes = [];
 
-        if ($confidenceByCode === []) {
-            return [null, 0];
+        foreach ([WorkMode::Remote, WorkMode::Hybrid, WorkMode::Onsite] as $mode) {
+            if (isset($confidenceByCode[$mode->value])) {
+                $modes[] = $mode;
+            }
         }
 
-        if (count($confidenceByCode) > 1) {
-            $collector->warn(NormalizationWarning::WORK_MODE_CONFLICT, $field, implode(', ', array_keys($confidenceByCode)));
-
-            return [null, 0];
-        }
-
-        $workMode = WorkMode::tryFrom((string) array_key_first($confidenceByCode));
-
-        return [$workMode, $workMode === null ? 0 : $this->highest($confidenceByCode)];
+        return [
+            $modes,
+            $modes === [] ? 0 : min(array_map(fn (WorkMode $mode): int => $confidenceByCode[$mode->value], $modes)),
+        ];
     }
 
     /**

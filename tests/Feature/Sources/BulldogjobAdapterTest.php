@@ -4,6 +4,7 @@ namespace Tests\Feature\Sources;
 
 use App\Modules\Sources\Application\Contracts\SourceHttpClientFactory;
 use App\Modules\Sources\Application\Data\DiscoveryCursor;
+use App\Modules\Sources\Application\Data\NormalizationContext;
 use App\Modules\Sources\Application\GetEffectivePolicy;
 use App\Modules\Sources\Application\PublishSourcePolicyVersion;
 use App\Modules\Sources\Application\SetSourceEnabled;
@@ -15,12 +16,14 @@ use App\Modules\Sources\Domain\SourcePolicy;
 use App\Modules\Sources\Domain\SourcePolicyTerms;
 use App\Modules\Sources\Infrastructure\Adapters\Bulldogjob\BulldogjobAdapter;
 use App\Shared\Http\HostResolver;
+use DateTimeImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\Support\FakeHostResolver;
 use Tests\Support\FrozenClock;
 use Tests\Support\OperatesSources;
+use Tests\Support\SourceDetailPages;
 use Tests\TestCase;
 
 class BulldogjobAdapterTest extends TestCase
@@ -78,7 +81,7 @@ class BulldogjobAdapterTest extends TestCase
         return $policy;
     }
 
-    public function test_adapter_is_registered_in_all_environments_and_declares_inline_capabilities(): void
+    public function test_adapter_is_registered_in_all_environments_and_fetches_offer_pages(): void
     {
         $this->app['env'] = 'production';
         $registry = $this->app->make(SourceAdapterRegistry::class);
@@ -87,9 +90,11 @@ class BulldogjobAdapterTest extends TestCase
         $capabilities = $registry->adapterFor('bulldogjob')->capabilities();
 
         $this->assertSame(BulldogjobAdapter::ADAPTER_VERSION, $capabilities->adapterVersion);
-        $this->assertFalse($capabilities->requiresDetailFetch);
+        $this->assertTrue($capabilities->requiresDetailFetch);
+        $this->assertSame(40, $capabilities->maxFetchesPerRun);
+        $this->assertSame(3, $capabilities->recheckAfterDays);
         $this->assertTrue($capabilities->supportsIncrementalCursor);
-        $this->assertFalse($capabilities->providesPublicationDate);
+        $this->assertTrue($capabilities->providesPublicationDate);
         $this->assertSame(2, $capabilities->safeRequestsPerMinute);
         $this->assertSame(4, $capabilities->maxDiscoveryPagesPerRun);
     }
@@ -129,7 +134,7 @@ class BulldogjobAdapterTest extends TestCase
             || str_contains($req->url(), 'api.bulldogjob.pl'));
     }
 
-    public function test_discover_walks_skills_deduplicates_and_inline_fetch_sends_no_request(): void
+    public function test_discover_walks_skills_deduplicates_and_fetch_reads_the_offer_page(): void
     {
         $this->app->make(SetSourceEnabled::class)('bulldogjob', true);
         config(['sift.sources.bulldogjob.lists' => ['PHP', 'TypeScript']]);
@@ -138,6 +143,7 @@ class BulldogjobAdapterTest extends TestCase
         Http::fake([
             'https://bulldogjob.pl/companies/jobs/s/skills,PHP' => Http::response($this->fixture('list-php.html'), 200, ['Content-Type' => 'text/html']),
             'https://bulldogjob.pl/companies/jobs/s/skills,TypeScript' => Http::response($this->fixture('list-oversized-total.html'), 200, ['Content-Type' => 'text/html']),
+            ...SourceDetailPages::stubs(['https://bulldogjob.pl/companies/jobs/100001-php-developer-gdansk-northwind' => 'offer-full.html']),
         ]);
 
         $adapter = $this->app->make(SourceAdapterRegistry::class)->adapterFor('bulldogjob');
@@ -149,10 +155,27 @@ class BulldogjobAdapterTest extends TestCase
         $this->assertCount(1, $p2->references);
         $this->assertNull($p2->nextCursor);
 
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', (string) $p1->references[0]->hints['list_fingerprint']);
+
         $acquired = $adapter->fetch($p1->references[0], $policy);
-        $this->assertNull($acquired->rawBody);
-        $this->assertNull($acquired->httpStatus);
-        Http::assertSentCount(2);
+        $this->assertSame(200, $acquired->httpStatus);
+        $this->assertStringContainsString('Job:100001', (string) $acquired->rawBody);
+        Http::assertSentCount(3);
+
+        // The offer page has what the list truncates: every work mode, city and contract salary.
+        $context = new NormalizationContext('bulldogjob', $policy->version, BulldogjobAdapter::PARSER_VERSION, new DateTimeImmutable('2026-12-11T12:00:00Z'), mayKeepDescription: true);
+        $candidate = $adapter->normalize($acquired, $context);
+
+        $this->assertSame('100001', $candidate->externalId);
+        $this->assertSame(['medium'], $candidate->seniorityLabels);
+        $this->assertSame(['Gdańsk', 'London'], $candidate->locationTexts);
+        $this->assertCount(3, $candidate->workModeLabels);
+        $this->assertCount(2, $candidate->salaries);
+        $this->assertSame([1_600_000, 2_200_000], [$candidate->salaries[0]->minMinor, $candidate->salaries[0]->maxMinor]);
+        $this->assertNotContains('list_page_truncated', $candidate->warnings);
+        $this->assertNotContains('work_mode_from_remote_possible', $candidate->warnings);
+        $this->assertStringContainsString("About the project\n\nSynthetic e-commerce platform.", (string) $candidate->description);
+        $this->assertStringContainsString('• 3+ years with PHP', (string) $candidate->description);
     }
 
     public function test_closed_window_sends_zero_requests(): void

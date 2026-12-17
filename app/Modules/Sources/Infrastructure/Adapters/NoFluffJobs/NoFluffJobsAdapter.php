@@ -14,25 +14,33 @@ use App\Modules\Sources\Application\Data\NormalizationContext;
 use App\Modules\Sources\Application\Data\SourceCapabilities;
 use App\Modules\Sources\Domain\AcquisitionMethod;
 use App\Modules\Sources\Domain\Failure\ParseChanged;
+use App\Modules\Sources\Domain\ListingUnavailable;
 use App\Modules\Sources\Domain\SourcePolicy;
+use App\Modules\Sources\Infrastructure\Parsing\ListFingerprint;
 use App\Shared\Clock\Clock;
 
 /**
- * Inline adapter for No Fluff Jobs: reads SSR public list pages (`/pl/{slug}`
- * with bounded cumulative `?page=N`) without fetching detail pages or reading
- * the embedded `serverApp-state` transfer JSON.
+ * Adapter for No Fluff Jobs: discovers offers on SSR public list pages
+ * (`/pl/{slug}` with bounded cumulative `?page=N`), then reads each new,
+ * changed or stale offer's public page (`serverApp-state` transfer JSON) for
+ * what the cards do not show: seniority, every place, per-contract salaries,
+ * work modes and the description. The offer page's fields win; the card hints
+ * fill what the page lacks.
  */
 final readonly class NoFluffJobsAdapter implements SourceAdapter
 {
     public const SOURCE_CODE = 'no_fluff_jobs';
 
-    public const ADAPTER_VERSION = '1.0.0';
+    public const ADAPTER_VERSION = '2.0.0';
 
-    public const PARSER_VERSION = '1.0.0';
+    public const PARSER_VERSION = '2.0.0';
 
     private const BASE_URL = 'https://nofluffjobs.com';
 
     private const MAX_SEEN_IN_CURSOR = 2000;
+
+    /** Card hints that move with every poll and stay out of the list fingerprint. */
+    private const VOLATILE_HINTS = ['is_new', 'list_slug'];
 
     /**
      * @param  list<string>  $listSlugs
@@ -40,10 +48,13 @@ final readonly class NoFluffJobsAdapter implements SourceAdapter
     public function __construct(
         private SourceHttpClient $client,
         private ListPageParser $parser,
+        private PostingDetailParser $detailParser,
         private NoFluffJobsCandidateMapper $mapper,
         private Clock $clock,
         private array $listSlugs,
         private int $pagesPerList = 3,
+        private int $maxFetchesPerRun = 40,
+        private int $recheckAfterDays = 3,
     ) {}
 
     public function capabilities(): SourceCapabilities
@@ -54,15 +65,17 @@ final readonly class NoFluffJobsAdapter implements SourceAdapter
             adapterVersion: self::ADAPTER_VERSION,
             acquisitionMethods: [AcquisitionMethod::Http],
             supportsIncrementalCursor: true,
-            requiresDetailFetch: false,
-            providesPublicationDate: false,
-            providesExpiration: false,
-            supportsRawRetention: false,
-            supportsDescriptionRetention: false,
+            requiresDetailFetch: true,
+            providesPublicationDate: true,
+            providesExpiration: true,
+            supportsRawRetention: true,
+            supportsDescriptionRetention: true,
             allowsAiProcessing: false,
             safeRequestsPerMinute: 2,
             safeConcurrency: 1,
             maxDiscoveryPagesPerRun: $pageBudget,
+            maxFetchesPerRun: max(0, $this->maxFetchesPerRun),
+            recheckAfterDays: max(1, $this->recheckAfterDays),
         );
     }
 
@@ -108,11 +121,13 @@ final readonly class NoFluffJobsAdapter implements SourceAdapter
             }
 
             $runSeenMap[$card->externalId] = true;
+            $hints = $card->toHints();
+            $hints['list_fingerprint'] = ListFingerprint::of(self::ADAPTER_VERSION, array_diff_key($hints, array_flip(self::VOLATILE_HINTS)));
             $references[] = new ListingReference(
                 sourceCode: self::SOURCE_CODE,
                 externalId: $card->externalId,
                 url: $card->url,
-                hints: $card->toHints(),
+                hints: $hints,
                 inScope: true,
             );
         }
@@ -130,11 +145,26 @@ final readonly class NoFluffJobsAdapter implements SourceAdapter
     }
 
     /**
-     * Inline source: reads normalized card fields from `reference->hints` and
-     * performs zero network requests.
+     * Reads the offer page and lays its fields over the card hints.
      */
     public function fetch(ListingReference $reference, SourcePolicy $policy): AcquiredListing
     {
+        $response = $this->client->get($reference->url);
+
+        if ($response->status === 404 || $response->status === 410) {
+            throw new ListingUnavailable($response->status, self::SOURCE_CODE);
+        }
+
+        if (! $response->isSuccessful()) {
+            throw new ParseChanged(
+                'The No Fluff Jobs offer page answered HTTP '.$response->status.'.',
+                self::SOURCE_CODE,
+                'detail_http_'.$response->status,
+            );
+        }
+
+        $data = [...$reference->hints, 'detail' => $this->detailParser->parse($response->body)];
+
         return new AcquiredListing(
             reference: $reference,
             provenance: new AcquisitionProvenance(
@@ -143,12 +173,12 @@ final readonly class NoFluffJobsAdapter implements SourceAdapter
                 acquiredAt: $this->clock->now()->toDateTimeImmutable(),
                 policyVersion: $policy->version,
                 adapterVersion: self::ADAPTER_VERSION,
-                contentHash: hash('sha256', json_encode($reference->hints, JSON_THROW_ON_ERROR)),
+                contentHash: hash('sha256', json_encode($data, JSON_THROW_ON_ERROR)),
             ),
-            data: $reference->hints,
-            rawBody: null,
-            httpStatus: null,
-            contentType: null,
+            data: $data,
+            rawBody: $response->body,
+            httpStatus: $response->status,
+            contentType: $response->contentType,
         );
     }
 

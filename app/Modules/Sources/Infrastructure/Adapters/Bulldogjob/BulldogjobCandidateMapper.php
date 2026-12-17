@@ -7,11 +7,18 @@ use App\Modules\Sources\Application\Data\ListingCandidate;
 use App\Modules\Sources\Application\Data\NormalizationContext;
 use App\Modules\Sources\Application\Data\SalaryOffer;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
+use App\Modules\Sources\Infrastructure\Parsing\DescriptionText;
+use DateTimeImmutable;
+use Throwable;
 
 /**
- * Converts one inline Bulldogjob `ParsedJobRow` into a validated
- * `ListingCandidate` (integer minor units, inferred monthly period, unspecified
- * tax basis, no publishedAt or description).
+ * Converts the Bulldogjob list hints, with the offer page's fields under
+ * `detail` (JobDetailParser), into a validated `ListingCandidate`. Every facet
+ * comes from the offer page when it has it (every work mode and city, one
+ * salary per contract) and from the list entry otherwise; the list-only
+ * warnings (`list_page_truncated`, `work_mode_from_remote_possible`) are
+ * raised only for what the offer page did not supply. Amounts are integer
+ * minor units; a salary's tax basis is unspecified.
  */
 final class BulldogjobCandidateMapper
 {
@@ -19,12 +26,15 @@ final class BulldogjobCandidateMapper
 
     private const BASE_URL = 'https://bulldogjob.pl';
 
+    private const TIMEFRAMES = ['hour' => 'hour', 'day' => 'day', 'month' => 'month', 'year' => 'year'];
+
     /**
      * @throws InvalidDomainData
      */
     public function map(AcquiredListing $listing, NormalizationContext $context): ListingCandidate
     {
         $row = ParsedJobRow::fromHints($listing->reference->externalId, $listing->data);
+        $detail = is_array($listing->data['detail'] ?? null) ? $listing->data['detail'] : [];
 
         if ($row->fullId === '' || preg_match('/^(\d+)(?:-|$)/', $row->fullId, $idMatch) !== 1) {
             throw new InvalidDomainData('The Bulldogjob entry has no valid numeric id prefix.', self::SOURCE_CODE, 'external_id_missing');
@@ -32,26 +42,35 @@ final class BulldogjobCandidateMapper
 
         $warnings = [];
 
-        if ($row->listTruncated) {
+        if ($row->listTruncated && $detail === []) {
             $warnings[] = 'list_page_truncated';
         }
 
-        $contractLabels = $this->contractsOf($row);
-        $salaries = $this->salariesOf($row, $contractLabels, $warnings);
-        $workModeLabels = $this->workModesOf($row, $warnings);
-        $seniorityLabels = $row->experienceLevel === null ? [] : [$row->experienceLevel];
+        $contractLabels = $this->detailContracts($detail) ?? $this->contractsOf($row);
+        $salaries = $this->detailSalaries($detail);
+
+        if ($salaries === []) {
+            $salaries = $this->salariesOf($row, $contractLabels, $warnings);
+        }
+
+        $workModeLabels = $this->strings($detail['work_modes'] ?? null) ?: $this->workModesOf($row, $warnings);
+        $experienceLevel = is_string($detail['experience_level'] ?? null) ? $detail['experience_level'] : $row->experienceLevel;
+        $seniorityLabels = $experienceLevel === null ? [] : [$experienceLevel];
 
         if ($seniorityLabels === []) {
             $warnings[] = 'seniority_missing';
         }
 
-        $locationTexts = $row->city === '' ? [] : [$row->city];
+        $locationTexts = $this->strings($detail['cities'] ?? null) ?: ($row->city === '' ? [] : [$row->city]);
+        $description = is_string($detail['description'] ?? null) ? $detail['description'] : null;
+        $publishedAt = $this->date($detail['published_at'] ?? null);
+        $expiresAt = $this->date($detail['expires_at'] ?? null);
 
         return new ListingCandidate(
             sourceCode: $context->sourceCode,
             externalId: $idMatch[1],
             canonicalUrl: self::BASE_URL.'/companies/jobs/'.$row->fullId,
-            title: $row->position,
+            title: is_string($detail['position'] ?? null) ? $detail['position'] : $row->position,
             companyName: $row->companyName,
             provenance: $listing->provenance,
             locationTexts: $locationTexts,
@@ -60,14 +79,98 @@ final class BulldogjobCandidateMapper
             contractLabels: $contractLabels,
             categoryLabel: null,
             salaries: $salaries,
-            technologies: $row->technologyTags,
+            technologies: $this->strings($detail['technology_tags'] ?? null) ?: $row->technologyTags,
             languageLabels: [],
-            publishedAt: null,
-            expiresAt: null,
-            description: null,
-            descriptionHash: null,
+            publishedAt: $publishedAt,
+            expiresAt: $publishedAt !== null && $expiresAt !== null && $expiresAt < $publishedAt ? null : $expiresAt,
+            description: $context->mayKeepDescription ? $description : null,
+            descriptionHash: DescriptionText::hash($description),
             warnings: $warnings,
         );
+    }
+
+    /**
+     * The contract types the offer page flags; null when it says nothing.
+     *
+     * @param  array<string, mixed>  $detail
+     * @return list<string>|null
+     */
+    private function detailContracts(array $detail): ?array
+    {
+        $flags = ['contract_b2b' => 'B2B', 'contract_employment' => 'Employment', 'contract_other' => 'Other'];
+
+        if (array_intersect_key($detail, $flags) === []) {
+            return null;
+        }
+
+        $contracts = [];
+
+        foreach ($flags as $key => $label) {
+            if (($detail[$key] ?? false) === true) {
+                $contracts[] = $label;
+            }
+        }
+
+        return $contracts === [] ? null : $contracts;
+    }
+
+    /**
+     * @param  array<string, mixed>  $detail
+     * @return list<SalaryOffer>
+     *
+     * @throws InvalidDomainData
+     */
+    private function detailSalaries(array $detail): array
+    {
+        $salaries = [];
+
+        foreach (is_array($detail['salaries'] ?? null) ? $detail['salaries'] : [] as $entry) {
+            if (! is_array($entry) || ! is_string($entry['money'] ?? null) || ! is_string($entry['currency'] ?? null)) {
+                continue;
+            }
+
+            $currency = strtoupper(trim($entry['currency']));
+
+            if (preg_match('/^[A-Z]{3}$/', $currency) !== 1) {
+                throw new InvalidDomainData('The Bulldogjob salary currency is invalid.', self::SOURCE_CODE, 'salary_currency_invalid');
+            }
+
+            [$minMinor, $maxMinor] = $this->parseSalaryMoney($entry['money']);
+            $timeframe = is_string($entry['timeframe'] ?? null) ? strtolower($entry['timeframe']) : 'month';
+
+            $salaries[] = new SalaryOffer(
+                minMinor: $minMinor,
+                maxMinor: $maxMinor,
+                currency: $currency,
+                period: self::TIMEFRAMES[$timeframe] ?? 'unknown',
+                taxBasis: 'unspecified',
+                explicit: true,
+                contractLabel: is_string($entry['contract'] ?? null) ? $entry['contract'] : null,
+            );
+        }
+
+        return $salaries;
+    }
+
+    private function date(mixed $value): ?DateTimeImmutable
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
+
+        try {
+            return new DateTimeImmutable($value);
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function strings(mixed $value): array
+    {
+        return is_array($value) ? array_values(array_filter($value, static fn (mixed $item): bool => is_string($item) && trim($item) !== '')) : [];
     }
 
     /**

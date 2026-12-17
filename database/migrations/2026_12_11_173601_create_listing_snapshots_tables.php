@@ -19,7 +19,10 @@ return new class extends Migration
      * payload that was hashed (hash_version says how), so a change event can
      * be derived from two snapshots without reconstructing values from term
      * ids. raw_record_id has no foreign key yet: raw artifacts arrive with the
-     * raw record store. Shared market data: no tenant_id.
+     * raw record store. work_mode is the primary (most remote) mode and
+     * work_modes every mode the listing offers; every seniority level is a
+     * snapshot_terms row (seniority_term_id is the lowest). warnings holds
+     * {code, field, detail} objects. Shared market data: no tenant_id.
      */
     public function up(): void
     {
@@ -44,6 +47,7 @@ return new class extends Migration
             $table->foreignUuid('role_term_id')->nullable()->constrained('taxonomy_terms')->restrictOnDelete();
             $table->foreignUuid('seniority_term_id')->nullable()->constrained('taxonomy_terms')->restrictOnDelete();
             $table->string('work_mode', 16)->nullable();
+            $table->jsonb('work_modes')->default('[]');
             $table->string('office_frequency', 64)->nullable();
             $table->timestampTz('published_at')->nullable();
             $table->timestampTz('expires_at')->nullable();

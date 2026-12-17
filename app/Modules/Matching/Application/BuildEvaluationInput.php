@@ -38,6 +38,8 @@ final readonly class BuildEvaluationInput
 
         $skills = [];
         $contractCodes = [];
+        $seniorityCode = $facts->seniorityTermId === null ? null : ($refs[$facts->seniorityTermId]->code ?? null);
+        $seniorityCodes = $seniorityCode === null ? [] : [$seniorityCode];
         $languageCodes = array_map(static fn (string $code): string => strtolower($code), $facts->languages);
 
         foreach ($facts->terms as $term) {
@@ -53,6 +55,10 @@ final readonly class BuildEvaluationInput
 
             if ($term->relation === TermRelation::Contract) {
                 $contractCodes[] = $ref->code;
+            }
+
+            if ($term->relation === TermRelation::Seniority && ! in_array($ref->code, $seniorityCodes, true)) {
+                $seniorityCodes[] = $ref->code;
             }
         }
 
@@ -84,7 +90,7 @@ final readonly class BuildEvaluationInput
             sourceCode: $facts->sourceCode,
             title: $facts->title,
             roleCode: $facts->roleTermId === null ? null : ($refs[$facts->roleTermId]->code ?? null),
-            seniorityCode: $facts->seniorityTermId === null ? null : ($refs[$facts->seniorityTermId]->code ?? null),
+            seniorityCode: $seniorityCode,
             workMode: $facts->workMode?->value,
             officeDaysPerWeek: null,
             locations: $this->locations($facts->locations),
@@ -96,6 +102,8 @@ final readonly class BuildEvaluationInput
             isAgency: $facts->employerIsAgency,
             publishedAt: $facts->publishedAt,
             firstSeenAt: $facts->firstSeenAt,
+            seniorityCodes: $seniorityCodes,
+            workModes: array_map(static fn ($mode): string => $mode->value, $facts->workModes),
         );
     }
 

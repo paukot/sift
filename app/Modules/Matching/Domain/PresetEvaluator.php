@@ -310,16 +310,20 @@ final class PresetEvaluator
             return new Assessment(1000);
         }
 
-        if ($input->seniorityCode === null) {
+        $levels = $input->allSeniorityCodes();
+
+        if ($levels === []) {
             return $this->unknown($preset->unknownPolicies->seniority, PresetComponent::Seniority, ReasonCode::SeniorityUnknownAllowed, ReasonCode::SeniorityUnknownPenalized, ReasonCode::SeniorityUnknownRejected);
         }
 
-        if (in_array($input->seniorityCode, $preset->seniority, true)) {
-            return new Assessment(1000, [new Reason(ReasonCode::SeniorityMatch, ReasonSeverity::Match, PresetComponent::Seniority, ['seniority' => $input->seniorityCode])]);
+        foreach ($levels as $level) {
+            if (in_array($level, $preset->seniority, true)) {
+                return new Assessment(1000, [new Reason(ReasonCode::SeniorityMatch, ReasonSeverity::Match, PresetComponent::Seniority, ['seniority' => $level])]);
+            }
         }
 
         return new Assessment(0, [new Reason(ReasonCode::SeniorityMismatch, ReasonSeverity::HardFailure, PresetComponent::Seniority, [
-            'seniority' => $input->seniorityCode,
+            'seniority' => implode(', ', $levels),
             'wanted' => $preset->seniority,
         ])]);
     }
@@ -350,20 +354,32 @@ final class PresetEvaluator
 
     private function workMode(PresetConfiguration $preset, EvaluationInput $input): Assessment
     {
-        if ($input->workMode === null) {
+        $modes = $input->allWorkModes();
+
+        if ($modes === []) {
             return $this->unknown($preset->unknownPolicies->workMode, PresetComponent::Location, ReasonCode::WorkModeUnknownAllowed, ReasonCode::WorkModeUnknownPenalized, ReasonCode::WorkModeUnknownRejected);
         }
 
-        if (! in_array($input->workMode, $preset->workModes, true)) {
+        $matched = null;
+
+        foreach ($modes as $mode) {
+            if (in_array($mode, $preset->workModes, true)) {
+                $matched = $mode;
+
+                break;
+            }
+        }
+
+        if ($matched === null) {
             return new Assessment(0, [new Reason(ReasonCode::WorkModeMismatch, ReasonSeverity::HardFailure, PresetComponent::Location, [
-                'workMode' => $input->workMode,
+                'workMode' => implode(', ', $modes),
                 'wanted' => $preset->workModes,
             ])]);
         }
 
-        $reasons = [new Reason(ReasonCode::WorkModeMatch, ReasonSeverity::Match, PresetComponent::Location, ['workMode' => $input->workMode])];
+        $reasons = [new Reason(ReasonCode::WorkModeMatch, ReasonSeverity::Match, PresetComponent::Location, ['workMode' => $matched])];
 
-        if ($input->workMode !== 'hybrid' || $preset->maxOfficeDaysPerWeek === null) {
+        if ($matched !== 'hybrid' || $preset->maxOfficeDaysPerWeek === null) {
             return new Assessment(1000, $reasons);
         }
 

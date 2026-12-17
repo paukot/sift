@@ -4,7 +4,7 @@ namespace App\Modules\Sources\Infrastructure\Adapters\TheProtocol;
 
 /**
  * Structured representation of a parsed the:protocol public offer detail page.
- * Holds metadata and the hashed description digest only; prose is never retained.
+ * Holds the metadata, the plain-text description and its digest.
  */
 final readonly class ParsedOfferDetail
 {
@@ -35,6 +35,7 @@ final readonly class ParsedOfferDetail
         public array $expectedTechnologies,
         public array $optionalTechnologies,
         public bool $hasNextData,
+        public ?string $description = null,
     ) {}
 
     /**
@@ -58,6 +59,7 @@ final readonly class ParsedOfferDetail
             'expected_technologies' => $this->expectedTechnologies,
             'optional_technologies' => $this->optionalTechnologies,
             'has_next_data' => $this->hasNextData,
+            'description' => $this->description,
         ];
     }
 
@@ -82,6 +84,7 @@ final readonly class ParsedOfferDetail
             expectedTechnologies: self::stringList($data['expected_technologies'] ?? null),
             optionalTechnologies: self::stringList($data['optional_technologies'] ?? null),
             hasNextData: (bool) ($data['has_next_data'] ?? false),
+            description: is_string($data['description'] ?? null) ? $data['description'] : null,
         );
     }
 

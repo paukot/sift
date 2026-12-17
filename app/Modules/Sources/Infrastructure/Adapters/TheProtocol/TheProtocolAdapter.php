@@ -17,6 +17,7 @@ use App\Modules\Sources\Domain\Failure\ParseChanged;
 use App\Modules\Sources\Domain\ListingUnavailable;
 use App\Modules\Sources\Domain\RequestTarget;
 use App\Modules\Sources\Domain\SourcePolicy;
+use App\Modules\Sources\Infrastructure\Parsing\ListFingerprint;
 use App\Modules\Sources\Infrastructure\Parsing\SitemapEntry;
 use App\Modules\Sources\Infrastructure\Parsing\SitemapParser;
 use App\Shared\Clock\Clock;
@@ -30,9 +31,9 @@ final readonly class TheProtocolAdapter implements SourceAdapter
 {
     public const SOURCE_CODE = 'the_protocol';
 
-    public const ADAPTER_VERSION = '1.0.0';
+    public const ADAPTER_VERSION = '1.1.0';
 
-    public const PARSER_VERSION = '1.0.0';
+    public const PARSER_VERSION = '1.1.0';
 
     public const SITEMAP_INDEX_URL = 'https://theprotocol.it/sitemaps/CurrentOffers/sitemap_index.xml';
 
@@ -63,7 +64,7 @@ final readonly class TheProtocolAdapter implements SourceAdapter
             providesPublicationDate: true,
             providesExpiration: true,
             supportsRawRetention: false,
-            supportsDescriptionRetention: false,
+            supportsDescriptionRetention: true,
             allowsAiProcessing: false,
             safeRequestsPerMinute: 2,
             safeConcurrency: 1,
@@ -233,7 +234,7 @@ final readonly class TheProtocolAdapter implements SourceAdapter
                 sourceCode: self::SOURCE_CODE,
                 externalId: $extracted['guid'],
                 url: $entry->loc,
-                hints: ['slug' => $extracted['slug']],
+                hints: ['slug' => $extracted['slug'], 'list_fingerprint' => ListFingerprint::of(self::ADAPTER_VERSION, ['slug' => $extracted['slug']])],
                 inScope: SlugScope::matches($extracted['slug'], $this->slugKeywords),
             );
         }

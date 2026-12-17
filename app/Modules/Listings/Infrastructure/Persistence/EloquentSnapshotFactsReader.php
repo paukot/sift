@@ -33,7 +33,7 @@ final class EloquentSnapshotFactsReader implements SnapshotFactsReader
 
     private const SNAPSHOT_COLUMNS = [
         'id', 'source_listing_id', 'employer_id', 'content_hash', 'hash_version', 'dictionary_version', 'title', 'normalized_title',
-        'description_hash', 'role_term_id', 'seniority_term_id', 'work_mode', 'office_frequency', 'locations', 'languages', 'published_at',
+        'description_hash', 'role_term_id', 'seniority_term_id', 'work_mode', 'work_modes', 'office_frequency', 'locations', 'languages', 'published_at',
     ];
 
     public function find(string $snapshotId): ?SnapshotFacts
@@ -240,10 +240,30 @@ final class EloquentSnapshotFactsReader implements SnapshotFactsReader
                 employerId: $snapshot->employer_id === null ? null : (string) $snapshot->employer_id,
                 employerNormalizedName: $employer instanceof stdClass ? (string) $employer->normalized_name : null,
                 employerDomain: $employer instanceof stdClass && $employer->domain !== null ? (string) $employer->domain : null,
+                workModes: $this->workModes($snapshot->work_modes ?? null),
             );
         }
 
         return $facts;
+    }
+
+    /**
+     * @return list<ListingWorkMode>
+     */
+    private function workModes(mixed $stored): array
+    {
+        $decoded = is_string($stored) ? json_decode($stored, true) : $stored;
+        $modes = [];
+
+        foreach (is_array($decoded) ? $decoded : [] as $value) {
+            $mode = is_string($value) ? ListingWorkMode::tryFrom($value) : null;
+
+            if ($mode !== null && ! in_array($mode, $modes, true)) {
+                $modes[] = $mode;
+            }
+        }
+
+        return $modes;
     }
 
     /**

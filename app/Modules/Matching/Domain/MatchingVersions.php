@@ -10,14 +10,14 @@ namespace App\Modules\Matching\Domain;
  */
 final class MatchingVersions
 {
-    /** The eligibility rules and the reason-code vocabulary. */
-    public const MATCHER = 'matcher-1';
+    /** The eligibility rules and the reason-code vocabulary. matcher-2: a listing open to several seniority levels or work modes matches when any of them is wanted. */
+    public const MATCHER = 'matcher-2';
 
     /** The scoring formulas, bands, rounding and the stable ordering. */
     public const RANKING = 'ranking-1';
 
     /** The shape and content rules of the cluster_feed_items projection. */
-    public const FEED_PROJECTION = 'feed-3';
+    public const FEED_PROJECTION = 'feed-4';
 
     /**
      * The exchange-rate and conversion model used when comparing money. No

@@ -36,7 +36,7 @@ class MatchEvaluationRecordFactory extends Factory
             'evidence' => [],
             'matcher_version' => MatchingVersions::MATCHER,
             'ranking_version' => MatchingVersions::RANKING,
-            'dictionary_version' => 'core-2',
+            'dictionary_version' => 'core-3',
             'input_hash' => hash('sha256', (string) fake()->unique()->uuid()),
             'created_at' => '2026-12-15 12:00:00+00',
         ];

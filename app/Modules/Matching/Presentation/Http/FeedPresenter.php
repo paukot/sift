@@ -102,6 +102,18 @@ final readonly class FeedPresenter
     }
 
     /**
+     * Every level the vacancy is open to, by name ("Mid, Senior").
+     *
+     * @param  array<string, string>  $seniorityNames
+     */
+    private function seniority(FeedItem $item, array $seniorityNames): ?string
+    {
+        $codes = $item->seniorityCodes !== [] ? $item->seniorityCodes : array_values(array_filter([$item->seniorityCode]));
+
+        return $codes === [] ? null : implode(', ', array_map(static fn (string $code): string => $seniorityNames[$code] ?? $code, $codes));
+    }
+
+    /**
      * @param  array<string, string>  $sourceNames
      * @param  array<string, string>  $seniorityNames
      * @param  array<string, string>  $blockIds
@@ -123,7 +135,8 @@ final readonly class FeedPresenter
             'isClosed' => ! $item->clusterActive,
             'workflowStatus' => $item->workflowStatus,
             'workMode' => $item->workMode,
-            'seniority' => $item->seniorityCode === null ? null : ($seniorityNames[$item->seniorityCode] ?? $item->seniorityCode),
+            'workModes' => $item->workModes !== [] ? $item->workModes : array_values(array_filter([$item->workMode])),
+            'seniority' => $this->seniority($item, $seniorityNames),
             'sourceCount' => $item->sourceCount,
             'sources' => array_map(static fn (string $code): string => $sourceNames[$code] ?? $code, $item->sourceCodes),
             'salary' => $this->salary($item),

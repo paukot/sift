@@ -73,6 +73,7 @@ final readonly class EloquentSnapshotRepository implements SnapshotRepository
             'role_term_id' => $snapshot->roleTermId,
             'seniority_term_id' => $snapshot->seniorityTermId,
             'work_mode' => $snapshot->workMode,
+            'work_modes' => array_map(static fn ($mode): string => $mode->value, $snapshot->workModes),
             'published_at' => $snapshot->publishedAt,
             'expires_at' => $snapshot->expiresAt,
             'locations' => $snapshot->locations,

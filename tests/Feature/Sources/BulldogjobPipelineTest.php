@@ -22,15 +22,19 @@ use App\Modules\Sources\Domain\SourcePolicyTerms;
 use App\Shared\Http\HostResolver;
 use App\Shared\Observability\CorrelationId;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Tests\Support\DrainsFetchTasks;
 use Tests\Support\FakeHostResolver;
 use Tests\Support\FrozenClock;
 use Tests\Support\OperatesSources;
 use Tests\Support\RunsArtisanCommands;
+use Tests\Support\SourceDetailPages;
 use Tests\TestCase;
 
 class BulldogjobPipelineTest extends TestCase
 {
+    use DrainsFetchTasks;
     use OperatesSources, RefreshDatabase, RunsArtisanCommands;
 
     private const CORRELATION = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
@@ -89,6 +93,8 @@ class BulldogjobPipelineTest extends TestCase
             3,
         );
 
+        $this->drainFetchTasks($outcome->runId, self::CORRELATION);
+
         return IngestionRunRecord::query()->findOrFail($outcome->runId);
     }
 
@@ -98,7 +104,11 @@ class BulldogjobPipelineTest extends TestCase
         config(['sift.sources.bulldogjob.lists' => ['PHP']]);
 
         $body = $this->fixture('list-php.html');
-        Http::fake(function () use (&$body) {
+        Http::fake(function (Request $request) use (&$body) {
+            if (($offer = SourceDetailPages::response($request->url())) !== null) {
+                return $offer;
+            }
+
             return Http::response($body, 200, ['Content-Type' => 'text/html']);
         });
 
@@ -161,6 +171,7 @@ class BulldogjobPipelineTest extends TestCase
         config(['sift.sources.bulldogjob.lists' => ['PHP']]);
 
         Http::fake([
+            ...SourceDetailPages::stubs(),
             'https://bulldogjob.pl/companies/jobs/s/skills,PHP' => Http::sequence()
                 ->push($this->fixture('list-php-changed-salary.html'), 200, ['Content-Type' => 'text/html'])
                 ->push($this->fixture('list-shape-changed.html'), 200, ['Content-Type' => 'text/html'])

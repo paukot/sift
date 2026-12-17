@@ -308,6 +308,64 @@ class FetchPipelineTest extends TestCase
         $this->assertSame([PlanFetchTasks::PRIORITY_CHANGED], FetchTaskRecord::query()->where('ingestion_run_id', $run->id)->pluck('priority')->unique()->values()->all());
     }
 
+    /**
+     * Discovers the three references with the given list fingerprint (null: none).
+     */
+    private function discoverWithFingerprint(?string $fingerprint): void
+    {
+        $this->useScriptedAdapter(onDiscover: fn (): DiscoveryPage => new DiscoveryPage(array_map(
+            fn (string $id): ListingReference => $this->reference($id, $fingerprint === null ? [] : ['list_fingerprint' => $fingerprint]),
+            self::IDS,
+        ), null));
+    }
+
+    public function test_a_detail_fetch_stores_the_list_fingerprint_and_an_unchanged_one_fetches_nothing(): void
+    {
+        $this->discoverWithFingerprint(str_repeat('a', 64));
+        $this->firstCompleteRun();
+        $this->assertSame([str_repeat('a', 64)], SourceListing::query()->pluck('list_fingerprint')->unique()->values()->all());
+
+        $this->clock->travelTo('2026-12-12 12:00:00');
+        $second = $this->poll('slot-run-0002');
+
+        $this->assertSame(IngestionRunStatus::Succeeded, $second->status);
+        $this->assertSame(0, FetchTaskRecord::query()->where('ingestion_run_id', $second->id)->count());
+    }
+
+    public function test_a_changed_list_fingerprint_refetches_a_fresh_listing_at_once(): void
+    {
+        $this->discoverWithFingerprint(str_repeat('a', 64));
+        $this->firstCompleteRun();
+
+        $this->discoverWithFingerprint(str_repeat('b', 64));
+        $this->clock->travelTo('2026-12-12 12:00:00');
+        $second = $this->poll('slot-run-0002');
+
+        $tasks = FetchTaskRecord::query()->where('ingestion_run_id', $second->id)->get();
+        $this->assertCount(3, $tasks, 'Inside the recheck window, a changed list entry still triggers a fetch.');
+        $this->assertSame([PlanFetchTasks::PRIORITY_CHANGED], $tasks->pluck('priority')->unique()->values()->all());
+
+        $this->drain();
+        $this->assertSame([str_repeat('b', 64)], SourceListing::query()->pluck('list_fingerprint')->unique()->values()->all());
+    }
+
+    public function test_a_listing_fetched_before_fingerprints_existed_is_refetched_once(): void
+    {
+        $this->discoverWithFingerprint(null);
+        $this->firstCompleteRun();
+        $this->assertSame([null], SourceListing::query()->pluck('list_fingerprint')->unique()->values()->all());
+
+        $this->discoverWithFingerprint(str_repeat('c', 64));
+        $this->clock->travelTo('2026-12-12 12:00:00');
+        $second = $this->poll('slot-run-0002');
+        $this->assertCount(3, FetchTaskRecord::query()->where('ingestion_run_id', $second->id)->get());
+        $this->drain();
+
+        $this->clock->travelTo('2026-12-13 12:00:00');
+        $third = $this->poll('slot-run-0003');
+        $this->assertSame(0, FetchTaskRecord::query()->where('ingestion_run_id', $third->id)->count(), 'Once stored, the same fingerprint fetches nothing.');
+    }
+
     public function test_discovering_the_same_reference_again_refreshes_its_backlog_entry_instead_of_adding_one(): void
     {
         $this->useScriptedAdapter(maxFetches: 0);

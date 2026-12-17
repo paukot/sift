@@ -13,6 +13,7 @@ use App\Modules\Sources\Domain\DenialReason;
 use App\Modules\Sources\Domain\Failure\AccessBlocked;
 use App\Modules\Sources\Domain\Failure\InvalidDomainData;
 use App\Modules\Sources\Domain\Failure\PolicyBlocked;
+use App\Modules\Sources\Domain\ListingUnavailable;
 use App\Modules\Sources\Domain\SourcePolicy;
 use App\Modules\Sources\Domain\SourcePolicyTerms;
 use App\Modules\Sources\Infrastructure\Adapters\PracujPl\PracujPlAdapter;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\Http;
 use Tests\Support\FakeHostResolver;
 use Tests\Support\FrozenClock;
 use Tests\Support\OperatesSources;
+use Tests\Support\SourceDetailPages;
 use Tests\TestCase;
 
 final class PracujPlAdapterTest extends TestCase
@@ -81,7 +83,7 @@ final class PracujPlAdapterTest extends TestCase
         return $policy;
     }
 
-    public function test_adapter_is_registered_in_all_environments_and_declares_inline_capabilities(): void
+    public function test_adapter_is_registered_in_all_environments_and_fetches_offer_pages(): void
     {
         $this->app['env'] = 'production';
         $registry = $this->app->make(SourceAdapterRegistry::class);
@@ -90,12 +92,14 @@ final class PracujPlAdapterTest extends TestCase
         $capabilities = $registry->adapterFor('pracuj_pl')->capabilities();
 
         $this->assertSame(PracujPlAdapter::ADAPTER_VERSION, $capabilities->adapterVersion);
-        $this->assertFalse($capabilities->requiresDetailFetch);
+        $this->assertTrue($capabilities->requiresDetailFetch);
+        $this->assertSame(40, $capabilities->maxFetchesPerRun);
+        $this->assertSame(3, $capabilities->recheckAfterDays);
         $this->assertTrue($capabilities->supportsIncrementalCursor);
         $this->assertTrue($capabilities->providesPublicationDate);
         $this->assertTrue($capabilities->providesExpiration);
-        $this->assertFalse($capabilities->supportsRawRetention);
-        $this->assertFalse($capabilities->supportsDescriptionRetention);
+        $this->assertTrue($capabilities->supportsRawRetention);
+        $this->assertTrue($capabilities->supportsDescriptionRetention);
         $this->assertFalse($capabilities->allowsAiProcessing);
         $this->assertSame(2, $capabilities->safeRequestsPerMinute);
         $this->assertSame(10, $capabilities->maxDiscoveryPagesPerRun);
@@ -137,7 +141,7 @@ final class PracujPlAdapterTest extends TestCase
             || str_contains($req->url(), '/aplikowanie/'));
     }
 
-    public function test_discover_paginates_deduplicates_and_normalizes_inline_with_no_detail_request(): void
+    public function test_discover_paginates_deduplicates_and_fetch_reads_the_offer_page(): void
     {
         $this->app->make(SetSourceEnabled::class)('pracuj_pl', true);
         config([
@@ -150,6 +154,7 @@ final class PracujPlAdapterTest extends TestCase
             'https://www.pracuj.pl/praca/php;kw' => Http::response($this->fixture('list-php-page-1.html'), 200, ['Content-Type' => 'text/html']),
             'https://www.pracuj.pl/praca/php;kw?pn=2' => Http::response($this->fixture('list-php-page-2.html'), 200, ['Content-Type' => 'text/html']),
             'https://www.pracuj.pl/praca/laravel;kw' => Http::response($this->fixture('list-empty.html'), 200, ['Content-Type' => 'text/html']),
+            ...SourceDetailPages::stubs(['https://www.pracuj.pl/praca/senior-php-laravel-developer-warszawa,oferta,9001001' => 'offer-full.html']),
         ]);
 
         $adapter = $this->app->make(SourceAdapterRegistry::class)->adapterFor('pracuj_pl');
@@ -169,21 +174,33 @@ final class PracujPlAdapterTest extends TestCase
         $this->assertCount(0, $p3->references);
         $this->assertNull($p3->nextCursor);
 
-        $context = new NormalizationContext('pracuj_pl', $policy->version, PracujPlAdapter::PARSER_VERSION, new DateTimeImmutable('2026-12-11T12:00:00Z'));
-        $acquired = $adapter->fetch($p1->references[0], $policy);
-        $this->assertNull($acquired->rawBody);
-        $this->assertNull($acquired->httpStatus);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', (string) $p1->references[0]->hints['list_fingerprint']);
 
+        $context = new NormalizationContext('pracuj_pl', $policy->version, PracujPlAdapter::PARSER_VERSION, new DateTimeImmutable('2026-12-11T12:00:00Z'), mayKeepDescription: true);
+        $acquired = $adapter->fetch($p1->references[0], $policy);
+        $this->assertSame(200, $acquired->httpStatus);
+        $this->assertStringContainsString('jobOffer', (string) $acquired->rawBody);
+
+        // The offer page adds what the list card lacks: every level, contract, work mode and city.
         $candidate = $adapter->normalize($acquired, $context);
         $this->assertSame('9001001', $candidate->externalId);
         $this->assertSame('Senior PHP / Laravel Developer', $candidate->title);
-        $this->assertSame('Northwind Tech Sp. z o.o.', $candidate->companyName);
-        $this->assertSame(['Remote'], $candidate->workModeLabels);
-        $this->assertSame(['Senior'], $candidate->seniorityLabels);
-        $this->assertSame(['B2B'], $candidate->contractLabels);
+        $this->assertSame('Northwind Sp. z o.o.', $candidate->companyName);
+        $this->assertSame(['Hybrid', 'Remote'], $candidate->workModeLabels);
+        $this->assertSame(['Mid', 'Senior'], $candidate->seniorityLabels);
+        $this->assertSame(['B2B', 'Employment'], $candidate->contractLabels);
+        $this->assertSame(['Warszawa', 'Gdańsk'], $candidate->locationTexts);
         $this->assertSame(1_800_000, $candidate->salaries[0]->minMinor);
         $this->assertSame('net_plus_vat', $candidate->salaries[0]->taxBasis);
-        $this->assertNull($candidate->description);
+        $this->assertStringContainsString('We build a synthetic logistics platform.', (string) $candidate->description);
+        $this->assertStringContainsString('• Design APIs', (string) $candidate->description);
+        $this->assertStringNotContainsString('Vue.js', (string) $candidate->description);
+        $this->assertNotContains('list_page_truncated', $candidate->warnings);
+
+        // A page that only adds a description leaves the list card's fields in place.
+        $other = $adapter->normalize($adapter->fetch($p1->references[1], $policy), $context);
+        $this->assertSame('9001002', $other->externalId);
+        $this->assertStringContainsString('Synthetic project text.', (string) $other->description);
 
         // Malformed row (missing companyName) raises InvalidDomainData.
         try {
@@ -193,7 +210,26 @@ final class PracujPlAdapterTest extends TestCase
             $this->assertSame('company_missing', $failure->reasonCode);
         }
 
-        Http::assertSentCount(3);
+        Http::assertSentCount(6);
+    }
+
+    public function test_an_inactive_offer_page_is_unavailable(): void
+    {
+        $this->app->make(SetSourceEnabled::class)('pracuj_pl', true);
+        config(['sift.sources.pracuj_pl.keywords' => ['php'], 'sift.sources.pracuj_pl.pages_per_keyword' => 1]);
+        $policy = $this->policy(60);
+        $inactive = str_replace('"isActive": true', '"isActive": false', $this->fixture('offer-full.html'));
+
+        Http::fake([
+            'https://www.pracuj.pl/praca/php;kw' => Http::response($this->fixture('list-php-page-1.html'), 200, ['Content-Type' => 'text/html']),
+            'https://www.pracuj.pl/praca/*,oferta,*' => Http::response($inactive, 200, ['Content-Type' => 'text/html']),
+        ]);
+
+        $adapter = $this->app->make(SourceAdapterRegistry::class)->adapterFor('pracuj_pl');
+        $reference = $adapter->discover(DiscoveryCursor::initial(), $policy)->references[0];
+
+        $this->expectException(ListingUnavailable::class);
+        $adapter->fetch($reference, $policy);
     }
 
     public function test_closed_window_sends_zero_requests(): void

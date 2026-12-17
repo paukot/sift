@@ -41,7 +41,7 @@ class ContentHasherTest extends TestCase
 
         $this->assertSame($first->hash, $second->hash);
         $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $first->hash);
-        $this->assertSame('content-1', $first->hashVersion);
+        $this->assertSame('content-2', $first->hashVersion);
         $this->assertSame(ContentHasher::HASH_VERSION, $first->hashVersion);
     }
 

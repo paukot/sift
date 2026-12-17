@@ -65,7 +65,7 @@ class PreviewPresetPerformanceTest extends TestCase
                                            dictionary_version, hash_version, content_hash, title, normalized_title, role_term_id, seniority_term_id, work_mode,
                                            published_at, policy_version, created_at, updated_at)
             SELECT md5('snapshot-' || g)::uuid, md5('listing-' || g)::uuid, 1, '{$at}', '{$at}', 'adapter-1', 'parser-1', 'normalizer-1',
-                   'core-2', 'hash-1', md5('content-' || g) || md5('hash-' || g), 'Developer ' || g, 'developer ' || g,
+                   'core-3', 'hash-1', md5('content-' || g) || md5('hash-' || g), 'Developer ' || g, 'developer ' || g,
                    CASE WHEN g % 4 = 0 THEN ?::uuid ELSE ?::uuid END, CASE WHEN g % 3 = 0 THEN ?::uuid ELSE ?::uuid END,
                    (ARRAY['remote', 'hybrid', 'onsite'])[1 + g % 3],
                    '{$at}'::timestamptz - (g % 30) * interval '1 day', 1, '{$at}', '{$at}'

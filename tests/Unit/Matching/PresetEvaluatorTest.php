@@ -334,6 +334,38 @@ class PresetEvaluatorTest extends TestCase
         $this->assertSame(350, $this->component($salary, PresetComponent::Salary)->permille);
     }
 
+    public function test_a_listing_open_to_several_levels_matches_when_any_level_is_wanted(): void
+    {
+        $result = $this->evaluate(['seniority' => ['senior']], ['seniorityCode' => 'mid', 'seniorityCodes' => ['mid', 'senior']]);
+
+        $this->assertTrue($result->eligible);
+        $this->assertContains(ReasonCode::SeniorityMatch->value, $this->codes($result));
+        $this->assertSame(1000, $this->component($result, PresetComponent::Seniority)->permille);
+
+        $mismatch = $this->evaluate(['seniority' => ['lead']], ['seniorityCode' => 'mid', 'seniorityCodes' => ['mid', 'senior']]);
+        $this->assertFalse($mismatch->eligible);
+        $this->assertContains(ReasonCode::SeniorityMismatch->value, $this->hardCodes($mismatch));
+    }
+
+    public function test_a_listing_offering_several_work_modes_matches_when_any_mode_is_wanted(): void
+    {
+        $result = $this->evaluate(['workModes' => ['hybrid']], ['workMode' => 'remote', 'workModes' => ['remote', 'hybrid'], 'officeDaysPerWeek' => 1]);
+
+        $this->assertTrue($result->eligible);
+        $this->assertContains(ReasonCode::WorkModeMatch->value, $this->codes($result));
+
+        // The office-day limit applies to the hybrid mode it matched.
+        $tooManyDays = $this->evaluate(['workModes' => ['hybrid']], ['workMode' => 'remote', 'workModes' => ['remote', 'hybrid'], 'officeDaysPerWeek' => 3]);
+        $this->assertContains(ReasonCode::OfficeFrequencyTooHigh->value, $this->hardCodes($tooManyDays));
+
+        // A remote match ignores the office days of the hybrid alternative.
+        $remote = $this->evaluate(['workModes' => ['remote']], ['workMode' => 'remote', 'workModes' => ['remote', 'hybrid'], 'officeDaysPerWeek' => 3]);
+        $this->assertTrue($remote->eligible);
+
+        $mismatch = $this->evaluate(['workModes' => ['remote']], ['workMode' => 'hybrid', 'workModes' => ['hybrid', 'onsite']]);
+        $this->assertContains(ReasonCode::WorkModeMismatch->value, $this->hardCodes($mismatch));
+    }
+
     public function test_the_location_component_averages_the_work_mode_and_the_country(): void
     {
         $unknownCountry = $this->evaluate([], ['locations' => []]);

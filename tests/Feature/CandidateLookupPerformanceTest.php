@@ -52,7 +52,7 @@ final class CandidateLookupPerformanceTest extends TestCase
             SELECT md5('dedup-snap-' || g)::uuid,
                    md5('dedup-listing-' || g)::uuid,
                    1, '{$at}', '{$at}', 'adapter-1', 'parser-1', 'normalizer-1',
-                   'core-2', 'hash-1', md5('dedup-content-' || g) || md5('h-' || g),
+                   'core-3', 'hash-1', md5('dedup-content-' || g) || md5('h-' || g),
                    'Developer ' || g, 'developer ' || g, 'remote',
                    '{$at}'::timestamptz, 1, '{$at}', '{$at}'
             FROM generate_series(1, ?) AS g

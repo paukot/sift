@@ -255,6 +255,8 @@ final readonly class ProjectFeed
                 projectionVersion: MatchingVersions::FEED_PROJECTION,
                 projectedAt: $projectedAt,
                 employerId: $representative->employerId,
+                seniorityCodes: $input->allSeniorityCodes(),
+                workModes: $input->allWorkModes(),
             );
         }
 

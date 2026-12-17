@@ -20,7 +20,7 @@ class EvaluationIdentityTest extends TestCase
             'hashVersion' => 'content-1',
             'presetVersionId' => 'version-1',
             'configurationHash' => str_repeat('b', 64),
-            'dictionaryVersion' => 'core-2',
+            'dictionaryVersion' => 'core-3',
             'matcherVersion' => 'matcher-1',
             'rankingVersion' => 'ranking-1',
             'conversionVersion' => 'none',
@@ -47,7 +47,7 @@ class EvaluationIdentityTest extends TestCase
         yield 'hash version' => ['hashVersion', 'content-2'];
         yield 'preset version id' => ['presetVersionId', 'version-2'];
         yield 'configuration hash' => ['configurationHash', str_repeat('d', 64)];
-        yield 'dictionary version' => ['dictionaryVersion', 'core-3'];
+        yield 'dictionary version' => ['dictionaryVersion', 'core-4'];
         yield 'matcher version' => ['matcherVersion', 'matcher-2'];
         yield 'ranking version' => ['rankingVersion', 'ranking-2'];
         yield 'conversion version' => ['conversionVersion', 'ecb-2026-12-15'];

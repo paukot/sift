@@ -85,6 +85,7 @@ final class TheProtocolCandidateMapper
             languageLabels: [],
             publishedAt: $this->parseDate($detail->datePosted),
             expiresAt: $this->parseDate($detail->validThrough),
+            description: $context->mayKeepDescription ? $detail->description : null,
             descriptionHash: $detail->descriptionHash,
             warnings: $warnings,
         );

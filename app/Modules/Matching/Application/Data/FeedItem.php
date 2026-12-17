@@ -13,6 +13,8 @@ final readonly class FeedItem
     /**
      * @param  list<string>  $sourceCodes
      * @param  list<string>  $technologies
+     * @param  list<string>  $seniorityCodes  every level the vacancy is open to (seniorityCode is the lowest)
+     * @param  list<string>  $workModes  every work mode offered (workMode is the most remote)
      */
     public function __construct(
         public string $clusterId,
@@ -40,6 +42,8 @@ final readonly class FeedItem
         public ?string $salaryPeriod,
         public array $technologies,
         public ?string $employerId = null,
+        public array $seniorityCodes = [],
+        public array $workModes = [],
     ) {}
 
     public function cursor(): FeedCursor

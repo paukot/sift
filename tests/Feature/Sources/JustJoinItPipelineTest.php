@@ -95,7 +95,10 @@ class JustJoinItPipelineTest extends TestCase
         ));
     }
 
-    private function pollAndDrain(string $slotToken): IngestionRunRecord
+    /**
+     * @param  list<string>  $fetchFirst  external ids whose tasks run before the others (tasks of one run share a created_at)
+     */
+    private function pollAndDrain(string $slotToken, array $fetchFirst = []): IngestionRunRecord
     {
         Queue::fake();
 
@@ -114,7 +117,8 @@ class JustJoinItPipelineTest extends TestCase
                 ->where('state', FetchTaskState::Pending)
                 ->whereNotNull('activated_at')
                 ->orderBy('created_at')
-                ->get();
+                ->get()
+                ->sortBy(static fn (FetchTaskRecord $task): int => in_array($task->external_id, $fetchFirst, true) ? 0 : 1);
 
             if ($openTasks->isEmpty()) {
                 break;
@@ -215,8 +219,8 @@ class JustJoinItPipelineTest extends TestCase
 
         $salaryListing = SourceListing::query()->where('external_id', $slugSalary)->firstOrFail();
         $snapshot1 = $salaryListing->snapshots()->latest('observed_at')->firstOrFail();
-        // Allowed since ADR 0011, but this adapter reads no description yet.
-        $this->assertNull($snapshot1->description);
+        // Allowed since ADR 0011: the description text is kept with its hash.
+        $this->assertSame('Synthetic engineering role building web platforms in PHP and Drupal.', $snapshot1->description);
         $this->assertNotNull($snapshot1->description_hash);
         $this->assertSame(1, $snapshot1->salaryRanges()->count());
         $range1 = $snapshot1->salaryRanges()->firstOrFail();
@@ -353,7 +357,8 @@ class JustJoinItPipelineTest extends TestCase
             "https://justjoin.it/job-offer/{$slugBad}" => Http::response($this->fixture('offer-with-salary.html'), 200, ['Content-Type' => 'text/html']),
         ]);
 
-        $run = $this->pollAndDrain('slot-chal-01');
+        // The malformed offer is read before the challenge, which stops the run.
+        $run = $this->pollAndDrain('slot-chal-01', [$slugSalary]);
 
         $this->assertSame(IngestionRunStatus::Blocked, $run->status);
         $this->assertGreaterThanOrEqual(1, QuarantinedRecord::query()->count());

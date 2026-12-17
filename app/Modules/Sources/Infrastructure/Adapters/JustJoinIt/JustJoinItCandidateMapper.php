@@ -33,14 +33,17 @@ final class JustJoinItCandidateMapper
     {
         $page = ParsedOfferPage::fromArray($listing->data);
 
-        $contractLabels = $page->contractLabels;
+        $contractLabels = array_values(array_filter(
+            $page->contractLabels,
+            static fn (string $label): bool => mb_strtolower(trim($label)) !== 'any',
+        ));
         $warnings = [];
 
         $jsonLdUnitPeriod = $this->validateJsonLdSalaries($page->jsonLdSalaries);
         $salaries = $this->mapSalaries($page, $jsonLdUnitPeriod);
 
         foreach ($salaries as $salary) {
-            if ($salary->contractLabel !== null && ! in_array($salary->contractLabel, $contractLabels, true)) {
+            if ($salary->contractLabel !== null && mb_strtolower($salary->contractLabel) !== 'any' && ! in_array($salary->contractLabel, $contractLabels, true)) {
                 $contractLabels[] = $salary->contractLabel;
             }
         }
@@ -109,7 +112,7 @@ final class JustJoinItCandidateMapper
             languageLabels: $languageLabels,
             publishedAt: $this->parseDate($page->datePosted),
             expiresAt: $this->parseDate($page->validThrough),
-            description: null,
+            description: $context->mayKeepDescription ? $page->description : null,
             descriptionHash: $page->descriptionHash,
             warnings: $warnings,
         );

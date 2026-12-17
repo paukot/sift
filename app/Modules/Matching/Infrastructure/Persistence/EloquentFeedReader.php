@@ -154,13 +154,8 @@ final class EloquentFeedReader implements FeedReader
             $query->whereRaw('source_codes @> ?::jsonb', [json_encode([$criteria->sourceCode], JSON_THROW_ON_ERROR)]);
         }
 
-        if ($criteria->workModes !== []) {
-            $query->whereIn('work_mode', $criteria->workModes);
-        }
-
-        if ($criteria->seniorityCodes !== []) {
-            $query->whereIn('seniority_code', $criteria->seniorityCodes);
-        }
+        $this->whereListsAny($query, 'work_modes', $criteria->workModes);
+        $this->whereListsAny($query, 'seniority_codes', $criteria->seniorityCodes);
 
         if ($criteria->hasSalary !== null) {
             $query->where('has_salary', $criteria->hasSalary);
@@ -199,7 +194,7 @@ final class EloquentFeedReader implements FeedReader
      * containment per value so the GIN index serves it.
      *
      * @param  Builder<ClusterFeedItemRecord>  $query
-     * @param  'cities'|'contract_types'  $column
+     * @param  'cities'|'contract_types'|'work_modes'|'seniority_codes'  $column
      * @param  list<string>  $values
      */
     private function whereListsAny(Builder $query, string $column, array $values): void
@@ -311,6 +306,8 @@ final class EloquentFeedReader implements FeedReader
             salaryPeriod: $record->salary_period,
             technologies: $record->technologies,
             employerId: $record->employer_id,
+            seniorityCodes: $record->seniority_codes ?? [],
+            workModes: $record->work_modes ?? [],
         );
     }
 }
