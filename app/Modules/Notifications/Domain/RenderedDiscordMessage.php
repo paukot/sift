@@ -15,6 +15,7 @@ final readonly class RenderedDiscordMessage
         public string $title,
         public array $lines,
         public ?string $url = null,
+        public ?RenderedDiscordEmbed $embed = null,
     ) {}
 
     /**

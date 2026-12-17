@@ -3,19 +3,30 @@
 namespace App\Modules\Notifications\Infrastructure\Discord;
 
 use App\Modules\Notifications\Application\Data\NotificationMessage;
+use App\Modules\Notifications\Domain\RenderedDiscordEmbed;
 
 /**
  * Serializes a NotificationMessage into a Discord message request body with mentions disabled.
+ * A message that carries an embed is sent as that embed alone; any other is sent as plain text.
  */
 final class DiscordPayloadFormatter
 {
     public const DISCORD_CONTENT_LIMIT = 2000;
 
     /**
-     * @return array{content: string, allowed_mentions: array{parse: list<string>}}
+     * @return array{content?: string, embeds?: list<array<string, mixed>>, allowed_mentions: array{parse: list<string>}}
      */
     public function format(NotificationMessage $message): array
     {
+        if ($message->embed !== null) {
+            return [
+                'embeds' => [$this->embed($message->embed)],
+                'allowed_mentions' => [
+                    'parse' => [],
+                ],
+            ];
+        }
+
         $parts = [$message->title];
 
         if ($message->lines !== []) {
@@ -40,5 +51,39 @@ final class DiscordPayloadFormatter
                 'parse' => [],
             ],
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function embed(RenderedDiscordEmbed $embed): array
+    {
+        $body = [
+            'title' => $embed->title,
+            'color' => $embed->color,
+            'fields' => $embed->fields,
+        ];
+
+        if ($embed->url !== null) {
+            $body['url'] = $embed->url;
+        }
+
+        if ($embed->description !== '') {
+            $body['description'] = $embed->description;
+        }
+
+        if ($embed->authorName !== null && $embed->authorName !== '') {
+            $body['author'] = ['name' => $embed->authorName];
+        }
+
+        if ($embed->footer !== null && $embed->footer !== '') {
+            $body['footer'] = ['text' => $embed->footer];
+        }
+
+        if ($embed->timestamp !== null) {
+            $body['timestamp'] = $embed->timestamp;
+        }
+
+        return $body;
     }
 }

@@ -27,6 +27,16 @@ final class DiscordMarkdown
     }
 
     /**
+     * Collapse whitespace for places that never render Markdown (embed author and footer).
+     */
+    public static function plain(string $text): string
+    {
+        $collapsed = preg_replace('/\s+/u', ' ', trim($text)) ?? trim($text);
+
+        return preg_replace('/@(everyone|here)/i', "@\u{200B}$1", $collapsed) ?? $collapsed;
+    }
+
+    /**
      * Truncate a plain string cleanly on character boundaries.
      */
     public static function truncate(string $text, int $maxLength): string

@@ -132,7 +132,7 @@ final class Phase5ExitGateTest extends TestCase
             }
 
             if (str_starts_with($url, self::WEBHOOK_URL)) {
-                $sentWebhookBodies[] = (string) ($request->data()['content'] ?? '');
+                $sentWebhookBodies[] = (string) json_encode($request->data(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
                 return Http::response(['id' => 'wh-exit-'.count($sentWebhookBodies)], 200);
             }

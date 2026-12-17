@@ -18,6 +18,18 @@ final class DiscordMessageRenderer
 
     public const MAX_TOTAL_CHARS = 1900;
 
+    public const MAX_EMBED_REASONS = 6;
+
+    public const MAX_EMBED_REASON_LENGTH = 200;
+
+    public const MAX_EMBED_SUMMARY_LENGTH = 600;
+
+    public const MAX_EMBED_SOURCES = 6;
+
+    public const MAX_EMBED_FIELD_VALUE_LENGTH = 1000;
+
+    public const MAX_EMBED_FOOTER_LENGTH = 200;
+
     public function renderMatch(string $idempotencyKey, RenderedMatchPayload $payload): RenderedDiscordMessage
     {
         $title = DiscordMarkdown::truncate(
@@ -62,7 +74,130 @@ final class DiscordMessageRenderer
 
         $footer = $this->sourceAndAppLines($payload->sourceLinks, $payload->appClusterUrl);
 
-        return $this->assembleBounded($idempotencyKey, $title, $lines, $footer, $payload->appClusterUrl);
+        return $this->assembleBounded($idempotencyKey, $title, $lines, $footer, $payload->appClusterUrl, $this->matchEmbed($payload));
+    }
+
+    /**
+     * The card a vacancy alert is delivered as: the role as a clickable title, the
+     * company above it, a colour that tracks the score, and the facts as fields.
+     */
+    private function matchEmbed(RenderedMatchPayload $payload): RenderedDiscordEmbed
+    {
+        $score = max(0, min(100, $payload->score));
+
+        $fields = [
+            $this->field('Score', sprintf('**%d**/100', $score), true),
+            $this->field('Salary', DiscordMarkdown::escape($payload->salaryContext), true),
+            $this->field('Work mode', DiscordMarkdown::escape($payload->workMode), true),
+            $this->field('Location', DiscordMarkdown::escape($payload->location), true),
+            $this->field('Seniority', DiscordMarkdown::escape($payload->seniority), true),
+            $this->field('Preset', DiscordMarkdown::escape($payload->presetName), true),
+        ];
+
+        $links = $this->embedLinks($payload);
+        if ($links !== '') {
+            $fields[] = $this->field('Links', $links, false);
+        }
+
+        $kind = $payload->isUpdate ? 'Updated listing' : 'New listing';
+
+        return new RenderedDiscordEmbed(
+            title: DiscordMarkdown::truncate(DiscordMarkdown::escape($payload->title), self::MAX_TITLE_LENGTH),
+            url: $this->embedUrl($payload),
+            description: $this->embedDescription($payload),
+            color: self::colorForScore($score),
+            authorName: DiscordMarkdown::truncate(DiscordMarkdown::plain($payload->employer), self::MAX_TITLE_LENGTH),
+            fields: array_values(array_filter($fields, static fn (array $field): bool => $field['value'] !== '')),
+            footer: DiscordMarkdown::truncate($kind.' · '.DiscordMarkdown::plain($payload->presetName), self::MAX_EMBED_FOOTER_LENGTH),
+            timestamp: $payload->detectedAtIso,
+        );
+    }
+
+    private static function colorForScore(int $score): int
+    {
+        return match (true) {
+            $score >= 85 => 0x2ECC71,
+            $score >= 70 => 0x3498DB,
+            $score >= 50 => 0xF1C40F,
+            default => 0x95A5A6,
+        };
+    }
+
+    private function embedDescription(RenderedMatchPayload $payload): string
+    {
+        $sections = [];
+
+        $reasons = array_slice($payload->reasons, 0, self::MAX_EMBED_REASONS);
+        if ($reasons !== []) {
+            $bullets = array_map(
+                static fn (string $reason): string => '• '.DiscordMarkdown::truncate(DiscordMarkdown::escape($reason), self::MAX_EMBED_REASON_LENGTH),
+                $reasons,
+            );
+            $sections[] = "**Why it matched**\n".implode("\n", $bullets);
+        }
+
+        if ($payload->isUpdate && trim($payload->changedSummary) !== '') {
+            $sections[] = '**Changed**'."\n".DiscordMarkdown::truncate(DiscordMarkdown::escape($payload->changedSummary), self::MAX_EMBED_REASON_LENGTH);
+        }
+
+        if ($payload->aiSummary !== null && trim($payload->aiSummary) !== '') {
+            $sections[] = "**AI summary** (unverified)\n".DiscordMarkdown::truncate(DiscordMarkdown::escape($payload->aiSummary), self::MAX_EMBED_SUMMARY_LENGTH);
+        }
+
+        return implode("\n\n", $sections);
+    }
+
+    private function embedLinks(RenderedMatchPayload $payload): string
+    {
+        $links = [];
+
+        foreach (array_slice($payload->sourceLinks, 0, self::MAX_EMBED_SOURCES) as $link) {
+            if (self::isWebUrl($link->url)) {
+                $links[] = sprintf('[%s](%s)', DiscordMarkdown::escape($link->sourceLabel), $link->url);
+            }
+        }
+
+        $lines = [];
+        if ($links !== []) {
+            $lines[] = implode(' · ', $links);
+        }
+
+        if (self::isWebUrl($payload->appClusterUrl)) {
+            $lines[] = sprintf('[Open in Sift](%s)', $payload->appClusterUrl);
+        }
+
+        return DiscordMarkdown::truncate(implode("\n", $lines), self::MAX_EMBED_FIELD_VALUE_LENGTH);
+    }
+
+    /**
+     * The title links to the first source's ad, falling back to the vacancy in Sift.
+     */
+    private function embedUrl(RenderedMatchPayload $payload): ?string
+    {
+        foreach ($payload->sourceLinks as $link) {
+            if (self::isWebUrl($link->url)) {
+                return $link->url;
+            }
+        }
+
+        return self::isWebUrl($payload->appClusterUrl) ? $payload->appClusterUrl : null;
+    }
+
+    private static function isWebUrl(string $url): bool
+    {
+        return preg_match('#^https?://[^\s]+$#', $url) === 1;
+    }
+
+    /**
+     * @return array{name: string, value: string, inline: bool}
+     */
+    private function field(string $name, string $value, bool $inline): array
+    {
+        return [
+            'name' => $name,
+            'value' => DiscordMarkdown::truncate($value, self::MAX_EMBED_FIELD_VALUE_LENGTH),
+            'inline' => $inline,
+        ];
     }
 
     public function renderDigest(string $idempotencyKey, RenderedDigestPayload $payload): RenderedDiscordMessage
@@ -196,6 +331,7 @@ final class DiscordMessageRenderer
         array $bodyLines,
         array $footerLines,
         ?string $url,
+        ?RenderedDiscordEmbed $embed = null,
     ): RenderedDiscordMessage {
         $normalizedFooter = array_map(
             static fn (string $line): string => DiscordMarkdown::truncate($line, self::MAX_LINE_LENGTH),
@@ -236,6 +372,7 @@ final class DiscordMessageRenderer
             title: $title,
             lines: $allLines,
             url: $url,
+            embed: $embed,
         );
     }
 }

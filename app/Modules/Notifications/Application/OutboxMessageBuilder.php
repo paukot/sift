@@ -27,7 +27,7 @@ final readonly class OutboxMessageBuilder
         $payload = $item->payload;
 
         $rendered = match ($item->eventType) {
-            NotificationEventType::NewMatch, NotificationEventType::MaterialChange => $this->renderMatch($item->idempotencyKey, $payload),
+            NotificationEventType::NewMatch, NotificationEventType::MaterialChange => $this->renderMatch($item, $payload),
             NotificationEventType::HourlyBatch, NotificationEventType::DailyDigest => $this->renderDigest($item->idempotencyKey, $payload),
             NotificationEventType::SourceHealth => $this->renderSourceHealth($item->idempotencyKey, $payload),
             NotificationEventType::Test => $this->renderTest($item->idempotencyKey, $payload),
@@ -39,9 +39,9 @@ final readonly class OutboxMessageBuilder
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function renderMatch(string $idempotencyKey, array $payload): RenderedDiscordMessage
+    private function renderMatch(OutboxItemRecord $item, array $payload): RenderedDiscordMessage
     {
-        return $this->renderer->renderMatch($idempotencyKey, new RenderedMatchPayload(
+        return $this->renderer->renderMatch($item->idempotencyKey, new RenderedMatchPayload(
             score: $this->intValue($payload, 'score'),
             presetName: $this->stringValue($payload, 'preset_name', 'Preset'),
             title: $this->stringValue($payload, 'title', 'Untitled role'),
@@ -55,6 +55,8 @@ final readonly class OutboxMessageBuilder
             aiSummary: $this->nullableString($payload, 'ai_summary'),
             sourceLinks: $this->sourceLinks($payload['source_links'] ?? []),
             appClusterUrl: $this->stringValue($payload, 'app_cluster_url', 'http://localhost'),
+            isUpdate: $item->eventType === NotificationEventType::MaterialChange,
+            detectedAtIso: $item->createdAt->format('c'),
         ));
     }
 
@@ -136,6 +138,7 @@ final readonly class OutboxMessageBuilder
             title: $rendered->title,
             lines: $rendered->lines,
             url: $httpsUrl,
+            embed: $rendered->embed,
         );
     }
 

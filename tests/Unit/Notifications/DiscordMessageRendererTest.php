@@ -101,6 +101,133 @@ final class DiscordMessageRendererTest extends TestCase
         $this->assertStringContainsString('Open in Sift: https://sift.tailnet.ts.net/clusters/c-2', $content);
     }
 
+    public function test_renders_a_match_as_an_embed_with_a_clickable_title_and_score_colour(): void
+    {
+        $renderer = new DiscordMessageRenderer;
+
+        $rendered = $renderer->renderMatch('key-embed', new RenderedMatchPayload(
+            score: 87,
+            presetName: 'PHP/Laravel',
+            title: 'Senior PHP *Developer*',
+            employer: 'Example @everyone Co',
+            workMode: 'Remote',
+            location: 'Poland',
+            salaryContext: 'B2B 22-27k PLN net + VAT/month',
+            seniority: 'Senior',
+            reasons: ['Laravel + PHP required', 'salary above floor'],
+            changedSummary: 'Qualifying match detected',
+            aiSummary: 'Backend API team.',
+            sourceLinks: [
+                new RenderedSourceLink('No Fluff Jobs', 'https://nofluffjobs.com/pl/job/example-1'),
+                new RenderedSourceLink('Just Join IT', 'https://justjoin.it/job-offer/example-2'),
+            ],
+            appClusterUrl: 'https://sift.tailnet.ts.net/clusters/c-1',
+            detectedAtIso: '2026-12-16T02:00:00+00:00',
+        ));
+
+        $embed = $rendered->embed;
+        $this->assertNotNull($embed);
+        $this->assertSame('Senior PHP \\*Developer\\*', $embed->title);
+        $this->assertSame('https://nofluffjobs.com/pl/job/example-1', $embed->url);
+        $this->assertSame(0x2ECC71, $embed->color);
+        $this->assertSame('New listing · PHP/Laravel', $embed->footer);
+        $this->assertSame('2026-12-16T02:00:00+00:00', $embed->timestamp);
+        $this->assertStringNotContainsString('@everyone', (string) $embed->authorName);
+        $this->assertStringContainsString("• Laravel + PHP required\n• salary above floor", $embed->description);
+        $this->assertStringContainsString('Backend API team.', $embed->description);
+        $this->assertStringNotContainsString('Qualifying match detected', $embed->description);
+
+        $fields = array_column($embed->fields, 'value', 'name');
+        $this->assertSame('**87**/100', $fields['Score']);
+        $this->assertSame('B2B 22-27k PLN net + VAT/month', $fields['Salary']);
+        $this->assertStringContainsString('[Just Join IT](https://justjoin.it/job-offer/example-2)', $fields['Links']);
+        $this->assertStringContainsString('[Open in Sift](https://sift.tailnet.ts.net/clusters/c-1)', $fields['Links']);
+    }
+
+    public function test_embed_marks_updates_and_falls_back_to_the_sift_link_without_sources(): void
+    {
+        $renderer = new DiscordMessageRenderer;
+
+        $rendered = $renderer->renderMatch('key-update', new RenderedMatchPayload(
+            score: 40,
+            presetName: 'Preset',
+            title: 'Role',
+            employer: 'Acme',
+            workMode: 'Remote',
+            location: 'Warsaw',
+            salaryContext: 'Salary not disclosed',
+            seniority: 'Mid',
+            reasons: [],
+            changedSummary: 'Salary raised',
+            aiSummary: null,
+            sourceLinks: [],
+            appClusterUrl: 'https://sift.test/clusters/c-9',
+            isUpdate: true,
+        ));
+
+        $embed = $rendered->embed;
+        $this->assertNotNull($embed);
+        $this->assertSame('https://sift.test/clusters/c-9', $embed->url);
+        $this->assertSame(0x95A5A6, $embed->color);
+        $this->assertSame('Updated listing · Preset', $embed->footer);
+        $this->assertSame("**Changed**\nSalary raised", $embed->description);
+        $this->assertNull($embed->timestamp);
+    }
+
+    public function test_embed_stays_inside_discord_limits_for_oversized_listings(): void
+    {
+        $renderer = new DiscordMessageRenderer;
+
+        $rendered = $renderer->renderMatch('key-big', new RenderedMatchPayload(
+            score: 92,
+            presetName: str_repeat('P', 300),
+            title: str_repeat('LongTitle ', 60),
+            employer: str_repeat('Employer ', 60),
+            workMode: 'Remote',
+            location: str_repeat('Somewhere ', 200),
+            salaryContext: str_repeat('Salary ', 400),
+            seniority: 'Senior',
+            reasons: array_fill(0, 12, str_repeat('VeryDetailedMatchReason ', 40)),
+            changedSummary: 'x',
+            aiSummary: str_repeat('Optional AI summary text ', 200),
+            sourceLinks: array_map(
+                static fn (int $n): RenderedSourceLink => new RenderedSourceLink('Board '.$n, 'https://board.example/job/'.str_repeat('a', 200).$n),
+                range(1, 12),
+            ),
+            appClusterUrl: 'https://sift.test/clusters/c-1',
+        ));
+
+        $embed = $rendered->embed;
+        $this->assertNotNull($embed);
+
+        $total = mb_strlen($embed->title) + mb_strlen($embed->description) + mb_strlen((string) $embed->authorName) + mb_strlen((string) $embed->footer);
+        foreach ($embed->fields as $field) {
+            $this->assertLessThanOrEqual(256, mb_strlen($field['name']));
+            $this->assertLessThanOrEqual(1024, mb_strlen($field['value']));
+            $total += mb_strlen($field['name']) + mb_strlen($field['value']);
+        }
+
+        $this->assertLessThanOrEqual(256, mb_strlen($embed->title));
+        $this->assertLessThanOrEqual(256, mb_strlen((string) $embed->authorName));
+        $this->assertLessThanOrEqual(2048, mb_strlen((string) $embed->footer));
+        $this->assertLessThanOrEqual(4096, mb_strlen($embed->description));
+        $this->assertLessThanOrEqual(25, count($embed->fields));
+        $this->assertLessThanOrEqual(6000, $total);
+    }
+
+    public function test_non_match_messages_carry_no_embed(): void
+    {
+        $renderer = new DiscordMessageRenderer;
+
+        $test = $renderer->renderTest('test-1', new RenderedTestPayload(
+            channelName: 'Admin DM',
+            sentAtIso: '2026-12-16T02:00:00Z',
+            appNotificationsUrl: 'https://sift.test/notifications',
+        ));
+
+        $this->assertNull($test->embed);
+    }
+
     public function test_renders_digest_source_health_and_test_messages(): void
     {
         $renderer = new DiscordMessageRenderer;

@@ -26,5 +26,7 @@ final readonly class RenderedMatchPayload
         public ?string $aiSummary,
         public array $sourceLinks,
         public string $appClusterUrl,
+        public bool $isUpdate = false,
+        public ?string $detectedAtIso = null,
     ) {}
 }

@@ -10,6 +10,9 @@ use App\Modules\Notifications\Application\Data\NotificationMessage;
 use App\Modules\Notifications\Domain\ChannelDeliveryFailed;
 use App\Modules\Notifications\Domain\ChannelType;
 use App\Modules\Notifications\Domain\DeliveryErrorCode;
+use App\Modules\Notifications\Domain\DiscordMessageRenderer;
+use App\Modules\Notifications\Domain\RenderedMatchPayload;
+use App\Modules\Notifications\Domain\RenderedSourceLink;
 use App\Modules\Notifications\Infrastructure\Discord\DiscordChannelTransportRouter;
 use App\Modules\Notifications\Infrastructure\Fake\FakeChannelDeliveryTransport;
 use Database\Seeders\AdminSeeder;
@@ -124,6 +127,70 @@ final class DiscordTransportsTest extends TestCase
             $this->assertSame(DeliveryErrorCode::DmForbidden, $failure->errorCode);
             $this->assertStringNotContainsString('BotSecretTokenValue987654', $failure->getMessage());
         }
+    }
+
+    public function test_dm_transport_posts_a_match_as_an_embed_without_plain_content(): void
+    {
+        $this->seed(AdminSeeder::class);
+        $user = User::query()->sole();
+        config()->set('sift.fakes.discord', false);
+        config()->set('sift.discord.bot_token', 'BotSecretTokenValue987654');
+
+        $channels = app(NotificationChannelRepository::class);
+        $channel = $channels->create(new NewNotificationChannel(
+            id: (string) Str::uuid7(),
+            userId: (string) $user->getKey(),
+            type: ChannelType::DiscordDm,
+            name: 'Admin DM',
+            discordUserId: '555666777888999000',
+            verifiedAt: new DateTimeImmutable('2026-12-16T01:00:00Z'),
+        ));
+
+        $captured = null;
+        Http::fake([
+            'https://discord.com/api/v10/users/@me/channels' => Http::response(['id' => 'dm-chan-42'], 200),
+            'https://discord.com/api/v10/channels/dm-chan-42/messages' => function (Request $request) use (&$captured) {
+                $captured = $request->data();
+
+                return Http::response(['id' => 'dm-msg-1'], 200);
+            },
+        ]);
+
+        $rendered = (new DiscordMessageRenderer)->renderMatch('dm-embed-1', new RenderedMatchPayload(
+            score: 91,
+            presetName: 'PHP/Laravel',
+            title: 'Senior PHP Developer',
+            employer: 'Acme',
+            workMode: 'Remote',
+            location: 'Warsaw',
+            salaryContext: 'B2B 25k PLN',
+            seniority: 'Senior',
+            reasons: ['Laravel required'],
+            changedSummary: 'New',
+            aiSummary: null,
+            sourceLinks: [new RenderedSourceLink('No Fluff Jobs', 'https://nofluffjobs.com/pl/job/1')],
+            appClusterUrl: 'https://sift.test/clusters/c-1',
+        ));
+
+        app(ChannelDeliveryTransport::class)->deliver($channel, new NotificationMessage(
+            idempotencyKey: $rendered->idempotencyKey,
+            title: $rendered->title,
+            lines: $rendered->lines,
+            url: $rendered->url,
+            embed: $rendered->embed,
+        ));
+
+        $this->assertIsArray($captured);
+        $this->assertArrayNotHasKey('content', $captured);
+        $this->assertSame(['parse' => []], $captured['allowed_mentions']);
+        $this->assertCount(1, $captured['embeds']);
+
+        $embed = $captured['embeds'][0];
+        $this->assertSame('Senior PHP Developer', $embed['title']);
+        $this->assertSame('https://nofluffjobs.com/pl/job/1', $embed['url']);
+        $this->assertSame(['name' => 'Acme'], $embed['author']);
+        $this->assertSame(0x2ECC71, $embed['color']);
+        $this->assertContains('Score', array_column($embed['fields'], 'name'));
     }
 
     public function test_fake_channel_transport_is_used_when_fakes_enabled(): void

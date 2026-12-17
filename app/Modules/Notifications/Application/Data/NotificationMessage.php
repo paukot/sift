@@ -2,6 +2,7 @@
 
 namespace App\Modules\Notifications\Application\Data;
 
+use App\Modules\Notifications\Domain\RenderedDiscordEmbed;
 use InvalidArgumentException;
 
 /**
@@ -24,6 +25,7 @@ final readonly class NotificationMessage
         public string $title,
         public array $lines = [],
         public ?string $url = null,
+        public ?RenderedDiscordEmbed $embed = null,
     ) {
         if (preg_match('/^[A-Za-z0-9:_\-.]{1,255}$/', $idempotencyKey) !== 1) {
             throw new InvalidArgumentException('An idempotency key is 1 to 255 letters, digits or : _ - . characters.');
