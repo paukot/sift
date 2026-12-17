@@ -29,6 +29,7 @@ final class ListingsIndexRequest extends FormRequest
             'sort' => ['nullable', 'string', Rule::in(BrowseListingsQuery::SORT_KEYS)],
             'dir' => ['nullable', 'string', Rule::in(BrowseListingsQuery::SORT_DIRECTIONS)],
             'show_blocked' => ['nullable', 'string', Rule::in(['1', '0'])],
+            'min_score' => ['nullable', 'integer', 'min:1', 'max:100'],
         ];
     }
 
@@ -90,6 +91,13 @@ final class ListingsIndexRequest extends FormRequest
     public function showsBlocked(): bool
     {
         return $this->cleanString('show_blocked') === '1';
+    }
+
+    public function minScore(): ?int
+    {
+        $score = $this->cleanString('min_score');
+
+        return $score === null ? null : (int) $score;
     }
 
     public function pageNumber(): int

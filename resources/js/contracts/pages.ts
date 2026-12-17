@@ -353,6 +353,7 @@ export type ListingsIndexPageProps = {
         seniority: string;
         has_salary: string;
         show_blocked: string;
+        min_score: string;
     };
     sort: SortState;
     listings: {
@@ -429,10 +430,13 @@ export type ListingStatusEventItem = {
 };
 
 export type ListingDetailPageProps = {
+    tracking: ApplicationTracking;
     listing: {
         id: string;
         /** The viewer's best match score; null when no preset of theirs matches. */
         score: number | null;
+        /** The vacancy of this listing as an application, when it has one. */
+        application: VacancyCandidate | null;
         externalId: string;
         canonicalUrl: string | null;
         rawUrl: string;
@@ -795,6 +799,9 @@ export type ApplicationRow = {
         notes: string | null;
     };
 };
+
+/** What the form that adds a listing's vacancy to the applications needs. */
+export type ApplicationTracking = { today: string; stages: FeedOption[]; trackUrl: string };
 
 /** A fetched vacancy found while adding an application. */
 export type VacancyCandidate = {

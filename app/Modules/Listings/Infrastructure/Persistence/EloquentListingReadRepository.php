@@ -46,6 +46,7 @@ final class EloquentListingReadRepository implements ListingReadRepository
             ->with(['employer', 'currentSnapshot.salaryRanges'])
             ->withCount('snapshots');
 
+        $this->joinScore($query, $criteria);
         $this->applyCriteria($query, $criteria);
         $this->applySort($query, $criteria);
 
@@ -228,9 +229,51 @@ final class EloquentListingReadRepository implements ListingReadRepository
             ListingSortKey::Salary => $this->sortBySalary($query, $direction),
             ListingSortKey::Published => $query->orderByRaw("coalesce(source_listings.published_at, source_listings.last_seen_at) {$direction}"),
             ListingSortKey::LastSeen => $query->orderBy('source_listings.last_seen_at', $direction),
+            ListingSortKey::Score => $criteria->scoreOwnerId === null ? $query : $query->orderByRaw("sorted_score.score {$direction} nulls last"),
         };
 
         $query->orderBy('source_listings.id');
+    }
+
+    /**
+     * The score of a listing is the highest score among the owner's evaluations that are current: made on the listing's
+     * current snapshot against the active version of one of their enabled presets, the latest of each (snapshot, version)
+     * pair, and eligible. It is the rule of the feed's match reader, applied here in SQL so the score can order and
+     * filter the page; a listing without such an evaluation has a null score.
+     *
+     * @param  Builder<SourceListing>  $query
+     */
+    private function joinScore(Builder $query, ListingPageCriteria $criteria): void
+    {
+        $wanted = $criteria->sort === ListingSortKey::Score || $criteria->minScore !== null;
+
+        if (! $wanted || $criteria->scoreOwnerId === null) {
+            return;
+        }
+
+        $latest = DB::table('match_evaluations')
+            ->selectRaw('distinct on (snapshot_id, preset_version_id) preset_version_id, score, eligible')
+            ->whereColumn('match_evaluations.source_listing_id', 'source_listings.id')
+            ->whereColumn('match_evaluations.snapshot_id', 'source_listings.current_snapshot_id')
+            ->orderBy('snapshot_id')
+            ->orderBy('preset_version_id')
+            ->orderByDesc('evaluated_at')
+            ->orderBy('id');
+
+        $query->leftJoinLateral(
+            DB::query()
+                ->fromSub($latest, 'latest')
+                ->join('role_preset_versions as v', 'v.id', '=', 'latest.preset_version_id')
+                ->join('role_presets as p', static function ($join): void {
+                    $join->on('p.id', '=', 'v.preset_id')->on('p.active_version_id', '=', 'v.id');
+                })
+                ->where('p.enabled', true)
+                ->whereNull('p.archived_at')
+                ->where('p.owner_user_id', $criteria->scoreOwnerId)
+                ->where('latest.eligible', true)
+                ->selectRaw('max(latest.score) as score'),
+            'sorted_score',
+        );
     }
 
     /**
@@ -265,6 +308,10 @@ final class EloquentListingReadRepository implements ListingReadRepository
     private function applyCriteria(Builder $query, ListingPageCriteria $criteria): void
     {
         $this->excludeEmployers($query, $criteria->excludedEmployerIds);
+
+        if ($criteria->minScore !== null && $criteria->scoreOwnerId !== null) {
+            $query->where('sorted_score.score', '>=', $criteria->minScore);
+        }
 
         if ($criteria->sourceId !== null) {
             $query->where('source_id', $criteria->sourceId);

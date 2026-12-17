@@ -2,6 +2,7 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import EmptyState from '@/components/EmptyState';
 import BlockCompanyControl from '@/components/BlockCompanyControl';
 import BlockedBadge from '@/components/BlockedBadge';
+import AddApplicationButton from '@/components/AddApplicationButton';
 import BackLink from '@/components/BackLink';
 import ScoreTile from '@/components/ScoreTile';
 import { ExternalLink } from 'lucide-react';
@@ -29,7 +30,7 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
     );
 }
 
-export default function ListingShow({ listing }: ListingDetailPageProps) {
+export default function ListingShow({ listing, tracking }: ListingDetailPageProps) {
     const { nav } = usePage().props;
     const current = listing.currentSnapshot;
     const pageTitle = current?.title ?? `Listing ${listing.externalId}`;
@@ -68,6 +69,11 @@ export default function ListingShow({ listing }: ListingDetailPageProps) {
                             <span className="font-mono">{listing.externalId}</span>
                             {listing.source.linkBackRequired && <span> · Link-back required by source policy</span>}
                         </p>
+                        {listing.application !== null && (
+                            <div className="mt-3">
+                                <AddApplicationButton application={listing.application} tracking={tracking} />
+                            </div>
+                        )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">

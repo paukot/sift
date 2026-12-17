@@ -2,6 +2,7 @@
 
 namespace App\Modules\Operations\Application\Data;
 
+use App\Modules\Workflow\Application\Data\VacancyCandidate;
 use DateTimeImmutable;
 
 final readonly class ListingDetailView
@@ -32,5 +33,6 @@ final readonly class ListingDetailView
         public array $observations,
         public array $statusEvents,
         public ?int $score = null,
+        public ?VacancyCandidate $application = null,
     ) {}
 }

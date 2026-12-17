@@ -16,6 +16,8 @@ final readonly class ListingInspectionFilters
     /**
      * @param  list<string>  $sourceIdOrder  source ids in the order of their names, used to sort by source
      * @param  list<string>  $excludedEmployerIds  employers whose listings are left out
+     * @param  string|null  $scoreOwnerId  the user whose match scores order and filter the page
+     * @param  int|null  $minScore  only listings this user's presets match with at least this score
      */
     public function __construct(
         public ?string $sourceId = null,
@@ -28,5 +30,7 @@ final readonly class ListingInspectionFilters
         public SortDirection $direction = SortDirection::Desc,
         public array $sourceIdOrder = [],
         public array $excludedEmployerIds = [],
+        public ?string $scoreOwnerId = null,
+        public ?int $minScore = null,
     ) {}
 }

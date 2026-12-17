@@ -384,4 +384,39 @@ class ApplicationsTest extends TestCase
 
         $this->assertSame(['2026-12-18', 'Call the recruiter', 'Phone screen booked'], [$row['followUpOn'], $row['nextAction'], $row['note']]);
     }
+
+    public function test_the_listing_page_offers_to_add_the_vacancy_as_an_application_and_the_table_does_not(): void
+    {
+        $clusterId = $this->fetchedVacancy();
+        $listingId = (string) SourceListing::query()->value('id');
+
+        $table = $this->get(route('listings.index'))->assertOk()->viewData('page')['props'];
+        $this->assertArrayNotHasKey('application', $table['listings']['items'][0]);
+        $this->assertArrayNotHasKey('tracking', $table);
+
+        $shown = $this->get(route('listings.show', $listingId))->assertOk()->viewData('page')['props'];
+        $application = $shown['listing']['application'];
+
+        $this->assertSame([$clusterId, true, null], [$application['clusterId'], $application['isTrackable'], $application['reason']]);
+        $this->assertSame([$this->source->name], array_column($application['boards'], 'sourceName'));
+        $this->assertSame(route('applications.track', absolute: false), $shown['tracking']['trackUrl']);
+        $this->assertSame(['applied', 'interviewing', 'offer', 'rejected', 'withdrawn'], array_column($shown['tracking']['stages'], 'value'));
+
+        $this->post(route('applications.track'), $this->tracked($clusterId))->assertSessionHasNoErrors();
+
+        $application = $this->get(route('listings.show', $listingId))->viewData('page')['props']['listing']['application'];
+        $this->assertFalse($application['isTrackable']);
+        $this->assertSame('Already in your applications.', $application['reason']);
+        $this->assertSame('applied', $application['status']);
+    }
+
+    public function test_a_member_has_no_listings_table_and_sees_none_of_the_admins_applications(): void
+    {
+        $this->appliedVacancy();
+        $member = User::factory()->create(['email' => 'member@sift.test']);
+        $this->actingAs($member);
+
+        $this->assertSame([], $this->rows());
+        $this->get(route('listings.index'))->assertForbidden();
+    }
 }

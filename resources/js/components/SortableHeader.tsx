@@ -9,13 +9,15 @@ type SortableHeaderProps = {
     label: string;
     /** The order the server applied. */
     sort: SortState;
+    /** The direction a first click orders by; ascending unless a high value is the one to look for first. */
+    firstDirection?: 'asc' | 'desc';
 };
 
 /**
- * A column heading that orders the table on the server: ascending first, then descending. Every other query parameter
+ * A column heading that orders the table on the server: ascending first (or the given first direction), then the other. Every other query parameter
  * of the address is kept and paging starts again from the first page.
  */
-export default function SortableHeader({ column, label, sort }: SortableHeaderProps) {
+export default function SortableHeader({ column, label, sort, firstDirection = 'asc' }: SortableHeaderProps) {
     const { url } = usePage();
     const active = sort.key === column;
     const ascending = active && sort.direction === 'asc';
@@ -24,7 +26,7 @@ export default function SortableHeader({ column, label, sort }: SortableHeaderPr
     const apply = () => {
         const target = new URL(url, window.location.origin);
         target.searchParams.set('sort', column);
-        target.searchParams.set('dir', ascending ? 'desc' : 'asc');
+        target.searchParams.set('dir', active ? (ascending ? 'desc' : 'asc') : firstDirection);
         target.searchParams.delete('page');
 
         router.get(`${target.pathname}${target.search}`, {}, { preserveState: true, preserveScroll: true, replace: true });

@@ -55,6 +55,8 @@ final readonly class ListingInspectionQuery
                 direction: $filters->direction,
                 sourceIdOrder: $filters->sourceIdOrder,
                 excludedEmployerIds: $filters->excludedEmployerIds,
+                scoreOwnerId: $filters->scoreOwnerId,
+                minScore: $filters->minScore,
             ),
             page: $page,
             perPage: self::PER_PAGE,

@@ -39,7 +39,6 @@ function ListingTableRow({ listing }: { listing: ListingSummaryRow }) {
         <tr>
             <th scope="row">
                 <div className="flex items-start gap-3">
-                    <ScoreTile score={listing.score} size="sm" />
                     <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                             <Link href={listing.urls.show} className="link">
@@ -68,6 +67,9 @@ function ListingTableRow({ listing }: { listing: ListingSummaryRow }) {
                     </div>
                 </div>
             </th>
+            <td>
+                <ScoreTile score={listing.score} size="sm" />
+            </td>
             <td>
                 {listing.urls.source !== null ? (
                     <Link href={listing.urls.source} className="text-sm link">
@@ -161,6 +163,7 @@ export default function ListingsIndex({ filters, sort, listings, options }: List
             seniority: '',
             has_salary: '',
             show_blocked: '',
+            min_score: '',
         };
         setFormFilters(cleared);
         router.get(nav.listings, sortQuery(), { preserveState: true, preserveScroll: true, replace: true });
@@ -279,6 +282,24 @@ export default function ListingsIndex({ filters, sort, listings, options }: List
                     </div>
 
                     <div>
+                        <label htmlFor="filter-min-score" className="block text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                            Minimum score
+                        </label>
+                        <input
+                            id="filter-min-score"
+                            name="min_score"
+                            type="number"
+                            inputMode="numeric"
+                            min={1}
+                            max={100}
+                            value={formFilters.min_score}
+                            onChange={(event) => setFormFilters({ ...formFilters, min_score: event.target.value })}
+                            placeholder="e.g. 70"
+                            className="mt-1 w-full field"
+                        />
+                    </div>
+
+                    <div>
                         <label htmlFor="filter-salary" className="block text-xs font-medium uppercase tracking-wide text-muted-foreground">
                             Salary disclosure
                         </label>
@@ -340,6 +361,7 @@ export default function ListingsIndex({ filters, sort, listings, options }: List
                         <thead>
                             <tr>
                                 <SortableHeader column="title" label="Title" sort={sort} />
+                                <SortableHeader column="score" label="Score" sort={sort} firstDirection="desc" />
                                 <SortableHeader column="source" label="Source" sort={sort} />
                                 <SortableHeader column="status" label="Status" sort={sort} />
                                 <th scope="col">Details</th>

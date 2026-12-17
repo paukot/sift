@@ -3,6 +3,7 @@
 namespace App\Modules\Operations\Presentation\Http\Controllers;
 
 use App\Modules\Operations\Application\BrowseListingsQuery;
+use App\Modules\Operations\Application\DescribeApplicationTracking;
 use App\Modules\Operations\Application\InspectListingQuery;
 use App\Modules\Operations\Application\ListingNotFound;
 use App\Modules\Operations\Presentation\Http\ListingPresenter;
@@ -29,6 +30,7 @@ final class ListingController
             direction: $request->sortDirection(),
             viewerId: (string) $request->user()?->getKey(),
             showBlocked: $request->showsBlocked(),
+            minScore: $request->minScore(),
         );
 
         return Inertia::render('Listings/Index', $this->presenter->index($result, [
@@ -39,10 +41,11 @@ final class ListingController
             'seniority' => $request->seniority() ?? '',
             'has_salary' => $request->hasSalaryParam(),
             'show_blocked' => $request->showsBlocked() ? '1' : '',
+            'min_score' => (string) ($request->minScore() ?? ''),
         ], array_filter(['sort' => $request->sortKey(), 'dir' => $request->sortDirection()])));
     }
 
-    public function show(Request $request, InspectListingQuery $inspect, string $listing): Response
+    public function show(Request $request, InspectListingQuery $inspect, DescribeApplicationTracking $tracking, string $listing): Response
     {
         try {
             $detail = $inspect($listing, (string) $request->user()?->getKey());
@@ -50,6 +53,6 @@ final class ListingController
             abort(404);
         }
 
-        return Inertia::render('Listings/Show', $this->presenter->show($detail));
+        return Inertia::render('Listings/Show', $this->presenter->show($detail, $tracking()));
     }
 }

@@ -34,29 +34,13 @@ final readonly class ApplicationPresenter
                 'company' => $lookalike->company,
                 'url' => route('clusters.show', $lookalike->clusterId, absolute: false),
             ],
-            'candidates' => array_map($this->candidate(...), $candidates),
+            'candidates' => array_map(static fn (VacancyCandidate $candidate): array => $candidate->toArray(), $candidates),
             'today' => $this->clock->now()->format('Y-m-d'),
             'urls' => [
                 'index' => route('applications.index', absolute: false),
                 'store' => route('applications.store', absolute: false),
                 'track' => route('applications.track', absolute: false),
             ],
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function candidate(VacancyCandidate $candidate): array
-    {
-        return [
-            'clusterId' => $candidate->clusterId,
-            'title' => $candidate->title,
-            'company' => $candidate->company,
-            'status' => $candidate->status,
-            'boards' => array_map(static fn ($board): array => ['listingId' => $board->listingId, 'sourceName' => $board->sourceName, 'isLive' => $board->isLive], $candidate->boards),
-            'isTrackable' => $candidate->isTrackable,
-            'reason' => $candidate->reason,
         ];
     }
 

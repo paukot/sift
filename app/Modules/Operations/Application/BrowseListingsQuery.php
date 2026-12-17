@@ -32,7 +32,7 @@ final readonly class BrowseListingsQuery
 
     public const WORK_MODES = ['remote', 'hybrid', 'onsite'];
 
-    public const SORT_KEYS = ['title', 'source', 'status', 'salary', 'published', 'last_seen'];
+    public const SORT_KEYS = ['title', 'source', 'status', 'salary', 'published', 'last_seen', 'score'];
 
     public const SORT_DIRECTIONS = ['asc', 'desc'];
 
@@ -46,7 +46,8 @@ final readonly class BrowseListingsQuery
 
     /**
      * Without a sort key the most recently published listing comes first. A chosen key starts ascending.
-     * Companies the viewer has blocked are left out unless $showBlocked is set.
+     * Companies the viewer has blocked are left out unless $showBlocked is set. The score column is the viewer's, and
+     * $minScore keeps only the listings their presets match with at least that score.
      */
     public function __invoke(
         ?string $sourceCode = null,
@@ -60,6 +61,7 @@ final readonly class BrowseListingsQuery
         ?string $direction = null,
         ?string $viewerId = null,
         bool $showBlocked = false,
+        ?int $minScore = null,
     ): ListingsBrowseResult {
         $allSources = $this->catalog->all();
         $sortKey = $sort === null ? ListingSortKey::Published : ListingSortKey::from($sort);
@@ -120,6 +122,8 @@ final readonly class BrowseListingsQuery
                 direction: $sortDirection,
                 sourceIdOrder: array_map(static fn (SourceOverview $source): string => $source->id, $sourcesByName),
                 excludedEmployerIds: $showBlocked ? [] : array_keys($blockIds),
+                scoreOwnerId: $viewerId,
+                minScore: $minScore,
             ),
             page: $page,
         );

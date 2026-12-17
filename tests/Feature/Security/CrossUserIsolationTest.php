@@ -63,7 +63,7 @@ class CrossUserIsolationTest extends TestCase
 
     /** Writes that can only ever create or change the member's own rows. */
     private const OWN_DATA_WRITES = [
-        'applications.store', 'workflow.status', 'workflow.restore', 'workflow.follow-up', 'workflow.notes.store',
+        'applications.store', 'applications.track', 'workflow.status', 'workflow.restore', 'workflow.follow-up', 'workflow.notes.store',
         'workflow.tags.store', 'workflow.bulk', 'presets.store', 'presets.preview', 'notifications.channels.store',
         'notifications.rules.store', 'settings.blocked-companies.store', 'settings.timezone', 'account.update',
         'account.password', 'summaries.settings.update', 'summaries.generate',

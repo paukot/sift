@@ -2,6 +2,7 @@
 
 namespace App\Modules\Operations\Presentation\Http;
 
+use App\Modules\Operations\Application\Data\ApplicationTrackingView;
 use App\Modules\Operations\Application\Data\ChangeEventView;
 use App\Modules\Operations\Application\Data\FilterOption;
 use App\Modules\Operations\Application\Data\ListingDetailView;
@@ -25,7 +26,7 @@ final class ListingPresenter
     public function __construct(private readonly ListingWarningPresenter $warnings) {}
 
     /**
-     * @param  array{source: string, status: string, q: string, work_mode: string, seniority: string, has_salary: string, show_blocked: string}  $filters
+     * @param  array{source: string, status: string, q: string, work_mode: string, seniority: string, has_salary: string, show_blocked: string, min_score: string}  $filters
      * @param  array<string, string>  $sortQuery  the sort parameters of the address, kept on the page links
      * @return array<string, mixed>
      */
@@ -65,9 +66,23 @@ final class ListingPresenter
     }
 
     /**
+     * What the form that adds a listing's vacancy to the applications needs.
+     *
+     * @return array{today: string, stages: list<array{value: string, label: string}>, trackUrl: string}
+     */
+    private function tracking(ApplicationTrackingView $tracking): array
+    {
+        return [
+            'today' => $tracking->today,
+            'stages' => array_map($this->option(...), $tracking->stages),
+            'trackUrl' => route('applications.track', absolute: false),
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
-    public function show(ListingDetailView $detail): array
+    public function show(ListingDetailView $detail, ApplicationTrackingView $tracking): array
     {
         $current = $detail->currentSnapshot;
         $termsByRelation = [];
@@ -79,9 +94,11 @@ final class ListingPresenter
         }
 
         return [
+            'tracking' => $this->tracking($tracking),
             'listing' => [
                 'id' => $detail->id,
                 'score' => $detail->score,
+                'application' => $detail->application?->toArray(),
                 'externalId' => $detail->externalId,
                 'canonicalUrl' => $this->safeUrl($detail->canonicalUrl),
                 'rawUrl' => $detail->canonicalUrl,

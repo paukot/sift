@@ -23,4 +23,20 @@ final readonly class VacancyCandidate
         public bool $isTrackable,
         public ?string $reason,
     ) {}
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        return [
+            'clusterId' => $this->clusterId,
+            'title' => $this->title,
+            'company' => $this->company,
+            'status' => $this->status,
+            'boards' => array_map(static fn (FeedBoard $board): array => ['listingId' => $board->listingId, 'sourceName' => $board->sourceName, 'isLive' => $board->isLive], $this->boards),
+            'isTrackable' => $this->isTrackable,
+            'reason' => $this->reason,
+        ];
+    }
 }

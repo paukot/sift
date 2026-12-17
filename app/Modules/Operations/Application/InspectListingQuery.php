@@ -2,6 +2,7 @@
 
 namespace App\Modules\Operations\Application;
 
+use App\Modules\Deduplication\Application\Contracts\ClusterRepository;
 use App\Modules\Listings\Application\Data\ChangeEventDetail;
 use App\Modules\Listings\Application\Data\ObservationDetail;
 use App\Modules\Listings\Application\Data\SalaryRangeSummary;
@@ -23,6 +24,8 @@ use App\Modules\Operations\Application\Data\StatusEventView;
 use App\Modules\Sources\Application\Contracts\SourceCatalog;
 use App\Modules\Sources\Application\Data\SourceOverview;
 use App\Modules\Workflow\Application\Contracts\BlockedEmployers;
+use App\Modules\Workflow\Application\Data\VacancyCandidate;
+use App\Modules\Workflow\Application\DescribeVacancyCandidates;
 
 /**
  * Loads one tracked listing and combines it with source attribution from the
@@ -35,6 +38,8 @@ final readonly class InspectListingQuery
         private SourceCatalog $catalog,
         private BlockedEmployers $blocked,
         private FeedMatchReader $matches,
+        private ClusterRepository $clusters,
+        private DescribeVacancyCandidates $applications,
     ) {}
 
     /**
@@ -202,6 +207,7 @@ final readonly class InspectListingQuery
                 $detail->statusEvents,
             ),
             score: $viewerId === null ? null : $this->bestScore($detail->id, $viewerId),
+            application: $viewerId === null ? null : $this->application($detail->id, $viewerId),
         );
     }
 
@@ -227,5 +233,15 @@ final readonly class InspectListingQuery
         }
 
         return null;
+    }
+
+    /**
+     * Where the viewer stands with the vacancy this listing belongs to, for adding it to their applications.
+     */
+    private function application(string $listingId, string $viewerId): ?VacancyCandidate
+    {
+        $clusterId = $this->clusters->clusterIdsOfListings([$listingId])[$listingId] ?? null;
+
+        return $clusterId === null ? null : (($this->applications)($viewerId, [$clusterId])[$clusterId] ?? null);
     }
 }
