@@ -116,7 +116,7 @@ final class PostingDetailParser
     private function posting(array $state): array
     {
         foreach ($state as $key => $entry) {
-            if (! is_string($key) || ! str_starts_with($key, '/posting/') || ! is_array($entry)) {
+            if (! str_starts_with($key, '/posting/') || ! is_array($entry)) {
                 continue;
             }
 
@@ -240,7 +240,7 @@ final class PostingDetailParser
     {
         $types = is_array($salary['types'] ?? null) ? array_keys($salary['types']) : [];
 
-        return array_values(array_map(static fn (int|string $type): string => self::CONTRACT_LABELS[(string) $type] ?? (string) $type, $types));
+        return array_map(static fn (int|string $type): string => self::CONTRACT_LABELS[(string) $type] ?? (string) $type, $types);
     }
 
     /**

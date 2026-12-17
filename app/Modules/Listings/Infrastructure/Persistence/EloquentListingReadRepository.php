@@ -440,7 +440,7 @@ final class EloquentListingReadRepository implements ListingReadRepository
             shortContentHash: substr($snapshot->content_hash, 0, self::SHORT_HASH_LENGTH),
             salaryRanges: array_values($snapshot->salaryRanges->map($this->toSalaryRange(...))->all()),
             termsByRelation: $termsByRelation,
-            workModes: array_values(array_filter(array_map(static fn (mixed $mode): ?ListingWorkMode => is_string($mode) ? ListingWorkMode::tryFrom($mode) : null, $snapshot->work_modes ?? []))),
+            workModes: array_values(array_filter(array_map(static fn (string $mode): ?ListingWorkMode => ListingWorkMode::tryFrom($mode), $snapshot->work_modes ?? []))),
         );
     }
 

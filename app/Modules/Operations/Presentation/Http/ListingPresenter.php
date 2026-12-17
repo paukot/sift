@@ -145,7 +145,7 @@ final class ListingPresenter
                     'seniorityName' => $current->seniorityName,
                     'seniorityNames' => $current->seniorityNames,
                     'workMode' => $current->workMode,
-                    'workModes' => $current->workModes !== [] ? $current->workModes : array_values(array_filter([$current->workMode])),
+                    'workModes' => $current->workModes !== [] ? $current->workModes : array_filter([$current->workMode]),
                     'officeFrequency' => $current->officeFrequency,
                     'locations' => $this->formatLocations($current->locations),
                     'languages' => $current->languages,
@@ -213,7 +213,7 @@ final class ListingPresenter
     }
 
     /**
-     * @return array<string, string>
+     * @return array{value: string, label: string}
      */
     private function option(FilterOption $option): array
     {

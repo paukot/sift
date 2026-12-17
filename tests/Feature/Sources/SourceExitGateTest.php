@@ -89,6 +89,9 @@ final class SourceExitGateTest extends TestCase
         'pracuj_pl' => PracujPlAdapter::PARSER_VERSION,
     ];
 
+    /**
+     * @return array<string, array{string}>
+     */
     public static function sourceProvider(): array
     {
         return [

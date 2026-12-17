@@ -107,6 +107,6 @@ final readonly class ObservedListing
             array_unshift($modes, $this->workMode);
         }
 
-        return array_values($modes);
+        return $modes;
     }
 }

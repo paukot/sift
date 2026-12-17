@@ -442,7 +442,7 @@ final class ListingFacetNormalizer implements NormalizesListingFacets
      * The highest confidence per term, terms in order of first appearance.
      *
      * @param  list<ScannedMatch>  $scanned
-     * @return array<string, int>
+     * @return ($scanned is non-empty-list<ScannedMatch> ? non-empty-array<string, int> : array<string, int>)
      */
     private function confidenceByTerm(array $scanned): array
     {

@@ -108,7 +108,7 @@ final readonly class FeedPresenter
      */
     private function seniority(FeedItem $item, array $seniorityNames): ?string
     {
-        $codes = $item->seniorityCodes !== [] ? $item->seniorityCodes : array_values(array_filter([$item->seniorityCode]));
+        $codes = $item->seniorityCodes !== [] ? $item->seniorityCodes : array_filter([$item->seniorityCode]);
 
         return $codes === [] ? null : implode(', ', array_map(static fn (string $code): string => $seniorityNames[$code] ?? $code, $codes));
     }
@@ -135,7 +135,7 @@ final readonly class FeedPresenter
             'isClosed' => ! $item->clusterActive,
             'workflowStatus' => $item->workflowStatus,
             'workMode' => $item->workMode,
-            'workModes' => $item->workModes !== [] ? $item->workModes : array_values(array_filter([$item->workMode])),
+            'workModes' => $item->workModes !== [] ? $item->workModes : array_filter([$item->workMode]),
             'seniority' => $this->seniority($item, $seniorityNames),
             'sourceCount' => $item->sourceCount,
             'sources' => array_map(static fn (string $code): string => $sourceNames[$code] ?? $code, $item->sourceCodes),
