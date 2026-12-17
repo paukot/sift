@@ -12,7 +12,8 @@ use Illuminate\Contracts\Config\Repository;
  * declares (SourceCapabilities), what the effective policy allows (requests
  * per minute) and the admin's configuration (config/sift.php,
  * `sources.<code>.max_fetches_per_run` and `.recheck_after_days`, which win
- * over the adapter, and `ingestion.fetch.max_attempts`). The pipeline never
+ * over the adapter, `ingestion.fetch.max_attempts` and
+ * `ingestion.fetch.min_relevance_for_new`). The pipeline never
  * knows a board by name.
  */
 final readonly class ResolveFetchBudget
@@ -29,6 +30,7 @@ final readonly class ResolveFetchBudget
             recheckAfterDays: max(1, $recheck),
             requestsPerMinute: max(1, min($capabilities->safeRequestsPerMinute, $policy->terms->requestsPerMinute)),
             maxAttempts: max(1, $this->config->integer('sift.ingestion.fetch.max_attempts', 3)),
+            minRelevanceForNew: max(0, min(100, $this->config->integer('sift.ingestion.fetch.min_relevance_for_new', 0))),
         );
     }
 

@@ -13,7 +13,9 @@ use InvalidArgumentException;
  *   which it is fetched again;
  * - `requestsPerMinute`: the slowest of the adapter's safe rate and the
  *   policy's rate; jobs of the source are spaced 60 / this seconds apart;
- * - `maxAttempts`: retryable failures one task may have before it fails.
+ * - `maxAttempts`: retryable failures one task may have before it fails;
+ * - `minRelevanceForNew`: a new offer whose relevance is below this is not
+ *   fetched at all (0, the default, fetches every new offer).
  */
 final readonly class FetchBudget
 {
@@ -22,9 +24,10 @@ final readonly class FetchBudget
         public int $recheckAfterDays,
         public int $requestsPerMinute,
         public int $maxAttempts,
+        public int $minRelevanceForNew = 0,
     ) {
-        if ($maxFetchesPerRun < 0 || $recheckAfterDays < 1 || $requestsPerMinute < 1 || $maxAttempts < 1) {
-            throw new InvalidArgumentException('A fetch budget needs a non-negative fetch limit and positive recheck, rate and attempt values.');
+        if ($maxFetchesPerRun < 0 || $recheckAfterDays < 1 || $requestsPerMinute < 1 || $maxAttempts < 1 || $minRelevanceForNew < 0 || $minRelevanceForNew > 100) {
+            throw new InvalidArgumentException('A fetch budget needs a non-negative fetch limit, positive recheck, rate and attempt values and a relevance floor of 0 to 100.');
         }
     }
 

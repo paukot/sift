@@ -24,6 +24,13 @@ final class MatchingVersions
     /** The scoring formulas, bands, rounding and the stable ordering. */
     public const RANKING = 'ranking-1';
 
+    /**
+     * The fetch-backlog relevance of a discovery reference (ReferenceRelevance).
+     * It only orders fetches, so a change needs no recalculation: the backlog
+     * picks the new scores up at the next discovery.
+     */
+    public const RELEVANCE = 'relevance-1';
+
     /** The shape and content rules of the cluster_feed_items projection. */
     public const FEED_PROJECTION = 'feed-4';
 

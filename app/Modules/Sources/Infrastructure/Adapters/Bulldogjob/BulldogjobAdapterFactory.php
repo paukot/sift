@@ -37,7 +37,7 @@ final readonly class BulldogjobAdapterFactory implements SourceAdapterFactory
             mapper: $this->mapper,
             clock: $this->clock,
             skills: $skills,
-            maxFetchesPerRun: max(0, $this->config->integer('sift.sources.bulldogjob.max_fetches_per_run', 40)),
+            maxFetchesPerRun: max(0, $this->config->integer('sift.sources.bulldogjob.max_fetches_per_run', 120)),
             recheckAfterDays: max(1, $this->config->integer('sift.sources.bulldogjob.recheck_after_days', 3)),
         );
     }

@@ -341,6 +341,52 @@ class JustJoinItPipelineTest extends TestCase
         $this->assertSame(2, ListingObservation::query()->where('source_listing_id', $jsListing->id)->count());
     }
 
+    public function test_a_tracked_city_copy_of_a_multi_city_offer_is_never_fetched_or_removed_while_its_representative_is_listed(): void
+    {
+        $this->allowHighRateForMultiRunTest(60);
+
+        $warszawa = 'northwind-software-drupal-php-engineer-warszawa-php';
+        $krakow = 'northwind-software-drupal-php-engineer-krakow-php';
+
+        $responses = [
+            'https://justjoin.it/sitemaps/active-jobs.xml' => [200, $this->fixture('sitemap-index.xml'), ['Content-Type' => 'application/xml']],
+            'https://justjoin.it/sitemaps/active-jobs/part0.xml' => [200, $this->fixture('sitemap-part0.xml'), ['Content-Type' => 'application/xml']],
+            "https://justjoin.it/job-offer/{$warszawa}" => [200, $this->fixture('offer-with-salary.html'), ['Content-Type' => 'text/html']],
+            "https://justjoin.it/job-offer/{$krakow}" => [200, $this->fixture('offer-with-salary.html'), ['Content-Type' => 'text/html']],
+        ];
+        Http::fake(function (Request $req) use (&$responses) {
+            [$status, $body, $headers] = $responses[$req->url()] ?? [404, '', []];
+
+            return Http::response($body, $status, $headers);
+        });
+
+        $this->pollAndDrain('slot-variant-01');
+        $tracked = SourceListing::query()->where('external_id', $warszawa)->firstOrFail();
+
+        // The board now lists a Kraków copy of the same offer, written a second
+        // earlier and placed first: Kraków represents the offer from now on.
+        $withCopy = str_replace(
+            "<url>\n    <loc>https://justjoin.it/job-offer/{$warszawa}</loc>",
+            "<url><loc>https://justjoin.it/job-offer/{$krakow}</loc><lastmod>2026-12-10T10:05:01+00:00</lastmod></url>\n  <url>\n    <loc>https://justjoin.it/job-offer/{$warszawa}</loc>",
+            $this->fixture('sitemap-part0.xml'),
+        );
+        $this->assertNotSame($this->fixture('sitemap-part0.xml'), $withCopy);
+        $responses['https://justjoin.it/sitemaps/active-jobs/part0.xml'] = [200, $withCopy, ['Content-Type' => 'application/xml']];
+
+        foreach (['2026-12-15', '2026-12-18', '2026-12-22', '2026-12-24', '2026-12-29'] as $index => $day) {
+            $this->clock->travelTo($day.' 10:00:00');
+            $run = $this->pollAndDrain('slot-variant-1'.$index);
+            $this->assertSame(IngestionRunStatus::Succeeded, $run->status);
+            $this->assertFalse(FetchTaskRecord::query()->where('ingestion_run_id', $run->id)->where('external_id', $warszawa)->exists(), 'The copy is never fetched.');
+        }
+
+        $tracked->refresh();
+        $this->assertSame(LifecycleStatus::Active, $tracked->lifecycle_status);
+        $this->assertSame(0, $tracked->missing_run_count);
+        $this->assertSame('2026-12-29 10:00:00', $tracked->last_seen_at->setTimezone('UTC')->format('Y-m-d H:i:s'));
+        $this->assertTrue(SourceListing::query()->where('external_id', $krakow)->exists(), 'The representative is fetched and tracked.');
+    }
+
     public function test_challenge_page_stops_source_opens_breaker_and_malformed_offer_is_quarantined(): void
     {
         $this->allowHighRateForMultiRunTest(60);

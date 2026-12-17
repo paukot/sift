@@ -5,6 +5,7 @@ namespace Tests\Feature\Sources;
 use App\Modules\Sources\Application\Contracts\SourceHttpClientFactory;
 use App\Modules\Sources\Application\Data\DiscoveryCursor;
 use App\Modules\Sources\Application\Data\ListingReference;
+use App\Modules\Sources\Application\Data\ReferenceSignals;
 use App\Modules\Sources\Application\GetEffectivePolicy;
 use App\Modules\Sources\Application\PublishSourcePolicyVersion;
 use App\Modules\Sources\Application\SetSourceEnabled;
@@ -102,7 +103,7 @@ class JustJoinItAdapterTest extends TestCase
         $this->assertFalse($capabilities->allowsAiProcessing);
         $this->assertSame(2, $capabilities->safeRequestsPerMinute);
         $this->assertSame(1, $capabilities->safeConcurrency);
-        $this->assertSame(40, $capabilities->maxFetchesPerRun);
+        $this->assertSame(120, $capabilities->maxFetchesPerRun);
         $this->assertSame(3, $capabilities->recheckAfterDays);
         $this->assertSame(8 * 1024 * 1024, $capabilities->maxResponseBytes);
     }
@@ -165,6 +166,8 @@ class JustJoinItAdapterTest extends TestCase
         $this->assertNull($part1Page->nextCursor);
         $this->assertCount(2, $part1Page->references);
         $this->assertTrue($part1Page->references[0]->inScope);
+        $this->assertSame('second part symfony engineer poznan php', ReferenceSignals::of($part1Page->references[0])->title, 'A sitemap board offers the slug words as its title.');
+        $this->assertSame('php', ReferenceSignals::of($part1Page->references[0])->category);
         $this->assertFalse($part1Page->references[1]->inScope);
 
         Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'evil.example')

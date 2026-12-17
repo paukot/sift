@@ -11,6 +11,7 @@ use App\Modules\Sources\Application\Data\DiscoveryPage;
 use App\Modules\Sources\Application\Data\ListingCandidate;
 use App\Modules\Sources\Application\Data\ListingReference;
 use App\Modules\Sources\Application\Data\NormalizationContext;
+use App\Modules\Sources\Application\Data\ReferenceSignals;
 use App\Modules\Sources\Application\Data\SourceCapabilities;
 use App\Modules\Sources\Domain\AcquisitionMethod;
 use App\Modules\Sources\Domain\Failure\ParseChanged;
@@ -119,6 +120,7 @@ final readonly class PracujPlAdapter implements SourceAdapter
             $seenMap[$row->externalId] = true;
             $hints = $row->toHints();
             $hints['list_fingerprint'] = ListFingerprint::of(self::ADAPTER_VERSION, array_diff_key($hints, array_flip(self::VOLATILE_HINTS)));
+            $hints[ReferenceSignals::HINT] = (new ReferenceSignals($row->jobTitle, $row->technologies, $row->positionLevels))->toHint();
             $references[] = new ListingReference(
                 sourceCode: self::SOURCE_CODE,
                 externalId: $row->externalId,

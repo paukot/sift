@@ -136,7 +136,9 @@ return [
         | `worker_lost_minutes` is how long a task may stay `running` before it
         | is considered abandoned by a crashed worker. `redispatch_minutes` is
         | how long a pending task may go without a queued job before the
-        | pending-fetches command queues it again.
+        | pending-fetches command queues it again. `min_relevance_for_new` (0-100)
+        | stops fetching NEW offers whose discovery relevance to the active
+        | presets is below it; 0 (the default) fetches every new offer.
         */
         'fetch' => [
             'max_attempts' => (int) env('SIFT_FETCH_MAX_ATTEMPTS', 3),
@@ -144,6 +146,7 @@ return [
             'worker_lost_minutes' => (int) env('SIFT_FETCH_WORKER_LOST_MINUTES', 15),
             'redispatch_minutes' => (int) env('SIFT_FETCH_REDISPATCH_MINUTES', 15),
             'redispatch_batch' => (int) env('SIFT_FETCH_REDISPATCH_BATCH', 50),
+            'min_relevance_for_new' => (int) env('SIFT_FETCH_MIN_RELEVANCE_FOR_NEW', 0),
         ],
     ],
 
@@ -156,7 +159,10 @@ return [
     | every key is optional and falls back to what the adapter declares:
     |
     | - `max_fetches_per_run`: detail pages one run may activate (overrides the
-    |   adapter's capability; 0 activates nothing, the backlog just grows);
+    |   adapter's capability; 0 activates nothing, the backlog just grows).
+    |   Jobs are spaced 60 / rate seconds apart, so 120 pages at the usual
+    |   policy rate of 6 a minute take 20 minutes of a run that recurs every
+    |   2-4 hours; the policy gate's rate stays the authority;
     | - `recheck_after_days`: age of the last detail fetch after which a tracked
     |   listing is fetched again (default: the adapter's capability, 7);
     | - `max_discovery_pages`: page budget of one run, never above
@@ -168,7 +174,7 @@ return [
     |
     | Example:
     |   'just_join_it' => [
-    |       'max_fetches_per_run' => (int) env('SIFT_JUSTJOINIT_MAX_FETCHES', 40),
+    |       'max_fetches_per_run' => (int) env('SIFT_JUSTJOINIT_MAX_FETCHES', 120),
     |       'recheck_after_days' => 7,
     |   ],
     |
@@ -198,7 +204,7 @@ return [
                 static fn (string $category): string => strtolower(trim($category)),
                 explode(',', (string) env('SIFT_JUST_JOIN_IT_CATEGORIES', 'php,javascript,testing')),
             ), static fn (string $category): bool => $category !== '')),
-            'max_fetches_per_run' => (int) env('SIFT_JUST_JOIN_IT_MAX_FETCHES', 40),
+            'max_fetches_per_run' => (int) env('SIFT_JUST_JOIN_IT_MAX_FETCHES', 120),
             'recheck_after_days' => (int) env('SIFT_JUST_JOIN_IT_RECHECK_DAYS', 3),
             'max_parts_per_run' => (int) env('SIFT_JUST_JOIN_IT_MAX_PARTS', 10),
             'requests_per_minute' => (int) env('SIFT_JUST_JOIN_IT_REQUESTS_PER_MINUTE', 6),
@@ -211,7 +217,7 @@ return [
                 explode(',', (string) env('SIFT_NO_FLUFF_JOBS_LISTS', 'php,laravel,typescript,playwright,testing')),
             ), static fn (string $slug): bool => $slug !== '')),
             'pages_per_list' => (int) env('SIFT_NO_FLUFF_JOBS_PAGES_PER_LIST', 3),
-            'max_fetches_per_run' => (int) env('SIFT_NO_FLUFF_JOBS_MAX_FETCHES', 40),
+            'max_fetches_per_run' => (int) env('SIFT_NO_FLUFF_JOBS_MAX_FETCHES', 120),
             'recheck_after_days' => (int) env('SIFT_NO_FLUFF_JOBS_RECHECK_DAYS', 3),
             'requests_per_minute' => (int) env('SIFT_NO_FLUFF_JOBS_REQUESTS_PER_MINUTE', 6),
             'max_concurrency' => (int) env('SIFT_NO_FLUFF_JOBS_MAX_CONCURRENCY', 1),
@@ -222,7 +228,7 @@ return [
                 static fn (string $skill): string => trim($skill),
                 explode(',', (string) env('SIFT_BULLDOGJOB_LISTS', 'PHP,Laravel,TypeScript,Playwright')),
             ), static fn (string $skill): bool => $skill !== '')),
-            'max_fetches_per_run' => (int) env('SIFT_BULLDOGJOB_MAX_FETCHES', 40),
+            'max_fetches_per_run' => (int) env('SIFT_BULLDOGJOB_MAX_FETCHES', 120),
             'recheck_after_days' => (int) env('SIFT_BULLDOGJOB_RECHECK_DAYS', 3),
             'requests_per_minute' => (int) env('SIFT_BULLDOGJOB_REQUESTS_PER_MINUTE', 6),
             'max_concurrency' => (int) env('SIFT_BULLDOGJOB_MAX_CONCURRENCY', 1),
@@ -233,7 +239,7 @@ return [
                 static fn (string $keyword): string => strtolower(trim($keyword)),
                 explode(',', (string) env('SIFT_THE_PROTOCOL_SLUG_KEYWORDS', 'php,laravel,symfony,typescript,javascript,playwright,qa,test,tester')),
             ), static fn (string $keyword): bool => $keyword !== '')),
-            'max_fetches_per_run' => (int) env('SIFT_THE_PROTOCOL_MAX_FETCHES', 40),
+            'max_fetches_per_run' => (int) env('SIFT_THE_PROTOCOL_MAX_FETCHES', 120),
             'recheck_after_days' => (int) env('SIFT_THE_PROTOCOL_RECHECK_DAYS', 3),
             'max_parts_per_run' => (int) env('SIFT_THE_PROTOCOL_MAX_PARTS', 10),
             'requests_per_minute' => (int) env('SIFT_THE_PROTOCOL_REQUESTS_PER_MINUTE', 6),
@@ -246,7 +252,7 @@ return [
                 explode(',', (string) env('SIFT_PRACUJ_PL_KEYWORDS', 'php,laravel,typescript,playwright,javascript')),
             ), static fn (string $keyword): bool => $keyword !== '')),
             'pages_per_keyword' => (int) env('SIFT_PRACUJ_PL_PAGES_PER_KEYWORD', 2),
-            'max_fetches_per_run' => (int) env('SIFT_PRACUJ_PL_MAX_FETCHES', 40),
+            'max_fetches_per_run' => (int) env('SIFT_PRACUJ_PL_MAX_FETCHES', 120),
             'recheck_after_days' => (int) env('SIFT_PRACUJ_PL_RECHECK_DAYS', 3),
             'requests_per_minute' => (int) env('SIFT_PRACUJ_PL_REQUESTS_PER_MINUTE', 6),
             'max_concurrency' => (int) env('SIFT_PRACUJ_PL_MAX_CONCURRENCY', 1),

@@ -19,9 +19,9 @@ final class EloquentFetchTaskRepository implements FetchTaskRepository
     public function schedule(NewFetchTask $task, DateTimeImmutable $now): void
     {
         $refreshed = DB::update(
-            "UPDATE ingestion_fetch_tasks SET ingestion_run_id = ?, url = ?, hints = ?::jsonb, priority = GREATEST(priority, ?), last_checked_at = ?, updated_at = ?
+            "UPDATE ingestion_fetch_tasks SET ingestion_run_id = ?, url = ?, hints = ?::jsonb, priority = GREATEST(priority, ?), relevance = ?, source_lastmod = ?, last_checked_at = ?, updated_at = ?
              WHERE source_id = ? AND external_id = ? AND state = 'pending' AND activated_at IS NULL",
-            [$task->runId, $task->url, json_encode($task->hints, JSON_THROW_ON_ERROR), $task->priority, $task->lastCheckedAt, $now, $task->sourceId, $task->externalId],
+            [$task->runId, $task->url, json_encode($task->hints, JSON_THROW_ON_ERROR), $task->priority, $task->relevance, $task->sourceLastmod, $task->lastCheckedAt, $now, $task->sourceId, $task->externalId],
         );
 
         if ($refreshed > 0) {
@@ -39,6 +39,8 @@ final class EloquentFetchTaskRepository implements FetchTaskRepository
             'url' => $task->url,
             'state' => FetchTaskState::Pending->value,
             'priority' => $task->priority,
+            'relevance' => $task->relevance,
+            'source_lastmod' => $task->sourceLastmod,
             'attempts' => 0,
             'max_attempts' => $task->maxAttempts,
             'hints' => json_encode($task->hints, JSON_THROW_ON_ERROR),
@@ -65,6 +67,8 @@ final class EloquentFetchTaskRepository implements FetchTaskRepository
         return array_values($this->backlogEntries()
             ->where('source_id', $sourceId)
             ->orderByDesc('priority')
+            ->orderByDesc('relevance')
+            ->orderByRaw('source_lastmod DESC NULLS LAST')
             ->orderByRaw('last_checked_at ASC NULLS FIRST')
             ->orderBy('created_at')
             ->orderBy('id')
@@ -354,6 +358,8 @@ final class EloquentFetchTaskRepository implements FetchTaskRepository
             httpStatus: $record->http_status,
             createdAt: $record->created_at->toDateTimeImmutable(),
             updatedAt: $record->updated_at->toDateTimeImmutable(),
+            relevance: $record->relevance,
+            sourceLastmod: $record->source_lastmod?->toDateTimeImmutable(),
         );
     }
 }

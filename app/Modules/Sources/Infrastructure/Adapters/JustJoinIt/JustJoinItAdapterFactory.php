@@ -35,7 +35,7 @@ final readonly class JustJoinItAdapterFactory implements SourceAdapterFactory
             mapper: $this->mapper,
             clock: $this->clock,
             inScopeCategories: $categories,
-            maxFetchesPerRun: max(0, $this->config->integer('sift.sources.just_join_it.max_fetches_per_run', 40)),
+            maxFetchesPerRun: max(0, $this->config->integer('sift.sources.just_join_it.max_fetches_per_run', 120)),
             recheckAfterDays: max(1, $this->config->integer('sift.sources.just_join_it.recheck_after_days', 3)),
             maxPartsPerRun: max(1, $this->config->integer('sift.sources.just_join_it.max_parts_per_run', 10)),
         );

@@ -5,6 +5,7 @@ namespace Tests\Feature\Sources;
 use App\Modules\Sources\Application\Contracts\SourceHttpClientFactory;
 use App\Modules\Sources\Application\Data\DiscoveryCursor;
 use App\Modules\Sources\Application\Data\NormalizationContext;
+use App\Modules\Sources\Application\Data\ReferenceSignals;
 use App\Modules\Sources\Application\GetEffectivePolicy;
 use App\Modules\Sources\Application\PublishSourcePolicyVersion;
 use App\Modules\Sources\Application\SetSourceEnabled;
@@ -92,7 +93,7 @@ class NoFluffJobsAdapterTest extends TestCase
 
         $this->assertSame(NoFluffJobsAdapter::ADAPTER_VERSION, $capabilities->adapterVersion);
         $this->assertTrue($capabilities->requiresDetailFetch);
-        $this->assertSame(40, $capabilities->maxFetchesPerRun);
+        $this->assertSame(120, $capabilities->maxFetchesPerRun);
         $this->assertSame(3, $capabilities->recheckAfterDays);
         $this->assertTrue($capabilities->supportsIncrementalCursor);
         $this->assertTrue($capabilities->providesPublicationDate);
@@ -197,6 +198,9 @@ class NoFluffJobsAdapterTest extends TestCase
         $references = $adapter->discover(DiscoveryCursor::initial(), $policy)->references;
         $this->assertSame('senior-php-developer-northwind-remote', $references[0]->externalId);
         $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', (string) $references[0]->hints['list_fingerprint']);
+        $signals = ReferenceSignals::of($references[0]);
+        $this->assertSame('Senior PHP Developer', $signals->title);
+        $this->assertContains('Symfony', $signals->technologies);
 
         $acquired = $adapter->fetch($references[0], $policy);
         $this->assertSame(200, $acquired->httpStatus);

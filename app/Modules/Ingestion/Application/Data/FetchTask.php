@@ -8,7 +8,8 @@ use DateTimeImmutable;
 
 /**
  * Read model of one detail-fetch task. `activatedAt` is null while the task is
- * a backlog entry that no run has taken on yet.
+ * a backlog entry that no run has taken on yet. `relevance` (0-100) and
+ * `sourceLastmod` order the backlog within a priority.
  */
 final readonly class FetchTask
 {
@@ -35,6 +36,8 @@ final readonly class FetchTask
         public ?int $httpStatus,
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
+        public int $relevance = 0,
+        public ?DateTimeImmutable $sourceLastmod = null,
     ) {}
 
     public function isActivated(): bool

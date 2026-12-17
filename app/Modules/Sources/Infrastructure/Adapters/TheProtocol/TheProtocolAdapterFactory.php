@@ -39,7 +39,7 @@ final readonly class TheProtocolAdapterFactory implements SourceAdapterFactory
             mapper: $this->mapper,
             clock: $this->clock,
             slugKeywords: $keywords,
-            maxFetchesPerRun: max(0, $this->config->integer('sift.sources.the_protocol.max_fetches_per_run', 40)),
+            maxFetchesPerRun: max(0, $this->config->integer('sift.sources.the_protocol.max_fetches_per_run', 120)),
             recheckAfterDays: max(1, $this->config->integer('sift.sources.the_protocol.recheck_after_days', 3)),
             maxPartsPerRun: max(1, $this->config->integer('sift.sources.the_protocol.max_parts_per_run', 10)),
         );

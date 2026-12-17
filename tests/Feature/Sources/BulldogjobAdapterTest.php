@@ -91,7 +91,7 @@ class BulldogjobAdapterTest extends TestCase
 
         $this->assertSame(BulldogjobAdapter::ADAPTER_VERSION, $capabilities->adapterVersion);
         $this->assertTrue($capabilities->requiresDetailFetch);
-        $this->assertSame(40, $capabilities->maxFetchesPerRun);
+        $this->assertSame(120, $capabilities->maxFetchesPerRun);
         $this->assertSame(3, $capabilities->recheckAfterDays);
         $this->assertTrue($capabilities->supportsIncrementalCursor);
         $this->assertTrue($capabilities->providesPublicationDate);

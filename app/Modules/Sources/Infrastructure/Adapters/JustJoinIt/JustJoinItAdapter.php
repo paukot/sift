@@ -11,6 +11,7 @@ use App\Modules\Sources\Application\Data\DiscoveryPage;
 use App\Modules\Sources\Application\Data\ListingCandidate;
 use App\Modules\Sources\Application\Data\ListingReference;
 use App\Modules\Sources\Application\Data\NormalizationContext;
+use App\Modules\Sources\Application\Data\ReferenceSignals;
 use App\Modules\Sources\Application\Data\SourceCapabilities;
 use App\Modules\Sources\Domain\AcquisitionMethod;
 use App\Modules\Sources\Domain\Failure\ParseChanged;
@@ -26,7 +27,8 @@ use App\Shared\Clock\Clock;
 /**
  * Policy-bound adapter for Just Join IT: official active-jobs sitemap discovery
  * followed by light public offer-page fetches for new and stale in-scope offers.
- * Never touches `/api/`.
+ * Never touches `/api/`. The per-city copies of one multi-location offer are
+ * collapsed before fetching (CityVariants).
  *
  * Office days: not published (neither JSON-LD nor the flight payload has a
  * structured field for them).
@@ -35,9 +37,9 @@ final readonly class JustJoinItAdapter implements SourceAdapter
 {
     public const SOURCE_CODE = 'just_join_it';
 
-    public const ADAPTER_VERSION = '1.2.0';
+    public const ADAPTER_VERSION = '1.3.0';
 
-    public const PARSER_VERSION = '1.2.0';
+    public const PARSER_VERSION = '1.3.0';
 
     public const SITEMAP_INDEX_URL = 'https://justjoin.it/sitemaps/active-jobs.xml';
 
@@ -238,6 +240,7 @@ final readonly class JustJoinItAdapter implements SourceAdapter
 
             $seenIds[$externalId] = true;
             $hints = [...SlugHints::extract($externalId, $entry->lastmod), 'list_fingerprint' => ListFingerprint::of(self::ADAPTER_VERSION, ['id' => $externalId])];
+            $hints[ReferenceSignals::HINT] = ReferenceSignals::fromSlug($externalId, $hints['category'])->toHint();
             $inScope = $hints['category'] !== null && in_array($hints['category'], $normalizedCategories, true);
 
             $references[] = new ListingReference(
@@ -249,7 +252,7 @@ final readonly class JustJoinItAdapter implements SourceAdapter
             );
         }
 
-        return $references;
+        return CityVariants::collapse($references);
     }
 
     private function extractOfferSlug(string $url): ?string

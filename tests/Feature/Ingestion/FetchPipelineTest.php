@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Ingestion;
 
+use App\Models\User;
 use App\Modules\Ingestion\Application\Contracts\FetchTaskRepository;
 use App\Modules\Ingestion\Application\Contracts\IngestionRunRepository;
 use App\Modules\Ingestion\Application\Contracts\SeenListingRegistry;
@@ -28,11 +29,14 @@ use App\Modules\Listings\Domain\ObservationResult;
 use App\Modules\Listings\Infrastructure\Models\ListingObservation;
 use App\Modules\Listings\Infrastructure\Models\ListingSnapshot;
 use App\Modules\Listings\Infrastructure\Models\SourceListing;
+use App\Modules\Matching\Application\ActivatePresetVersion;
+use App\Modules\Matching\Application\CreatePreset;
 use App\Modules\Sources\Application\Contracts\SourceHttpClientFactory;
 use App\Modules\Sources\Application\Data\DiscoveryCursor;
 use App\Modules\Sources\Application\Data\DiscoveryPage;
 use App\Modules\Sources\Application\Data\ListingCandidate;
 use App\Modules\Sources\Application\Data\ListingReference;
+use App\Modules\Sources\Application\Data\ReferenceSignals;
 use App\Modules\Sources\Application\Data\SourceCapabilities;
 use App\Modules\Sources\Application\GetEffectivePolicy;
 use App\Modules\Sources\Application\PublishSourcePolicyVersion;
@@ -410,6 +414,82 @@ class FetchPipelineTest extends TestCase
         $left = $this->taskOf($this->leftoverExternalId());
         $this->assertSame($second->id, $left->ingestion_run_id, 'The leftover is activated by the next run.');
         $this->assertNotNull($left->activated_at);
+    }
+
+    /**
+     * Activates a PHP preset so references can be ranked against it.
+     */
+    private function activePhpPreset(): void
+    {
+        $this->assertSame(0, Artisan::call('taxonomy:sync'));
+        $admin = User::factory()->create();
+        $version = $this->app->make(CreatePreset::class)($admin->tenant_id, $admin->id, [
+            'name' => 'PHP backend',
+            'titleIncludeAny' => ['PHP'],
+            'skills' => ['requiredAny' => ['php'], 'preferred' => ['laravel']],
+            'seniority' => ['senior'],
+            'unknownPolicies' => ['salary' => 'allow', 'seniority' => 'allow', 'workMode' => 'allow', 'contract' => 'allow', 'location' => 'allow'],
+        ]);
+        $this->app->make(ActivatePresetVersion::class)($version->presetId, $version->id);
+    }
+
+    /**
+     * @param  list<string>  $technologies
+     * @return array<string, mixed>
+     */
+    private static function signalled(string $title, array $technologies = [], ?string $lastmod = null): array
+    {
+        return ['lastmod' => $lastmod, ReferenceSignals::HINT => (new ReferenceSignals($title, $technologies))->toHint()];
+    }
+
+    public function test_within_a_priority_the_backlog_serves_relevant_offers_first_then_the_newest(): void
+    {
+        $this->activePhpPreset();
+        $this->useScriptedAdapter(maxFetches: 2, onDiscover: fn (DiscoveryCursor $cursor): DiscoveryPage => new DiscoveryPage([
+            $this->reference('fake-001', self::signalled('Office Manager', lastmod: '2026-12-01T10:00:00+00:00')),
+            $this->reference('fake-002', self::signalled('Senior PHP Developer', ['Laravel'], '2026-12-01T10:00:00+00:00')),
+            $this->reference('fake-003', self::signalled('Office Manager', lastmod: '2026-12-10T10:00:00+00:00')),
+        ], null));
+
+        $this->poll('slot-run-0001');
+
+        $this->assertSame(['fake-001' => 0, 'fake-002' => 100, 'fake-003' => 0], FetchTaskRecord::query()->orderBy('external_id')->pluck('relevance', 'external_id')->all());
+        $this->assertSame('2026-12-10 10:00:00', $this->taskOf('fake-003')->source_lastmod?->setTimezone('UTC')->format('Y-m-d H:i:s'));
+        $this->assertSame(['fake-002', 'fake-003'], FetchTaskRecord::query()->whereNotNull('activated_at')->orderBy('not_before')->pluck('external_id')->all(), 'Relevance first, then the newest board lastmod.');
+        $this->assertNull($this->taskOf('fake-001')->activated_at);
+    }
+
+    public function test_without_an_active_preset_every_entry_has_relevance_zero_and_the_order_is_unchanged(): void
+    {
+        $this->useScriptedAdapter(onDiscover: fn (DiscoveryCursor $cursor): DiscoveryPage => new DiscoveryPage([
+            $this->reference('fake-001', self::signalled('Senior PHP Developer', ['PHP'])),
+        ], null));
+
+        $this->poll('slot-run-0001');
+
+        $this->assertSame(0, $this->taskOf('fake-001')->relevance);
+        $this->assertNull($this->taskOf('fake-001')->source_lastmod);
+    }
+
+    public function test_new_offers_below_the_relevance_floor_are_not_fetched_but_tracked_ones_still_are(): void
+    {
+        $this->activePhpPreset();
+        $this->firstCompleteRun();
+        config(['sift.ingestion.fetch.min_relevance_for_new' => 30]);
+        $this->clock->travelTo($this->clock->now()->addDays(10));
+        $this->useScriptedAdapter(onDiscover: fn (DiscoveryCursor $cursor): DiscoveryPage => new DiscoveryPage([
+            ...array_map(fn (string $id): ListingReference => $this->reference($id, self::signalled('Office Manager')), self::IDS),
+            $this->reference('fake-004', self::signalled('Office Manager')),
+            $this->reference('fake-005', self::signalled('PHP Developer')),
+        ], null));
+
+        $this->poll('slot-run-0002');
+
+        $this->assertFalse(FetchTaskRecord::query()->where('external_id', 'fake-004')->exists(), 'A new offer that matches no preset is not fetched.');
+        $this->assertSame(80, $this->taskOf('fake-005')->relevance, 'The title phrase, and PHP read from the title as a skill.');
+        foreach (self::IDS as $id) {
+            $this->assertSame(PlanFetchTasks::PRIORITY_RECHECK, $this->taskOf($id)->priority, 'A tracked listing is still rechecked whatever its relevance.');
+        }
     }
 
     private function leftoverExternalId(): string
@@ -1108,7 +1188,7 @@ class FetchPipelineTest extends TestCase
     public function test_the_per_source_fetch_settings_are_documented_defaults_in_the_configuration(): void
     {
         $this->assertSame(['php', 'javascript', 'testing'], config('sift.sources.just_join_it.categories'));
-        $this->assertSame(40, config('sift.sources.just_join_it.max_fetches_per_run'));
+        $this->assertSame(120, config('sift.sources.just_join_it.max_fetches_per_run'));
         $this->assertSame(3, config('sift.sources.just_join_it.recheck_after_days'));
         $this->assertSame(3, config('sift.ingestion.fetch.max_attempts'));
         $this->assertGreaterThanOrEqual(48, config('sift.ingestion.fetch.run_idle_timeout_hours'));

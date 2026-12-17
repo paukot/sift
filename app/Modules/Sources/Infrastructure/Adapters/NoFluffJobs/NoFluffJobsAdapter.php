@@ -11,6 +11,7 @@ use App\Modules\Sources\Application\Data\DiscoveryPage;
 use App\Modules\Sources\Application\Data\ListingCandidate;
 use App\Modules\Sources\Application\Data\ListingReference;
 use App\Modules\Sources\Application\Data\NormalizationContext;
+use App\Modules\Sources\Application\Data\ReferenceSignals;
 use App\Modules\Sources\Application\Data\SourceCapabilities;
 use App\Modules\Sources\Domain\AcquisitionMethod;
 use App\Modules\Sources\Domain\Failure\ParseChanged;
@@ -126,6 +127,7 @@ final readonly class NoFluffJobsAdapter implements SourceAdapter
             $runSeenMap[$card->externalId] = true;
             $hints = $card->toHints();
             $hints['list_fingerprint'] = ListFingerprint::of(self::ADAPTER_VERSION, array_diff_key($hints, array_flip(self::VOLATILE_HINTS)));
+            $hints[ReferenceSignals::HINT] = (new ReferenceSignals($card->title, $card->technologies, category: $card->category))->toHint();
             $references[] = new ListingReference(
                 sourceCode: self::SOURCE_CODE,
                 externalId: $card->externalId,

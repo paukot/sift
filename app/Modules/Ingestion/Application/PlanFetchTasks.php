@@ -10,6 +10,7 @@ use App\Modules\Ingestion\Application\Data\FetchBudget;
 use App\Modules\Ingestion\Application\Data\FetchRequest;
 use App\Modules\Ingestion\Application\Data\NewFetchTask;
 use App\Modules\Listings\Application\Data\TrackedListing;
+use App\Modules\Matching\Application\ScoreReferenceRelevance;
 use App\Modules\Sources\Application\Data\ListingReference;
 use App\Shared\Clock\Clock;
 use App\Shared\Observability\LogContext;
@@ -37,13 +38,20 @@ use Psr\Log\LoggerInterface;
  *   because boards bump lastmod on thousands of offers per day.
  * A listing that is out of scope never reaches this class (DiscoverSource
  * filters it), so a removed and out-of-scope listing gets no task either.
- * Storing the same reference again refreshes its backlog entry instead of
- * adding a second task.
+ * Every entry also stores its RELEVANCE (0-100, ScoreReferenceRelevance: how
+ * promising the offer looks to the active presets from its discovery signals)
+ * and the board's `lastmod`. A NEW offer below the budget's
+ * `minRelevanceForNew` gets no task (0, the default, keeps every one).
+ * Storing the same reference again refreshes its backlog entry, relevance
+ * included, instead of adding a second task. A preset change therefore
+ * re-ranks an entry only when the next discovery sees it again; there is no
+ * separate re-rank job.
  *
  * dispatchPlanned(), after all page transactions committed, ACTIVATES the
- * most important backlog entries for this run, at most `maxFetchesPerRun`
- * (priority first, then the oldest check, then the oldest entry, so leftovers
- * of earlier runs are served first within a priority) and queues one job per
+ * most important backlog entries for this run, at most `maxFetchesPerRun`:
+ * priority first, then relevance, then the newest board `lastmod`, then the
+ * oldest check, then the oldest entry (so leftovers of earlier runs are
+ * served first among equals), and queues one job per
  * activated task. Each task gets its own not-before time, 60 / rate seconds
  * after the previous one including tasks of earlier runs that are still
  * waiting, so a source never has more due work than it may request per
@@ -64,6 +72,7 @@ final readonly class PlanFetchTasks implements DispatchesFetchTasks
         private LogContext $logContext,
         private Clock $clock,
         private LoggerInterface $logger,
+        private ScoreReferenceRelevance $relevance,
     ) {}
 
     public function plan(DiscoveredReferences $page): void
@@ -71,11 +80,27 @@ final readonly class PlanFetchTasks implements DispatchesFetchTasks
         $now = $this->clock->now()->toDateTimeImmutable();
         $recheckBefore = $now->modify('-'.$page->budget->recheckAfterDays.' days');
 
-        foreach ($page->references as $reference) {
-            $tracked = $page->tracked[$reference->externalId] ?? null;
-            $priority = $this->priorityOf($reference, $tracked, $recheckBefore);
+        $needed = [];
 
-            if ($priority === null) {
+        foreach ($page->references as $reference) {
+            $priority = $this->priorityOf($reference, $page->tracked[$reference->externalId] ?? null, $recheckBefore);
+
+            if ($priority !== null) {
+                $needed[] = [$reference, $priority];
+            }
+        }
+
+        if ($needed === []) {
+            return;
+        }
+
+        $relevance = ($this->relevance)($page->sourceCode, array_map(static fn (array $entry): ListingReference => $entry[0], $needed));
+
+        foreach ($needed as [$reference, $priority]) {
+            $tracked = $page->tracked[$reference->externalId] ?? null;
+            $score = $relevance[$reference->externalId] ?? 0;
+
+            if ($priority === self::PRIORITY_NEW && $score < $page->budget->minRelevanceForNew) {
                 continue;
             }
 
@@ -88,6 +113,8 @@ final readonly class PlanFetchTasks implements DispatchesFetchTasks
                 maxAttempts: $page->budget->maxAttempts,
                 hints: $reference->hints,
                 lastCheckedAt: $tracked?->lastDetailFetchedAt,
+                relevance: $score,
+                sourceLastmod: $this->hintsLastModified($reference),
             ), $now);
         }
     }

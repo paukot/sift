@@ -35,7 +35,7 @@ final readonly class NoFluffJobsAdapterFactory implements SourceAdapterFactory
             clock: $this->clock,
             listSlugs: $lists,
             pagesPerList: max(1, $this->config->integer('sift.sources.no_fluff_jobs.pages_per_list', 3)),
-            maxFetchesPerRun: max(0, $this->config->integer('sift.sources.no_fluff_jobs.max_fetches_per_run', 40)),
+            maxFetchesPerRun: max(0, $this->config->integer('sift.sources.no_fluff_jobs.max_fetches_per_run', 120)),
             recheckAfterDays: max(1, $this->config->integer('sift.sources.no_fluff_jobs.recheck_after_days', 3)),
         );
     }

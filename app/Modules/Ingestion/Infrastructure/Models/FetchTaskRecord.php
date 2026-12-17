@@ -35,10 +35,13 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property CarbonImmutable|null $finished_at
+ * @property int $relevance
+ * @property CarbonImmutable|null $source_lastmod
  */
 #[Fillable([
     'source_id', 'ingestion_run_id', 'external_id', 'url', 'state', 'priority', 'attempts', 'max_attempts', 'not_before',
     'activated_at', 'dispatched_at', 'last_checked_at', 'hints', 'last_error_code', 'outcome', 'http_status', 'finished_at',
+    'relevance', 'source_lastmod',
 ])]
 #[UseFactory(FetchTaskRecordFactory::class)]
 class FetchTaskRecord extends Model
@@ -59,6 +62,8 @@ class FetchTaskRecord extends Model
             'state' => FetchTaskState::class,
             'outcome' => FetchTaskOutcome::class,
             'priority' => 'integer',
+            'relevance' => 'integer',
+            'source_lastmod' => 'immutable_datetime',
             'attempts' => 'integer',
             'max_attempts' => 'integer',
             'http_status' => 'integer',

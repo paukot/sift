@@ -11,6 +11,7 @@ use App\Modules\Sources\Application\Data\DiscoveryPage;
 use App\Modules\Sources\Application\Data\ListingCandidate;
 use App\Modules\Sources\Application\Data\ListingReference;
 use App\Modules\Sources\Application\Data\NormalizationContext;
+use App\Modules\Sources\Application\Data\ReferenceSignals;
 use App\Modules\Sources\Application\Data\SourceCapabilities;
 use App\Modules\Sources\Domain\AcquisitionMethod;
 use App\Modules\Sources\Domain\Failure\ParseChanged;
@@ -238,7 +239,11 @@ final readonly class TheProtocolAdapter implements SourceAdapter
                 sourceCode: self::SOURCE_CODE,
                 externalId: $extracted['guid'],
                 url: $entry->loc,
-                hints: ['slug' => $extracted['slug'], 'list_fingerprint' => ListFingerprint::of(self::ADAPTER_VERSION, ['slug' => $extracted['slug']])],
+                hints: [
+                    'slug' => $extracted['slug'],
+                    'list_fingerprint' => ListFingerprint::of(self::ADAPTER_VERSION, ['slug' => $extracted['slug']]),
+                    ReferenceSignals::HINT => ReferenceSignals::fromSlug($extracted['slug'])->toHint(),
+                ],
                 inScope: SlugScope::matches($extracted['slug'], $this->slugKeywords),
             );
         }
