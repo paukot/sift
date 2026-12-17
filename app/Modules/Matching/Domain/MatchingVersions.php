@@ -10,8 +10,16 @@ namespace App\Modules\Matching\Domain;
  */
 final class MatchingVersions
 {
-    /** The eligibility rules and the reason-code vocabulary. matcher-2: a listing open to several seniority levels or work modes matches when any of them is wanted. */
-    public const MATCHER = 'matcher-2';
+    /**
+     * The eligibility rules and the reason-code vocabulary.
+     *
+     * matcher-2: a listing open to several seniority levels or work modes
+     * matches when any of them is wanted.
+     * matcher-3: unknown office days follow the preset's own `officeFrequency`
+     * policy instead of its work mode policy, and the office days a board
+     * states are compared. History needs recalculating for active presets.
+     */
+    public const MATCHER = 'matcher-3';
 
     /** The scoring formulas, bands, rounding and the stable ordering. */
     public const RANKING = 'ranking-1';
@@ -27,6 +35,10 @@ final class MatchingVersions
      */
     public const CONVERSION = 'none';
 
-    /** The shape of the preset configuration document. */
-    public const CONFIGURATION_SCHEMA = 1;
+    /**
+     * The shape of the preset configuration document. Schema 2 adds the
+     * `officeFrequency` unknown policy; a schema 1 document is upgraded on
+     * parse (see PresetConfigurationParser), so stored versions keep parsing.
+     */
+    public const CONFIGURATION_SCHEMA = 2;
 }

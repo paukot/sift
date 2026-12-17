@@ -26,14 +26,17 @@ use App\Shared\Clock\Clock;
  * what the cards do not show: seniority, every place, per-contract salaries,
  * work modes and the description. The offer page's fields win; the card hints
  * fill what the page lacks.
+ *
+ * Office days: read from the offer page's remote days a week
+ * (`location.remote`), see `PostingDetailParser::officeDays()`.
  */
 final readonly class NoFluffJobsAdapter implements SourceAdapter
 {
     public const SOURCE_CODE = 'no_fluff_jobs';
 
-    public const ADAPTER_VERSION = '2.1.0';
+    public const ADAPTER_VERSION = '2.2.0';
 
-    public const PARSER_VERSION = '2.1.0';
+    public const PARSER_VERSION = '2.2.0';
 
     private const BASE_URL = 'https://nofluffjobs.com';
 

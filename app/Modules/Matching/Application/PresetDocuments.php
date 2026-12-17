@@ -38,9 +38,10 @@ final readonly class PresetDocuments
     public function starter(): array
     {
         return $this->parser->parse([
+            'schemaVersion' => 2,
             'name' => 'New preset',
             'roles' => ['backend'],
-            'unknownPolicies' => ['salary' => 'allow', 'seniority' => 'allow', 'workMode' => 'allow', 'contract' => 'allow', 'location' => 'allow'],
+            'unknownPolicies' => ['salary' => 'allow', 'seniority' => 'allow', 'workMode' => 'allow', 'contract' => 'allow', 'location' => 'allow', 'officeFrequency' => 'allow'],
         ])->toCanonicalArray();
     }
 

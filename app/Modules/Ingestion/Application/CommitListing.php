@@ -151,6 +151,7 @@ final readonly class CommitListing
             seniorityCodes: $facets->seniorityCodes(),
             workMode: $facets->workMode === null ? null : ListingWorkMode::from($facets->workMode->value),
             workModes: array_map(static fn ($mode): ListingWorkMode => ListingWorkMode::from($mode->value), $facets->workModes),
+            officeDaysPerWeek: $candidate->officeDaysPerWeek,
             locations: $forbids('location') ? [] : array_map($this->location(...), $facets->locations),
             contractCodes: $facets->contractCodes(),
             technologies: $forbids('technologies') ? [] : array_map(fn (NormalizedTechnology $technology): ObservedTechnology => $this->technology($technology, $facets, $candidate), $facets->technologies),

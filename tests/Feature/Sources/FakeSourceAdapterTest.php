@@ -192,6 +192,8 @@ class FakeSourceAdapterTest extends TestCase
             'empty technology label' => [['technologies' => ['php', ' ']], 'technology_invalid'],
             'requirement for an unlisted technology' => [['technologies' => ['php'], 'technologyRequirements' => ['laravel' => 'required']], 'technology_requirement_invalid'],
             'unknown technology requirement' => [['technologies' => ['php'], 'technologyRequirements' => ['php' => 'must']], 'technology_requirement_invalid'],
+            'office days below the week' => [['officeDaysPerWeek' => -1], 'office_days_invalid'],
+            'office days beyond the week' => [['officeDaysPerWeek' => 6], 'office_days_invalid'],
             'expiry before publication' => [['publishedAt' => new DateTimeImmutable('2026-12-10'), 'expiresAt' => new DateTimeImmutable('2026-12-09')], 'dates_inverted'],
             'description hash that is not sha256' => [['descriptionHash' => 'ABC'], 'description_hash_invalid'],
         ];

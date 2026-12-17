@@ -218,7 +218,7 @@ class PresetEvaluatorTest extends TestCase
             // Unknown values, rejected.
             'unknown seniority rejected' => [$unknownPolicy('seniority', 'reject'), ['seniorityCode' => null], ReasonCode::SeniorityUnknownRejected, false],
             'unknown work mode rejected' => [[], ['workMode' => null], ReasonCode::WorkModeUnknownRejected, false],
-            'unknown office days rejected' => [[], ['workMode' => 'hybrid', 'officeDaysPerWeek' => null], ReasonCode::OfficeFrequencyUnknownRejected, false],
+            'unknown office days rejected' => [$unknownPolicy('officeFrequency', 'reject'), ['workMode' => 'hybrid', 'officeDaysPerWeek' => null], ReasonCode::OfficeFrequencyUnknownRejected, false],
             'unknown location rejected' => [$unknownPolicy('location', 'reject'), ['locations' => []], ReasonCode::LocationUnknownRejected, false],
             'unknown contract rejected' => [[], ['contractCodes' => [], 'salaries' => []], ReasonCode::ContractUnknownRejected, false],
             'unknown salary rejected' => [$unknownPolicy('salary', 'reject'), ['salaries' => []], ReasonCode::SalaryUnknownRejected, false],
@@ -229,8 +229,8 @@ class PresetEvaluatorTest extends TestCase
             'unknown seniority penalized' => [$unknownPolicy('seniority', 'penalize'), ['seniorityCode' => null], ReasonCode::SeniorityUnknownPenalized, true],
             'unknown work mode allowed' => [$unknownPolicy('workMode', 'allow'), ['workMode' => null], ReasonCode::WorkModeUnknownAllowed, true],
             'unknown work mode penalized' => [$unknownPolicy('workMode', 'penalize'), ['workMode' => null], ReasonCode::WorkModeUnknownPenalized, true],
-            'unknown office days allowed' => [$unknownPolicy('workMode', 'allow'), ['workMode' => 'hybrid', 'officeDaysPerWeek' => null], ReasonCode::OfficeFrequencyUnknownAllowed, true],
-            'unknown office days penalized' => [$unknownPolicy('workMode', 'penalize'), ['workMode' => 'hybrid', 'officeDaysPerWeek' => null], ReasonCode::OfficeFrequencyUnknownPenalized, true],
+            'unknown office days allowed' => [$unknownPolicy('officeFrequency', 'allow'), ['workMode' => 'hybrid', 'officeDaysPerWeek' => null], ReasonCode::OfficeFrequencyUnknownAllowed, true],
+            'unknown office days penalized' => [$unknownPolicy('officeFrequency', 'penalize'), ['workMode' => 'hybrid', 'officeDaysPerWeek' => null], ReasonCode::OfficeFrequencyUnknownPenalized, true],
             'unknown location allowed' => [[], ['locations' => []], ReasonCode::LocationUnknownAllowed, true],
             'unknown location penalized' => [$unknownPolicy('location', 'penalize'), ['locations' => []], ReasonCode::LocationUnknownPenalized, true],
             'unknown contract allowed' => [$unknownPolicy('contract', 'allow'), ['contractCodes' => [], 'salaries' => []], ReasonCode::ContractUnknownAllowed, true],
@@ -501,6 +501,25 @@ class PresetEvaluatorTest extends TestCase
             $this->assertContains(ReasonCode::RequiredSkillOptionalOnly->value, $this->codes($result));
             $this->assertContains(ReasonCode::RequiredSkillMissing->value, $this->hardCodes($result), 'A nice-to-have skill does not meet a required group.');
         }
+    }
+
+    public function test_a_stored_schema_1_preset_penalizes_unknown_office_days_instead_of_rejecting(): void
+    {
+        // Schema 1 presets reused the work mode policy (here: reject) for
+        // office days; the upgrade on parse gives them their own `penalize`.
+        $result = $this->evaluate(['schemaVersion' => 1], ['workMode' => 'hybrid', 'officeDaysPerWeek' => null]);
+
+        $this->assertTrue($result->eligible, implode(',', $this->hardCodes($result)));
+        $this->assertContains(ReasonCode::OfficeFrequencyUnknownPenalized->value, $this->codes($result));
+        $this->assertNotContains(ReasonCode::OfficeFrequencyUnknownRejected->value, $this->codes($result));
+    }
+
+    public function test_known_office_days_within_the_maximum_match(): void
+    {
+        $result = $this->evaluate([], ['workMode' => 'hybrid', 'officeDaysPerWeek' => 1]);
+
+        $this->assertTrue($result->eligible);
+        $this->assertContains(ReasonCode::OfficeFrequencyOk->value, $this->codes($result));
     }
 
     public function test_wordpress_only_roles_are_told_apart_from_php_backend_roles(): void

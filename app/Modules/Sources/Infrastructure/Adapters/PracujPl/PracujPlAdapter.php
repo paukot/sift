@@ -27,6 +27,8 @@ use App\Shared\Clock\Clock;
  * for what the list does not show: every position level and work mode, the
  * workplace cities and the description. The offer page's fields win; the list
  * hints fill what the page lacks (the salary text, the publication date).
+ *
+ * Office days: not published (only a remote-work-allowed flag).
  */
 final readonly class PracujPlAdapter implements SourceAdapter
 {

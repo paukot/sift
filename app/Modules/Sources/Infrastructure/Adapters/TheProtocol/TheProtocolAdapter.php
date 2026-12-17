@@ -27,6 +27,9 @@ use App\Shared\Clock\Clock;
  * Policy-bound adapter for the:protocol: walks the CurrentOffers sitemap index
  * into `static.theprotocol.it` offer sitemaps, filters slugs by configured
  * keywords, and lightly fetches public `/szczegoly/praca/*` detail pages.
+ *
+ * Office days: not published (no structured field in JSON-LD or
+ * `__NEXT_DATA__`).
  */
 final readonly class TheProtocolAdapter implements SourceAdapter
 {

@@ -41,7 +41,7 @@ class ContentHasherTest extends TestCase
 
         $this->assertSame($first->hash, $second->hash);
         $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $first->hash);
-        $this->assertSame('content-2', $first->hashVersion);
+        $this->assertSame('content-3', $first->hashVersion);
         $this->assertSame(ContentHasher::HASH_VERSION, $first->hashVersion);
     }
 
@@ -161,6 +161,7 @@ class ContentHasherTest extends TestCase
             'role' => ['roleCode' => 'fullstack'],
             'seniority' => ['seniorityCode' => 'mid'],
             'work mode' => ['workMode' => ListingWorkMode::Remote],
+            'office days' => ['officeDaysPerWeek' => 2],
             'locations' => ['locations' => [new ObservedLocation('city', 'Krakow', 'krakow', 'PL', false)]],
             'contracts' => ['contractCodes' => ['employment']],
             'salary amount' => ['salaries' => [new ObservedSalary(2_000_000, 2_900_000, 'PLN', SalaryPeriod::Month, TaxBasis::NetPlusVat, true, 'b2b', 'B2B')]],

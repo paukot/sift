@@ -7,6 +7,7 @@ use App\Modules\Ingestion\Application\Data\CommittedListing;
 use App\Modules\Ingestion\Application\StartIngestionRun;
 use App\Modules\Ingestion\Domain\RunSlot;
 use App\Modules\Listings\Application\ContentHasher;
+use App\Modules\Listings\Application\Contracts\SnapshotFactsReader;
 use App\Modules\Listings\Domain\ListingIdentityConflict;
 use App\Modules\Listings\Domain\ObservationKind;
 use App\Modules\Listings\Domain\ObservationOutcome;
@@ -15,6 +16,7 @@ use App\Modules\Listings\Infrastructure\Models\ListingSnapshot;
 use App\Modules\Listings\Infrastructure\Models\SalaryRange;
 use App\Modules\Listings\Infrastructure\Models\SnapshotTerm;
 use App\Modules\Listings\Infrastructure\Models\SourceListing;
+use App\Modules\Matching\Application\BuildEvaluationInput;
 use App\Modules\Sources\Application\Contracts\SourceRepository;
 use App\Modules\Sources\Application\Data\AcquiredListing;
 use App\Modules\Sources\Application\Data\ListingCandidate;
@@ -159,6 +161,21 @@ class CommitListingTest extends TestCase
         // PHP is nice-to-have on the board but named in the title, and the
         // strongest level wins: a title mention outranks optional.
         $this->assertSame(['laravel' => 'required', 'php' => 'mentioned', 'postgresql' => 'optional'], $requirements);
+    }
+
+    public function test_office_days_the_board_states_reach_the_snapshot_and_the_matcher(): void
+    {
+        [$candidate, $acquired] = $this->acquire();
+
+        $this->commit($this->rebuilt($candidate, ['officeDaysPerWeek' => 2]), $acquired);
+
+        $snapshot = ListingSnapshot::query()->sole();
+        $this->assertSame(2, $snapshot->office_days_per_week);
+        $this->assertSame('2 office days a week', $snapshot->office_frequency);
+
+        $facts = app(SnapshotFactsReader::class)->find($snapshot->id);
+        $this->assertNotNull($facts);
+        $this->assertSame(2, app(BuildEvaluationInput::class)($facts)->officeDaysPerWeek);
     }
 
     public function test_a_salary_keeps_minor_units_and_resolves_its_contract(): void

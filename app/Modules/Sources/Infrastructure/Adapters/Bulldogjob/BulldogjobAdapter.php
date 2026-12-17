@@ -27,6 +27,9 @@ use App\Shared\Clock\Clock;
  * public page (`__APOLLO_STATE__` `Job:*`) for what the list truncates or
  * lacks: every work mode and city, per-contract salaries, the dates and the
  * description. The offer page's fields win; the list hints fill the rest.
+ *
+ * Office days: not published (`remotePossible` is a share of remote work,
+ * not a number of days, so it is not converted).
  */
 final readonly class BulldogjobAdapter implements SourceAdapter
 {

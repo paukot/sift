@@ -118,7 +118,7 @@ class PresetConfigurationParserTest extends TestCase
         $second = $this->parse(array_reverse(self::phpPreset(), true))->canonicalJson();
 
         $this->assertSame($first, $second);
-        $this->assertStringStartsWith('{"schemaVersion":1,"name":"PHP / Laravel Poland Remote"', $first);
+        $this->assertStringStartsWith('{"schemaVersion":2,"name":"PHP / Laravel Poland Remote"', $first);
         $this->assertSame(64, strlen($this->parse(self::phpPreset())->hash()));
     }
 
@@ -298,9 +298,31 @@ class PresetConfigurationParserTest extends TestCase
     public function test_a_different_schema_version_is_rejected(): void
     {
         $document = self::phpPreset();
-        $document['schemaVersion'] = 2;
+        $document['schemaVersion'] = 3;
 
         $this->assertArrayHasKey('schemaVersion', $this->violationsOf($document));
+    }
+
+    public function test_a_schema_2_document_must_state_the_office_frequency_policy(): void
+    {
+        $document = ['schemaVersion' => 2] + self::phpPreset();
+
+        $this->assertArrayHasKey('unknownPolicies.officeFrequency', $this->violationsOf($document));
+
+        $document['unknownPolicies']['officeFrequency'] = 'reject';
+        $this->assertSame(UnknownPolicy::Reject, $this->parse($document)->unknownPolicies->officeFrequency);
+    }
+
+    public function test_a_schema_1_document_is_upgraded_to_penalize_unknown_office_days(): void
+    {
+        $legacy = ['schemaVersion' => 1] + self::phpPreset();
+        $upgraded = $this->parse($legacy);
+
+        $this->assertSame(UnknownPolicy::Penalize, $upgraded->unknownPolicies->officeFrequency);
+        $this->assertSame(UnknownPolicy::Reject, $upgraded->unknownPolicies->workMode, 'The work mode policy is no longer reused for office days.');
+        $this->assertSame(UnknownPolicy::Penalize, $this->parse(self::phpPreset())->unknownPolicies->officeFrequency, 'A document without a schema version is schema 1.');
+        $this->assertSame(2, $upgraded->toCanonicalArray()['schemaVersion']);
+        $this->assertSame($upgraded->canonicalJson(), $this->parse($upgraded->toCanonicalArray())->canonicalJson(), 'The upgraded canonical form parses to itself.');
     }
 
     public function test_unicode_phrases_are_normalised_before_they_are_hashed(): void

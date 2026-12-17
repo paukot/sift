@@ -69,6 +69,7 @@ final class PostingDetailParser
             'salaries' => $salaries,
             'location_texts' => $cities,
             'work_mode_labels' => $this->workModes($location, $cities, $hasRemotePlace),
+            'office_days_per_week' => $this->officeDays($location),
             'technologies' => [...$musts, ...$nices],
             'required_technologies' => $musts,
             'optional_technologies' => $nices,
@@ -166,6 +167,29 @@ final class PostingDetailParser
         }
 
         return [$cities, $hasRemote];
+    }
+
+    /**
+     * Office days a week from `location.remote`, the remote days a week:
+     * one to four remote days leave five minus that in the office, and five
+     * remote days with no hybrid note mean none. Zero is not trusted: real
+     * fully remote postings carry `remote: 0` too.
+     *
+     * @param  array<string, mixed>  $location
+     */
+    private function officeDays(array $location): ?int
+    {
+        $remoteDays = $location['remote'] ?? null;
+
+        if (! is_int($remoteDays)) {
+            return null;
+        }
+
+        if ($remoteDays >= 1 && $remoteDays <= 4) {
+            return 5 - $remoteDays;
+        }
+
+        return $remoteDays === 5 && JsonValues::text($location['hybridDesc'] ?? null) === null ? 0 : null;
     }
 
     /**

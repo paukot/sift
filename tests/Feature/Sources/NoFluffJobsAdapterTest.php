@@ -210,6 +210,7 @@ class NoFluffJobsAdapterTest extends TestCase
         $this->assertSame(['Warszawa', 'Kraków'], $candidate->locationTexts);
         $this->assertSame(['Remote', 'Hybrid'], $candidate->workModeLabels);
         $this->assertSame(['PHP' => 'required', 'Laravel' => 'required', 'Docker' => 'optional'], $candidate->technologyRequirements);
+        $this->assertNull($candidate->officeDaysPerWeek, 'Five remote days next to "2 dni w biurze" contradict each other.');
         $this->assertCount(2, $candidate->salaries);
         $this->assertSame([1_800_000, 2_400_000, 'PLN', 'month'], [$candidate->salaries[0]->minMinor, $candidate->salaries[0]->maxMinor, $candidate->salaries[0]->currency, $candidate->salaries[0]->period]);
         $this->assertSame('2026-12-11T09:00:00+00:00', $candidate->publishedAt?->format(DATE_ATOM));

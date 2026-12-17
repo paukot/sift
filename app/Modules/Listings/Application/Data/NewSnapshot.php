@@ -50,5 +50,6 @@ final readonly class NewSnapshot
         public array $terms,
         public ?string $rawRecordId = null,
         public array $workModes = [],
+        public ?int $officeDaysPerWeek = null,
     ) {}
 }

@@ -27,6 +27,9 @@ use App\Shared\Clock\Clock;
  * Policy-bound adapter for Just Join IT: official active-jobs sitemap discovery
  * followed by light public offer-page fetches for new and stale in-scope offers.
  * Never touches `/api/`.
+ *
+ * Office days: not published (neither JSON-LD nor the flight payload has a
+ * structured field for them).
  */
 final readonly class JustJoinItAdapter implements SourceAdapter
 {

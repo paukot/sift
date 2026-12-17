@@ -13,7 +13,7 @@ use Normalizer;
  * needs a new snapshot (docs/04, section 4.4, step 7). Pure and deterministic.
  *
  * The hash covers only normalized business content: title, employer identity,
- * role, seniority (every level), work mode (every mode), locations, contracts, salaries, technologies,
+ * role, seniority (every level), work mode (every mode), office days a week, locations, contracts, salaries, technologies,
  * languages, publication and expiry times and the description HASH (never the
  * description text). The payload is canonical JSON: keys sorted, every string
  * NFC with NBSP and other whitespace folded to single spaces, lists sorted,
@@ -32,7 +32,7 @@ use Normalizer;
  */
 final readonly class ContentHasher
 {
-    public const HASH_VERSION = 'content-2';
+    public const HASH_VERSION = 'content-3';
 
     public function __construct(private EmployerNameNormalizer $employers) {}
 
@@ -71,6 +71,7 @@ final readonly class ContentHasher
             'seniorities' => $this->sortedUnique($listing->allSeniorityCodes()),
             'work_mode' => $listing->workMode?->value,
             'work_modes' => $this->sortedUnique(array_map(static fn ($mode): string => $mode->value, $listing->allWorkModes())),
+            'office_days_per_week' => $listing->officeDaysPerWeek,
             'locations' => $this->locations($listing),
             'contracts' => $this->sortedUnique($listing->contractCodes),
             'salaries' => $this->salaries($listing),

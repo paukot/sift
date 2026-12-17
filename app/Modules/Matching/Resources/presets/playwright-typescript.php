@@ -13,6 +13,7 @@ return [
     'description' => 'QA automation, SDET and front-end roles that require Playwright, ideally with TypeScript. Roles where Playwright is only a bonus are not eligible.',
     'priority' => 90,
     'configuration' => [
+        'schemaVersion' => 2,
         'name' => 'Playwright / TypeScript',
         'roles' => ['qa', 'frontend', 'fullstack'],
         'titleIncludeAny' => ['Playwright', 'SDET', 'QA Automation', 'Test Automation', 'Automation Engineer', 'Quality Engineer'],
@@ -33,6 +34,7 @@ return [
             'workMode' => 'reject',
             'contract' => 'reject',
             'location' => 'allow',
+            'officeFrequency' => 'penalize',
         ],
         'weights' => [
             'role' => 20,

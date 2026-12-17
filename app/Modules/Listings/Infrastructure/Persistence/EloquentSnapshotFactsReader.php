@@ -33,7 +33,7 @@ final class EloquentSnapshotFactsReader implements SnapshotFactsReader
 
     private const SNAPSHOT_COLUMNS = [
         'id', 'source_listing_id', 'employer_id', 'content_hash', 'hash_version', 'dictionary_version', 'title', 'normalized_title',
-        'description_hash', 'role_term_id', 'seniority_term_id', 'work_mode', 'work_modes', 'office_frequency', 'locations', 'languages', 'published_at',
+        'description_hash', 'role_term_id', 'seniority_term_id', 'work_mode', 'work_modes', 'office_frequency', 'office_days_per_week', 'locations', 'languages', 'published_at',
     ];
 
     public function find(string $snapshotId): ?SnapshotFacts
@@ -241,6 +241,7 @@ final class EloquentSnapshotFactsReader implements SnapshotFactsReader
                 employerNormalizedName: $employer instanceof stdClass ? (string) $employer->normalized_name : null,
                 employerDomain: $employer instanceof stdClass && $employer->domain !== null ? (string) $employer->domain : null,
                 workModes: $this->workModes($snapshot->work_modes ?? null),
+                officeDaysPerWeek: $snapshot->office_days_per_week === null ? null : (int) $snapshot->office_days_per_week,
             );
         }
 

@@ -15,6 +15,7 @@ return [
     'description' => 'Backend and full-stack PHP / Laravel roles in Poland, remote or at most one office day a week. WordPress, Magento and Drupal roles are excluded.',
     'priority' => 100,
     'configuration' => [
+        'schemaVersion' => 2,
         'name' => 'PHP / Laravel Poland Remote',
         'roles' => ['backend', 'fullstack'],
         'titleIncludeAny' => ['PHP', 'Laravel', 'Backend Developer', 'Software Engineer'],
@@ -35,6 +36,7 @@ return [
             'workMode' => 'reject',
             'contract' => 'reject',
             'location' => 'allow',
+            'officeFrequency' => 'penalize',
         ],
         'weights' => [
             'role' => 25,

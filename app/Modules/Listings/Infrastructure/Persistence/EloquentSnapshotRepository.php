@@ -74,6 +74,8 @@ final readonly class EloquentSnapshotRepository implements SnapshotRepository
             'seniority_term_id' => $snapshot->seniorityTermId,
             'work_mode' => $snapshot->workMode,
             'work_modes' => array_map(static fn ($mode): string => $mode->value, $snapshot->workModes),
+            'office_days_per_week' => $snapshot->officeDaysPerWeek,
+            'office_frequency' => $snapshot->officeDaysPerWeek === null ? null : $snapshot->officeDaysPerWeek.' office days a week',
             'published_at' => $snapshot->publishedAt,
             'expires_at' => $snapshot->expiresAt,
             'locations' => $snapshot->locations,

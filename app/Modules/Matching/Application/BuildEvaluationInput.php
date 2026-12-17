@@ -16,9 +16,6 @@ use App\Modules\Taxonomy\Application\Contracts\TaxonomyTermLookup;
  * reads. Term ids become canonical codes, a skill carries its taxonomy
  * ancestors (php-8 has php), and everything the snapshot does not say stays
  * `null`, so a preset's unknown policy decides, never a guessed default.
- *
- * Known gaps, deliberately left unknown: the office frequency is free text
- * without a parser, so the office days a week are always unknown.
  */
 final readonly class BuildEvaluationInput
 {
@@ -92,7 +89,7 @@ final readonly class BuildEvaluationInput
             roleCode: $facts->roleTermId === null ? null : ($refs[$facts->roleTermId]->code ?? null),
             seniorityCode: $seniorityCode,
             workMode: $facts->workMode?->value,
-            officeDaysPerWeek: null,
+            officeDaysPerWeek: $facts->officeDaysPerWeek,
             locations: $this->locations($facts->locations),
             contractCodes: $contractCodes,
             salaries: $salaries,

@@ -44,6 +44,7 @@ class ListingSnapshotFactory extends Factory
             'seniority_term_id' => null,
             'work_mode' => null,
             'office_frequency' => null,
+            'office_days_per_week' => null,
             'published_at' => null,
             'expires_at' => null,
             'locations' => [],

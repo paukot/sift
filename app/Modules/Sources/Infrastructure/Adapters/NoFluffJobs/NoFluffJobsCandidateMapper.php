@@ -116,6 +116,7 @@ final readonly class NoFluffJobsCandidateMapper
             descriptionHash: DescriptionText::hash($description),
             warnings: $warnings,
             technologyRequirements: $technologyRequirements,
+            officeDaysPerWeek: is_int($detail['office_days_per_week'] ?? null) ? $detail['office_days_per_week'] : null,
         );
     }
 

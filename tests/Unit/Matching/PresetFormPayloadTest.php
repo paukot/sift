@@ -18,7 +18,7 @@ class PresetFormPayloadTest extends TestCase
     private static function filledForm(): array
     {
         return [
-            'schemaVersion' => 1,
+            'schemaVersion' => 2,
             'name' => 'Backend in Poland',
             'roles' => ['backend', 'fullstack'],
             'titleIncludeAny' => ['Laravel Developer', 'PHP Developer'],
@@ -45,7 +45,7 @@ class PresetFormPayloadTest extends TestCase
             'agencyPolicy' => 'penalize',
             'maxListingAgeDays' => 30,
             'sourceAllowlist' => ['justjoinit', 'nofluffjobs'],
-            'unknownPolicies' => ['salary' => 'penalize', 'seniority' => 'allow', 'workMode' => 'reject', 'contract' => 'reject', 'location' => 'allow'],
+            'unknownPolicies' => ['salary' => 'penalize', 'seniority' => 'allow', 'workMode' => 'reject', 'contract' => 'reject', 'location' => 'allow', 'officeFrequency' => 'allow'],
             'weights' => ['role' => 30, 'skills' => 30, 'seniority' => 10, 'salary' => 10, 'location' => 10, 'contract' => 4, 'freshness' => 3, 'completeness' => 3],
             'eligibilityThreshold' => 40,
             'notificationThreshold' => 80,

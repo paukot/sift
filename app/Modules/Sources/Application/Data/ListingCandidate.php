@@ -28,6 +28,8 @@ use DateTimeImmutable;
  *   level the board states for it (`REQUIREMENTS`): required vs nice-to-have
  *   from a structured skills section. A label the board does not classify is
  *   left out and counts as `mentioned`; an adapter never guesses a level.
+ * - `officeDaysPerWeek` (0-5) is a structured fact the board publishes, such
+ *   as a number of remote days; it is never inferred from free prose.
  * - `warnings` are adapter-level data warnings (machine codes, no text from
  *   the page).
  * - `description` is plain text and only present when the policy allows storing
@@ -41,7 +43,7 @@ use DateTimeImmutable;
  * salary_tax_basis_invalid, salary_range_invalid, dates_inverted,
  * description_hash_invalid, warning_invalid, technology_requirement_invalid
  * (a requirement for a label that is not in `technologies`, or an unknown
- * level).
+ * level), office_days_invalid.
  */
 final readonly class ListingCandidate
 {
@@ -81,6 +83,7 @@ final readonly class ListingCandidate
         public ?string $descriptionHash = null,
         public array $warnings = [],
         public array $technologyRequirements = [],
+        public ?int $officeDaysPerWeek = null,
     ) {
         $this->ensure(trim($externalId) !== '', 'external_id_missing', 'The listing has no external id.');
         $this->ensure(trim($title) !== '', 'title_missing', 'The listing has no title.');
@@ -95,6 +98,12 @@ final readonly class ListingCandidate
         $this->ensureLabels($technologies, 'technology_invalid', 'A technology label is empty.');
         $this->ensureLabels($languageLabels, 'language_invalid', 'A language label is empty.');
         $this->ensureLabels($warnings, 'warning_invalid', 'A warning code is empty.');
+
+        $this->ensure(
+            $officeDaysPerWeek === null || ($officeDaysPerWeek >= 0 && $officeDaysPerWeek <= 5),
+            'office_days_invalid',
+            'Office days a week must be between 0 and 5.',
+        );
 
         foreach ($technologyRequirements as $label => $requirement) {
             $this->ensure(

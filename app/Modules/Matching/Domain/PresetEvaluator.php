@@ -384,7 +384,7 @@ final class PresetEvaluator
         }
 
         if ($input->officeDaysPerWeek === null) {
-            $office = $this->unknown($preset->unknownPolicies->workMode, PresetComponent::Location, ReasonCode::OfficeFrequencyUnknownAllowed, ReasonCode::OfficeFrequencyUnknownPenalized, ReasonCode::OfficeFrequencyUnknownRejected);
+            $office = $this->unknown($preset->unknownPolicies->officeFrequency, PresetComponent::Location, ReasonCode::OfficeFrequencyUnknownAllowed, ReasonCode::OfficeFrequencyUnknownPenalized, ReasonCode::OfficeFrequencyUnknownRejected);
 
             return new Assessment($office->permille, array_merge($reasons, $office->reasons));
         }

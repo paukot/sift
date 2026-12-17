@@ -39,6 +39,7 @@ class ListingContentDiffTest extends TestCase
             'salary' => [ChangeField::Salary, ChangeMateriality::Material],
             'seniority' => [ChangeField::Seniority, ChangeMateriality::Material],
             'work_mode' => [ChangeField::WorkMode, ChangeMateriality::Material],
+            'office_days' => [ChangeField::OfficeDays, ChangeMateriality::Material],
             'locations' => [ChangeField::Locations, ChangeMateriality::Material],
             'contract' => [ChangeField::Contract, ChangeMateriality::Material],
             'technologies' => [ChangeField::Technologies, ChangeMateriality::Material],
@@ -56,6 +57,19 @@ class ListingContentDiffTest extends TestCase
             $this->assertSame($code, $field->value);
             $this->assertSame($materiality, $field->materiality(), $code);
         }
+    }
+
+    public function test_office_days_a_payload_from_before_the_field_existed_did_not_state_are_no_change(): void
+    {
+        $legacy = $this->payload();
+        unset($legacy['office_days_per_week']);
+
+        $this->assertSame([], ListingContentDiff::between($legacy, $this->payload()));
+
+        $changes = ListingContentDiff::between($legacy, $this->payload(['officeDaysPerWeek' => 1]));
+        $this->assertCount(1, $changes);
+        $this->assertSame(ChangeField::OfficeDays, $changes[0]->field);
+        $this->assertSame([null, 1], [$changes[0]->oldValue, $changes[0]->newValue]);
     }
 
     public function test_a_diff_reports_old_and_new_values_per_field(): void

@@ -352,7 +352,7 @@ class PresetManagementTest extends TestCase
 
         $this->get(route('presets.versions.create', $version->presetId))->assertInertia(fn (AssertableInertia $page) => $page
             ->where('options.workModes', ['remote', 'hybrid', 'onsite'])
-            ->where('options.unknownFields', ['salary', 'seniority', 'workMode', 'contract', 'location'])
+            ->where('options.unknownFields', ['salary', 'seniority', 'workMode', 'contract', 'location', 'officeFrequency'])
             ->has('options.weightComponents', 8)
             ->where('urls.terms.technology', route('presets.terms', 'technology', absolute: false))
             ->where('defaults.description', 'Backend roles'));

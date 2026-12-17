@@ -41,6 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property ListingWorkMode|null $work_mode
  * @property list<string> $work_modes
  * @property string|null $office_frequency
+ * @property int|null $office_days_per_week
  * @property CarbonImmutable|null $published_at
  * @property CarbonImmutable|null $expires_at
  * @property list<array<string, mixed>> $locations
@@ -57,7 +58,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'source_listing_id', 'snapshot_number', 'observed_at', 'valid_from', 'valid_to', 'adapter_version', 'parser_version',
     'normalizer_version', 'dictionary_version', 'hash_version', 'content_hash', 'title', 'normalized_title', 'description',
-    'description_hash', 'employer_id', 'role_term_id', 'seniority_term_id', 'work_mode', 'work_modes', 'office_frequency', 'published_at',
+    'description_hash', 'employer_id', 'role_term_id', 'seniority_term_id', 'work_mode', 'work_modes', 'office_frequency', 'office_days_per_week', 'published_at',
     'expires_at', 'locations', 'languages', 'source_attributes', 'field_confidence', 'warnings', 'canonical_content',
     'raw_record_id', 'policy_version',
 ])]
@@ -90,6 +91,7 @@ class ListingSnapshot extends Model
             'field_confidence' => 'array',
             'warnings' => 'array',
             'work_modes' => 'array',
+            'office_days_per_week' => 'integer',
             'canonical_content' => 'array',
             'policy_version' => 'integer',
             'created_at' => 'immutable_datetime',

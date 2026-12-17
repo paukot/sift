@@ -15,6 +15,12 @@ use Normalizer;
  * and sorted; phrase lists are Unicode-normalised, de-duplicated ignoring case
  * and sorted; omitted optional fields take their documented defaults. Whether
  * the codes exist in the taxonomy is a separate, application-level check.
+ *
+ * Schema versions: a document states `schemaVersion` 2 (the current one), or
+ * 1, or nothing, which means 1, the shape every document had before the key
+ * mattered. A schema 2 document must give every unknown policy. A schema 1
+ * document is upgraded: an `officeFrequency` policy it does not give becomes
+ * `penalize` (LEGACY_OFFICE_FREQUENCY). The canonical form is always schema 2.
  */
 final class PresetConfigurationParser
 {
@@ -23,6 +29,11 @@ final class PresetConfigurationParser
     private const SOURCE_PATTERN = '/^[a-z0-9_]{1,64}$/';
 
     public const WORK_MODES = ['remote', 'hybrid', 'onsite'];
+
+    /** The officeFrequency policy a schema 1 document is upgraded to. */
+    public const LEGACY_OFFICE_FREQUENCY = UnknownPolicy::Penalize;
+
+    private const SUPPORTED_SCHEMAS = [1, 2];
 
     private const ROOT_KEYS = [
         'schemaVersion', 'name', 'roles', 'titleIncludeAny', 'titleExcludeAny', 'skills', 'seniority',
@@ -48,7 +59,7 @@ final class PresetConfigurationParser
         $this->violations = [];
 
         $this->rejectUnknownKeys($document, self::ROOT_KEYS, '');
-        $this->checkSchemaVersion($document);
+        $schema = $this->schemaVersion($document);
 
         $name = $this->name($document['name'] ?? null);
         $roles = $this->codes($document, 'roles', 'roles');
@@ -67,7 +78,7 @@ final class PresetConfigurationParser
         $agency = $this->agencyPolicy($document['agencyPolicy'] ?? 'allow');
         $maxAge = $this->nullableInt($document, 'maxListingAgeDays', 1, 365);
         $sources = $this->sources($document);
-        $unknown = $this->unknownPolicies($document['unknownPolicies'] ?? null);
+        $unknown = $this->unknownPolicies($document['unknownPolicies'] ?? null, $schema);
         $weights = $this->weights($document['weights'] ?? null);
         $eligibility = $this->threshold($document, 'eligibilityThreshold', 50);
         $notification = $this->threshold($document, 'notificationThreshold', 75);
@@ -125,11 +136,17 @@ final class PresetConfigurationParser
     /**
      * @param  array<array-key, mixed>  $document
      */
-    private function checkSchemaVersion(array $document): void
+    private function schemaVersion(array $document): int
     {
-        if (array_key_exists('schemaVersion', $document) && $document['schemaVersion'] !== MatchingVersions::CONFIGURATION_SCHEMA) {
-            $this->violate('schemaVersion', 'must be '.MatchingVersions::CONFIGURATION_SCHEMA);
+        $schema = $document['schemaVersion'] ?? 1;
+
+        if (! is_int($schema) || ! in_array($schema, self::SUPPORTED_SCHEMAS, true)) {
+            $this->violate('schemaVersion', 'must be '.implode(' or ', self::SUPPORTED_SCHEMAS));
+
+            return MatchingVersions::CONFIGURATION_SCHEMA;
         }
+
+        return $schema;
     }
 
     private function name(mixed $value): string
@@ -384,7 +401,7 @@ final class PresetConfigurationParser
         return $policy ?? AgencyPolicy::Allow;
     }
 
-    private function unknownPolicies(mixed $value): UnknownPolicies
+    private function unknownPolicies(mixed $value, int $schema): UnknownPolicies
     {
         if (! is_array($value)) {
             $this->violate('unknownPolicies', 'is required and must give a policy for each of '.implode(', ', UnknownPolicies::FIELDS));
@@ -397,6 +414,12 @@ final class PresetConfigurationParser
         $resolved = [];
 
         foreach (UnknownPolicies::FIELDS as $field) {
+            if ($field === 'officeFrequency' && $schema === 1 && ! array_key_exists($field, $value)) {
+                $resolved[$field] = self::LEGACY_OFFICE_FREQUENCY;
+
+                continue;
+            }
+
             $policy = is_string($value[$field] ?? null) ? UnknownPolicy::tryFrom($value[$field]) : null;
 
             if ($policy === null) {
@@ -412,12 +435,13 @@ final class PresetConfigurationParser
             workMode: $resolved['workMode'],
             contract: $resolved['contract'],
             location: $resolved['location'],
+            officeFrequency: $resolved['officeFrequency'],
         );
     }
 
     private function placeholderPolicies(): UnknownPolicies
     {
-        return new UnknownPolicies(UnknownPolicy::Reject, UnknownPolicy::Reject, UnknownPolicy::Reject, UnknownPolicy::Reject, UnknownPolicy::Reject);
+        return new UnknownPolicies(UnknownPolicy::Reject, UnknownPolicy::Reject, UnknownPolicy::Reject, UnknownPolicy::Reject, UnknownPolicy::Reject, UnknownPolicy::Reject);
     }
 
     private function weights(mixed $value): PresetWeights

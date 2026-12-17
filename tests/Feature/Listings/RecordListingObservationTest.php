@@ -86,7 +86,7 @@ class RecordListingObservationTest extends TestCase
         $this->assertEquals($this->clock->now(), $snapshot->valid_from);
         $this->assertSame('Senior PHP Developer', $snapshot->title);
         $this->assertSame('senior php developer', $snapshot->normalized_title);
-        $this->assertSame('content-2', $snapshot->hash_version);
+        $this->assertSame('content-3', $snapshot->hash_version);
         $this->assertSame('adapter-1', $snapshot->adapter_version);
         $this->assertSame('parser-1', $snapshot->parser_version);
         $this->assertSame('facets-1', $snapshot->normalizer_version);
@@ -415,7 +415,7 @@ class RecordListingObservationTest extends TestCase
         $first = $this->record($this->newRun());
         Event::assertDispatched(ListingDiscovered::class, fn (ListingDiscovered $event): bool => $event->listingId === $first->listingId
             && $event->snapshotId === $first->snapshotId
-            && $event->hashVersion === 'content-2'
+            && $event->hashVersion === 'content-3'
             && $event->dictionaryVersion === 'core-1'
             && $event->normalizerVersion === 'facets-1');
         Event::assertNotDispatched(ListingSnapshotChanged::class);

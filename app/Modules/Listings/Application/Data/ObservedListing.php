@@ -17,6 +17,9 @@ use InvalidArgumentException;
  * names; `seniorityCode` (the lowest level) and `workMode` (the most remote
  * mode) are the primary values, and are members of those lists.
  *
+ * `officeDaysPerWeek` (0-5) is the office attendance the board states, null
+ * when it does not say.
+ *
  * `fieldConfidence` is keyed by facet (role, seniority, work_mode, contract,
  * technology, location) with 0-100 values. `warnings` are the data gaps as
  * {code, field, detail}, such as `unknown_city` with the place that was not
@@ -64,6 +67,7 @@ final readonly class ObservedListing
         public ?string $rawRecordId = null,
         public array $seniorityCodes = [],
         public array $workModes = [],
+        public ?int $officeDaysPerWeek = null,
     ) {
         if (trim($sourceId) === '' || trim($externalId) === '' || trim($canonicalUrl) === '') {
             throw new InvalidArgumentException('An observed listing needs a source id, an external id and a canonical url.');

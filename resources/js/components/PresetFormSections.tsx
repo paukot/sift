@@ -56,7 +56,7 @@ export type SectionProps = {
 const WORK_MODE_LABELS: Record<string, string> = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On site' };
 const UNKNOWN_POLICY_LABELS: Record<string, string> = { allow: 'Keep the listing', penalize: 'Keep it, score lower', reject: 'Exclude it' };
 const AGENCY_LABELS: Record<string, string> = { allow: 'Treat like any employer', penalize: 'Score lower', reject: 'Exclude' };
-const UNKNOWN_FIELD_LABELS: Record<string, string> = { workMode: 'Work mode' };
+const UNKNOWN_FIELD_LABELS: Record<string, string> = { workMode: 'Work mode', officeFrequency: 'Office days a week (hybrid)' };
 const TAX_BASIS_LABELS: Record<string, string> = { gross: 'gross', net: 'net', net_plus_vat: 'net + VAT' };
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

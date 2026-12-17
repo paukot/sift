@@ -14,7 +14,8 @@ use DateTimeImmutable;
  * and `lastSeenAt` belong to the listing, `lastMaterialChangeAt` is the latest
  * detected material field change (null when none was ever detected).
  * `workModes` is every work mode the listing offers (`workMode` is the most
- * remote of them); every seniority level is a seniority term in `terms`.
+ * remote of them) and `officeDaysPerWeek` the office days a week the board
+ * states (null when unknown); every seniority level is a seniority term in `terms`.
  */
 final readonly class SnapshotFacts
 {
@@ -56,5 +57,6 @@ final readonly class SnapshotFacts
         public ?string $employerNormalizedName = null,
         public ?string $employerDomain = null,
         public array $workModes = [],
+        public ?int $officeDaysPerWeek = null,
     ) {}
 }

@@ -146,6 +146,7 @@ final readonly class AssembleSnapshot
             terms: $terms,
             rawRecordId: $listing->rawRecordId,
             workModes: $listing->allWorkModes(),
+            officeDaysPerWeek: $listing->officeDaysPerWeek,
         );
     }
 
