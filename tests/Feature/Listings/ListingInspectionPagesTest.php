@@ -366,6 +366,29 @@ class ListingInspectionPagesTest extends TestCase
             );
     }
 
+    public function test_warnings_stored_as_bare_codes_before_normalisation_read_like_current_ones(): void
+    {
+        $source = $this->source('fake_source');
+        $listing = $this->createListingWithSnapshot($source->id, snapshotAttributes: [
+            'warnings' => [
+                'salary_period_unknown',
+                'unmapped_term:technology:htmx',
+                ['code' => 'unmapped_term', 'field' => 'technology', 'detail' => 'alpine'],
+            ],
+        ]);
+
+        $this->signInAsAdmin();
+
+        $this->get(route('listings.show', $listing->id))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('listing.currentSnapshot.warnings', 2)
+                ->where('listing.currentSnapshot.warnings.0.code', 'salary_period_unknown')
+                ->where('listing.currentSnapshot.warnings.1.code', 'unmapped_term')
+                ->where('listing.currentSnapshot.warnings.1.details', ['htmx', 'alpine'])
+            );
+    }
+
     public function test_unknown_or_malformed_listing_id_returns_404(): void
     {
         $this->signInAsAdmin();

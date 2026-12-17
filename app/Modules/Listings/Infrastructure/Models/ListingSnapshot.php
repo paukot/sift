@@ -48,7 +48,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property list<string> $languages
  * @property array<string, mixed> $source_attributes
  * @property array<string, int> $field_confidence
- * @property list<array{code: string, field: ?string, detail: ?string}> $warnings
+ * @property list<string|array{code: string, field: ?string, detail: ?string}> $warnings older rows may hold bare code strings
  * @property array<string, mixed> $canonical_content
  * @property string|null $raw_record_id
  * @property int $policy_version

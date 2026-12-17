@@ -429,7 +429,7 @@ final class EloquentListingReadRepository implements ListingReadRepository
             officeFrequency: $snapshot->office_frequency,
             locations: $snapshot->locations,
             languages: $snapshot->languages,
-            warnings: $snapshot->warnings,
+            warnings: $this->warnings($snapshot->warnings),
             adapterVersion: $snapshot->adapter_version,
             parserVersion: $snapshot->parser_version,
             normalizerVersion: $snapshot->normalizer_version,
@@ -534,5 +534,37 @@ final class EloquentListingReadRepository implements ListingReadRepository
                 occurredAt: $event->occurred_at->toDateTimeImmutable(),
             ))
             ->all());
+    }
+
+    /**
+     * Stored warnings in one shape. Rows written before adapter warnings were
+     * normalised hold bare code strings, or `unmapped_term:<type>:<code>`; the
+     * rows stay as they are and are read as {code, field, detail}.
+     *
+     * @param  list<string|array{code: string, field: ?string, detail: ?string}>  $stored
+     * @return list<array{code: string, field: ?string, detail: ?string}>
+     */
+    private function warnings(array $stored): array
+    {
+        $warnings = [];
+
+        foreach ($stored as $warning) {
+            if (is_array($warning)) {
+                $warnings[] = $warning;
+
+                continue;
+            }
+
+            if (str_starts_with($warning, 'unmapped_term:')) {
+                [$type, $term] = array_pad(explode(':', substr($warning, strlen('unmapped_term:')), 2), 2, '');
+                $warnings[] = ['code' => 'unmapped_term', 'field' => $type === '' ? null : $type, 'detail' => $term === '' ? null : $term];
+
+                continue;
+            }
+
+            $warnings[] = ['code' => $warning, 'field' => null, 'detail' => null];
+        }
+
+        return $warnings;
     }
 }
