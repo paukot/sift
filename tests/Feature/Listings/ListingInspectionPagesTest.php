@@ -174,6 +174,7 @@ class ListingInspectionPagesTest extends TestCase
             $listing = $this->createListingWithSnapshot($source->id, [
                 'employer_id' => $employer->id,
                 'first_seen_at' => sprintf('2026-12-11 10:%02d:00+00', intdiv($i, 2)),
+                'last_seen_at' => sprintf('2026-12-11 10:%02d:00+00', intdiv($i, 2)),
             ]);
 
             SalaryRange::factory()->create([
@@ -230,7 +231,7 @@ class ListingInspectionPagesTest extends TestCase
         $this->assertSame([], array_intersect($firstIds, $secondIds));
 
         $expectedOrder = SourceListing::query()
-            ->orderByDesc('first_seen_at')
+            ->orderByDesc('last_seen_at')
             ->orderBy('id')
             ->pluck('id')
             ->all();

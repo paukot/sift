@@ -31,5 +31,6 @@ final readonly class ListingDetailView
         public array $snapshots,
         public array $observations,
         public array $statusEvents,
+        public ?int $score = null,
     ) {}
 }

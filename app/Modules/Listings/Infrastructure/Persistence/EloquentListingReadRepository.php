@@ -218,9 +218,6 @@ final class EloquentListingReadRepository implements ListingReadRepository
             ListingSortKey::Title => $query
                 ->leftJoin('listing_snapshots as sorted_snapshot', 'sorted_snapshot.id', '=', 'source_listings.current_snapshot_id')
                 ->orderByRaw("lower(sorted_snapshot.title) {$direction} nulls last"),
-            ListingSortKey::Employer => $query
-                ->leftJoin('employers as sorted_employer', 'sorted_employer.id', '=', 'source_listings.employer_id')
-                ->orderByRaw("lower(sorted_employer.canonical_name) {$direction} nulls last"),
             ListingSortKey::Source => $query->orderByRaw(
                 "array_position(?::uuid[], source_listings.source_id) {$direction} nulls last",
                 ['{'.implode(',', $criteria->sourceIdOrder).'}'],
@@ -229,7 +226,7 @@ final class EloquentListingReadRepository implements ListingReadRepository
                 "case source_listings.lifecycle_status when 'active' then 1 when 'stale' then 2 else 3 end {$direction}",
             ),
             ListingSortKey::Salary => $this->sortBySalary($query, $direction),
-            ListingSortKey::FirstSeen => $query->orderBy('source_listings.first_seen_at', $direction),
+            ListingSortKey::Published => $query->orderByRaw("coalesce(source_listings.published_at, source_listings.last_seen_at) {$direction}"),
             ListingSortKey::LastSeen => $query->orderBy('source_listings.last_seen_at', $direction),
         };
 
@@ -347,6 +344,7 @@ final class EloquentListingReadRepository implements ListingReadRepository
             firstSeenAt: $listing->first_seen_at->toDateTimeImmutable(),
             lastSeenAt: $listing->last_seen_at->toDateTimeImmutable(),
             missingRunCount: $listing->missing_run_count,
+            publishedAt: $listing->published_at?->toDateTimeImmutable(),
             employerId: $listing->employer_id,
         );
     }

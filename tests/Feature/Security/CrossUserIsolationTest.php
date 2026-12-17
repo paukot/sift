@@ -37,7 +37,7 @@ class CrossUserIsolationTest extends TestCase
         'settings.index', 'settings.update', 'settings.discord.test',
         'people.index', 'people.store', 'people.password', 'people.destroy',
         'operations.sources.index', 'operations.sources.show', 'operations.sources.circuit.reset',
-        'operations.sources.enabled.update', 'operations.sources.runs.store',
+        'operations.sources.enabled.update', 'operations.sources.runs.store', 'operations.sources.runs.store-all',
         'operations.quarantine.index', 'operations.quarantine.discard',
         'storage.local', 'storage.local.upload',
     ];

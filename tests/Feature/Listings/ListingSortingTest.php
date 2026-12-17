@@ -31,7 +31,7 @@ class ListingSortingTest extends TestCase
      */
     private function seedListings(): void
     {
-        $this->listing('a', 'Alpha Board', LifecycleStatus::Removed, firstSeenDay: 3, lastSeenDay: 1, title: 'Alpha Developer', employer: 'Charlie', salary: 1_000_000);
+        $this->listing('a', 'Alpha Board', LifecycleStatus::Removed, firstSeenDay: 3, lastSeenDay: 1, publishedDay: 5, title: 'Alpha Developer', employer: 'Charlie', salary: 1_000_000);
         $this->listing('b', 'Charlie Board', LifecycleStatus::Active, firstSeenDay: 1, lastSeenDay: 2, title: 'bravo Developer', employer: 'alpha', salary: 3_000_000);
         $this->listing('c', 'Bravo Board', LifecycleStatus::Stale, firstSeenDay: 2, lastSeenDay: 3, title: 'Charlie Developer', employer: 'Bravo', salary: 2_000_000);
         $this->listing('d', 'Delta Board', LifecycleStatus::Active, firstSeenDay: 4, lastSeenDay: 4);
@@ -44,11 +44,10 @@ class ListingSortingTest extends TestCase
     {
         return [
             'title, ignoring case, untitled last' => ['title', 'abcd', 'cbad'],
-            'employer, unknown last' => ['employer', 'bcad', 'acbd'],
             'source by name' => ['source', 'acbd', 'dbca'],
             'status from active to removed, ties by id' => ['status', 'bdca', 'acbd'],
             'salary, unpublished last' => ['salary', 'acbd', 'bcad'],
-            'first seen' => ['first_seen', 'bcad', 'dacb'],
+            'published, falling back to last seen' => ['published', 'bcda', 'adcb'],
             'last seen' => ['last_seen', 'abcd', 'dcba'],
         ];
     }
@@ -62,12 +61,12 @@ class ListingSortingTest extends TestCase
         $this->assertSame($descending, $this->order(['sort' => $key, 'dir' => 'desc']));
     }
 
-    public function test_the_default_is_the_newest_first_seen_first_and_a_chosen_key_starts_ascending(): void
+    public function test_the_default_is_the_newest_published_first_and_a_chosen_key_starts_ascending(): void
     {
         $this->seedListings();
 
-        $this->assertSame('dacb', $this->order([]));
-        $this->assertSame(['key' => 'first_seen', 'direction' => 'desc'], $this->props([])['sort']);
+        $this->assertSame('adcb', $this->order([]));
+        $this->assertSame(['key' => 'published', 'direction' => 'desc'], $this->props([])['sort']);
         $this->assertSame('abcd', $this->order(['sort' => 'title']));
         $this->assertSame(['key' => 'title', 'direction' => 'asc'], $this->props(['sort' => 'title'])['sort']);
     }
@@ -136,6 +135,7 @@ class ListingSortingTest extends TestCase
         LifecycleStatus $status = LifecycleStatus::Active,
         int $firstSeenDay = 1,
         int $lastSeenDay = 1,
+        ?int $publishedDay = null,
         ?string $title = null,
         ?string $employer = null,
         ?int $salary = null,
@@ -154,6 +154,7 @@ class ListingSortingTest extends TestCase
             'lifecycle_status' => $status,
             'first_seen_at' => "2026-12-0{$firstSeenDay} 12:00:00+00",
             'last_seen_at' => "2026-12-0{$lastSeenDay} 12:00:00+00",
+            'published_at' => $publishedDay === null ? null : "2026-12-0{$publishedDay} 12:00:00+00",
         ]);
 
         if ($title === null && $salary === null) {

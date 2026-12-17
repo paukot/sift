@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Operations;
 
+use App\Models\User;
 use App\Modules\Ingestion\Application\Contracts\FetchTaskRepository;
 use App\Modules\Ingestion\Application\Data\NewFetchTask;
 use App\Modules\Ingestion\Application\RunSourcePoll;
@@ -222,6 +223,51 @@ class SourceActionsTest extends TestCase
 
         $this->assertStringContainsString('already queued or running', session('error'));
         Queue::assertNothingPushed();
+    }
+
+    public function test_run_all_queues_every_enabled_source_and_leaves_disabled_ones_alone(): void
+    {
+        Queue::fake();
+        Source::query()->update(['enabled' => false]);
+        $this->source('fake_source')->forceFill(['enabled' => true])->save();
+
+        $this->post(route('operations.sources.runs.store-all'))
+            ->assertRedirect()
+            ->assertSessionHas('success')
+            ->assertSessionMissing('error');
+
+        Queue::assertPushed(PollSource::class, 1);
+    }
+
+    public function test_run_all_reports_the_sources_it_could_not_queue(): void
+    {
+        Queue::fake();
+        Source::query()->update(['enabled' => false]);
+        $this->source('fake_source')->forceFill(['enabled' => true])->save();
+
+        $this->post(route('operations.sources.runs.store-all'))->assertSessionHas('success');
+        $this->post(route('operations.sources.runs.store-all'))
+            ->assertSessionHas('error')
+            ->assertSessionMissing('success');
+
+        Queue::assertPushed(PollSource::class, 1);
+    }
+
+    public function test_run_all_says_so_when_no_source_is_enabled(): void
+    {
+        Queue::fake();
+        Source::query()->update(['enabled' => false]);
+
+        $this->post(route('operations.sources.runs.store-all'))->assertSessionHas('error');
+
+        Queue::assertNothingPushed();
+    }
+
+    public function test_run_all_is_for_the_admin_only(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->post(route('operations.sources.runs.store-all'))->assertForbidden();
     }
 
     public function test_an_unfinished_run_older_than_the_unique_lock_does_not_block_run_now(): void

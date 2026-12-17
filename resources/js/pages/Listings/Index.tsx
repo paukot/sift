@@ -1,5 +1,4 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import BlockCompanyControl from '@/components/BlockCompanyControl';
 import BlockedBadge from '@/components/BlockedBadge';
 import SortableHeader from '@/components/SortableHeader';
 import EmptyState from '@/components/EmptyState';
@@ -7,6 +6,7 @@ import { BriefcaseBusiness, ChevronLeft, ChevronRight, ExternalLink, ListFilter,
 import { type FormEvent, useState } from 'react';
 import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
+import ScoreTile from '@/components/ScoreTile';
 import { LifecycleBadge } from '@/components/StatusBadges';
 import type { ListingSummaryRow, ListingsIndexPageProps } from '@/contracts/pages';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -37,36 +37,36 @@ function ListingTableRow({ listing }: { listing: ListingSummaryRow }) {
     return (
         <tr>
             <th scope="row">
-                <div className="flex items-start gap-1.5">
-                    <Link href={listing.urls.show} className="link">
-                        {listing.title}
-                    </Link>
-                    {listing.canonicalUrl !== null && (
-                        <a
-                            href={listing.canonicalUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={`Open ${listing.title} on ${siteName}`}
-                            title={`Open on ${siteName}`}
-                            className={buttonVariants({ variant: 'ghost', size: 'icon-xs' })}
-                        >
-                            <ExternalLink aria-hidden="true" />
-                        </a>
-                    )}
-                </div>
-                <div className="mt-0.5 font-mono text-[11px] text-muted-foreground/80">{listing.externalId}</div>
-            </th>
-            <td className="text-sm">
-                {listing.employerName === null ? (
-                    <span className="text-muted-foreground">Unknown</span>
-                ) : (
-                    <div className="flex flex-col items-start gap-1">
-                        <span>{listing.employerName}</span>
-                        {listing.block !== null && <BlockedBadge />}
-                        <BlockCompanyControl employerId={listing.employerId} employerName={listing.employerName} block={listing.block} />
+                <div className="flex items-start gap-3">
+                    <ScoreTile score={listing.score} size="sm" />
+                    <div className="min-w-0">
+                        <div className="flex items-start gap-1.5">
+                            <Link href={listing.urls.show} className="link">
+                                {listing.title}
+                            </Link>
+                            {listing.canonicalUrl !== null && (
+                                <a
+                                    href={listing.canonicalUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label={`Open ${listing.title} on ${siteName}`}
+                                    title={`Open on ${siteName}`}
+                                    className={buttonVariants({ variant: 'ghost', size: 'icon-xs' })}
+                                >
+                                    <ExternalLink aria-hidden="true" />
+                                </a>
+                            )}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted-foreground/80">
+                            <span>
+                                {listing.employerName !== null && <>{listing.employerName} - </>}
+                                <span className="font-mono">{listing.externalId}</span>
+                            </span>
+                            {listing.block !== null && <BlockedBadge />}
+                        </div>
                     </div>
-                )}
-            </td>
+                </div>
+            </th>
             <td>
                 {listing.urls.source !== null ? (
                     <Link href={listing.urls.source} className="text-sm link">
@@ -94,7 +94,8 @@ function ListingTableRow({ listing }: { listing: ListingSummaryRow }) {
                 <SalarySummaryList listing={listing} />
             </td>
             <td className="text-xs text-muted-foreground">
-                <LocalTime value={listing.firstSeenAt} />
+                <LocalTime value={listing.publishedAt ?? listing.lastSeenAt} />
+                {listing.publishedAt === null && <div className="mt-0.5">last seen</div>}
             </td>
             <td className="text-xs text-muted-foreground">
                 <LocalTime value={listing.lastSeenAt} />
@@ -338,12 +339,11 @@ export default function ListingsIndex({ filters, sort, listings, options }: List
                         <thead>
                             <tr>
                                 <SortableHeader column="title" label="Title" sort={sort} />
-                                <SortableHeader column="employer" label="Employer" sort={sort} />
                                 <SortableHeader column="source" label="Source" sort={sort} />
                                 <SortableHeader column="status" label="Status" sort={sort} />
                                 <th scope="col">Details</th>
                                 <SortableHeader column="salary" label="Salary" sort={sort} />
-                                <SortableHeader column="first_seen" label="First seen" sort={sort} />
+                                <SortableHeader column="published" label="Published" sort={sort} />
                                 <SortableHeader column="last_seen" label="Last seen" sort={sort} />
                             </tr>
                         </thead>

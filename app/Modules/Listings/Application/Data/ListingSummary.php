@@ -31,5 +31,6 @@ final readonly class ListingSummary
         public DateTimeImmutable $lastSeenAt,
         public int $missingRunCount,
         public ?string $employerId = null,
+        public ?DateTimeImmutable $publishedAt = null,
     ) {}
 }

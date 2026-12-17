@@ -3,6 +3,7 @@ import EmptyState from '@/components/EmptyState';
 import BlockCompanyControl from '@/components/BlockCompanyControl';
 import BlockedBadge from '@/components/BlockedBadge';
 import BackLink from '@/components/BackLink';
+import ScoreTile from '@/components/ScoreTile';
 import { ExternalLink } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { buttonVariants } from '@/components/ui/button';
@@ -41,7 +42,8 @@ export default function ListingShow({ listing }: ListingDetailPageProps) {
 
             <header className="rounded-xl border bg-linear-to-b from-card to-card/60 p-6">
                 <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div>
+                    <ScoreTile score={listing.score} size="lg" />
+                    <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-3">
                             <h1 className="text-2xl font-semibold tracking-tight text-balance">{pageTitle}</h1>
                             <LifecycleBadge status={listing.lifecycleStatus} />

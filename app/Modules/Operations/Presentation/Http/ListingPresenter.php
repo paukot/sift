@@ -81,6 +81,7 @@ final class ListingPresenter
         return [
             'listing' => [
                 'id' => $detail->id,
+                'score' => $detail->score,
                 'externalId' => $detail->externalId,
                 'canonicalUrl' => $this->safeUrl($detail->canonicalUrl),
                 'rawUrl' => $detail->canonicalUrl,
@@ -167,13 +168,14 @@ final class ListingPresenter
             'title' => $row->title ?? '(No snapshot yet)',
             'employerName' => $row->employerName,
             'employerId' => $row->employerId,
+            'score' => $row->score,
             'block' => $this->block($row->blockId),
             'workMode' => $row->workMode,
             'seniorityName' => $row->seniorityName ?? $row->seniorityCode,
             'locations' => $this->formatLocations($row->locations),
             'salaries' => array_map($this->salary(...), $row->salaryRanges),
             'snapshotCount' => $row->snapshotCount,
-            'firstSeenAt' => $this->time($row->firstSeenAt),
+            'publishedAt' => $this->time($row->publishedAt),
             'lastSeenAt' => $this->time($row->lastSeenAt),
             'missingRunCount' => $row->missingRunCount,
             'urls' => [

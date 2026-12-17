@@ -9,6 +9,7 @@ import FeedQuickActions from '@/components/FeedQuickActions';
 import LocalTime from '@/components/LocalTime';
 import { cn } from '@/lib/utils';
 import PageHeader from '@/components/PageHeader';
+import ScoreTile from '@/components/ScoreTile';
 import type { FeedFilters, FeedIndexPageProps, FeedOption, FeedRow } from '@/contracts/pages';
 import { buttonVariants } from '@/components/ui/button';
 
@@ -82,19 +83,6 @@ function Select({ label, name, value, options, emptyLabel }: { label: string; na
     );
 }
 
-/** The score tile's tint: strong matches stand out, weak ones recede. The number is always shown. */
-function scoreTone(score: number): string {
-    if (score >= 80) {
-        return 'bg-success/12 text-success ring-success/25';
-    }
-
-    if (score >= 50) {
-        return 'bg-primary/12 text-primary ring-primary/25';
-    }
-
-    return 'bg-muted text-muted-foreground ring-border';
-}
-
 const cardId = (clusterId: string) => `vacancy-${clusterId}`;
 
 type FeedCardProps = { item: FeedRow; today: string; selected: boolean; onToggle: () => void; onActed: () => void };
@@ -118,10 +106,7 @@ function FeedCard({ item, today, selected, onToggle, onActed }: FeedCardProps) {
                     aria-label={`Select ${item.title}`}
                     className="mt-1 size-4 shrink-0 rounded accent-primary"
                 />
-                <div className={cn('flex w-14 shrink-0 flex-col items-center rounded-lg py-1.5 ring-1 ring-inset', scoreTone(item.score))}>
-                    <span className="text-xl font-semibold leading-tight tabular-nums">{item.score}</span>
-                    <span className="text-[10px] uppercase tracking-wide opacity-80">score</span>
-                </div>
+                <ScoreTile score={item.score} size="sm" />
 
                 <div className="min-w-0 flex-1">
                     <h2 className="text-base font-semibold">

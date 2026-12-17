@@ -32,6 +32,7 @@ use App\Modules\Operations\Presentation\Http\Controllers\QuarantineController;
 use App\Modules\Operations\Presentation\Http\Controllers\SourceCircuitController;
 use App\Modules\Operations\Presentation\Http\Controllers\SourceEnabledController;
 use App\Modules\Operations\Presentation\Http\Controllers\SourceHealthController;
+use App\Modules\Operations\Presentation\Http\Controllers\SourceRunAllController;
 use App\Modules\Operations\Presentation\Http\Controllers\SourceRunController;
 use App\Modules\Settings\Presentation\Http\Controllers\SettingsController;
 use App\Modules\Summaries\Presentation\Http\Controllers\AiSettingsController;
@@ -195,6 +196,7 @@ Route::middleware('auth')->group(function (): void {
 
         Route::prefix('operations')->name('operations.')->group(function (): void {
             Route::get('/sources', [SourceHealthController::class, 'index'])->name('sources.index');
+            Route::post('/sources/runs', SourceRunAllController::class)->name('sources.runs.store-all');
 
             Route::get('/quarantine', [QuarantineController::class, 'index'])->name('quarantine.index');
             Route::post('/quarantine/{record}/discard', [QuarantineController::class, 'discard'])

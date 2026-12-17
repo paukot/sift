@@ -10,6 +10,7 @@ use App\Modules\Listings\Domain\LifecycleStatus;
 use App\Modules\Listings\Domain\ListingSortKey;
 use App\Modules\Listings\Domain\ListingWorkMode;
 use App\Modules\Listings\Domain\SortDirection;
+use App\Modules\Matching\Application\Contracts\FeedMatchReader;
 use App\Modules\Operations\Application\Data\FilterOption;
 use App\Modules\Operations\Application\Data\ListingRowView;
 use App\Modules\Operations\Application\Data\ListingsBrowseResult;
@@ -31,7 +32,7 @@ final readonly class BrowseListingsQuery
 
     public const WORK_MODES = ['remote', 'hybrid', 'onsite'];
 
-    public const SORT_KEYS = ['title', 'employer', 'source', 'status', 'salary', 'first_seen', 'last_seen'];
+    public const SORT_KEYS = ['title', 'source', 'status', 'salary', 'published', 'last_seen'];
 
     public const SORT_DIRECTIONS = ['asc', 'desc'];
 
@@ -40,10 +41,11 @@ final readonly class BrowseListingsQuery
         private SourceCatalog $catalog,
         private TaxonomyTermLookup $terms,
         private BlockedEmployers $blocked,
+        private FeedMatchReader $matches,
     ) {}
 
     /**
-     * Without a sort key the most recently first seen listing comes first. A chosen key starts ascending.
+     * Without a sort key the most recently published listing comes first. A chosen key starts ascending.
      * Companies the viewer has blocked are left out unless $showBlocked is set.
      */
     public function __invoke(
@@ -60,7 +62,7 @@ final readonly class BrowseListingsQuery
         bool $showBlocked = false,
     ): ListingsBrowseResult {
         $allSources = $this->catalog->all();
-        $sortKey = $sort === null ? ListingSortKey::FirstSeen : ListingSortKey::from($sort);
+        $sortKey = $sort === null ? ListingSortKey::Published : ListingSortKey::from($sort);
         $sortDirection = $direction === null
             ? ($sort === null ? SortDirection::Desc : SortDirection::Asc)
             : SortDirection::from($direction);
@@ -122,8 +124,10 @@ final readonly class BrowseListingsQuery
             page: $page,
         );
 
+        $scores = $viewerId === null ? [] : $this->bestScores(array_map(static fn (ListingSummary $item): string => $item->id, $resultPage->items), $viewerId);
+
         $rows = array_map(
-            static function (ListingSummary $item) use ($sourcesById, $blockIds): ListingRowView {
+            static function (ListingSummary $item) use ($sourcesById, $blockIds, $scores): ListingRowView {
                 $source = $sourcesById[$item->sourceId] ?? null;
                 $terms = $source?->policy?->terms;
 
@@ -161,6 +165,8 @@ final readonly class BrowseListingsQuery
                     missingRunCount: $item->missingRunCount,
                     employerId: $item->employerId,
                     blockId: $item->employerId === null ? null : ($blockIds[$item->employerId] ?? null),
+                    publishedAt: $item->publishedAt,
+                    score: $scores[$item->id] ?? null,
                 );
             },
             $resultPage->items,
@@ -176,5 +182,27 @@ final readonly class BrowseListingsQuery
             sort: $sortKey->value,
             direction: $sortDirection->value,
         );
+    }
+
+    /**
+     * The viewer's highest current match score per listing; a listing no preset of theirs matches has none.
+     *
+     * @param  list<string>  $listingIds
+     * @return array<string, int>
+     */
+    private function bestScores(array $listingIds, string $viewerId): array
+    {
+        $best = [];
+
+        foreach ($this->matches->currentMatches($listingIds) as $clusterMatch) {
+            if ($clusterMatch->ownerUserId !== $viewerId) {
+                continue;
+            }
+
+            $listingId = $clusterMatch->match->listingId;
+            $best[$listingId] = max($best[$listingId] ?? 0, $clusterMatch->match->score);
+        }
+
+        return $best;
     }
 }

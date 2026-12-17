@@ -1,5 +1,6 @@
-import { Head, Link, usePage, usePoll } from '@inertiajs/react';
-import { Activity } from 'lucide-react';
+import { Head, Link, router, usePage, usePoll } from '@inertiajs/react';
+import { Activity, LoaderCircle, Play } from 'lucide-react';
+import { useState } from 'react';
 import DataTable from '@/components/DataTable';
 import EmptyState from '@/components/EmptyState';
 import HealthSummary from '@/components/HealthSummary';
@@ -10,6 +11,7 @@ import SourceActions from '@/components/SourceActions';
 import SourcesLegend from '@/components/SourcesLegend';
 import { CircuitBadge, HealthBadge, PolicyBadge, RunStatusBadge } from '@/components/StatusBadges';
 import type { IngestionRun, SourceRow, SourcesIndexPageProps } from '@/contracts/pages';
+import { Button } from '@/components/ui/button';
 
 const POLL_INTERVAL_MS = 10_000;
 
@@ -94,8 +96,22 @@ function SourceTableRow({ source }: { source: SourceRow }) {
     );
 }
 
-export default function SourcesIndex({ counts, sources }: SourcesIndexPageProps) {
+export default function SourcesIndex({ counts, sources, urls }: SourcesIndexPageProps) {
     const { auth } = usePage().props;
+    const [runningAll, setRunningAll] = useState(false);
+    const activeCount = sources.filter((source) => source.enabled).length;
+
+    const runAll = (): void => {
+        router.post(
+            urls.runAll,
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setRunningAll(true),
+                onFinish: () => setRunningAll(false),
+            },
+        );
+    };
     const timezone = auth.user?.timezone ?? 'UTC';
 
     usePoll(POLL_INTERVAL_MS, { only: ['counts', 'sources'] });
@@ -107,6 +123,12 @@ export default function SourcesIndex({ counts, sources }: SourcesIndexPageProps)
                 title="Sources health"
                 icon={Activity}
                 description="Every job board Sift polls, with its kill switch, crawl policy and latest run. Refreshes every ten seconds."
+                actions={
+                    <Button type="button" onClick={runAll} disabled={runningAll || activeCount === 0}>
+                        {runningAll ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Play aria-hidden="true" />}
+                        Run all active ({activeCount})
+                    </Button>
+                }
             />
 
             <HealthSummary counts={counts} />

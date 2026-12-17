@@ -9,6 +9,7 @@ use App\Modules\Listings\Application\Data\SnapshotHistoryItem;
 use App\Modules\Listings\Application\Data\SnapshotTermDetail;
 use App\Modules\Listings\Application\Data\StatusEventDetail;
 use App\Modules\Listings\Application\ListingDetailQuery;
+use App\Modules\Matching\Application\Contracts\FeedMatchReader;
 use App\Modules\Operations\Application\Data\ChangeEventView;
 use App\Modules\Operations\Application\Data\CurrentSnapshotView;
 use App\Modules\Operations\Application\Data\EmployerView;
@@ -33,6 +34,7 @@ final readonly class InspectListingQuery
         private ListingDetailQuery $listings,
         private SourceCatalog $catalog,
         private BlockedEmployers $blocked,
+        private FeedMatchReader $matches,
     ) {}
 
     /**
@@ -199,7 +201,21 @@ final readonly class InspectListingQuery
                 ),
                 $detail->statusEvents,
             ),
+            score: $viewerId === null ? null : $this->bestScore($detail->id, $viewerId),
         );
+    }
+
+    private function bestScore(string $listingId, string $viewerId): ?int
+    {
+        $scores = [];
+
+        foreach ($this->matches->currentMatches([$listingId]) as $clusterMatch) {
+            if ($clusterMatch->ownerUserId === $viewerId) {
+                $scores[] = $clusterMatch->match->score;
+            }
+        }
+
+        return $scores === [] ? null : max($scores);
     }
 
     private function findSourceById(string $sourceId): ?SourceOverview

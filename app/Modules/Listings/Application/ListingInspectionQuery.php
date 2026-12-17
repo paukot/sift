@@ -144,6 +144,7 @@ final readonly class ListingInspectionQuery
             lastSeenAt: $item->lastSeenAt,
             missingRunCount: $item->missingRunCount,
             employerId: $item->employerId,
+            publishedAt: $item->publishedAt,
         );
     }
 }

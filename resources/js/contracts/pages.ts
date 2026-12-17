@@ -268,6 +268,7 @@ export type PeoplePageProps = {
 export type SourcesIndexPageProps = {
     counts: HealthCounts;
     sources: SourceRow[];
+    urls: { runAll: string };
 };
 
 export type SourcesShowPageProps = {
@@ -324,6 +325,8 @@ export type ListingSummaryRow = {
     title: string;
     employerName: string | null;
     employerId: string | null;
+    /** The viewer's best match score; null when no preset of theirs matches. */
+    score: number | null;
     /** Null unless the user has blocked the employer. */
     block: EmployerBlock | null;
     workMode: WorkMode | null;
@@ -331,7 +334,8 @@ export type ListingSummaryRow = {
     locations: string[];
     salaries: ListingSalary[];
     snapshotCount: number;
-    firstSeenAt: string;
+    /** Publication time, null when the board reports none. */
+    publishedAt: string | null;
     lastSeenAt: string;
     missingRunCount: number;
     urls: {
@@ -427,6 +431,8 @@ export type ListingStatusEventItem = {
 export type ListingDetailPageProps = {
     listing: {
         id: string;
+        /** The viewer's best match score; null when no preset of theirs matches. */
+        score: number | null;
         externalId: string;
         canonicalUrl: string | null;
         rawUrl: string;

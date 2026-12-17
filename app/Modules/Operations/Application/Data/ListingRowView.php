@@ -32,5 +32,7 @@ final readonly class ListingRowView
         public int $missingRunCount,
         public ?string $employerId,
         public ?string $blockId,
+        public ?DateTimeImmutable $publishedAt = null,
+        public ?int $score = null,
     ) {}
 }

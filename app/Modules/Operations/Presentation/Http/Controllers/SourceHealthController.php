@@ -21,6 +21,7 @@ final class SourceHealthController
         return Inertia::render('Operations/Sources/Index', [
             'counts' => $this->presenter->counts($result->counts),
             'sources' => array_map($this->presenter->row(...), $result->rows),
+            'urls' => ['runAll' => route('operations.sources.runs.store-all', [], false)],
         ]);
     }
 
