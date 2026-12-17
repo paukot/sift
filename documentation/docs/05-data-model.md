@@ -402,7 +402,7 @@ Applications to vacancies Sift never listed, entered by hand:
 - optional channel, follow-up date, next action and notes
 - timestamps
 
-The applications page lists these together with the `user_job_states` rows at an application stage, and the personal workflow export includes them.
+The applications page lists these together with the `user_job_states` rows at an application stage, and the personal workflow export includes them. A vacancy Sift fetched is added from the same page by searching all collected vacancies, not only the user's feed: it is recorded as a `user_job_states` application (date, board, stage, follow-up and first note in one change), never as a row of this table.
 
 ## 10. AI and notifications
 

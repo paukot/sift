@@ -70,6 +70,7 @@ Route::middleware('auth')->group(function (): void {
         Route::prefix('applications')->name('applications.')->group(function (): void {
             Route::get('/', [ApplicationController::class, 'index'])->name('index');
             Route::post('/', [ApplicationController::class, 'store'])->name('store');
+            Route::post('/vacancies', [ApplicationController::class, 'track'])->name('track');
             Route::prefix('/{application}')->whereUuid('application')->group(function (): void {
                 Route::put('/', [ApplicationController::class, 'update'])->name('update');
                 Route::post('/stage', [ApplicationController::class, 'stage'])->name('stage');

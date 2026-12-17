@@ -3,9 +3,11 @@
 namespace App\Modules\Workflow\Presentation\Http\Controllers;
 
 use App\Modules\Workflow\Application\DeleteExternalApplication;
+use App\Modules\Workflow\Application\FindFetchedVacancies;
 use App\Modules\Workflow\Application\FindLookalikeVacancy;
 use App\Modules\Workflow\Application\ListApplications;
 use App\Modules\Workflow\Application\RecordExternalApplication;
+use App\Modules\Workflow\Application\TrackVacancyApplication;
 use App\Modules\Workflow\Application\UpdateExternalApplication;
 use App\Modules\Workflow\Application\WorkflowItemNotFound;
 use App\Modules\Workflow\Application\WorkflowRejected;
@@ -13,6 +15,7 @@ use App\Modules\Workflow\Presentation\Http\ApplicationPresenter;
 use App\Modules\Workflow\Presentation\Http\Requests\ApplicationPageRequest;
 use App\Modules\Workflow\Presentation\Http\Requests\ApplicationStageRequest;
 use App\Modules\Workflow\Presentation\Http\Requests\ExternalApplicationRequest;
+use App\Modules\Workflow\Presentation\Http\Requests\TrackedVacancyRequest;
 use App\Modules\Workflow\Presentation\Http\Requests\WorkflowRequest;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -24,7 +27,7 @@ use Inertia\Response;
  */
 final class ApplicationController
 {
-    public function index(ApplicationPageRequest $request, ListApplications $list, FindLookalikeVacancy $lookalike, ApplicationPresenter $presenter): Response
+    public function index(ApplicationPageRequest $request, ListApplications $list, FindLookalikeVacancy $lookalike, FindFetchedVacancies $find, ApplicationPresenter $presenter): Response
     {
         $query = $request->applicationQuery();
 
@@ -32,12 +35,18 @@ final class ApplicationController
             $list($request->userId(), $query),
             $query,
             $lookalike($request->userId(), $request->company(), $request->title()),
+            $find($request->userId(), $request->find()),
         ));
     }
 
     public function store(ExternalApplicationRequest $request, RecordExternalApplication $record): RedirectResponse
     {
         return $this->changing(fn () => $record($request->userId(), $request->application()), 'Application added.');
+    }
+
+    public function track(TrackedVacancyRequest $request, TrackVacancyApplication $track): RedirectResponse
+    {
+        return $this->changing(fn () => $track($request->userId(), $request->vacancy()), 'Application added.');
     }
 
     public function update(ExternalApplicationRequest $request, UpdateExternalApplication $update, string $application): RedirectResponse

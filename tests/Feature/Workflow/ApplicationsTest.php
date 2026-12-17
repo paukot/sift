@@ -10,6 +10,8 @@ use App\Modules\Matching\Application\CreatePreset;
 use App\Modules\Workflow\Infrastructure\Models\ExternalApplicationRecord;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use Tests\Support\RecordsListings;
 use Tests\TestCase;
@@ -246,5 +248,140 @@ class ApplicationsTest extends TestCase
 
         $this->assertSame(['Initech'], array_column($export['applications'], 'company'));
         $this->assertSame('2026-12-09', $export['applications'][0]['appliedOn']);
+    }
+
+    /**
+     * Records a vacancy that no preset selects, so the feed does not hold it.
+     *
+     * @return string the cluster id
+     */
+    private function fetchedVacancy(string $externalId = 'offer-1'): string
+    {
+        $this->record($this->newRun(), ['externalId' => $externalId, 'canonicalUrl' => 'https://jobs.example.test/'.$externalId]);
+
+        return JobClusterRecord::query()->orderByDesc('created_at')->firstOrFail()->id;
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function tracked(string $clusterId, array $overrides = []): array
+    {
+        return array_merge([
+            'cluster_id' => $clusterId,
+            'applied_on' => '2026-12-09',
+            'applied_listing_id' => SourceListing::query()->value('id'),
+            'status' => 'applied',
+            'follow_up_on' => '2026-12-20',
+            'next_action' => 'Send the portfolio',
+            'notes' => 'Referred by a friend.',
+        ], $overrides);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function candidates(string $find): array
+    {
+        return $this->get(route('applications.index', ['find' => $find]))->assertOk()->viewData('page')['props']['candidates'];
+    }
+
+    public function test_fetched_vacancies_are_found_by_title_or_company_even_outside_the_feed(): void
+    {
+        $clusterId = $this->fetchedVacancy();
+        $this->get(route('feed.index'))->assertInertia(fn (AssertableInertia $page) => $page->where('items', []));
+
+        foreach (['senior php', 'ACME'] as $find) {
+            $found = $this->candidates($find);
+
+            $this->assertSame([$clusterId], array_column($found, 'clusterId'));
+            $this->assertSame(['Senior PHP Developer', 'Acme Sp. z o.o.', 'new', true, null], [$found[0]['title'], $found[0]['company'], $found[0]['status'], $found[0]['isTrackable'], $found[0]['reason']]);
+            $this->assertSame([$this->source->name], array_column($found[0]['boards'], 'sourceName'));
+        }
+
+        $this->assertSame([], $this->candidates('golang'));
+        $this->assertSame([], $this->candidates('a'));
+        $this->assertSame([], $this->candidates('  '));
+    }
+
+    public function test_a_vacancy_that_cannot_be_marked_as_applied_to_says_why(): void
+    {
+        $applied = $this->appliedVacancy();
+        $found = $this->candidates('senior php');
+
+        $this->assertSame([$applied], array_column($found, 'clusterId'));
+        $this->assertFalse($found[0]['isTrackable']);
+        $this->assertSame('Already in your applications.', $found[0]['reason']);
+
+        $this->post(route('workflow.status', $applied), ['status' => 'archived']);
+        $this->assertStringContainsString('Restore it', (string) $this->candidates('senior php')[0]['reason']);
+    }
+
+    public function test_a_fetched_vacancy_is_added_as_a_sift_application_with_its_follow_up_and_note(): void
+    {
+        $clusterId = $this->fetchedVacancy();
+        $this->travelTo('2026-12-11 12:00:00');
+
+        $this->post(route('applications.track'), $this->tracked($clusterId, ['status' => 'interviewing']))
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success');
+
+        $row = $this->rows()[0];
+
+        $this->assertSame(['sift', $clusterId, 'interviewing', '2026-12-09', $this->source->name], [$row['kind'], $row['id'], $row['stage'], $row['appliedOn'], $row['channel']]);
+        $this->assertSame(['2026-12-20', 'Send the portfolio', 'Referred by a friend.'], [$row['followUpOn'], $row['nextAction'], $row['note']]);
+        $this->assertEqualsCanonicalizing(
+            ['new>applied', 'applied>interviewing'],
+            DB::table('user_job_state_events')->get()->map(static fn (object $event): string => $event->old_status.'>'.$event->new_status)->all(),
+        );
+        $this->assertDatabaseCount('user_external_applications', 0);
+    }
+
+    public function test_a_refused_application_to_a_fetched_vacancy_stores_nothing(): void
+    {
+        $clusterId = $this->fetchedVacancy();
+        $this->post(route('workflow.status', $clusterId), ['status' => 'dismissed']);
+
+        $this->post(route('applications.track'), $this->tracked($clusterId))->assertSessionHas('error');
+
+        $this->assertDatabaseCount('user_job_notes', 0);
+        $this->assertSame('dismissed', DB::table('user_job_states')->value('status'));
+        $this->assertNull(DB::table('user_job_states')->value('follow_up_on'));
+        $this->assertSame([], $this->rows());
+    }
+
+    public function test_an_application_to_a_fetched_vacancy_that_is_not_valid_is_refused(): void
+    {
+        $clusterId = $this->fetchedVacancy();
+        $this->travelTo('2026-12-11 12:00:00');
+
+        foreach ([['applied_on', '2026-12-13'], ['status', 'saved'], ['cluster_id', 'nope'], ['applied_listing_id', 'nope']] as [$field, $value]) {
+            $this->post(route('applications.track'), $this->tracked($clusterId, [$field => $value]))->assertSessionHasErrors($field);
+        }
+
+        $this->post(route('applications.track'), $this->tracked($clusterId, ['applied_listing_id' => (string) Str::uuid()]))->assertSessionHas('error');
+        $this->assertDatabaseCount('user_job_states', 0);
+    }
+
+    public function test_an_unknown_vacancy_is_not_found(): void
+    {
+        $this->post(route('applications.track'), $this->tracked((string) Str::uuid(), ['applied_listing_id' => null]))->assertNotFound();
+    }
+
+    public function test_the_follow_up_and_a_note_of_a_sift_application_can_be_changed_from_the_page(): void
+    {
+        $clusterId = $this->appliedVacancy();
+        $urls = $this->rows()[0]['urls'];
+
+        $this->assertSame(route('workflow.follow-up', $clusterId, absolute: false), $urls['followUp']);
+        $this->assertSame(route('workflow.notes.store', $clusterId, absolute: false), $urls['notes']);
+
+        $this->put($urls['followUp'], ['follow_up_on' => '2026-12-18', 'next_action' => 'Call the recruiter'])->assertSessionHasNoErrors();
+        $this->post($urls['notes'], ['body' => 'Phone screen booked'])->assertSessionHasNoErrors();
+
+        $row = $this->rows()[0];
+
+        $this->assertSame(['2026-12-18', 'Call the recruiter', 'Phone screen booked'], [$row['followUpOn'], $row['nextAction'], $row['note']]);
     }
 }

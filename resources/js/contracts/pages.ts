@@ -785,7 +785,27 @@ export type ApplicationRow = {
     note: string | null;
     /** The other stages this application can be moved to. */
     moves: string[];
-    urls: { show: string | null; stage: string; update: string | null; destroy: string | null };
+    urls: {
+        show: string | null;
+        stage: string;
+        update: string | null;
+        destroy: string | null;
+        /** Where a vacancy of Sift saves its follow-up and takes notes. */
+        followUp: string | null;
+        notes: string | null;
+    };
+};
+
+/** A fetched vacancy found while adding an application. */
+export type VacancyCandidate = {
+    clusterId: string;
+    title: string;
+    company: string | null;
+    status: string;
+    boards: ApplicationSource[];
+    isTrackable: boolean;
+    /** Why it cannot be marked as applied to. */
+    reason: string | null;
 };
 
 export type ApplicationsIndexPageProps = {
@@ -795,8 +815,10 @@ export type ApplicationsIndexPageProps = {
     rows: ApplicationRow[];
     /** A feed vacancy that looks like the one being typed. */
     lookalike: { title: string; company: string; url: string } | null;
+    /** Fetched vacancies matching the search text, whether or not they are in the feed. */
+    candidates: VacancyCandidate[];
     today: string;
-    urls: { index: string; store: string };
+    urls: { index: string; store: string; track: string };
 };
 
 /**

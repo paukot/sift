@@ -5,6 +5,7 @@ namespace App\Modules\Workflow\Presentation\Http;
 use App\Modules\Workflow\Application\Data\ApplicationQuery;
 use App\Modules\Workflow\Application\Data\ApplicationRow;
 use App\Modules\Workflow\Application\Data\LookalikeVacancy;
+use App\Modules\Workflow\Application\Data\VacancyCandidate;
 use App\Shared\Clock\Clock;
 use App\Shared\Presentation\DisplayText;
 
@@ -18,9 +19,10 @@ final readonly class ApplicationPresenter
 
     /**
      * @param  list<ApplicationRow>  $rows
+     * @param  list<VacancyCandidate>  $candidates
      * @return array<string, mixed>
      */
-    public function index(array $rows, ApplicationQuery $query, ?LookalikeVacancy $lookalike): array
+    public function index(array $rows, ApplicationQuery $query, ?LookalikeVacancy $lookalike, array $candidates = []): array
     {
         return [
             'filters' => ['stage' => $query->stage ?? '', 'kind' => $query->kind ?? ''],
@@ -32,11 +34,29 @@ final readonly class ApplicationPresenter
                 'company' => $lookalike->company,
                 'url' => route('clusters.show', $lookalike->clusterId, absolute: false),
             ],
+            'candidates' => array_map($this->candidate(...), $candidates),
             'today' => $this->clock->now()->format('Y-m-d'),
             'urls' => [
                 'index' => route('applications.index', absolute: false),
                 'store' => route('applications.store', absolute: false),
+                'track' => route('applications.track', absolute: false),
             ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function candidate(VacancyCandidate $candidate): array
+    {
+        return [
+            'clusterId' => $candidate->clusterId,
+            'title' => $candidate->title,
+            'company' => $candidate->company,
+            'status' => $candidate->status,
+            'boards' => array_map(static fn ($board): array => ['listingId' => $board->listingId, 'sourceName' => $board->sourceName, 'isLive' => $board->isLive], $candidate->boards),
+            'isTrackable' => $candidate->isTrackable,
+            'reason' => $candidate->reason,
         ];
     }
 
@@ -65,6 +85,8 @@ final readonly class ApplicationPresenter
                 'stage' => $manual ? route('applications.stage', $row->id, absolute: false) : route('workflow.status', $row->id, absolute: false),
                 'update' => $manual ? route('applications.update', $row->id, absolute: false) : null,
                 'destroy' => $manual ? route('applications.destroy', $row->id, absolute: false) : null,
+                'followUp' => $manual ? null : route('workflow.follow-up', $row->id, absolute: false),
+                'notes' => $manual ? null : route('workflow.notes.store', $row->id, absolute: false),
             ],
         ];
     }

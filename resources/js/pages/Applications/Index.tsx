@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ExternalLink, Pencil, Plus, Send, SearchX, Trash2 } from 'lucide-react';
+import { ExternalLink, Pencil, Plus, Search, Send, SearchX, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import DataTable from '@/components/DataTable';
@@ -12,9 +12,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import type { ApplicationRow, ApplicationsIndexPageProps, FeedOption } from '@/contracts/pages';
+import type { ApplicationRow, ApplicationsIndexPageProps, FeedOption, VacancyCandidate } from '@/contracts/pages';
 
 const LOOKALIKE_DELAY_MS = 400;
+const SEARCH_MIN_LENGTH = 2;
 
 type EntryFields = {
     company: string;
@@ -149,6 +150,302 @@ function EntryForm({
     );
 }
 
+type TrackFields = {
+    cluster_id: string;
+    applied_on: string;
+    applied_listing_id: string;
+    status: string;
+    follow_up_on: string;
+    next_action: string;
+    notes: string;
+};
+
+/**
+ * Records an application to a fetched vacancy the user picked: the date, the board it was sent through, the stage and
+ * the first follow-up and note. Sift keeps it as a vacancy of its own, so its page, timeline and tags work as usual.
+ */
+function TrackForm({
+    vacancy,
+    today,
+    trackUrl,
+    stages,
+    onBack,
+    onDone,
+}: {
+    vacancy: VacancyCandidate;
+    today: string;
+    trackUrl: string;
+    stages: FeedOption[];
+    onBack: () => void;
+    onDone: () => void;
+}) {
+    const ids = useId();
+    const form = useForm<TrackFields>({
+        cluster_id: vacancy.clusterId,
+        applied_on: today,
+        applied_listing_id: vacancy.boards.find((board) => board.isLive)?.listingId ?? '',
+        status: 'applied',
+        follow_up_on: '',
+        next_action: '',
+        notes: '',
+    });
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        form.post(trackUrl, { preserveScroll: true, onSuccess: onDone });
+    };
+
+    const text = (name: keyof TrackFields, label: string, props: React.ComponentProps<typeof Input> = {}) => (
+        <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${ids}-${name}`}>{label}</Label>
+            <Input id={`${ids}-${name}`} value={form.data[name]} onChange={(event) => form.setData(name, event.target.value)} {...props} />
+            <FieldError message={form.errors[name]} />
+        </div>
+    );
+
+    return (
+        <form onSubmit={submit} aria-label="Add application from a fetched vacancy" className="flex flex-col gap-3 px-4 pb-6">
+            <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+                <div className="font-medium">{vacancy.title}</div>
+                <div className="text-xs text-muted-foreground">{vacancy.company ?? 'Employer unknown'}</div>
+                <button type="button" onClick={onBack} className="link mt-1 text-xs">
+                    Pick another vacancy
+                </button>
+            </div>
+            <FieldError message={form.errors.cluster_id} />
+            {text('applied_on', 'Applied on', { type: 'date', required: true, max: today })}
+            <div className="flex flex-col gap-1.5">
+                <Label htmlFor={`${ids}-board`}>Applied through</Label>
+                <NativeSelect id={`${ids}-board`} value={form.data.applied_listing_id} onChange={(event) => form.setData('applied_listing_id', event.target.value)}>
+                    <option value="">Not recorded</option>
+                    {vacancy.boards.map((board) => (
+                        <option key={board.listingId} value={board.listingId}>
+                            {board.sourceName}
+                            {board.isLive ? '' : ' (no longer listed)'}
+                        </option>
+                    ))}
+                </NativeSelect>
+                <FieldError message={form.errors.applied_listing_id} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+                <Label htmlFor={`${ids}-status`}>Stage</Label>
+                <NativeSelect id={`${ids}-status`} value={form.data.status} onChange={(event) => form.setData('status', event.target.value)}>
+                    {stages.map((stage) => (
+                        <option key={stage.value} value={stage.value}>
+                            {stage.label}
+                        </option>
+                    ))}
+                </NativeSelect>
+                <FieldError message={form.errors.status} />
+            </div>
+            {text('follow_up_on', 'Follow up on (optional)', { type: 'date' })}
+            {text('next_action', 'Next action (optional)', { maxLength: 200 })}
+            <div className="flex flex-col gap-1.5">
+                <Label htmlFor={`${ids}-notes`}>Note (optional)</Label>
+                <textarea
+                    id={`${ids}-notes`}
+                    rows={3}
+                    maxLength={5000}
+                    value={form.data.notes}
+                    onChange={(event) => form.setData('notes', event.target.value)}
+                    className="field w-full"
+                />
+                <FieldError message={form.errors.notes} />
+            </div>
+            <Button type="submit" disabled={form.processing}>
+                Add application
+            </Button>
+        </form>
+    );
+}
+
+/**
+ * Searches everything Sift has fetched, not only the user's feed, so a vacancy that matched no preset can be tracked too.
+ */
+function VacancyPicker({
+    candidates,
+    onPick,
+    onManual,
+}: {
+    candidates: VacancyCandidate[];
+    onPick: (vacancy: VacancyCandidate) => void;
+    onManual: () => void;
+}) {
+    const searchId = useId();
+    const [text, setText] = useState('');
+    const [answered, setAnswered] = useState('');
+    const query = text.trim();
+    const ready = query.length >= SEARCH_MIN_LENGTH;
+
+    useEffect(() => {
+        if (!ready) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => {
+            router.reload({ only: ['candidates'], data: { find: query }, preserveUrl: true, onSuccess: () => setAnswered(query) });
+        }, LOOKALIKE_DELAY_MS);
+
+        return () => window.clearTimeout(timer);
+    }, [ready, query]);
+
+    return (
+        <div className="flex flex-col gap-3 px-4 pb-6">
+            <div className="flex flex-col gap-1.5">
+                <Label htmlFor={searchId}>Find a fetched vacancy</Label>
+                <div className="relative">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                    <Input
+                        id={searchId}
+                        type="search"
+                        className="pl-8"
+                        placeholder="Job title or company"
+                        value={text}
+                        onChange={(event) => setText(event.target.value)}
+                        autoComplete="off"
+                    />
+                </div>
+            </div>
+            <div role="status" aria-live="polite">
+                {ready && answered === query && candidates.length === 0 && (
+                    <p className="text-sm text-muted-foreground">Nothing fetched matches “{query}”. Try fewer words, or enter it by hand.</p>
+                )}
+            </div>
+            {ready && answered === query && candidates.length > 0 && (
+                <ul className="flex flex-col gap-2" aria-label="Fetched vacancies">
+                    {candidates.map((vacancy) => (
+                        <li key={vacancy.clusterId}>
+                            <button
+                                type="button"
+                                disabled={!vacancy.isTrackable}
+                                onClick={() => onPick(vacancy)}
+                                className="w-full rounded-lg border p-3 text-left text-sm hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                <span className="block font-medium">{vacancy.title}</span>
+                                <span className="block text-xs text-muted-foreground">
+                                    {vacancy.company ?? 'Employer unknown'}
+                                    {vacancy.boards.length > 0 && ` · ${vacancy.boards.map((board) => board.sourceName).join(', ')}`}
+                                </span>
+                                {vacancy.reason !== null && <span className="mt-1 block text-xs text-warning">{vacancy.reason}</span>}
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            <button type="button" onClick={onManual} className="link self-start text-sm">
+                Not fetched by Sift? Enter it by hand
+            </button>
+        </div>
+    );
+}
+
+/**
+ * Follow-up and notes of an application that is a vacancy of Sift. They are the same ones the vacancy page keeps, so a
+ * change here shows there and the other way round.
+ */
+function SiftTrackingForm({ row, onDone }: { row: ApplicationRow; onDone: () => void }) {
+    const ids = useId();
+    const followUp = useForm({ follow_up_on: row.followUpOn ?? '', next_action: row.nextAction ?? '' });
+    const note = useForm({ body: '' });
+
+    const saveFollowUp = (event: FormEvent) => {
+        event.preventDefault();
+
+        if (row.urls.followUp !== null) {
+            followUp.put(row.urls.followUp, { preserveScroll: true, onSuccess: onDone });
+        }
+    };
+
+    const addNote = (event: FormEvent) => {
+        event.preventDefault();
+
+        if (row.urls.notes !== null) {
+            note.post(row.urls.notes, { preserveScroll: true, onSuccess: onDone });
+        }
+    };
+
+    return (
+        <div className="flex flex-col gap-6 px-4 pb-6">
+            <form onSubmit={saveFollowUp} aria-label="Follow-up" className="flex flex-col gap-3">
+                <div className="flex flex-col gap-1.5">
+                    <Label htmlFor={`${ids}-follow-up`}>Follow up on</Label>
+                    <Input id={`${ids}-follow-up`} type="date" value={followUp.data.follow_up_on} onChange={(event) => followUp.setData('follow_up_on', event.target.value)} />
+                    <FieldError message={followUp.errors.follow_up_on} />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                    <Label htmlFor={`${ids}-action`}>Next action</Label>
+                    <Input id={`${ids}-action`} maxLength={200} value={followUp.data.next_action} onChange={(event) => followUp.setData('next_action', event.target.value)} />
+                    <FieldError message={followUp.errors.next_action} />
+                </div>
+                <Button type="submit" disabled={followUp.processing}>
+                    Save follow-up
+                </Button>
+            </form>
+            <form onSubmit={addNote} aria-label="Add a note" className="flex flex-col gap-3">
+                <div className="flex flex-col gap-1.5">
+                    <Label htmlFor={`${ids}-note`}>Add a note</Label>
+                    <textarea
+                        id={`${ids}-note`}
+                        rows={3}
+                        maxLength={5000}
+                        value={note.data.body}
+                        onChange={(event) => note.setData('body', event.target.value)}
+                        className="field w-full"
+                    />
+                    <FieldError message={note.errors.body} />
+                </div>
+                <Button type="submit" variant="outline" disabled={note.processing || note.data.body.trim() === ''}>
+                    Add note
+                </Button>
+            </form>
+            {row.urls.show !== null && (
+                <Link href={row.urls.show} className="link text-sm">
+                    Open the vacancy for tags, the timeline and its sources
+                </Link>
+            )}
+        </div>
+    );
+}
+
+/**
+ * The sheet's content. A new application starts from a fetched vacancy and falls back to typing it by hand; a manual
+ * one is edited in full; a vacancy of Sift is edited through its follow-up and notes.
+ */
+function ApplicationSheetBody({
+    row,
+    today,
+    urls,
+    stages,
+    candidates,
+    lookalike,
+    onDone,
+}: {
+    row: ApplicationRow | null;
+    today: string;
+    urls: ApplicationsIndexPageProps['urls'];
+    stages: FeedOption[];
+    candidates: VacancyCandidate[];
+    lookalike: ApplicationsIndexPageProps['lookalike'];
+    onDone: () => void;
+}) {
+    const [manual, setManual] = useState(false);
+    const [picked, setPicked] = useState<VacancyCandidate | null>(null);
+
+    if (row?.kind === 'sift') {
+        return <SiftTrackingForm row={row} onDone={onDone} />;
+    }
+
+    if (row !== null || manual) {
+        return <EntryForm row={row} today={today} storeUrl={urls.store} stages={stages} lookalike={lookalike} onDone={onDone} />;
+    }
+
+    if (picked !== null) {
+        return <TrackForm vacancy={picked} today={today} trackUrl={urls.track} stages={stages} onBack={() => setPicked(null)} onDone={onDone} />;
+    }
+
+    return <VacancyPicker candidates={candidates} onPick={setPicked} onManual={() => setManual(true)} />;
+}
+
 function StageSelect({ row, stages }: { row: ApplicationRow; stages: FeedOption[] }) {
     const [busy, setBusy] = useState(false);
     const label = (value: string) => stages.find((stage) => stage.value === value)?.label ?? value;
@@ -175,7 +472,7 @@ function StageSelect({ row, stages }: { row: ApplicationRow; stages: FeedOption[
     );
 }
 
-export default function ApplicationsIndex({ filters, sort, stages, rows, lookalike, today, urls }: ApplicationsIndexPageProps) {
+export default function ApplicationsIndex({ filters, sort, stages, rows, lookalike, candidates, today, urls }: ApplicationsIndexPageProps) {
     const stageId = useId();
     const kindId = useId();
     const [editing, setEditing] = useState<ApplicationRow | null>(null);
@@ -229,7 +526,7 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, lookali
             <PageHeader
                 title="Applications"
                 icon={Send}
-                description="Everything you applied to: vacancies from your feed and the ones you enter yourself."
+                description="Everything you applied to: vacancies Sift fetched and the ones you enter yourself."
                 actions={addButton}
             />
 
@@ -265,7 +562,7 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, lookali
                     <EmptyState className="mt-6" icon={SearchX} title="No applications match these filters." />
                 ) : (
                     <EmptyState className="mt-6" icon={Send} title="No applications yet.">
-                        Mark a vacancy in your feed as applied, or add one you found elsewhere.
+                        Add a vacancy Sift fetched, mark one in your feed as applied, or enter one you found elsewhere.
                     </EmptyState>
                 )
             ) : (
@@ -318,16 +615,16 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, lookali
                                     {row.note !== null && <p className="line-clamp-2 break-words">{row.note}</p>}
                                 </td>
                                 <td>
-                                    {row.kind === 'manual' && (
-                                        <div className="flex justify-end gap-1">
-                                            <Button type="button" variant="ghost" size="icon-sm" onClick={() => edit(row)} aria-label={`Edit ${row.title}`}>
-                                                <Pencil aria-hidden="true" />
-                                            </Button>
+                                    <div className="flex justify-end gap-1">
+                                        <Button type="button" variant="ghost" size="icon-sm" onClick={() => edit(row)} aria-label={`Edit ${row.title}`}>
+                                            <Pencil aria-hidden="true" />
+                                        </Button>
+                                        {row.kind === 'manual' && (
                                             <Button type="button" variant="ghost" size="icon-sm" onClick={() => setDeleting(row)} aria-label={`Delete ${row.title}`}>
                                                 <Trash2 aria-hidden="true" />
                                             </Button>
-                                        </div>
-                                    )}
+                                        )}
+                                    </div>
                                 </td>
                             </tr>
                         ))}
@@ -338,14 +635,22 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, lookali
             <Sheet open={open} onOpenChange={setOpen}>
                 <SheetContent className="overflow-y-auto">
                     <SheetHeader>
-                        <SheetTitle>{editing === null ? 'Add application' : 'Edit application'}</SheetTitle>
-                        <SheetDescription>An application you made to a vacancy Sift does not list.</SheetDescription>
+                        <SheetTitle>{editing === null ? 'Add application' : editing.kind === 'sift' ? 'Follow-up and notes' : 'Edit application'}</SheetTitle>
+                        <SheetDescription>
+                            {editing === null
+                                ? 'Pick a vacancy Sift fetched, or enter one it does not list.'
+                                : editing.kind === 'sift'
+                                  ? `${editing.title} at ${editing.company ?? 'an unknown employer'}.`
+                                  : 'An application you made to a vacancy Sift does not list.'}
+                        </SheetDescription>
                     </SheetHeader>
-                    <EntryForm
+                    <ApplicationSheetBody
+                        key={editing === null ? 'new' : `${editing.kind}-${editing.id}`}
                         row={editing}
                         today={today}
-                        storeUrl={urls.store}
+                        urls={urls}
                         stages={stages}
+                        candidates={candidates}
                         lookalike={lookalike}
                         onDone={() => setOpen(false)}
                     />

@@ -7,8 +7,9 @@ use App\Modules\Workflow\Application\Data\ApplicationRow;
 use Illuminate\Validation\Rule;
 
 /**
- * The applications page's filters and order, and the company and title it is
- * asked to look for in the feed while an application is being entered.
+ * The applications page's filters and order, and what it is asked to look for
+ * while an application is being entered: the company and title to find in the
+ * feed, and the text to find among the fetched vacancies.
  */
 final class ApplicationPageRequest extends WorkflowRequest
 {
@@ -24,6 +25,7 @@ final class ApplicationPageRequest extends WorkflowRequest
             'dir' => ['nullable', Rule::in(['asc', 'desc'])],
             'company' => ['nullable', 'string', 'max:200'],
             'title' => ['nullable', 'string', 'max:200'],
+            'find' => ['nullable', 'string', 'max:200'],
         ];
     }
 
@@ -42,6 +44,11 @@ final class ApplicationPageRequest extends WorkflowRequest
     public function company(): string
     {
         return $this->string('company')->toString();
+    }
+
+    public function find(): string
+    {
+        return $this->string('find')->toString();
     }
 
     public function title(): string
