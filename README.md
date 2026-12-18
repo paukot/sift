@@ -1,233 +1,59 @@
-# Sift
+<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
-Sift is a self-hosted job-search tool for Polish and remote tech jobs. It reads several job boards for you, merges the copies of the same vacancy, ranks what is left against what you are looking for, and keeps track of what you have done about each one.
+<p align="center">
+<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
+<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
+<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
+<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
+</p>
 
-It is built for personal use: one admin who runs it, plus any members the admin adds. You host it yourself, on your own machine, and nothing is shared publicly.
+## About Laravel
 
-## The problem it solves
+Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
 
-Looking for a job across five boards means opening each one every day, scrolling past offers you already rejected, seeing the same vacancy three times under slightly different titles, and losing track of where you applied. Sift does the checking and the bookkeeping, so you only read what is new and relevant.
+- [Simple, fast routing engine](https://laravel.com/docs/routing).
+- [Powerful dependency injection container](https://laravel.com/docs/container).
+- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
+- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
+- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
+- [Robust background job processing](https://laravel.com/docs/queues).
+- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
 
-## How it works
+Laravel is accessible, powerful, and provides tools required for large, robust applications.
 
-1. **Collect.** On a schedule, Sift reads public pages of the boards you switched on, within the hours and request rate you set.
-2. **Normalise.** Titles, employers, locations, work modes, seniority, contract types, technologies and salaries are put into one common shape.
-3. **Merge.** The same vacancy posted on several boards becomes one entry. Uncertain cases wait for a person to decide, and a merge can be split again.
-4. **Match.** Each vacancy is scored against your presets (your saved searches). The rules are fixed and explained, not guessed by AI.
-5. **Act.** You work through a ranked feed, get Discord alerts for good matches, and track applications.
-6. **Learn.** The collected history becomes market analytics: demand, salaries, technologies, trends.
+## Learning Laravel
 
-### Supported boards
+Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
 
-Just Join IT, No Fluff Jobs, Bulldogjob, the:protocol and Pracuj.pl. All of them are **off until you switch them on**.
+If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
 
-## What you can do with it
+## Laravel Sponsors
 
-| Screen | What it is for |
-| --- | --- |
-| **Dashboard** | Your search at a glance. The admin also sees how the sources are doing |
-| **Feed** | Ranked matches. Filter by technology, city, contract, employer, or what is new or changed, act on several at once, and export |
-| **A vacancy** | Why it matched and how it scored, where it was posted, your status, notes, tags and follow-up date |
-| **Applications** | Every application and its stage, including ones you made outside Sift |
-| **Presets** | What you are looking for: must-haves, weights and priorities. Preview a change before saving; earlier versions can be restored |
-| **Analytics** | Market, salary, source-coverage, funnel and data-quality charts, with CSV and JSON export |
-| **Notifications** | Discord channels, and rules for what to send: at once, hourly or as a daily digest, with quiet hours |
-| **AI summaries** | Optional short summaries through Google Gemini. Off by default |
-| **Blocked companies** | Hide an employer everywhere without stopping collection; unblocking brings everything back |
-| **Account** | Your name, password and timezone |
+We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
 
-Admin only:
+### Premium Partners
 
-| Screen | What it is for |
-| --- | --- |
-| **Listings** | Every collected posting, before merging |
-| **Duplicates** | Confirm or reject possible copies of the same vacancy |
-| **Sources health** | Switch boards on and off, see each run, run one now, or stop a board immediately |
-| **Quarantine** | Postings that could not be read correctly |
-| **Settings** | Search terms, run intervals, collection window, request limits, Gemini and Discord |
-| **People** | Add members, reset their passwords, deactivate them |
+- **[Vehikl](https://vehikl.com)**
+- **[Tighten Co.](https://tighten.co)**
+- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
+- **[64 Robots](https://64robots.com)**
+- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
+- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
+- **[Redberry](https://redberry.international/laravel-development)**
+- **[Active Logic](https://activelogic.com)**
 
-## Accounts
+## Contributing
 
-- **Admin** runs the installation: sources, global settings, duplicates and accounts, and has their own search.
-- **Member** has their own presets, feed, applications, notifications and blocked companies over the same collected vacancies. Accounts never see each other's notes or statuses.
+Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
 
-There is no sign-up page. The admin creates accounts.
+## Code of Conduct
 
-## What it does not do
+In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
 
-- It never applies for you or contacts anyone.
-- It does not log in to job boards, solve CAPTCHAs or work around blocking. A challenge or an HTTP 403 stops that source.
-- AI does not decide what matches, what is a duplicate, or what a salary is.
-- It is not a public service and does not republish listings.
+## Security Vulnerabilities
 
-## Run it
+If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
 
-- **On a server:** [DEPLOYMENT.md](DEPLOYMENT.md). One command, Docker, reachable over Tailscale.
-- **For development:** the steps below.
+## License
 
-### Requirements
-
-- **With `lerd`** (recommended): PHP 8.5, Node 26, PostgreSQL, Redis and nginx, as configured in `.lerd.yaml`.
-- **Without `lerd`:** PHP 8.3 or newer (8.5 recommended) with the PostgreSQL and Redis extensions, Composer, Node 22+, PostgreSQL and Redis.
-
-### Local setup
-
-```bash
-composer install
-npm install --ignore-scripts
-cp .env.example .env
-lerd php artisan key:generate
-lerd php artisan migrate --seed
-npm run build
-```
-
-`.env.example` points at `lerd-postgres` (database `sift`) and `lerd-redis`; change `DB_*`, `REDIS_*` and `APP_URL` if yours differ. Without `lerd`, drop the `lerd` prefix.
-
-Seeding creates the admin account, the sources (all off), the technology dictionary and some starter presets. Locally the sign-in is **`admin@example.com` / `password`**. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` to choose your own; outside local and testing, `ADMIN_PASSWORD` is required.
-
-Collection, alerts and analytics need the workers, so keep these running (or start them as lerd project workers):
-
-```bash
-lerd php artisan horizon
-```
-
-```bash
-lerd php artisan schedule:work
-```
-
-While working on the frontend, run `npm run dev` instead of `npm run build`.
-
-## Your first search
-
-1. Open **Sources health**, check a board's policy and limits, and switch it on. Hover any badge, or open "What these labels mean", to see what it says.
-2. Open **Presets**, start from a template or make your own, and activate it.
-3. Wait for a run, or press **Run now** on the board. Matches appear in the **Feed**.
-4. Optional: add a Discord channel and a notification rule.
-
-## Settings
-
-Search terms per board, run intervals, the Gemini key and limits, and the Discord bot token and test mode are edited on **Settings**. A value saved there replaces the one from `.env` and applies from the next run, without restarting workers. Secrets are stored encrypted with `APP_KEY` and are never shown again.
-
-Settings also controls how boards are asked:
-
-- **Your timezone**: every time in the app is shown in it. The collection window's timezone moves with it while the two are the same.
-- **Collection window**: the days, hours and timezone in which boards may be asked, or "Any time". Default Monday to Friday, 08:00–18:00 Europe/Warsaw. A board can have its own.
-- **Requests per minute** (1–30, default 6) and **at the same time** (1–5, default 1), per board.
-- **Days to keep fetched pages** (0–90, default 7), for debugging a board whose pages changed.
-
-**Run now** works outside the collection window, once every 10 minutes per board. The rate limit, the kill switch and the circuit breaker still apply.
-
-To move values from `.env` into the app, run this once, then delete the lines it names:
-
-```bash
-lerd php artisan settings:import-env
-```
-
-Database credentials, `APP_KEY` and the backup settings stay in `.env`: you need them to reach or restore the database itself.
-
-## Discord notifications
-
-Sift alerts you through a **channel** you add on **Notifications**. There are two kinds, and only one needs a bot:
-
-| Channel | Needs a bot token? | Messages arrive in |
-| --- | --- | --- |
-| Private Server Webhook | No | a text channel of your Discord server |
-| Discord Bot DM | Yes | your direct messages |
-
-**Before either one:** open **Settings → Discord**, turn off **Test mode: send nothing to Discord** and save. Local installs have it on by default, so Sift only pretends to send.
-
-### Webhook (the quickest)
-
-1. In Discord, on a server you manage, open the text channel's settings → **Integrations** → **Webhooks** → **New Webhook** → **Copy Webhook URL**. Making your own server for this takes a minute.
-2. In Sift, open **Notifications** → **Add Discord channel**, name it, choose **Private Server Webhook**, paste the URL and press **Create channel**.
-
-Anyone who has the URL can post to that channel, so treat it like a password.
-
-### Direct messages from a bot
-
-1. Open the [Discord Developer Portal](https://discord.com/developers/applications) → **New Application** and give it a name.
-2. Open its **Bot** page → **Reset Token** and copy the token. Discord shows it only once.
-3. In Sift, paste it into **Settings → Discord → Bot token** and save. Only the admin does this; everyone's DMs are sent by the same bot.
-4. Add the bot to a server you are in: **OAuth2 → URL Generator**, tick the `bot` scope, open the generated address and pick the server. It needs no permissions and no privileged intents.
-5. In that server's privacy settings, allow **Direct Messages** from server members, or Discord rejects the bot's message.
-6. Copy your user ID: **User Settings → Advanced → Developer Mode** on, then right-click your name → **Copy User ID**.
-7. In Sift, open **Notifications** → **Add Discord channel**, name it, choose **Discord Bot DM**, paste the ID and press **Create channel**.
-8. The bot sends you a 6-character code. Enter it on the channel within 15 minutes, or ask for a new one.
-
-### Check it and choose what to receive
-
-- **Settings → Discord → Send test message** sends to each of your enabled, verified channels and says which failed and why.
-- A channel alone sends no alerts. On **Notifications**, add a **notification rule**: which preset, the minimum score and when to deliver.
-- Alerts are delivered by the workers, so `horizon` and `schedule:work` must be running.
-
-To configure the same from `.env` instead, set `SIFT_FAKE_DISCORD=false` and `SIFT_DISCORD_BOT_TOKEN=`.
-
-**Gemini is separate and optional.** Notifications work without it. For AI summaries, create an API key in [Google AI Studio](https://aistudio.google.com/apikey), save it on **Settings** and switch AI on under **AI summaries**. A listing is sent to Gemini only when its board's policy allows it; without a key, a vacancy shows the start of its description instead.
-
-## Commands
-
-```bash
-# Accounts
-lerd php artisan users:create friend@example.com --member
-
-# Sources: apply updated policies, try a source without writing, poll it now
-lerd php artisan sources:publish-policy --all
-lerd php artisan sources:probe fake_source --limit=5
-lerd php artisan sources:poll fake_source --now
-
-# Taxonomy, duplicates and feed maintenance
-lerd php artisan taxonomy:sync
-lerd php artisan clusters:backfill
-lerd php artisan dedup:scan --chunk=200
-lerd php artisan dedup:status
-lerd php artisan feed:rebuild
-
-# Analytics: queue what is due (also hourly), or recalculate history
-lerd php artisan analytics:build
-lerd php artisan analytics:rebuild 2026-12-01 2026-12-16
-
-# AI summaries sweep (also every five minutes)
-lerd php artisan summaries:dispatch
-
-# One user's workflow history
-lerd php artisan workflow:export <user-id>
-
-# Operations (see the runbooks)
-lerd php artisan retention:purge
-lerd php artisan sources:revoke <source> --reason="..."
-lerd php artisan backup:create        # needs SIFT_BACKUP_KEY
-lerd php artisan backup:verify
-lerd php artisan ops:preflight
-```
-
-`fake_source` is a fixture-only source for local and testing use; it does not exist in production.
-
-## Under the hood
-
-- **Backend:** PHP 8.5, Laravel 13, Horizon, PostgreSQL, Redis
-- **Frontend:** Inertia.js, React 19, TypeScript, Tailwind CSS v4, Vite 8
-- **Architecture:** a modular monolith under `app/Modules/`, checked with PHPStan level 8 and Deptrac
-- **Source policies:** every board has a versioned policy (`documentation/source-policies/`) that is checked before each request ([ADR-0011](documentation/adr/0011-admin-controlled-collection.md))
-
-## Testing
-
-Tests use the separate `sift_testing` database (see `phpunit.xml`) and block all real HTTP requests. **Never run `migrate:fresh` or `migrate:rollback` against a database whose data you want to keep.**
-
-```bash
-lerd php artisan test --compact
-lerd php vendor/bin/pint --dirty --format agent
-lerd php vendor/bin/phpstan analyse --memory-limit=1G
-lerd php vendor/bin/deptrac analyse
-npm run typecheck && npm run build
-```
-
-## Documentation
-
-- [DEPLOYMENT.md](DEPLOYMENT.md): running it on a server
-- [Product and architecture specifications](documentation/docs/)
-- [Architecture decision records](documentation/adr/README.md)
-- [Runbooks](documentation/runbooks.md)
-- [Source policies](documentation/source-policies/README.md)
-- [Delivery roadmap](documentation/docs/10-delivery-roadmap.md), [acceptance criteria](documentation/docs/12-acceptance-criteria.md) and [release report](documentation/release-report.md)
-- [Development guide](documentation/docs/11-agent-development-guide.md)
+The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
