@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Deduplication\Infrastructure\Models\JobClusterRecord;
 use App\Modules\Matching\Application\Data\FeedCriteria;
 use App\Modules\Matching\Application\Data\FeedItem;
+use App\Modules\Matching\Application\Data\FeedSort;
 use App\Modules\Matching\Application\FeedQuery;
 use App\Modules\Matching\Domain\FeedRankKey;
 use App\Modules\Matching\Domain\InvalidFeedCursor;
@@ -106,6 +107,55 @@ class FeedQueryTest extends TestCase
         $this->assertSame(6, $pages);
         $this->assertSame(array_map(static fn (ClusterFeedItemRecord $record): string => $record->cluster_id, $expected), $paged);
         $this->assertSame($paged, array_values(array_unique($paged)));
+    }
+
+    public function test_the_newest_order_ignores_the_score_and_pages_without_gaps_or_repeats(): void
+    {
+        $published = ['2026-12-01 00:00:00+00', '2026-12-02 00:00:00+00', null];
+        $seen = ['2026-12-10 00:00:00+00', '2026-12-11 00:00:00+00'];
+
+        for ($i = 0; $i < 30; $i++) {
+            $this->row([
+                'score' => [100, 80, 60][$i % 3],
+                'published_at' => $published[intdiv($i, 2) % count($published)],
+                'first_seen_at' => $seen[intdiv($i, 3) % count($seen)],
+            ]);
+        }
+
+        $expected = ClusterFeedItemRecord::query()->get()->all();
+        usort($expected, static function (ClusterFeedItemRecord $a, ClusterFeedItemRecord $b): int {
+            $byPublished = ($b->published_at?->getTimestamp() ?? PHP_INT_MIN) <=> ($a->published_at?->getTimestamp() ?? PHP_INT_MIN);
+
+            return $byPublished ?: ($b->first_seen_at->getTimestamp() <=> $a->first_seen_at->getTimestamp()) ?: strcmp($a->cluster_id, $b->cluster_id);
+        });
+
+        $query = app(FeedQuery::class);
+        $criteria = new FeedCriteria(sort: FeedSort::Newest);
+        $paged = [];
+        $cursor = null;
+        $pages = 0;
+
+        do {
+            $page = $query($this->user->id, $criteria, $cursor, 7);
+            $paged = [...$paged, ...array_map(static fn (FeedItem $item): string => $item->clusterId, $page->items)];
+            $cursor = $page->nextCursor;
+            $pages++;
+        } while ($cursor !== null && $pages < 20);
+
+        $this->assertSame(5, $pages);
+        $this->assertSame(array_map(static fn (ClusterFeedItemRecord $record): string => $record->cluster_id, $expected), $paged);
+    }
+
+    public function test_the_newest_order_puts_an_unpublished_vacancy_after_every_published_one(): void
+    {
+        $older = $this->row(['score' => 10, 'published_at' => '2026-12-01 00:00:00+00']);
+        $unpublished = $this->row(['score' => 99, 'published_at' => null, 'first_seen_at' => '2026-12-16 00:00:00+00']);
+        $newer = $this->row(['score' => 20, 'published_at' => '2026-12-09 00:00:00+00']);
+
+        $this->assertSame(
+            [$newer->cluster_id, $older->cluster_id, $unpublished->cluster_id],
+            $this->ids(new FeedCriteria(sort: FeedSort::Newest)),
+        );
     }
 
     public function test_the_last_page_has_no_cursor_and_an_exact_page_is_not_followed_by_an_empty_one(): void

@@ -23,6 +23,7 @@ final readonly class FeedCriteria
      * @param  bool  $onlyNew  first seen after $since
      * @param  bool  $onlyChanged  materially changed after $since
      * @param  DateTimeImmutable|null  $since  the visit before this one; nothing is new or changed without it
+     * @param  FeedSort  $sort  best match first, or the most recently published first
      */
     public function __construct(
         public ?string $presetId = null,
@@ -44,6 +45,7 @@ final readonly class FeedCriteria
         public bool $onlyNew = false,
         public bool $onlyChanged = false,
         public ?DateTimeImmutable $since = null,
+        public FeedSort $sort = FeedSort::Score,
     ) {}
 
     /**

@@ -65,6 +65,9 @@ final readonly class ApplicationPresenter
     private function row(ApplicationRow $row): array
     {
         $manual = $row->kind === ApplicationRow::MANUAL;
+        $overdue = $row->followUpOn !== null
+            && $row->followUpOn < $this->clock->now()->format('Y-m-d')
+            && in_array($row->stage, ApplicationRow::LIVE_STAGES, true);
 
         return [
             'kind' => $row->kind,
@@ -75,6 +78,7 @@ final readonly class ApplicationPresenter
             'appliedOn' => $row->appliedOn,
             'stage' => $row->stage,
             'followUpOn' => $row->followUpOn,
+            'followUpOverdue' => $overdue,
             'nextAction' => $row->nextAction,
             'channel' => $row->channel,
             'note' => $row->note,

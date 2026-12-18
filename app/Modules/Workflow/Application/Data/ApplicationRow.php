@@ -16,6 +16,11 @@ final readonly class ApplicationRow
     public const STAGES = ['applied', 'interviewing', 'offer', 'rejected', 'withdrawn'];
 
     /**
+     * The stages in which an application is still open, so a follow-up that has passed is overdue.
+     */
+    public const LIVE_STAGES = ['applied', 'interviewing', 'offer'];
+
+    /**
      * @param  'sift'|'manual'  $kind
      * @param  string  $id  the cluster id of a Sift application, the entry id of a manual one
      * @param  string|null  $url  where the user can read the vacancy, for a manual entry

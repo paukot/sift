@@ -75,6 +75,7 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => fn (): mixed => $request->session()->get('success'),
                 'error' => fn (): mixed => $request->session()->get('error'),
+                'undo' => fn (): mixed => $request->session()->get('undo'),
             ],
         ];
     }

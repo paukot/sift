@@ -28,7 +28,12 @@ final class JobStateController
             return back()->with('error', $rejected->getMessage());
         }
 
-        return back()->with('success', 'Status changed to '.$request->status().'.');
+        $response = back()->with('success', 'Status changed to '.$request->status().'.');
+
+        // A dismissal is the move a stray click makes, so it comes with the way back.
+        return $request->status() === 'dismissed'
+            ? $response->with('undo', route('workflow.restore', $cluster, absolute: false))
+            : $response;
     }
 
     public function restore(WorkflowRequest $request, RestoreJobState $restore, string $cluster): RedirectResponse

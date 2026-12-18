@@ -59,6 +59,10 @@ export function buildFeedQuery(filters: FeedFilters): Record<string, string | st
         query.changed = '1';
     }
 
+    if (filters.sort !== 'score') {
+        query.sort = filters.sort;
+    }
+
     return query;
 }
 

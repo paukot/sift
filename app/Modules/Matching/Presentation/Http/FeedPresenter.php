@@ -6,6 +6,7 @@ use App\Modules\Matching\Application\Data\FeedBoard;
 use App\Modules\Matching\Application\Data\FeedCriteria;
 use App\Modules\Matching\Application\Data\FeedItem;
 use App\Modules\Matching\Application\Data\FeedRowActions;
+use App\Modules\Matching\Application\Data\FeedSort;
 use App\Modules\Matching\Application\Data\FeedView;
 use App\Modules\Matching\Application\Data\FilterOption;
 use App\Modules\Matching\Application\FeedQuery;
@@ -26,10 +27,13 @@ final readonly class FeedPresenter
 
     /**
      * @param  array<string, mixed>  $query  the filters as they appear in the URL
+     * @param  string|null  $cursor  the page the feed is on, so a vacancy opened from it can lead back to the same page
      * @return array<string, mixed>
      */
-    public function index(FeedView $view, FeedCriteria $criteria, array $query, bool $hasCursor, ?DateTimeImmutable $seenUntil, int $perPage = FeedQuery::DEFAULT_LIMIT): array
+    public function index(FeedView $view, FeedCriteria $criteria, array $query, bool $hasCursor, ?DateTimeImmutable $seenUntil, int $perPage = FeedQuery::DEFAULT_LIMIT, ?string $cursor = null): array
     {
+        $position = $cursor === null ? $query : [...$query, 'cursor' => $cursor];
+
         $urlFor = Pagination::urls('feed.index', $query);
         $sourceNames = [];
 
@@ -62,6 +66,7 @@ final readonly class FeedPresenter
                 'employerName' => $view->employerName,
                 'onlyNew' => $criteria->onlyNew,
                 'onlyChanged' => $criteria->onlyChanged,
+                'sort' => $criteria->sort->value,
             ],
             'options' => [
                 'presets' => array_map($this->option(...), $view->presets),
@@ -76,13 +81,17 @@ final readonly class FeedPresenter
                     ['value' => 'hybrid', 'label' => 'Hybrid'],
                     ['value' => 'onsite', 'label' => 'On-site'],
                 ],
+                'sorts' => array_map(
+                    static fn (FeedSort $sort): array => ['value' => $sort->value, 'label' => $sort->label()],
+                    FeedSort::cases(),
+                ),
                 'salaryPresence' => [
                     ['value' => '1', 'label' => 'Has published salary'],
                     ['value' => '0', 'label' => 'Salary not published'],
                 ],
             ],
             'items' => array_map(
-                fn (FeedItem $item): array => $this->item($item, $sourceNames, $seniorityNames, $view->blockIdsByEmployerId, $query)
+                fn (FeedItem $item): array => $this->item($item, $sourceNames, $seniorityNames, $view->blockIdsByEmployerId, $query, $position)
                     + $this->quickActions($item, $view->actions[$item->clusterId] ?? null)
                     + $this->sinceLastVisit($item, $seenUntil),
                 $view->page->items,
@@ -124,9 +133,10 @@ final readonly class FeedPresenter
      * @param  array<string, string>  $seniorityNames
      * @param  array<string, string>  $blockIds
      * @param  array<string, mixed>  $query
+     * @param  array<string, mixed>  $position  the feed's filters and page, for the way back from the vacancy
      * @return array<string, mixed>
      */
-    private function item(FeedItem $item, array $sourceNames, array $seniorityNames, array $blockIds, array $query): array
+    private function item(FeedItem $item, array $sourceNames, array $seniorityNames, array $blockIds, array $query, array $position): array
     {
         $blockId = $item->employerId === null ? null : ($blockIds[$item->employerId] ?? null);
 
@@ -151,7 +161,7 @@ final readonly class FeedPresenter
             'firstSeenAt' => $this->time($item->firstSeenAt),
             'materialChangeAt' => $this->time($item->materialChangeAt),
             'urls' => [
-                'show' => route('clusters.show', $item->clusterId, absolute: false),
+                'show' => route('clusters.show', ['cluster' => $item->clusterId, ...($position === [] ? [] : ['feed' => http_build_query($position)])], absolute: false),
                 'status' => route('workflow.status', $item->clusterId, absolute: false),
                 // The same filters, narrowed to this employer.
                 'employer' => $item->employerId === null ? null : route('feed.index', [...$query, 'employer' => $item->employerId], absolute: false),

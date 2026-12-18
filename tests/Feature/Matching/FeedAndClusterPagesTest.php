@@ -239,6 +239,68 @@ class FeedAndClusterPagesTest extends TestCase
         $this->get(route('feed.index', ['per_page' => 30]))->assertSessionHasErrors('per_page');
     }
 
+    public function test_the_feed_sort_is_read_from_the_url_echoed_back_and_kept_by_every_link(): void
+    {
+        $this->activate();
+        $this->listing('offer-1');
+
+        $this->get(route('feed.index'))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('filters.sort', 'score')
+                ->where('options.sorts', [['value' => 'score', 'label' => 'Best match'], ['value' => 'newest', 'label' => 'Newest']])
+            );
+
+        $this->get(route('feed.index', ['sort' => 'newest']))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('filters.sort', 'newest')
+                ->where('urls.exportCsv', route('feed.export', ['sort' => 'newest', 'format' => 'csv'], absolute: false))
+            );
+
+        $this->get(route('feed.index', ['sort' => 'salary']))->assertSessionHasErrors('sort');
+    }
+
+    public function test_a_vacancy_opened_from_the_feed_leads_back_to_the_same_filters_and_page(): void
+    {
+        $this->activate();
+        for ($i = 1; $i <= 12; $i++) {
+            $this->listing('offer-'.$i, ['title' => 'Role '.$i]);
+        }
+
+        $first = $this->get(route('feed.index', ['per_page' => 10, 'sort' => 'newest']))->assertOk()->inertiaProps();
+        $second = $this->get($first['pagination']['nextUrl'])->assertOk()->inertiaProps();
+
+        $show = $second['items'][0]['urls']['show'];
+        $this->assertStringContainsString('feed=', $show);
+
+        $this->get($show)
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Clusters/Show')
+                ->where('urls.feed', fn (string $url): bool => str_starts_with($url, '/feed?')
+                    && str_contains($url, 'sort=newest')
+                    && str_contains($url, 'per_page=10')
+                    && str_contains($url, 'cursor='))
+            );
+    }
+
+    public function test_a_vacancy_opened_without_a_feed_leads_back_to_the_plain_feed_and_a_hostile_value_leads_nowhere_else(): void
+    {
+        $this->activate();
+        $this->listing('offer-1');
+
+        $this->get(route('clusters.show', $this->clusterId()))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('urls.feed', '/feed'));
+
+        $this->get(route('clusters.show', ['cluster' => $this->clusterId(), 'feed' => str_repeat('a', 2001)]))->assertSessionHasErrors('feed');
+
+        foreach (['https://evil.example/steal', '//evil.example', 'q=php&evil[]=1'] as $feed) {
+            $response = $this->get(route('clusters.show', ['cluster' => $this->clusterId(), 'feed' => $feed]));
+
+            $response->assertInertia(fn (AssertableInertia $page) => $page->where('urls.feed', fn (string $url): bool => str_starts_with($url, '/feed') && ! str_contains($url, 'evil.example')));
+        }
+    }
+
     public function test_the_next_link_keeps_the_filters(): void
     {
         $this->activate();

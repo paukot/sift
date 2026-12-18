@@ -21,9 +21,10 @@ final class ClusterPresenter
     public function __construct(private readonly ReasonPresenter $reasons) {}
 
     /**
+     * @param  array<int|string, mixed>  $feedQuery  the feed's filters and page the vacancy was opened from
      * @return array<string, mixed>
      */
-    public function show(ClusterDetail $detail): array
+    public function show(ClusterDetail $detail, array $feedQuery = []): array
     {
         $representative = $detail->representative();
         $feed = $detail->feedItem;
@@ -54,7 +55,7 @@ final class ClusterPresenter
             'explanations' => array_map($this->explanation(...), $detail->explanations),
             'workflow' => $detail->workflow,
             'urls' => [
-                'feed' => route('feed.index', absolute: false),
+                'feed' => route('feed.index', $feedQuery, absolute: false),
                 'split' => route('clusters.split', $detail->id, absolute: false),
                 'status' => route('workflow.status', $detail->id, absolute: false),
                 'restore' => route('workflow.restore', $detail->id, absolute: false),

@@ -126,6 +126,35 @@ class FeedQuickActionsTest extends TestCase
         $this->assertSame('shortlisted', ClusterFeedItemRecord::query()->firstOrFail()->workflow_status);
     }
 
+    public function test_dismissing_offers_a_way_back_that_restores_the_vacancy(): void
+    {
+        $this->listing('offer-1');
+        $feed = route('feed.index');
+
+        $this->from($feed)
+            ->post(route('workflow.status', $this->clusterId()), ['status' => 'dismissed'])
+            ->assertRedirect($feed)
+            ->assertSessionHas('undo', route('workflow.restore', $this->clusterId(), absolute: false));
+
+        $this->assertSame('dismissed', ClusterFeedItemRecord::query()->firstOrFail()->workflow_status);
+
+        $this->get($feed)->assertInertia(fn (AssertableInertia $page) => $page->where('flash.undo', route('workflow.restore', $this->clusterId(), absolute: false)));
+        $this->get($feed)->assertInertia(fn (AssertableInertia $page) => $page->where('flash.undo', null));
+
+        $this->from($feed)->post(route('workflow.restore', $this->clusterId()))->assertSessionHas('success', 'The vacancy is back.');
+
+        $this->assertSame('new', ClusterFeedItemRecord::query()->firstOrFail()->workflow_status);
+    }
+
+    public function test_a_move_other_than_dismissing_offers_no_way_back(): void
+    {
+        $this->listing('offer-1');
+
+        $this->from(route('feed.index'))
+            ->post(route('workflow.status', $this->clusterId()), ['status' => 'saved'])
+            ->assertSessionMissing('undo');
+    }
+
     public function test_applying_from_the_feed_records_the_date_and_the_board(): void
     {
         $this->listing('offer-1');

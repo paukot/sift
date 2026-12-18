@@ -33,6 +33,6 @@ final class FeedController
                 ->with('error', 'That page link is not valid any more, so the feed starts again from the top.');
         }
 
-        return Inertia::render('Feed/Index', $this->presenter->index($view, $criteria, $filters, $request->cursor() !== null, $seenUntil, $request->pageSize()));
+        return Inertia::render('Feed/Index', $this->presenter->index($view, $criteria, $filters, $request->cursor() !== null, $seenUntil, $request->pageSize(), $request->cursor()));
     }
 }

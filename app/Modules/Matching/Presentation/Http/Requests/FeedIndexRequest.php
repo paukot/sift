@@ -3,6 +3,7 @@
 namespace App\Modules\Matching\Presentation\Http\Requests;
 
 use App\Modules\Matching\Application\Data\FeedCriteria;
+use App\Modules\Matching\Application\Data\FeedSort;
 use App\Modules\Matching\Application\FeedQuery;
 use App\Shared\Presentation\PageSize;
 use Illuminate\Foundation\Http\FormRequest;
@@ -49,6 +50,7 @@ final class FeedIndexRequest extends FormRequest
             'employer' => ['nullable', 'uuid'],
             'new' => ['nullable', Rule::in(['1'])],
             'changed' => ['nullable', Rule::in(['1'])],
+            'sort' => ['nullable', Rule::enum(FeedSort::class)],
             'cursor' => ['nullable', 'string', 'max:500'],
             PageSize::PARAMETER => PageSize::rules(),
         ];
@@ -75,6 +77,7 @@ final class FeedIndexRequest extends FormRequest
             employerId: $this->filled('employer') ? $this->string('employer')->toString() : null,
             onlyNew: $this->string('new')->toString() === '1',
             onlyChanged: $this->string('changed')->toString() === '1',
+            sort: $this->enum('sort', FeedSort::class) ?? FeedSort::Score,
         );
     }
 

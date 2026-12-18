@@ -518,7 +518,10 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, paginat
                                     <StageSelect row={row} stages={stages} />
                                 </td>
                                 <td>
-                                    <span className="whitespace-nowrap text-foreground">{row.followUpOn ?? '—'}</span>
+                                    <span className={row.followUpOverdue ? 'whitespace-nowrap font-medium text-destructive' : 'whitespace-nowrap text-foreground'}>
+                                        {row.followUpOn ?? '—'}
+                                    </span>
+                                    {row.followUpOverdue && <div className="text-xs leading-5 font-medium text-destructive">Overdue</div>}
                                     {row.nextAction !== null && <div className="text-xs leading-5 text-muted-foreground">{row.nextAction}</div>}
                                 </td>
                                 <td className="max-w-64 text-xs leading-5 text-muted-foreground">

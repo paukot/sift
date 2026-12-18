@@ -14,6 +14,8 @@ export type AuthUser = {
 export type FlashMessages = {
     success: string | null;
     error: string | null;
+    /** Where to post to take back the move the success message reports, when it can be taken back. */
+    undo: string | null;
 };
 
 /**
@@ -770,6 +772,8 @@ export type FeedFilters = {
     employerName: string | null;
     onlyNew: boolean;
     onlyChanged: boolean;
+    /** How the feed is ordered: 'score' (best match first) or 'newest'. */
+    sort: string;
 };
 
 export type FeedIndexPageProps = {
@@ -784,6 +788,7 @@ export type FeedIndexPageProps = {
         statuses: FeedOption[];
         workModes: FeedOption[];
         salaryPresence: FeedOption[];
+        sorts: FeedOption[];
     };
     items: FeedRow[];
     /** The server's date as YYYY-MM-DD, the latest an application can be dated. */
@@ -805,6 +810,8 @@ export type ApplicationRow = {
     appliedOn: string | null;
     stage: string;
     followUpOn: string | null;
+    /** The follow-up date has passed while the application is still open. */
+    followUpOverdue: boolean;
     nextAction: string | null;
     /** The board applied through, or what the user typed. */
     channel: string | null;

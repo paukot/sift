@@ -1,5 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import {
+    ArrowDownWideNarrow,
     Banknote,
     Briefcase,
     CircleMinus,
@@ -298,7 +299,7 @@ export default function FeedIndex({ filters, options, items, today, pagination, 
                 icon={Rss}
                 description={
                     <>
-                        One entry per vacancy, even when several sources list it. Best match first; open an entry to see where it
+                        One entry per vacancy, even when several sources list it. {filters.sort === 'newest' ? 'Newest first' : 'Best match first'}; open an entry to see where it
                         is listed and why it matched.
                         {filters.status.length === 0 &&
                             ' Dismissed and archived vacancies are hidden; select them under Status to view or restore.'}
@@ -380,6 +381,14 @@ export default function FeedIndex({ filters, options, items, today, pagination, 
                             <RefreshCw className="size-3.5" aria-hidden="true" />
                             Changed
                         </button>
+                        <SingleSelectFilter
+                            label="Sort"
+                            icon={ArrowDownWideNarrow}
+                            options={options.sorts.filter((sort) => sort.value !== 'score')}
+                            value={filters.sort === 'score' ? '' : filters.sort}
+                            emptyLabel="Best match"
+                            onChange={(sort) => updateFilter({ sort: sort === '' ? 'score' : sort })}
+                        />
                         <VisibilityFilterPopover
                             closed={filters.closed}
                             showBlocked={filters.showBlocked}

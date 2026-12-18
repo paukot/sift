@@ -5,6 +5,7 @@ namespace App\Modules\Matching\Infrastructure\Persistence;
 use App\Modules\Matching\Application\Contracts\FeedReader;
 use App\Modules\Matching\Application\Data\FeedCriteria;
 use App\Modules\Matching\Application\Data\FeedItem;
+use App\Modules\Matching\Application\Data\FeedSort;
 use App\Modules\Matching\Domain\FeedCursor;
 use App\Modules\Matching\Infrastructure\Models\ClusterFeedItemRecord;
 use DateTimeImmutable;
@@ -20,11 +21,18 @@ final class EloquentFeedReader implements FeedReader
         $this->filter($query, $criteria);
 
         if ($cursor !== null) {
-            $this->startAfter($query, $cursor);
+            if ($criteria->sort === FeedSort::Newest) {
+                $this->startAfterNewest($query, $cursor);
+            } else {
+                $this->startAfter($query, $cursor);
+            }
+        }
+
+        if ($criteria->sort === FeedSort::Score) {
+            $query->orderByDesc('score');
         }
 
         $records = $query
-            ->orderByDesc('score')
             ->orderByRaw('published_at DESC NULLS LAST')
             ->orderByDesc('first_seen_at')
             ->orderBy('cluster_id')
@@ -233,35 +241,52 @@ final class EloquentFeedReader implements FeedReader
      */
     private function startAfter(Builder $query, FeedCursor $cursor): void
     {
+        $query->where(function (Builder $after) use ($cursor): void {
+            $after->where('score', '<', $cursor->score)
+                ->orWhere(function (Builder $sameScore) use ($cursor): void {
+                    $sameScore->where('score', $cursor->score)->where(fn (Builder $later) => $this->afterPublication($later, $cursor));
+                });
+        });
+    }
+
+    /**
+     * The same position when the feed is ordered by publication alone: the score takes no part.
+     *
+     * @param  Builder<ClusterFeedItemRecord>  $query
+     */
+    private function startAfterNewest(Builder $query, FeedCursor $cursor): void
+    {
+        $query->where(fn (Builder $later) => $this->afterPublication($later, $cursor));
+    }
+
+    /**
+     * Rows that come after the cursor by publication time (the newest first, the unpublished last), then first seen, then cluster id.
+     *
+     * @param  Builder<ClusterFeedItemRecord>  $later
+     */
+    private function afterPublication(Builder $later, FeedCursor $cursor): void
+    {
         $published = $cursor->publishedAt?->format('Y-m-d H:i:sP');
         $firstSeen = $cursor->firstSeenAt->format('Y-m-d H:i:sP');
 
-        $query->where(static function (Builder $after) use ($cursor, $published, $firstSeen): void {
-            $after->where('score', '<', $cursor->score)
-                ->orWhere(static function (Builder $sameScore) use ($cursor, $published, $firstSeen): void {
-                    $sameScore->where('score', $cursor->score)
-                        ->where(static function (Builder $later) use ($cursor, $published, $firstSeen): void {
-                            $tail = static function (Builder $same) use ($cursor, $firstSeen): void {
-                                $same->where('first_seen_at', '<', $firstSeen)
-                                    ->orWhere(static function (Builder $tie) use ($cursor, $firstSeen): void {
-                                        $tie->where('first_seen_at', $firstSeen)->where('cluster_id', '>', $cursor->clusterId);
-                                    });
-                            };
-
-                            if ($published === null) {
-                                $later->whereNull('published_at')->where($tail);
-
-                                return;
-                            }
-
-                            $later->where('published_at', '<', $published)
-                                ->orWhereNull('published_at')
-                                ->orWhere(static function (Builder $samePublished) use ($published, $tail): void {
-                                    $samePublished->where('published_at', $published)->where($tail);
-                                });
-                        });
+        $tail = static function (Builder $same) use ($cursor, $firstSeen): void {
+            $same->where('first_seen_at', '<', $firstSeen)
+                ->orWhere(static function (Builder $tie) use ($cursor, $firstSeen): void {
+                    $tie->where('first_seen_at', $firstSeen)->where('cluster_id', '>', $cursor->clusterId);
                 });
-        });
+        };
+
+        if ($published === null) {
+            $later->whereNull('published_at')->where($tail);
+
+            return;
+        }
+
+        $later->where('published_at', '<', $published)
+            ->orWhereNull('published_at')
+            ->orWhere(static function (Builder $samePublished) use ($published, $tail): void {
+                $samePublished->where('published_at', $published)->where($tail);
+            });
     }
 
     /**

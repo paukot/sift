@@ -204,6 +204,36 @@ class ApplicationsTest extends TestCase
         $this->assertDatabaseCount('user_external_applications', 0);
     }
 
+    public function test_a_follow_up_that_has_passed_is_overdue_only_while_the_application_is_open(): void
+    {
+        $this->travelTo('2026-12-11 12:00:00');
+        $this->clock->travelTo('2026-12-11 12:00:00');
+
+        foreach ([
+            ['title' => 'Passed and open', 'follow_up_on' => '2026-12-10', 'status' => 'interviewing'],
+            ['title' => 'Due today', 'follow_up_on' => '2026-12-11', 'status' => 'applied'],
+            ['title' => 'Due later', 'follow_up_on' => '2026-12-20', 'status' => 'applied'],
+            ['title' => 'Passed but rejected', 'follow_up_on' => '2026-12-01', 'status' => 'rejected'],
+            ['title' => 'No follow-up', 'follow_up_on' => null, 'status' => 'applied'],
+        ] as $row) {
+            $this->post(route('applications.store'), $this->entry($row))->assertSessionHasNoErrors();
+        }
+
+        $overdue = [];
+
+        foreach ($this->rows() as $row) {
+            $overdue[$row['title']] = $row['followUpOverdue'];
+        }
+
+        $this->assertEqualsCanonicalizing([
+            'Passed and open' => true,
+            'Due today' => false,
+            'Due later' => false,
+            'Passed but rejected' => false,
+            'No follow-up' => false,
+        ], $overdue);
+    }
+
     public function test_entering_a_vacancy_already_in_the_feed_points_to_it(): void
     {
         $version = app(CreatePreset::class)($this->admin->tenant_id, $this->admin->id, [

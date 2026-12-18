@@ -1,14 +1,22 @@
-import { usePage } from '@inertiajs/react';
-import { CircleAlert, CircleCheck } from 'lucide-react';
+import { router, usePage } from '@inertiajs/react';
+import { CircleAlert, CircleCheck, Undo2 } from 'lucide-react';
+import { useState } from 'react';
 import { Alert, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 
 /**
  * Flash messages from the last action, plus the validation errors Laravel returned for it. Errors are announced
- * immediately (role alert); successes are announced politely (role status).
+ * immediately (role alert); successes are announced politely (role status). A success that can be taken back carries
+ * an Undo button.
  */
 export default function FlashMessages() {
     const { flash, errors } = usePage().props;
+    const [undoing, setUndoing] = useState(false);
     const errorMessages = Object.values(errors);
+
+    const undo = (url: string) => {
+        router.post(url, {}, { preserveScroll: true, onStart: () => setUndoing(true), onFinish: () => setUndoing(false) });
+    };
 
     if (flash.success === null && flash.error === null && errorMessages.length === 0) {
         return null;
@@ -20,6 +28,19 @@ export default function FlashMessages() {
                 <Alert role="status" variant="success">
                     <CircleCheck aria-hidden="true" />
                     <AlertTitle className="font-normal">{flash.success}</AlertTitle>
+                    {flash.undo !== null && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            className="col-start-2 mt-1 w-fit justify-self-start"
+                            disabled={undoing}
+                            onClick={() => undo(flash.undo as string)}
+                        >
+                            <Undo2 aria-hidden="true" />
+                            Undo
+                        </Button>
+                    )}
                 </Alert>
             )}
             {flash.error !== null && (
