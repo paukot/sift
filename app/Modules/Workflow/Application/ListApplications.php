@@ -8,6 +8,7 @@ use App\Modules\Sources\Application\Contracts\SourceCatalog;
 use App\Modules\Workflow\Application\Contracts\ExternalApplicationRepository;
 use App\Modules\Workflow\Application\Contracts\JobNoteRepository;
 use App\Modules\Workflow\Application\Contracts\JobStateRepository;
+use App\Modules\Workflow\Application\Data\ApplicationPage;
 use App\Modules\Workflow\Application\Data\ApplicationQuery;
 use App\Modules\Workflow\Application\Data\ApplicationRow;
 use App\Modules\Workflow\Domain\ExternalApplication;
@@ -16,8 +17,8 @@ use App\Modules\Workflow\Domain\JobStatus;
 
 /**
  * Everything the user has applied to, in one list: the vacancies of Sift whose
- * status is an application stage and the applications entered by hand. It reads
- * only the given user's rows.
+ * status is an application stage and the applications entered by hand, one page
+ * of them at a time. It reads only the given user's rows.
  */
 final readonly class ListApplications
 {
@@ -30,10 +31,7 @@ final readonly class ListApplications
         private SourceCatalog $sources,
     ) {}
 
-    /**
-     * @return list<ApplicationRow>
-     */
-    public function __invoke(string $userId, ApplicationQuery $query = new ApplicationQuery): array
+    public function __invoke(string $userId, ApplicationQuery $query = new ApplicationQuery): ApplicationPage
     {
         $rows = [...$this->siftRows($userId), ...array_map($this->manualRow(...), $this->external->allOfUser($userId))];
         $rows = array_values(array_filter($rows, static fn (ApplicationRow $row): bool => ($query->stage === null || $row->stage === $query->stage)
@@ -41,7 +39,11 @@ final readonly class ListApplications
 
         usort($rows, fn (ApplicationRow $a, ApplicationRow $b): int => $this->compare($a, $b, $query));
 
-        return $rows;
+        $perPage = max(1, $query->perPage);
+        $lastPage = max(1, (int) ceil(count($rows) / $perPage));
+        $page = min(max(1, $query->page), $lastPage);
+
+        return new ApplicationPage(array_slice($rows, ($page - 1) * $perPage, $perPage), $page, $perPage, count($rows));
     }
 
     /**

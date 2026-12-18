@@ -88,18 +88,19 @@ class QuarantinePagesTest extends TestCase
                 ->where('totalOpen', 53)
                 ->has('records.items', 50)
                 ->where('records.items.0.id', $other->id)
-                ->where('records.previousUrl', null)
-                ->whereNot('records.nextUrl', null)
+                ->where('records.pagination.previousUrl', null)
+                ->where('records.pagination.total', 53)
+                ->whereNot('records.pagination.nextUrl', null)
             );
 
         /** @var array<string, mixed> $firstPageData */
         $firstPageData = $first->viewData('page');
 
-        $this->get((string) $firstPageData['props']['records']['nextUrl'])
+        $this->get((string) $firstPageData['props']['records']['pagination']['nextUrl'])
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->has('records.items', 3)
-                ->where('records.page', 2)
+                ->where('records.pagination.page', 2)
             );
 
         $this->get(route('operations.quarantine.index', ['source' => 'no_fluff_jobs']))
@@ -109,6 +110,38 @@ class QuarantinePagesTest extends TestCase
                 ->has('records.items', 1)
                 ->where('records.items.0.id', $other->id)
             );
+    }
+
+    public function test_the_page_size_is_chosen_with_per_page_and_the_range_follows_it(): void
+    {
+        $source = $this->source('fake_source');
+
+        for ($i = 0; $i < 23; $i++) {
+            QuarantinedRecord::factory()->create(['source_id' => $source->id, 'status' => 'open', 'last_seen_at' => now()->subMinutes($i)]);
+        }
+
+        $this->signInAsAdmin();
+
+        $this->get(route('operations.quarantine.index', ['per_page' => 10, 'source' => 'fake_source']))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('records.items', 10)
+                ->where('records.pagination.total', 23)
+                ->where('records.pagination.lastPage', 3)
+                ->where('records.pagination.from', 1)
+                ->where('records.pagination.to', 10)
+                ->where('records.pagination.lastUrl', fn (string $url): bool => str_contains($url, 'per_page=10') && str_contains($url, 'source=fake_source') && str_contains($url, 'page=3'))
+            );
+
+        $this->get(route('operations.quarantine.index', ['per_page' => 10, 'page' => 3]))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('records.items', 3)
+                ->where('records.pagination.from', 21)
+                ->where('records.pagination.to', 23)
+            );
+
+        $this->get(route('operations.quarantine.index', ['per_page' => 20]))->assertSessionHasErrors('per_page');
     }
 
     public function test_discard_validates_note_updates_state_and_logs_audit(): void

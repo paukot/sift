@@ -37,7 +37,7 @@ import {
 import FeedQuickActions from '@/components/FeedQuickActions';
 import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
-import PaginationBar from '@/components/PaginationBar';
+import Pagination from '@/components/Pagination';
 import ScoreTile from '@/components/ScoreTile';
 import { StatusPill, WorkflowStatusBadge } from '@/components/StatusBadges';
 import TechChip from '@/components/TechChip';
@@ -91,7 +91,7 @@ function FeedCard({ item, today, selected, onToggle, onActed }: FeedCardProps) {
                     aria-label={`Select ${item.title}`}
                     className="mt-1 shrink-0"
                 />
-                <ScoreTile score={item.score} size="sm" />
+                <ScoreTile score={item.score} size="sm" applied={item.isApplied} />
 
                 <div className="flex min-w-0 flex-1 flex-col gap-2.5">
                     <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
@@ -215,7 +215,7 @@ function FeedCard({ item, today, selected, onToggle, onActed }: FeedCardProps) {
     );
 }
 
-export default function FeedIndex({ filters, options, items, today, paging, urls }: FeedIndexPageProps) {
+export default function FeedIndex({ filters, options, items, today, pagination, urls }: FeedIndexPageProps) {
     const filtered = hasActiveFilters(filters);
     const [searchText, setSearchText] = useState(filters.q);
     const [filtering, setFiltering] = useState(false);
@@ -245,7 +245,7 @@ export default function FeedIndex({ filters, options, items, today, paging, urls
     }, [acted, items]);
 
     const navigate = (nextFilters: FeedFilters) => {
-        router.get(urls.feed, buildFeedQuery(nextFilters), {
+        router.get(urls.feed, { ...buildFeedQuery(nextFilters), per_page: String(pagination.perPage) }, {
             preserveScroll: true,
             onStart: () => setFiltering(true),
             onFinish: () => setFiltering(false),
@@ -573,7 +573,7 @@ export default function FeedIndex({ filters, options, items, today, paging, urls
                 </div>
             )}
 
-            <PaginationBar label="Feed pages" firstUrl={paging.firstUrl} nextUrl={paging.nextUrl} nextLabel="Next" />
+            <Pagination label="Feed pages" pagination={pagination} noun="vacancies" nextLabel="Next" />
         </>
     );
 }

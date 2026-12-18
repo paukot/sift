@@ -191,9 +191,13 @@ class ListingInspectionPagesTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->has('listings.items', 50)
-                ->where('listings.page', 1)
-                ->where('listings.previousUrl', null)
-                ->whereNot('listings.nextUrl', null)
+                ->where('listings.pagination.page', 1)
+                ->where('listings.pagination.total', 55)
+                ->where('listings.pagination.from', 1)
+                ->where('listings.pagination.to', 50)
+                ->where('listings.pagination.lastPage', 2)
+                ->where('listings.pagination.previousUrl', null)
+                ->whereNot('listings.pagination.nextUrl', null)
             );
 
         $queries = array_filter(
@@ -203,12 +207,13 @@ class ListingInspectionPagesTest extends TestCase
         );
         DB::disableQueryLog();
 
-        // Includes the one lookup of the companies the admin has blocked.
-        $this->assertLessThanOrEqual(9, count($queries));
+        // Includes the one lookup of the companies the admin has blocked, the count behind "of N", and the
+        // two lookups behind the Applied badge (the vacancies of the page, then the viewer's states of them).
+        $this->assertLessThanOrEqual(12, count($queries));
 
         /** @var array<string, mixed> $firstPageData */
         $firstPageData = $first->viewData('page');
-        $nextUrl = (string) $firstPageData['props']['listings']['nextUrl'];
+        $nextUrl = (string) $firstPageData['props']['listings']['pagination']['nextUrl'];
         $this->assertStringContainsString('source=fake_source', $nextUrl);
         $this->assertStringContainsString('status=active', $nextUrl);
         $this->assertStringContainsString('page=2', $nextUrl);
@@ -219,9 +224,11 @@ class ListingInspectionPagesTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->has('listings.items', 5)
-                ->where('listings.page', 2)
-                ->whereNot('listings.previousUrl', null)
-                ->where('listings.nextUrl', null)
+                ->where('listings.pagination.page', 2)
+                ->where('listings.pagination.from', 51)
+                ->where('listings.pagination.to', 55)
+                ->whereNot('listings.pagination.previousUrl', null)
+                ->where('listings.pagination.nextUrl', null)
             );
 
         /** @var array<string, mixed> $secondPageData */

@@ -7,7 +7,7 @@ import EmptyState from '@/components/EmptyState';
 import FormField from '@/components/FormField';
 import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
-import PaginationBar from '@/components/PaginationBar';
+import Pagination from '@/components/Pagination';
 import ScoreTile from '@/components/ScoreTile';
 import SortableHeader from '@/components/SortableHeader';
 import { LifecycleBadge } from '@/components/StatusBadges';
@@ -73,7 +73,7 @@ function ListingTableRow({ listing }: { listing: ListingSummaryRow }) {
                 </div>
             </th>
             <td>
-                <ScoreTile score={listing.score} size="sm" />
+                <ScoreTile score={listing.score} size="sm" applied={listing.isApplied} />
             </td>
             <td>
                 {listing.urls.source !== null ? (
@@ -122,7 +122,7 @@ export default function ListingsIndex({ filters, sort, listings, options }: List
 
     const [formFilters, setFormFilters] = useState(filters);
 
-    /** Filtering keeps the order chosen in the column headings. */
+    /** Filtering keeps the order chosen in the column headings and the rows per page. */
     const sortQuery = (): Record<string, string> => {
         const params = new URL(url, window.location.origin).searchParams;
         const query: Record<string, string> = {};
@@ -134,6 +134,8 @@ export default function ListingsIndex({ filters, sort, listings, options }: List
                 query[key] = value;
             }
         }
+
+        query.per_page = String(listings.pagination.perPage);
 
         return query;
     };
@@ -186,7 +188,7 @@ export default function ListingsIndex({ filters, sort, listings, options }: List
             <PageHeader
                 title="Listings"
                 icon={BriefcaseBusiness}
-                description={`Every tracked listing; click a column heading to sort. Page ${listings.page}, up to ${listings.perPage} per page.`}
+                description={`Every tracked listing; click a column heading to sort. Up to ${listings.pagination.perPage} per page.`}
             />
 
             <form
@@ -357,12 +359,7 @@ export default function ListingsIndex({ filters, sort, listings, options }: List
                 </DataTable>
             )}
 
-            <PaginationBar
-                label="Listings pages"
-                previousUrl={listings.previousUrl}
-                nextUrl={listings.nextUrl}
-                preserveScroll
-            />
+            <Pagination label="Listings pages" pagination={listings.pagination} noun="listings" preserveScroll />
         </>
     );
 }

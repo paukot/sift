@@ -2,6 +2,7 @@
 
 namespace App\Modules\Operations\Application;
 
+use App\Modules\Deduplication\Application\Contracts\ClusterRepository;
 use App\Modules\Listings\Application\Data\ListingInspectionFilters;
 use App\Modules\Listings\Application\Data\ListingSummary;
 use App\Modules\Listings\Application\Data\SalaryRangeSummary;
@@ -21,6 +22,7 @@ use App\Modules\Taxonomy\Application\Contracts\TaxonomyTermLookup;
 use App\Modules\Taxonomy\Application\Data\TermRef;
 use App\Modules\Taxonomy\Domain\TaxonomyType;
 use App\Modules\Workflow\Application\Contracts\BlockedEmployers;
+use App\Modules\Workflow\Application\FindAppliedVacancies;
 
 /**
  * Operations coordinator for browsing canonical listings across sources with
@@ -28,6 +30,8 @@ use App\Modules\Workflow\Application\Contracts\BlockedEmployers;
  */
 final readonly class BrowseListingsQuery
 {
+    public const PER_PAGE = ListingInspectionQuery::PER_PAGE;
+
     public const LIFECYCLE_STATUSES = ['active', 'stale', 'removed'];
 
     public const WORK_MODES = ['remote', 'hybrid', 'onsite'];
@@ -42,6 +46,8 @@ final readonly class BrowseListingsQuery
         private TaxonomyTermLookup $terms,
         private BlockedEmployers $blocked,
         private FeedMatchReader $matches,
+        private ClusterRepository $clusters,
+        private FindAppliedVacancies $applied,
     ) {}
 
     /**
@@ -62,6 +68,7 @@ final readonly class BrowseListingsQuery
         ?string $viewerId = null,
         bool $showBlocked = false,
         ?int $minScore = null,
+        int $perPage = self::PER_PAGE,
     ): ListingsBrowseResult {
         $allSources = $this->catalog->all();
         $sortKey = $sort === null ? ListingSortKey::Published : ListingSortKey::from($sort);
@@ -93,8 +100,9 @@ final readonly class BrowseListingsQuery
                 return new ListingsBrowseResult(
                     items: [],
                     page: max(1, $page),
-                    perPage: ListingInspectionQuery::PER_PAGE,
+                    perPage: $perPage,
                     hasMore: false,
+                    total: 0,
                     sources: $sourceOptions,
                     seniorities: $seniorityOptions,
                     sort: $sortKey->value,
@@ -126,12 +134,15 @@ final readonly class BrowseListingsQuery
                 minScore: $minScore,
             ),
             page: $page,
+            perPage: $perPage,
         );
 
         $scores = $viewerId === null ? [] : $this->bestScores(array_map(static fn (ListingSummary $item): string => $item->id, $resultPage->items), $viewerId);
 
+        $appliedListingIds = $viewerId === null ? [] : $this->appliedListingIds(array_map(static fn (ListingSummary $item): string => $item->id, $resultPage->items), $viewerId);
+
         $rows = array_map(
-            static function (ListingSummary $item) use ($sourcesById, $blockIds, $scores): ListingRowView {
+            static function (ListingSummary $item) use ($sourcesById, $blockIds, $scores, $appliedListingIds): ListingRowView {
                 $source = $sourcesById[$item->sourceId] ?? null;
                 $terms = $source?->policy?->terms;
 
@@ -171,6 +182,7 @@ final readonly class BrowseListingsQuery
                     blockId: $item->employerId === null ? null : ($blockIds[$item->employerId] ?? null),
                     publishedAt: $item->publishedAt,
                     score: $scores[$item->id] ?? null,
+                    isApplied: isset($appliedListingIds[$item->id]),
                 );
             },
             $resultPage->items,
@@ -181,11 +193,33 @@ final readonly class BrowseListingsQuery
             page: $resultPage->page,
             perPage: $resultPage->perPage,
             hasMore: $resultPage->hasMore,
+            total: $resultPage->total,
             sources: $sourceOptions,
             seniorities: $seniorityOptions,
             sort: $sortKey->value,
             direction: $sortDirection->value,
         );
+    }
+
+    /**
+     * The listings whose vacancy the viewer has already applied to.
+     *
+     * @param  list<string>  $listingIds
+     * @return array<string, true> by listing id
+     */
+    private function appliedListingIds(array $listingIds, string $viewerId): array
+    {
+        $clusterByListing = $this->clusters->clusterIdsOfListings($listingIds);
+        $applied = array_flip(($this->applied)($viewerId, array_values(array_unique($clusterByListing))));
+        $listings = [];
+
+        foreach ($clusterByListing as $listingId => $clusterId) {
+            if (isset($applied[$clusterId])) {
+                $listings[$listingId] = true;
+            }
+        }
+
+        return $listings;
     }
 
     /**

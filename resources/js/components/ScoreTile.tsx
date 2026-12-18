@@ -1,9 +1,13 @@
+import { CircleCheck } from 'lucide-react';
+import { StatusPill } from '@/components/StatusBadges';
 import { cn } from '@/lib/utils';
 
 type ScoreTileProps = {
     /** Null when none of the viewer's presets matches. */
     score: number | null;
     size?: 'sm' | 'lg';
+    /** Whether the viewer has already applied to the vacancy; the tile then carries an "Applied" badge. */
+    applied?: boolean;
     className?: string;
 };
 
@@ -24,11 +28,20 @@ function scoreTone(score: number | null): string {
     return 'bg-muted text-foreground-secondary ring-border';
 }
 
-/** How likely the application is, as the best match score of the viewer's presets. */
-export default function ScoreTile({ score, size = 'lg', className }: ScoreTileProps) {
+/** The badge that tells a vacancy has been applied to, wherever its score is shown. */
+export function AppliedBadge({ className }: { className?: string }) {
+    return (
+        <StatusPill tone="success" icon={CircleCheck} className={className}>
+            Applied
+        </StatusPill>
+    );
+}
+
+/** How likely the application is, as the best match score of the viewer's presets, with an "Applied" badge once they have applied. */
+export default function ScoreTile({ score, size = 'lg', applied = false, className }: ScoreTileProps) {
     const large = size === 'lg';
 
-    return (
+    const tile = (
         <div
             className={cn(
                 'flex shrink-0 flex-col items-center justify-center rounded-xl ring-1 ring-inset',
@@ -40,6 +53,17 @@ export default function ScoreTile({ score, size = 'lg', className }: ScoreTilePr
         >
             <span className={cn('leading-tight font-semibold tabular-nums', large ? 'text-3xl' : 'text-xl')}>{score ?? '—'}</span>
             <span className="text-xs font-medium">{score === null ? 'no match' : 'score'}</span>
+        </div>
+    );
+
+    if (!applied) {
+        return tile;
+    }
+
+    return (
+        <div className="flex shrink-0 flex-col items-center gap-1.5">
+            {tile}
+            <AppliedBadge className={large ? undefined : 'px-2'} />
         </div>
     );
 }

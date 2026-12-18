@@ -20,6 +20,7 @@ import EmptyState from '@/components/EmptyState';
 import FormField from '@/components/FormField';
 import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
+import Pagination from '@/components/Pagination';
 import SectionHeader from '@/components/SectionHeader';
 import { ChannelTypeBadge, OutboxStatusBadge, StatusPill } from '@/components/StatusBadges';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -402,6 +403,7 @@ export default function NotificationsIndex({
     rules,
     presets,
     outbox,
+    outboxPagination,
     urls,
 }: NotificationsIndexPageProps) {
     const ids = useId();
@@ -795,6 +797,8 @@ export default function NotificationsIndex({
                         </tbody>
                     </DataTable>
                 )}
+
+                <Pagination label="Delivery diagnostics pages" pagination={outboxPagination} noun="deliveries" preserveScroll />
             </section>
 
             <ConfirmDialog

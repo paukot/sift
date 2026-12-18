@@ -3,6 +3,7 @@
 namespace App\Modules\Operations\Presentation\Http\Requests;
 
 use App\Modules\Operations\Application\BrowseListingsQuery;
+use App\Shared\Presentation\PageSize;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -26,6 +27,7 @@ final class ListingsIndexRequest extends FormRequest
             'seniority' => ['nullable', 'string', 'max:64'],
             'has_salary' => ['nullable', 'string', Rule::in(['1', '0', 'yes', 'no', 'true', 'false'])],
             'page' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            PageSize::PARAMETER => PageSize::rules(),
             'sort' => ['nullable', 'string', Rule::in(BrowseListingsQuery::SORT_KEYS)],
             'dir' => ['nullable', 'string', Rule::in(BrowseListingsQuery::SORT_DIRECTIONS)],
             'show_blocked' => ['nullable', 'string', Rule::in(['1', '0'])],
@@ -103,6 +105,11 @@ final class ListingsIndexRequest extends FormRequest
     public function pageNumber(): int
     {
         return $this->integer('page', 1);
+    }
+
+    public function pageSize(): int
+    {
+        return PageSize::resolve($this->validated(PageSize::PARAMETER), BrowseListingsQuery::PER_PAGE);
     }
 
     private function cleanString(string $key): ?string

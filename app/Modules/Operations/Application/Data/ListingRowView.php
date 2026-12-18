@@ -34,5 +34,6 @@ final readonly class ListingRowView
         public ?string $blockId,
         public ?DateTimeImmutable $publishedAt = null,
         public ?int $score = null,
+        public bool $isApplied = false,
     ) {}
 }

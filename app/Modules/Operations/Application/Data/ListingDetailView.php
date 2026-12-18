@@ -33,6 +33,7 @@ final readonly class ListingDetailView
         public array $observations,
         public array $statusEvents,
         public ?int $score = null,
+        public bool $isApplied = false,
         public ?VacancyCandidate $application = null,
     ) {}
 }

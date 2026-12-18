@@ -84,11 +84,11 @@ class ListingSortingTest extends TestCase
 
     public function test_page_links_keep_the_order_and_the_filters(): void
     {
-        $previous = $this->props(['sort' => 'title', 'dir' => 'desc', 'status' => 'active', 'page' => 2])['listings']['previousUrl'];
+        $previous = $this->props(['sort' => 'title', 'dir' => 'desc', 'status' => 'active', 'page' => 2])['listings']['pagination']['previousUrl'];
 
         $this->assertIsString($previous);
         parse_str((string) parse_url($previous, PHP_URL_QUERY), $query);
-        $this->assertEquals(['sort' => 'title', 'dir' => 'desc', 'status' => 'active'], $query);
+        $this->assertEquals(['sort' => 'title', 'dir' => 'desc', 'status' => 'active', 'per_page' => '50'], $query);
     }
 
     /**

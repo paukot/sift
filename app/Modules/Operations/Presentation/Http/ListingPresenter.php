@@ -14,6 +14,7 @@ use App\Modules\Operations\Application\Data\SnapshotHistoryView;
 use App\Modules\Operations\Application\Data\SnapshotTermView;
 use App\Modules\Operations\Application\Data\StatusEventView;
 use App\Shared\Presentation\DisplayText;
+use App\Shared\Presentation\Pagination;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -39,10 +40,13 @@ final class ListingPresenter
             'sort' => ['key' => $result->sort, 'direction' => $result->direction],
             'listings' => [
                 'items' => array_map($this->row(...), $result->items),
-                'page' => $result->page,
-                'perPage' => $result->perPage,
-                'previousUrl' => $result->page > 1 ? $this->indexUrl($queryFilters, $result->page - 1) : null,
-                'nextUrl' => $result->hasMore ? $this->indexUrl($queryFilters, $result->page + 1) : null,
+                'pagination' => Pagination::numbered(
+                    $result->page,
+                    $result->perPage,
+                    $result->total,
+                    count($result->items),
+                    Pagination::urls('listings.index', $queryFilters),
+                ),
             ],
             'options' => [
                 'sources' => array_map($this->option(...), $result->sources),
@@ -98,6 +102,7 @@ final class ListingPresenter
             'listing' => [
                 'id' => $detail->id,
                 'score' => $detail->score,
+                'isApplied' => $detail->isApplied,
                 'application' => $detail->application?->toArray(),
                 'externalId' => $detail->externalId,
                 'canonicalUrl' => $this->safeUrl($detail->canonicalUrl),
@@ -186,6 +191,7 @@ final class ListingPresenter
             'employerName' => $row->employerName,
             'employerId' => $row->employerId,
             'score' => $row->score,
+            'isApplied' => $row->isApplied,
             'block' => $this->block($row->blockId),
             'workMode' => $row->workMode,
             'seniorityName' => $row->seniorityName ?? $row->seniorityCode,
@@ -363,20 +369,6 @@ final class ListingPresenter
         $encoded = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         return $encoded === false ? '—' : $encoded;
-    }
-
-    /**
-     * @param  array<string, string>  $filters
-     */
-    private function indexUrl(array $filters, int $page): string
-    {
-        $params = $filters;
-
-        if ($page > 1) {
-            $params['page'] = (string) $page;
-        }
-
-        return route('listings.index', $params, false);
     }
 
     private function safeUrl(?string $url): ?string

@@ -277,7 +277,7 @@ class SourceHealthPagesTest extends TestCase
                 ->where('runs.items.0.id', $failed->id)
                 ->where('runs.items.0.status', 'failed')
                 ->where('runs.items.1.status', 'succeeded')
-                ->where('runs.nextUrl', null)
+                ->where('runs.pagination.nextUrl', null)
                 ->where('recentErrors.0.runId', $failed->id)
                 ->where('recentErrors.0.failureCategory', 'retryable_transport')
                 ->where('recentErrors.0.retryable', true)
@@ -289,17 +289,18 @@ class SourceHealthPagesTest extends TestCase
     {
         $this->signInAsAdmin();
 
-        for ($minute = 10; $minute < 15; $minute++) {
+        for ($minute = 10; $minute < 22; $minute++) {
             $this->runOf('fake_source', IngestionRunStatus::Succeeded, "2026-12-11 11:{$minute}:00");
         }
 
-        $firstPage = $this->get(route('operations.sources.show', ['sourceCode' => 'fake_source', 'limit' => 2]))
+        $firstPage = $this->get(route('operations.sources.show', ['sourceCode' => 'fake_source', 'per_page' => 10]))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->has('runs.items', 2)
-                ->where('runs.perPage', 2)
-                ->where('runs.previousUrl', null)
-                ->whereNot('runs.nextUrl', null)
+                ->has('runs.items', 10)
+                ->where('runs.pagination.perPage', 10)
+                ->where('runs.pagination.total', null)
+                ->where('runs.pagination.previousUrl', null)
+                ->whereNot('runs.pagination.nextUrl', null)
             );
 
         $nextUrl = $this->nextUrlOf($firstPage);
@@ -309,14 +310,14 @@ class SourceHealthPagesTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->has('runs.items', 2)
-                ->whereNot('runs.previousUrl', null)
+                ->whereNot('runs.pagination.previousUrl', null)
             );
 
         $secondIds = $this->runIdsOf($secondPage);
 
         $this->assertSame([], array_intersect($firstIds, $secondIds));
         $this->assertSame(
-            IngestionRunRecord::query()->orderByDesc('created_at')->orderByDesc('id')->limit(4)->pluck('id')->all(),
+            IngestionRunRecord::query()->orderByDesc('created_at')->orderByDesc('id')->limit(12)->pluck('id')->all(),
             [...$firstIds, ...$secondIds],
         );
     }
@@ -325,10 +326,10 @@ class SourceHealthPagesTest extends TestCase
     {
         $this->signInAsAdmin();
 
-        $this->get(route('operations.sources.show', ['sourceCode' => 'fake_source', 'limit' => 500]))
-            ->assertSessionHasErrors('limit');
-        $this->get(route('operations.sources.show', ['sourceCode' => 'fake_source', 'limit' => 0]))
-            ->assertSessionHasErrors('limit');
+        foreach ([500, 0, 7] as $size) {
+            $this->get(route('operations.sources.show', ['sourceCode' => 'fake_source', 'per_page' => $size]))
+                ->assertSessionHasErrors('per_page');
+        }
     }
 
     public function test_an_unknown_source_or_a_malformed_code_is_not_found(): void
@@ -377,7 +378,7 @@ class SourceHealthPagesTest extends TestCase
      */
     private function nextUrlOf(TestResponse $response): string
     {
-        $nextUrl = $this->runsOf($response)['nextUrl'];
+        $nextUrl = $this->runsOf($response)['pagination']['nextUrl'];
         $this->assertIsString($nextUrl);
 
         return $nextUrl;

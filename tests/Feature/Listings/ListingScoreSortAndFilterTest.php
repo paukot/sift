@@ -95,7 +95,7 @@ class ListingScoreSortAndFilterTest extends TestCase
         $this->assertSame('', $this->order(['min_score' => '50', 'status' => 'removed']));
 
         $links = $this->props(['min_score' => '1', 'sort' => 'score', 'dir' => 'desc'])['listings'];
-        $this->assertNull($links['nextUrl']);
+        $this->assertNull($links['pagination']['nextUrl']);
     }
 
     public function test_the_score_shown_is_the_one_that_orders(): void

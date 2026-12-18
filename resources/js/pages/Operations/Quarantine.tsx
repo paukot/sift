@@ -6,7 +6,7 @@ import EmptyState from '@/components/EmptyState';
 import FormField from '@/components/FormField';
 import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
-import PaginationBar from '@/components/PaginationBar';
+import Pagination from '@/components/Pagination';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
@@ -99,8 +99,10 @@ export default function QuarantineIndex({ selectedSource, totalOpen, sources, re
     const timezone = auth.user?.timezone ?? 'UTC';
     const [discardTarget, setDiscardTarget] = useState<QuarantineRecordItem | null>(null);
 
+    const perPage = String(records.pagination.perPage);
+
     const handleSourceChange = (sourceCode: string) => {
-        const query = sourceCode === '' ? {} : { source: sourceCode };
+        const query = sourceCode === '' ? { per_page: perPage } : { source: sourceCode, per_page: perPage };
         router.get(nav.quarantine, query, { preserveState: true, preserveScroll: true, replace: true });
     };
 
@@ -206,12 +208,7 @@ export default function QuarantineIndex({ selectedSource, totalOpen, sources, re
                 </DataTable>
             )}
 
-            <PaginationBar
-                label="Quarantine pages"
-                previousUrl={records.previousUrl}
-                nextUrl={records.nextUrl}
-                preserveScroll
-            />
+            <Pagination label="Quarantine pages" pagination={records.pagination} noun="records" preserveScroll />
 
             <DiscardDialog key={discardTarget?.id ?? 'closed'} record={discardTarget} onClose={() => setDiscardTarget(null)} />
         </>

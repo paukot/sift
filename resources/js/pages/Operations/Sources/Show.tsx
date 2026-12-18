@@ -8,7 +8,7 @@ import EmptyState from '@/components/EmptyState';
 import { FactItem, FactList } from '@/components/FactList';
 import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
-import PaginationBar from '@/components/PaginationBar';
+import Pagination from '@/components/Pagination';
 import PollingWindowBadge from '@/components/PollingWindowBadge';
 import SectionHeader from '@/components/SectionHeader';
 import SourceActions from '@/components/SourceActions';
@@ -104,7 +104,7 @@ function RunsSection({ runs }: { runs: SourcesShowPageProps['runs'] }) {
             ) : (
                 <DataTable
                     label="Run history table, scrollable"
-                    caption={`Newest first, ${runs.perPage} runs per page. The correlation ID ties a run to its log lines.`}
+                    caption={`Newest first, ${runs.pagination.perPage} runs per page. The correlation ID ties a run to its log lines.`}
                 >
                     <thead>
                         <tr>
@@ -125,13 +125,12 @@ function RunsSection({ runs }: { runs: SourcesShowPageProps['runs'] }) {
                 </DataTable>
             )}
 
-            <PaginationBar
+            <Pagination
                 label="Run history pages"
-                firstUrl={runs.previousUrl !== null ? runs.firstUrl : null}
+                pagination={runs.pagination}
+                noun="runs"
                 firstLabel="Newest runs"
-                previousUrl={runs.previousUrl}
                 previousLabel="Newer"
-                nextUrl={runs.nextUrl}
                 nextLabel="Older"
                 preserveScroll
             />

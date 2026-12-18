@@ -5,6 +5,7 @@ namespace App\Modules\Operations\Presentation\Http;
 use App\Modules\Operations\Application\Data\QuarantineBrowseResult;
 use App\Modules\Operations\Application\Data\QuarantineRowView;
 use App\Modules\Operations\Application\Data\QuarantineSourceCountView;
+use App\Shared\Presentation\Pagination;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -28,10 +29,13 @@ final class QuarantinePresenter
             ),
             'records' => [
                 'items' => array_map($this->row(...), $result->items),
-                'page' => $result->page,
-                'perPage' => $result->perPage,
-                'previousUrl' => $result->page > 1 ? $this->indexUrl($sourceCode, $result->page - 1) : null,
-                'nextUrl' => $result->hasMore ? $this->indexUrl($sourceCode, $result->page + 1) : null,
+                'pagination' => Pagination::numbered(
+                    $result->page,
+                    $result->perPage,
+                    $result->total,
+                    count($result->items),
+                    Pagination::urls('operations.quarantine.index', ['source' => $sourceCode]),
+                ),
             ],
         ];
     }
@@ -71,21 +75,6 @@ final class QuarantinePresenter
                 'discard' => route('operations.quarantine.discard', ['record' => $row->id], false),
             ],
         ];
-    }
-
-    private function indexUrl(?string $sourceCode, int $page): string
-    {
-        $params = [];
-
-        if ($sourceCode !== null && $sourceCode !== '') {
-            $params['source'] = $sourceCode;
-        }
-
-        if ($page > 1) {
-            $params['page'] = (string) $page;
-        }
-
-        return route('operations.quarantine.index', $params, false);
     }
 
     private function time(DateTimeImmutable $moment): string

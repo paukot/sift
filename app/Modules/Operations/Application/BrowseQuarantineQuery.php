@@ -14,14 +14,16 @@ use App\Modules\Sources\Application\Contracts\SourceCatalog;
  */
 final readonly class BrowseQuarantineQuery
 {
+    public const PER_PAGE = QuarantineInboxQuery::PER_PAGE;
+
     public function __construct(
         private QuarantineInboxQuery $inbox,
         private SourceCatalog $catalog,
     ) {}
 
-    public function __invoke(?string $sourceCode = null, int $page = 1): QuarantineBrowseResult
+    public function __invoke(?string $sourceCode = null, int $page = 1, int $perPage = self::PER_PAGE): QuarantineBrowseResult
     {
-        $result = $this->inbox->page($sourceCode, $page);
+        $result = $this->inbox->page($sourceCode, $page, $perPage);
 
         $sources = [];
 
@@ -58,6 +60,7 @@ final readonly class BrowseQuarantineQuery
             page: $result->page,
             perPage: $result->perPage,
             hasMore: $result->hasMore,
+            total: $result->total,
             totalOpen: $result->totalOpen,
             sources: $sources,
         );

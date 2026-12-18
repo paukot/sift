@@ -32,6 +32,15 @@ final readonly class JobState
     ) {}
 
     /**
+     * Whether the user has applied to the vacancy: it is in an application stage, or an application date was
+     * recorded before it moved on to a holding state such as archived.
+     */
+    public function hasApplied(): bool
+    {
+        return $this->appliedAt !== null || $this->status->isApplicationStage();
+    }
+
+    /**
      * A state for a vacancy the user has not touched yet.
      */
     public static function untouched(string $id, string $userId, string $clusterId, DateTimeImmutable $at): self

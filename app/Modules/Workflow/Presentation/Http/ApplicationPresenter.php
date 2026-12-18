@@ -2,12 +2,15 @@
 
 namespace App\Modules\Workflow\Presentation\Http;
 
+use App\Modules\Workflow\Application\Data\ApplicationPage;
 use App\Modules\Workflow\Application\Data\ApplicationQuery;
 use App\Modules\Workflow\Application\Data\ApplicationRow;
 use App\Modules\Workflow\Application\Data\LookalikeVacancy;
 use App\Modules\Workflow\Application\Data\VacancyCandidate;
 use App\Shared\Clock\Clock;
 use App\Shared\Presentation\DisplayText;
+use App\Shared\Presentation\PageSize;
+use App\Shared\Presentation\Pagination;
 
 /**
  * The applications page props. Dates are Y-m-d, and a typed link is offered
@@ -18,17 +21,29 @@ final readonly class ApplicationPresenter
     public function __construct(private Clock $clock) {}
 
     /**
-     * @param  list<ApplicationRow>  $rows
      * @param  list<VacancyCandidate>  $candidates
      * @return array<string, mixed>
      */
-    public function index(array $rows, ApplicationQuery $query, ?LookalikeVacancy $lookalike, array $candidates = []): array
+    public function index(ApplicationPage $page, ApplicationQuery $query, ?LookalikeVacancy $lookalike, array $candidates = []): array
     {
         return [
             'filters' => ['stage' => $query->stage ?? '', 'kind' => $query->kind ?? ''],
             'sort' => ['key' => $query->sort, 'direction' => $query->direction],
             'stages' => array_map(static fn (string $stage): array => ['value' => $stage, 'label' => ucfirst($stage)], ApplicationRow::STAGES),
-            'rows' => array_map($this->row(...), $rows),
+            'rows' => array_map($this->row(...), $page->rows),
+            'pagination' => Pagination::numbered(
+                $page->page,
+                $page->perPage,
+                $page->total,
+                count($page->rows),
+                Pagination::urls('applications.index', array_filter([
+                    'stage' => $query->stage,
+                    'kind' => $query->kind,
+                    'sort' => $query->sort,
+                    'dir' => $query->direction,
+                    PageSize::PARAMETER => $page->perPage,
+                ])),
+            ),
             'lookalike' => $lookalike === null ? null : [
                 'title' => $lookalike->title,
                 'company' => $lookalike->company,

@@ -4,6 +4,7 @@ namespace App\Modules\Workflow\Presentation\Http\Requests;
 
 use App\Modules\Workflow\Application\Data\ApplicationQuery;
 use App\Modules\Workflow\Application\Data\ApplicationRow;
+use App\Shared\Presentation\PageSize;
 use Illuminate\Validation\Rule;
 
 /**
@@ -26,6 +27,8 @@ final class ApplicationPageRequest extends WorkflowRequest
             'company' => ['nullable', 'string', 'max:200'],
             'title' => ['nullable', 'string', 'max:200'],
             'find' => ['nullable', 'string', 'max:200'],
+            'page' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            PageSize::PARAMETER => PageSize::rules(),
         ];
     }
 
@@ -38,6 +41,8 @@ final class ApplicationPageRequest extends WorkflowRequest
             kind: $this->optionalString('kind'),
             sort: $sort === 'stage' || $sort === 'follow_up' ? $sort : 'applied',
             direction: $this->optionalString('dir') === 'asc' ? 'asc' : 'desc',
+            page: $this->integer('page', 1),
+            perPage: PageSize::resolve($this->validated(PageSize::PARAMETER), ApplicationQuery::PER_PAGE),
         );
     }
 

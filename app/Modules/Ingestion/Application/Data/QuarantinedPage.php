@@ -12,5 +12,6 @@ final readonly class QuarantinedPage
         public int $page,
         public int $perPage,
         public bool $hasMore,
+        public int $total,
     ) {}
 }

@@ -11,10 +11,12 @@ use App\Modules\Notifications\Application\Data\NotificationsIndexView;
 use App\Modules\Notifications\Domain\DiscordBotInvite;
 
 /**
- * Loads channels, rules, presets, and recent outbox diagnostics for the notifications page.
+ * Loads channels, rules, presets, and one page of the outbox diagnostics for the notifications page.
  */
 final readonly class GetNotificationsOverview
 {
+    public const OUTBOX_PER_PAGE = 25;
+
     public function __construct(
         private NotificationChannelRepository $channels,
         private NotificationRuleRepository $rules,
@@ -22,8 +24,10 @@ final readonly class GetNotificationsOverview
         private PresetRepository $presets,
     ) {}
 
-    public function __invoke(string $userId, int $outboxLimit = 30): NotificationsIndexView
+    public function __invoke(string $userId, int $outboxPage = 1, int $outboxPerPage = self::OUTBOX_PER_PAGE): NotificationsIndexView
     {
+        $outboxTotal = $this->outbox->countForUser($userId);
+        $outboxPage = min(max(1, $outboxPage), max(1, (int) ceil($outboxTotal / max(1, $outboxPerPage))));
         $channels = $this->channels->forUser($userId);
         $rules = $this->rules->forUser($userId);
 
@@ -39,7 +43,7 @@ final readonly class GetNotificationsOverview
         );
 
         $outbox = [];
-        foreach ($this->outbox->recentForUser($userId, $outboxLimit) as $item) {
+        foreach ($this->outbox->recentForUser($userId, $outboxPerPage, ($outboxPage - 1) * $outboxPerPage) as $item) {
             $outbox[] = [
                 'item' => $item,
                 'attempts' => $this->outbox->attemptsForOutbox($item->id),
@@ -53,6 +57,9 @@ final readonly class GetNotificationsOverview
             rules: $rules,
             presets: $presets,
             outbox: $outbox,
+            outboxTotal: $outboxTotal,
+            outboxPage: $outboxPage,
+            outboxPerPage: $outboxPerPage,
             fakeMode: config()->boolean('sift.fakes.discord'),
             botInvite: DiscordBotInvite::fromApplicationId(is_string($applicationId) ? $applicationId : null),
         );

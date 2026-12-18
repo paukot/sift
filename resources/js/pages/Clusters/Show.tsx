@@ -15,6 +15,7 @@ import {
 import { type FormEvent, useId, useState } from 'react';
 import AiSummaryPanel from '@/components/AiSummaryPanel';
 import AppliedMarker from '@/components/AppliedMarker';
+import { AppliedBadge } from '@/components/ScoreTile';
 import BackLink from '@/components/BackLink';
 import BlockCompanyControl from '@/components/BlockCompanyControl';
 import BlockedBadge from '@/components/BlockedBadge';
@@ -455,8 +456,14 @@ export default function ClusterShow({ cluster, feed, members, explanations, work
                     <Alert role="status" variant="success">
                         <CircleCheck aria-hidden="true" />
                         <AlertTitle className="font-normal">
-                            In your feed with score <span className="font-semibold text-success">{feed.score}</span>, selected by{' '}
-                            {feed.presetName}. Status: <span className="capitalize">{feed.workflowStatus}</span>.
+                            In your feed with score <span className="font-semibold text-success">{feed.score}</span>
+                            {workflow.isApplied && (
+                                <>
+                                    {' '}
+                                    <AppliedBadge className="align-middle" />
+                                </>
+                            )}
+                            , selected by {feed.presetName}. Status: <span className="capitalize">{feed.workflowStatus}</span>.
                         </AlertTitle>
                     </Alert>
                 ) : (

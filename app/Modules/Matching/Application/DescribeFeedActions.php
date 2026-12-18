@@ -78,6 +78,7 @@ final readonly class DescribeFeedActions
                 boardName: $isListed ? $names[$representative['source']] ?? $representative['source'] : null,
                 appliedOn: $state?->appliedAt?->format('Y-m-d'),
                 appliedVia: $appliedVia,
+                isApplied: $status->isApplicationStage() || $state?->hasApplied() === true,
             );
         }
 

@@ -20,6 +20,9 @@ final readonly class NotificationsIndexView
         public array $rules,
         public array $presets,
         public array $outbox,
+        public int $outboxTotal,
+        public int $outboxPage,
+        public int $outboxPerPage,
         public bool $fakeMode,
         public ?DiscordBotInvite $botInvite = null,
     ) {}

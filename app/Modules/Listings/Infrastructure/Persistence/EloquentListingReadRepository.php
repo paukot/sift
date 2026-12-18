@@ -63,7 +63,21 @@ final class EloquentListingReadRepository implements ListingReadRepository
             page: $page,
             perPage: $perPage,
             hasMore: $hasMore,
+            total: $this->total($criteria),
         );
+    }
+
+    /**
+     * How many listings match the criteria. The sorting joins neither filter nor repeat a listing, so the count leaves them out.
+     */
+    private function total(ListingPageCriteria $criteria): int
+    {
+        $query = SourceListing::query();
+
+        $this->joinScore($query, $criteria);
+        $this->applyCriteria($query, $criteria);
+
+        return $query->count('source_listings.id');
     }
 
     public function findDetail(string $listingId): ?ListingDetail

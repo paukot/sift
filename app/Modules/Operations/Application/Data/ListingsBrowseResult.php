@@ -14,6 +14,7 @@ final readonly class ListingsBrowseResult
         public int $page,
         public int $perPage,
         public bool $hasMore,
+        public int $total,
         public array $sources,
         public array $seniorities,
         public string $sort,

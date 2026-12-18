@@ -31,6 +31,7 @@ final class ListingController
             viewerId: (string) $request->user()?->getKey(),
             showBlocked: $request->showsBlocked(),
             minScore: $request->minScore(),
+            perPage: $request->pageSize(),
         );
 
         return Inertia::render('Listings/Index', $this->presenter->index($result, [

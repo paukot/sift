@@ -124,8 +124,8 @@ class FeedAndClusterPagesTest extends TestCase
                 ->where('items.0.isClosed', false)
                 ->where('items.0.salary', fn (string $salary): bool => str_starts_with($salary, 'up to ') && str_contains($salary, 'PLN') && str_ends_with($salary, 'month'))
                 ->where('items.0.urls.show', route('clusters.show', $this->clusterId(), absolute: false))
-                ->where('paging.nextUrl', null)
-                ->where('paging.isFirstPage', true)
+                ->where('pagination.nextUrl', null)
+                ->where('pagination.firstUrl', null)
                 ->where('urls.feed', '/feed')
             );
     }
@@ -206,16 +206,37 @@ class FeedAndClusterPagesTest extends TestCase
 
         $first = $this->get(route('feed.index'))->assertOk()->inertiaProps();
         $this->assertCount(25, $first['items']);
-        $this->assertNotNull($first['paging']['nextUrl']);
-        $this->assertNull($first['paging']['firstUrl']);
+        $this->assertNotNull($first['pagination']['nextUrl']);
+        $this->assertNull($first['pagination']['firstUrl']);
 
-        $second = $this->get($first['paging']['nextUrl'])->assertOk()->inertiaProps();
+        $second = $this->get($first['pagination']['nextUrl'])->assertOk()->inertiaProps();
         $this->assertCount(2, $second['items']);
-        $this->assertNull($second['paging']['nextUrl']);
-        $this->assertSame(route('feed.index', absolute: false), $second['paging']['firstUrl']);
+        $this->assertNull($second['pagination']['nextUrl']);
+        $this->assertSame(route('feed.index', absolute: false), $second['pagination']['firstUrl']);
 
         $ids = array_merge(array_column($first['items'], 'clusterId'), array_column($second['items'], 'clusterId'));
         $this->assertCount(27, array_unique($ids));
+    }
+
+    public function test_the_feed_page_size_is_chosen_with_per_page_and_every_link_keeps_it(): void
+    {
+        $this->activate();
+        for ($i = 1; $i <= 12; $i++) {
+            $this->listing('offer-'.$i, ['title' => 'Role '.$i]);
+        }
+
+        $first = $this->get(route('feed.index', ['per_page' => 10, 'min_score' => '1']))->assertOk()->inertiaProps();
+        $this->assertCount(10, $first['items']);
+        $this->assertSame(10, $first['pagination']['perPage']);
+        $this->assertNull($first['pagination']['total']);
+        $this->assertStringContainsString('per_page=10', $first['pagination']['nextUrl']);
+        $this->assertStringContainsString('min_score=1', $first['pagination']['nextUrl']);
+
+        $second = $this->get($first['pagination']['nextUrl'])->assertOk()->inertiaProps();
+        $this->assertCount(2, $second['items']);
+        $this->assertStringContainsString('per_page=10', $second['pagination']['firstUrl']);
+
+        $this->get(route('feed.index', ['per_page' => 30]))->assertSessionHasErrors('per_page');
     }
 
     public function test_the_next_link_keeps_the_filters(): void
@@ -225,7 +246,7 @@ class FeedAndClusterPagesTest extends TestCase
             $this->listing('offer-'.$i, ['title' => 'Role '.$i]);
         }
 
-        $next = $this->get(route('feed.index', ['work_mode' => ['hybrid'], 'min_score' => '1']))->inertiaProps()['paging']['nextUrl'];
+        $next = $this->get(route('feed.index', ['work_mode' => ['hybrid'], 'min_score' => '1']))->inertiaProps()['pagination']['nextUrl'];
 
         $this->assertIsString($next);
         $this->assertStringContainsString('work_mode%5B0%5D=hybrid', $next);

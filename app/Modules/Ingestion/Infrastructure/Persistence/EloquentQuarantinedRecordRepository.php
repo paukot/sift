@@ -97,6 +97,8 @@ final class EloquentQuarantinedRecordRepository implements QuarantinedRecordRepo
             $query->where('source_id', $sourceId);
         }
 
+        $total = (clone $query)->count();
+
         $records = $query
             ->orderByDesc('last_seen_at')
             ->orderBy('id')
@@ -112,6 +114,7 @@ final class EloquentQuarantinedRecordRepository implements QuarantinedRecordRepo
             page: $page,
             perPage: $perPage,
             hasMore: $hasMore,
+            total: $total,
         );
     }
 

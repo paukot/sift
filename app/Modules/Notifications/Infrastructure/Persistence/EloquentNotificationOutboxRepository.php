@@ -260,18 +260,24 @@ final readonly class EloquentNotificationOutboxRepository implements Notificatio
         );
     }
 
-    public function recentForUser(string $userId, int $limit = 50): array
+    public function recentForUser(string $userId, int $limit = 50, int $offset = 0): array
     {
         return array_values(
             NotificationOutboxModel::query()
                 ->where('user_id', $userId)
                 ->orderByDesc('created_at')
                 ->orderByDesc('id')
+                ->offset($offset)
                 ->limit($limit)
                 ->get()
                 ->map(fn (NotificationOutboxModel $model): OutboxItemRecord => $this->toOutboxRecord($model))
                 ->all(),
         );
+    }
+
+    public function countForUser(string $userId): int
+    {
+        return NotificationOutboxModel::query()->where('user_id', $userId)->count();
     }
 
     public function dueIds(DateTimeImmutable $now, int $limit = 100): array

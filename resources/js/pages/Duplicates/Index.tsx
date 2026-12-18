@@ -3,7 +3,7 @@ import { ArrowRight, Copy, CopyCheck } from 'lucide-react';
 import EmptyState from '@/components/EmptyState';
 import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
-import PaginationBar from '@/components/PaginationBar';
+import Pagination from '@/components/Pagination';
 import ScoreTile from '@/components/ScoreTile';
 import { StatusPill } from '@/components/StatusBadges';
 import { buttonVariants } from '@/components/ui/button';
@@ -43,7 +43,7 @@ function CandidateRow({ item }: { item: DuplicateQueueItem }) {
     );
 }
 
-export default function DuplicatesIndex({ openCount, items, paging }: DuplicatesIndexPageProps) {
+export default function DuplicatesIndex({ openCount, items, pagination }: DuplicatesIndexPageProps) {
     return (
         <>
             <Head title="Duplicates" />
@@ -72,12 +72,7 @@ export default function DuplicatesIndex({ openCount, items, paging }: Duplicates
                 </ul>
             )}
 
-            <PaginationBar
-                label="Duplicate candidate pages"
-                firstUrl={paging.firstUrl}
-                nextUrl={paging.nextUrl}
-                nextLabel="Next"
-            />
+            <Pagination label="Duplicate candidate pages" pagination={pagination} noun="candidates" nextLabel="Next" />
         </>
     );
 }

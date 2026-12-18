@@ -7,6 +7,8 @@ use App\Modules\Notifications\Application\Data\NotificationChannelRecord;
 use App\Modules\Notifications\Application\Data\NotificationRuleRecord;
 use App\Modules\Notifications\Application\Data\NotificationsIndexView;
 use App\Modules\Notifications\Application\Data\OutboxItemRecord;
+use App\Shared\Presentation\PageSize;
+use App\Shared\Presentation\Pagination;
 
 /**
  * Formats NotificationsIndexView into sanitized Inertia props (never exposing secrets or tokens).
@@ -144,6 +146,13 @@ final class NotificationsPresenter
                     ];
                 },
                 $view->outbox,
+            ),
+            'outboxPagination' => Pagination::numbered(
+                $view->outboxPage,
+                $view->outboxPerPage,
+                $view->outboxTotal,
+                count($view->outbox),
+                Pagination::urls('notifications.index', [PageSize::PARAMETER => $view->outboxPerPage]),
             ),
             'urls' => [
                 'storeChannel' => route('notifications.channels.store', absolute: false),

@@ -6,6 +6,7 @@ import DataTable from '@/components/DataTable';
 import EmptyState from '@/components/EmptyState';
 import FormField from '@/components/FormField';
 import PageHeader from '@/components/PageHeader';
+import Pagination from '@/components/Pagination';
 import SortableHeader from '@/components/SortableHeader';
 import { StatusPill } from '@/components/StatusBadges';
 import TrackApplicationForm from '@/components/TrackApplicationForm';
@@ -379,7 +380,7 @@ function StageSelect({ row, stages }: { row: ApplicationRow; stages: FeedOption[
     );
 }
 
-export default function ApplicationsIndex({ filters, sort, stages, rows, lookalike, candidates, today, urls }: ApplicationsIndexPageProps) {
+export default function ApplicationsIndex({ filters, sort, stages, rows, pagination, lookalike, candidates, today, urls }: ApplicationsIndexPageProps) {
     const stageId = useId();
     const kindId = useId();
     const [editing, setEditing] = useState<ApplicationRow | null>(null);
@@ -389,7 +390,7 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, lookali
     const filtered = filters.stage !== '' || filters.kind !== '';
 
     const filter = (next: Partial<typeof filters>) => {
-        const query: Record<string, string> = { sort: sort.key, dir: sort.direction };
+        const query: Record<string, string> = { sort: sort.key, dir: sort.direction, per_page: String(pagination.perPage) };
 
         for (const [key, value] of Object.entries({ ...filters, ...next })) {
             if (value !== '') {
@@ -547,6 +548,8 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, lookali
                     </tbody>
                 </DataTable>
             )}
+
+            <Pagination label="Applications pages" pagination={pagination} noun="applications" preserveScroll />
 
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">

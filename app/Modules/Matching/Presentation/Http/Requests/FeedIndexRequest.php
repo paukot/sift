@@ -3,6 +3,8 @@
 namespace App\Modules\Matching\Presentation\Http\Requests;
 
 use App\Modules\Matching\Application\Data\FeedCriteria;
+use App\Modules\Matching\Application\FeedQuery;
+use App\Shared\Presentation\PageSize;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -48,6 +50,7 @@ final class FeedIndexRequest extends FormRequest
             'new' => ['nullable', Rule::in(['1'])],
             'changed' => ['nullable', Rule::in(['1'])],
             'cursor' => ['nullable', 'string', 'max:500'],
+            PageSize::PARAMETER => PageSize::rules(),
         ];
     }
 
@@ -78,6 +81,11 @@ final class FeedIndexRequest extends FormRequest
     public function cursor(): ?string
     {
         return $this->filled('cursor') ? $this->string('cursor')->toString() : null;
+    }
+
+    public function pageSize(): int
+    {
+        return PageSize::resolve($this->validated(PageSize::PARAMETER), FeedQuery::DEFAULT_LIMIT);
     }
 
     /**

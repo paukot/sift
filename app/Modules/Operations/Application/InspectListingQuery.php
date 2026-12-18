@@ -26,6 +26,7 @@ use App\Modules\Sources\Application\Data\SourceOverview;
 use App\Modules\Workflow\Application\Contracts\BlockedEmployers;
 use App\Modules\Workflow\Application\Data\VacancyCandidate;
 use App\Modules\Workflow\Application\DescribeVacancyCandidates;
+use App\Modules\Workflow\Application\FindAppliedVacancies;
 
 /**
  * Loads one tracked listing and combines it with source attribution from the
@@ -40,6 +41,7 @@ final readonly class InspectListingQuery
         private FeedMatchReader $matches,
         private ClusterRepository $clusters,
         private DescribeVacancyCandidates $applications,
+        private FindAppliedVacancies $applied,
     ) {}
 
     /**
@@ -208,6 +210,7 @@ final readonly class InspectListingQuery
             ),
             score: $viewerId === null ? null : $this->bestScore($detail->id, $viewerId),
             application: $viewerId === null ? null : $this->application($detail->id, $viewerId),
+            isApplied: $viewerId !== null && $this->hasApplied($detail->id, $viewerId),
         );
     }
 
@@ -233,6 +236,13 @@ final readonly class InspectListingQuery
         }
 
         return null;
+    }
+
+    private function hasApplied(string $listingId, string $viewerId): bool
+    {
+        $clusterId = $this->clusters->clusterIdsOfListings([$listingId])[$listingId] ?? null;
+
+        return $clusterId !== null && ($this->applied)($viewerId, [$clusterId]) !== [];
     }
 
     /**

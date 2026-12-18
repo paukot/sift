@@ -56,6 +56,14 @@ enum JobStatus: string
         return [self::Applied, self::Interviewing, self::Offer, self::Rejected, self::Withdrawn];
     }
 
+    /**
+     * Whether the user has applied to a vacancy in this status and still follows it.
+     */
+    public function isApplicationStage(): bool
+    {
+        return in_array($this, self::applicationStages(), true);
+    }
+
     public function canMoveTo(self $target): bool
     {
         return in_array($target, $this->allowedTargets(), true);

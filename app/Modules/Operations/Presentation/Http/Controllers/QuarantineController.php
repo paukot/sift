@@ -21,6 +21,7 @@ final class QuarantineController
         $result = $browse(
             sourceCode: $request->sourceCode(),
             page: $request->pageNumber(),
+            perPage: $request->pageSize(),
         );
 
         return Inertia::render(

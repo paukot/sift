@@ -26,13 +26,13 @@ final class FeedController
         $criteria = $criteria->since($seenUntil);
 
         try {
-            $view = $browse($userId, $criteria, $request->cursor());
+            $view = $browse($userId, $criteria, $request->cursor(), $request->pageSize());
         } catch (FeedCursorRejected) {
             return redirect()
                 ->route('feed.index', $filters)
                 ->with('error', 'That page link is not valid any more, so the feed starts again from the top.');
         }
 
-        return Inertia::render('Feed/Index', $this->presenter->index($view, $criteria, $filters, $request->cursor() !== null, $seenUntil));
+        return Inertia::render('Feed/Index', $this->presenter->index($view, $criteria, $filters, $request->cursor() !== null, $seenUntil, $request->pageSize()));
     }
 }

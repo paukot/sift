@@ -13,6 +13,7 @@ final readonly class QuarantineBrowseResult
         public int $page,
         public int $perPage,
         public bool $hasMore,
+        public int $total,
         public int $totalOpen,
         public array $sources,
     ) {}

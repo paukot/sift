@@ -13,6 +13,7 @@ final readonly class FeedRowActions
      * @param  string|null  $url  the representative listing on its board, while it is still listed
      * @param  string|null  $appliedOn  the day the user applied, as Y-m-d
      * @param  string|null  $appliedVia  the board they applied through, when recorded and still a member
+     * @param  bool  $isApplied  whether the user has applied: the vacancy is in an application stage, or an application date is recorded
      */
     public function __construct(
         public array $moves,
@@ -21,5 +22,6 @@ final readonly class FeedRowActions
         public ?string $boardName,
         public ?string $appliedOn = null,
         public ?string $appliedVia = null,
+        public bool $isApplied = false,
     ) {}
 }

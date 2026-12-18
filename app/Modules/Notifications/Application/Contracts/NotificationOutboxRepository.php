@@ -82,7 +82,9 @@ interface NotificationOutboxRepository
     /**
      * @return list<OutboxItemRecord>
      */
-    public function recentForUser(string $userId, int $limit = 50): array;
+    public function recentForUser(string $userId, int $limit = 50, int $offset = 0): array;
+
+    public function countForUser(string $userId): int;
 
     /**
      * @return list<string>

@@ -22,7 +22,7 @@ final readonly class QuarantineInboxQuery
         private SourceCatalog $catalog,
     ) {}
 
-    public function page(?string $sourceCode = null, int $page = 1): QuarantineInboxPage
+    public function page(?string $sourceCode = null, int $page = 1, int $perPage = self::PER_PAGE): QuarantineInboxPage
     {
         $page = max(1, $page);
         $sources = $this->catalog->all();
@@ -54,8 +54,9 @@ final readonly class QuarantineInboxQuery
                 return new QuarantineInboxPage(
                     items: [],
                     page: $page,
-                    perPage: self::PER_PAGE,
+                    perPage: $perPage,
                     hasMore: false,
+                    total: 0,
                     totalOpen: $totalOpen,
                     openCountsBySourceCode: $openCountsByCode,
                 );
@@ -64,7 +65,7 @@ final readonly class QuarantineInboxQuery
             $sourceId = $byCode[$sourceCode]->id;
         }
 
-        $rawPage = $this->records->openPage($sourceId, $page, self::PER_PAGE);
+        $rawPage = $this->records->openPage($sourceId, $page, $perPage);
 
         $rows = array_map(
             static function (QuarantinedItem $item) use ($byId): QuarantineInboxRow {
@@ -84,6 +85,7 @@ final readonly class QuarantineInboxQuery
             page: $rawPage->page,
             perPage: $rawPage->perPage,
             hasMore: $rawPage->hasMore,
+            total: $rawPage->total,
             totalOpen: $totalOpen,
             openCountsBySourceCode: $openCountsByCode,
         );

@@ -27,12 +27,12 @@ final class DuplicateCandidateController
         $cursor = $request->cursor();
 
         try {
-            $page = $browse($cursor);
+            $page = $browse($cursor, $request->pageSize());
         } catch (DeduplicationRejected $rejected) {
             return redirect()->route('duplicates.index')->with('error', $rejected->getMessage());
         }
 
-        return Inertia::render('Duplicates/Index', $this->presenter->index($page, $cursor !== null));
+        return Inertia::render('Duplicates/Index', $this->presenter->index($page, $cursor !== null, $request->pageSize()));
     }
 
     public function show(Request $request, InspectDuplicateCandidate $inspect, string $candidate): Response

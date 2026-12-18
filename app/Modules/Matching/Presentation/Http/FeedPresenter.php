@@ -8,8 +8,10 @@ use App\Modules\Matching\Application\Data\FeedItem;
 use App\Modules\Matching\Application\Data\FeedRowActions;
 use App\Modules\Matching\Application\Data\FeedView;
 use App\Modules\Matching\Application\Data\FilterOption;
+use App\Modules\Matching\Application\FeedQuery;
 use App\Shared\Clock\Clock;
 use App\Shared\Presentation\DisplayText;
+use App\Shared\Presentation\Pagination;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -26,8 +28,9 @@ final readonly class FeedPresenter
      * @param  array<string, mixed>  $query  the filters as they appear in the URL
      * @return array<string, mixed>
      */
-    public function index(FeedView $view, FeedCriteria $criteria, array $query, bool $hasCursor, ?DateTimeImmutable $seenUntil): array
+    public function index(FeedView $view, FeedCriteria $criteria, array $query, bool $hasCursor, ?DateTimeImmutable $seenUntil, int $perPage = FeedQuery::DEFAULT_LIMIT): array
     {
+        $urlFor = Pagination::urls('feed.index', $query);
         $sourceNames = [];
 
         foreach ($view->sources as $source) {
@@ -86,11 +89,14 @@ final readonly class FeedPresenter
             ),
             // The server's date, which is also what an application date is checked against.
             'today' => $this->clock->now()->format('Y-m-d'),
-            'paging' => [
-                'isFirstPage' => ! $hasCursor,
-                'firstUrl' => $hasCursor ? route('feed.index', $query, absolute: false) : null,
-                'nextUrl' => $view->page->nextCursor === null ? null : route('feed.index', [...$query, 'cursor' => $view->page->nextCursor], absolute: false),
-            ],
+            'pagination' => Pagination::cursor(
+                $perPage,
+                count($view->page->items),
+                $hasCursor ? $urlFor(['cursor' => null]) : null,
+                null,
+                $view->page->nextCursor === null ? null : $urlFor(['cursor' => $view->page->nextCursor]),
+                $urlFor,
+            ),
             'urls' => [
                 'feed' => route('feed.index', absolute: false),
                 'withoutEmployer' => route('feed.index', array_diff_key($query, ['employer' => true]), absolute: false),
@@ -167,6 +173,7 @@ final readonly class FeedPresenter
             ], $actions === null ? [] : $actions->boards),
             'representativeListingId' => $item->representativeListingId,
             'applied' => $actions?->appliedOn === null ? null : ['on' => $actions->appliedOn, 'via' => $actions->appliedVia],
+            'isApplied' => $actions?->isApplied === true,
             'board' => $actions?->url === null || DisplayText::safeUrl($actions->url) === null
                 ? null
                 : ['url' => $actions->url, 'name' => $actions->boardName],

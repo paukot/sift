@@ -205,12 +205,33 @@ export type RunError = {
     occurredAt: string;
 };
 
-export type RunPage = {
-    items: IngestionRun[];
+/**
+ * The paging of a list (App\Shared\Presentation\Pagination). A numbered list knows its total and its pages; a cursor
+ * list only knows where the next and previous pages start, so its total, range and page links are null or empty.
+ */
+export type PageLink = { type: 'page'; page: number; url: string; current: boolean } | { type: 'gap' };
+
+export type Pagination = {
     perPage: number;
-    firstUrl: string;
+    /** Each rows-per-page choice and the address that applies it from the first page. */
+    sizes: { value: number; url: string }[];
+    /** The rows on this page. */
+    count: number;
+    total: number | null;
+    from: number | null;
+    to: number | null;
+    page: number | null;
+    lastPage: number | null;
+    links: PageLink[];
+    firstUrl: string | null;
     previousUrl: string | null;
     nextUrl: string | null;
+    lastUrl: string | null;
+};
+
+export type RunPage = {
+    items: IngestionRun[];
+    pagination: Pagination;
 };
 
 /**
@@ -327,6 +348,8 @@ export type ListingSummaryRow = {
     employerId: string | null;
     /** The viewer's best match score; null when no preset of theirs matches. */
     score: number | null;
+    /** Whether the viewer has already applied to this listing's vacancy. */
+    isApplied: boolean;
     /** Null unless the user has blocked the employer. */
     block: EmployerBlock | null;
     workMode: WorkMode | null;
@@ -358,10 +381,7 @@ export type ListingsIndexPageProps = {
     sort: SortState;
     listings: {
         items: ListingSummaryRow[];
-        page: number;
-        perPage: number;
-        previousUrl: string | null;
-        nextUrl: string | null;
+        pagination: Pagination;
     };
     options: {
         sources: FilterOption[];
@@ -435,6 +455,8 @@ export type ListingDetailPageProps = {
         id: string;
         /** The viewer's best match score; null when no preset of theirs matches. */
         score: number | null;
+        /** Whether the viewer has already applied to this listing's vacancy. */
+        isApplied: boolean;
         /** The vacancy of this listing as an application, when it has one. */
         application: VacancyCandidate | null;
         externalId: string;
@@ -536,10 +558,7 @@ export type QuarantineIndexPageProps = {
     }[];
     records: {
         items: QuarantineRecordItem[];
-        page: number;
-        perPage: number;
-        previousUrl: string | null;
-        nextUrl: string | null;
+        pagination: Pagination;
     };
 };
 
@@ -726,6 +745,8 @@ export type FeedRow = {
     representativeListingId: string;
     /** When and through which board the user applied, once they have. */
     applied: { on: string; via: string | null } | null;
+    /** Whether the user has applied to the vacancy: it is in an application stage or has an application date. */
+    isApplied: boolean;
     /** The representative listing on its board, while it is still listed. */
     board: { url: string; name: string } | null;
     urls: { show: string; status: string; employer: string | null };
@@ -767,7 +788,7 @@ export type FeedIndexPageProps = {
     items: FeedRow[];
     /** The server's date as YYYY-MM-DD, the latest an application can be dated. */
     today: string;
-    paging: { isFirstPage: boolean; firstUrl: string | null; nextUrl: string | null };
+    pagination: Pagination;
     urls: { feed: string; withoutEmployer: string; bulk: string; exportCsv: string; exportJson: string };
 };
 
@@ -821,6 +842,7 @@ export type ApplicationsIndexPageProps = {
     sort: SortState;
     stages: FeedOption[];
     rows: ApplicationRow[];
+    pagination: Pagination;
     /** A feed vacancy that looks like the one being typed. */
     lookalike: { title: string; company: string; url: string } | null;
     /** Fetched vacancies matching the search text, whether or not they are in the feed. */
@@ -1019,6 +1041,8 @@ export type ClusterWorkflow = {
     statusLabel: string;
     /** False for a vacancy the user has not done anything with: it reads as new and stores nothing. */
     isTouched: boolean;
+    /** Whether the user has applied to the vacancy, even if it has since moved to a holding state. */
+    isApplied: boolean;
     savedAt: string | null;
     appliedAt: string | null;
     dismissedAt: string | null;
@@ -1096,11 +1120,7 @@ export type DuplicateQueueItem = {
 export type DuplicatesIndexPageProps = {
     openCount: number;
     items: DuplicateQueueItem[];
-    paging: {
-        isFirstPage: boolean;
-        firstUrl: string | null;
-        nextUrl: string | null;
-    };
+    pagination: Pagination;
     urls: {
         index: string;
         feed: string;
@@ -1254,6 +1274,7 @@ export type NotificationsIndexPageProps = {
     rules: NotificationRuleItem[];
     presets: { id: string; name: string; enabled: boolean }[];
     outbox: NotificationOutboxItem[];
+    outboxPagination: Pagination;
     urls: {
         storeChannel: string;
         storeRule: string;

@@ -38,7 +38,7 @@ export default function ListingShow({ listing, tracking }: ListingDetailPageProp
 
                 <header className="flex flex-col gap-6 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
                     <div className="flex flex-wrap items-start justify-between gap-4">
-                        <ScoreTile score={listing.score} size="lg" />
+                        <ScoreTile score={listing.score} size="lg" applied={listing.isApplied} />
                         <div className="flex min-w-0 flex-1 flex-col gap-2">
                             <div className="flex flex-wrap items-center gap-3">
                                 <h1 className="text-2xl font-semibold tracking-tight leading-tight text-balance text-foreground sm:text-[1.75rem]">

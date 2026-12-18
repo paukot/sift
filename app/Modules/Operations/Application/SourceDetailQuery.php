@@ -23,9 +23,9 @@ use App\Modules\Sources\Domain\SourcePolicy;
  */
 final readonly class SourceDetailQuery
 {
-    public const DEFAULT_RUNS_PER_PAGE = 20;
+    public const DEFAULT_RUNS_PER_PAGE = 25;
 
-    public const MAX_RUNS_PER_PAGE = 50;
+    public const MAX_RUNS_PER_PAGE = 100;
 
     private const ERROR_LIMIT = 20;
 

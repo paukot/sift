@@ -9,6 +9,8 @@ use App\Modules\Operations\Application\Data\RunErrorSummary;
 use App\Modules\Operations\Application\Data\SourceDetail;
 use App\Modules\Operations\Application\Data\SourceHealthRow;
 use App\Modules\Operations\Application\Data\SourceListingCounts;
+use App\Shared\Presentation\PageSize;
+use App\Shared\Presentation\Pagination;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -143,16 +145,21 @@ final class SourceHealthPresenter
     public function detail(SourceDetail $detail): array
     {
         $code = $detail->source->code;
+        $urlFor = Pagination::urls('operations.sources.show', [PageSize::PARAMETER => $detail->runsPerPage], ['sourceCode' => $code]);
 
         return [
             'source' => $this->row($detail->source),
             'policy' => $detail->policy === null ? null : $this->policy($detail->policy),
             'runs' => [
                 'items' => array_map($this->run(...), $detail->runs),
-                'perPage' => $detail->runsPerPage,
-                'firstUrl' => $this->pageUrl($code, null, $detail->runsPerPage),
-                'previousUrl' => $detail->previousRunsCursor === null ? null : $this->pageUrl($code, $detail->previousRunsCursor, $detail->runsPerPage),
-                'nextUrl' => $detail->nextRunsCursor === null ? null : $this->pageUrl($code, $detail->nextRunsCursor, $detail->runsPerPage),
+                'pagination' => Pagination::cursor(
+                    $detail->runsPerPage,
+                    count($detail->runs),
+                    $detail->previousRunsCursor === null ? null : $urlFor(['cursor' => null]),
+                    $detail->previousRunsCursor === null ? null : $urlFor(['cursor' => $detail->previousRunsCursor]),
+                    $detail->nextRunsCursor === null ? null : $urlFor(['cursor' => $detail->nextRunsCursor]),
+                    $urlFor,
+                ),
             ],
             'recentErrors' => array_map($this->error(...), $detail->errors),
         ];
@@ -202,15 +209,6 @@ final class SourceHealthPresenter
             'listingReference' => $error->listingReference,
             'occurredAt' => $this->time($error->occurredAt),
         ];
-    }
-
-    private function pageUrl(string $code, ?string $cursor, int $limit): string
-    {
-        return route('operations.sources.show', array_filter([
-            'sourceCode' => $code,
-            'cursor' => $cursor,
-            'limit' => $limit,
-        ], static fn (mixed $value): bool => $value !== null), false);
     }
 
     private function time(?DateTimeImmutable $moment): ?string

@@ -28,7 +28,7 @@ final class SourceHealthController
     public function show(ShowSourceRequest $request, SourceDetailQuery $detail, string $sourceCode): Response
     {
         try {
-            $result = $detail($sourceCode, $request->limit(), $request->cursor());
+            $result = $detail($sourceCode, $request->pageSize(), $request->cursor());
         } catch (SourceNotFound) {
             abort(404);
         }

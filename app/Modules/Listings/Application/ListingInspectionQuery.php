@@ -14,7 +14,7 @@ use App\Modules\Taxonomy\Domain\TaxonomyType;
 
 /**
  * Query service for paginated admin listing inspection with taxonomy term
- * resolution, keeping repository queries bounded to 50 items per page.
+ * resolution, keeping repository queries bounded to the page size asked for.
  */
 final readonly class ListingInspectionQuery
 {
@@ -25,7 +25,7 @@ final readonly class ListingInspectionQuery
         private TaxonomyTermLookup $terms,
     ) {}
 
-    public function page(ListingInspectionFilters $filters, int $page = 1): ListingInspectionPage
+    public function page(ListingInspectionFilters $filters, int $page = 1, int $perPage = self::PER_PAGE): ListingInspectionPage
     {
         $page = max(1, $page);
         $seniorityTermId = null;
@@ -37,8 +37,9 @@ final readonly class ListingInspectionQuery
                 return new ListingInspectionPage(
                     items: [],
                     page: $page,
-                    perPage: self::PER_PAGE,
+                    perPage: $perPage,
                     hasMore: false,
+                    total: 0,
                 );
             }
         }
@@ -59,7 +60,7 @@ final readonly class ListingInspectionQuery
                 minScore: $filters->minScore,
             ),
             page: $page,
-            perPage: self::PER_PAGE,
+            perPage: $perPage,
         );
 
         $termIds = $this->collectTermIds($rawPage->items);
@@ -75,6 +76,7 @@ final readonly class ListingInspectionQuery
             page: $rawPage->page,
             perPage: $rawPage->perPage,
             hasMore: $rawPage->hasMore,
+            total: $rawPage->total,
         );
     }
 

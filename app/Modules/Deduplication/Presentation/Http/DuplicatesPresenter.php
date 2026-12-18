@@ -2,11 +2,14 @@
 
 namespace App\Modules\Deduplication\Presentation\Http;
 
+use App\Modules\Deduplication\Application\BrowseDuplicateCandidates;
 use App\Modules\Deduplication\Application\Data\CandidateComparisonView;
 use App\Modules\Deduplication\Application\Data\CandidateQueueItemView;
 use App\Modules\Deduplication\Application\Data\CandidateQueuePageView;
 use App\Modules\Deduplication\Application\Data\CandidateSideView;
 use App\Shared\Presentation\DisplayText;
+use App\Shared\Presentation\PageSize;
+use App\Shared\Presentation\Pagination;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -31,18 +34,21 @@ final class DuplicatesPresenter
     /**
      * @return array<string, mixed>
      */
-    public function index(CandidateQueuePageView $page, bool $hasCursor): array
+    public function index(CandidateQueuePageView $page, bool $hasCursor, int $perPage = BrowseDuplicateCandidates::DEFAULT_LIMIT): array
     {
+        $urlFor = Pagination::urls('duplicates.index', [PageSize::PARAMETER => $perPage]);
+
         return [
             'openCount' => $page->openCount,
             'items' => array_map($this->queueItem(...), $page->items),
-            'paging' => [
-                'isFirstPage' => ! $hasCursor,
-                'firstUrl' => $hasCursor ? route('duplicates.index', absolute: false) : null,
-                'nextUrl' => $page->nextCursor === null
-                    ? null
-                    : route('duplicates.index', ['cursor' => $page->nextCursor], absolute: false),
-            ],
+            'pagination' => Pagination::cursor(
+                $perPage,
+                count($page->items),
+                $hasCursor ? $urlFor(['cursor' => null]) : null,
+                null,
+                $page->nextCursor === null ? null : $urlFor(['cursor' => $page->nextCursor]),
+                $urlFor,
+            ),
             'urls' => [
                 'index' => route('duplicates.index', absolute: false),
                 'feed' => route('feed.index', absolute: false),
