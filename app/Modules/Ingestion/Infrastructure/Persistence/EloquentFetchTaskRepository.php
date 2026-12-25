@@ -239,6 +239,22 @@ final class EloquentFetchTaskRepository implements FetchTaskRepository
         return array_values($runIds);
     }
 
+    public function returnActiveToBacklog(string $sourceId, DateTimeImmutable $now): array
+    {
+        $query = fn (): Builder => $this->activeOpen()->where('source_id', $sourceId);
+        $runIds = $query()->distinct()->pluck('ingestion_run_id')->map(strval(...))->values()->all();
+
+        $query()->update([
+            'state' => FetchTaskState::Pending->value,
+            'activated_at' => null,
+            'not_before' => null,
+            'dispatched_at' => null,
+            'updated_at' => $now,
+        ]);
+
+        return array_values($runIds);
+    }
+
     public function skipActiveOfRun(string $runId, string $reason, DateTimeImmutable $now): int
     {
         return $this->activeOpen()->where('ingestion_run_id', $runId)->update($this->skipColumns($reason, $now));

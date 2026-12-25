@@ -16,6 +16,7 @@ use App\Modules\Listings\Application\RecordListingUnavailable;
 use App\Modules\Listings\Domain\ListingIdentityConflict;
 use App\Modules\Listings\Domain\ObservationKind;
 use App\Modules\Listings\Domain\ObservationOutcome;
+use App\Modules\Sources\Application\AccessBlockStreak;
 use App\Modules\Sources\Application\Contracts\SourceRepository;
 use App\Modules\Sources\Application\Data\ListingReference;
 use App\Modules\Sources\Application\Data\NormalizationContext;
@@ -24,6 +25,7 @@ use App\Modules\Sources\Application\GetEffectivePolicy;
 use App\Modules\Sources\Application\PolicyGate;
 use App\Modules\Sources\Application\RequestCounter;
 use App\Modules\Sources\Application\SourceAdapterRegistry;
+use App\Modules\Sources\Domain\CircuitState;
 use App\Modules\Sources\Domain\DenialReason;
 use App\Modules\Sources\Domain\Failure\AccessBlocked;
 use App\Modules\Sources\Domain\Failure\FailureCategory;
@@ -32,12 +34,14 @@ use App\Modules\Sources\Domain\Failure\ParseChanged;
 use App\Modules\Sources\Domain\Failure\PolicyBlocked;
 use App\Modules\Sources\Domain\Failure\RateLimited;
 use App\Modules\Sources\Domain\Failure\ResponseRejected;
+use App\Modules\Sources\Domain\Failure\RetryableTransport;
 use App\Modules\Sources\Domain\Failure\SourceFailure;
 use App\Modules\Sources\Domain\ListingUnavailable;
 use App\Modules\Sources\Domain\SourcePolicy;
 use App\Shared\Clock\Clock;
 use App\Shared\Observability\LogContext;
 use DateTimeImmutable;
+use Illuminate\Contracts\Config\Repository;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -61,11 +65,19 @@ use Throwable;
  *   next opening, the job RELEASES itself and NO attempt is counted. A job has
  *   no attempt cap (it uses `retryUntil`, see FetchListing), so waiting for a
  *   weekend costs nothing and never fails a run;
- * - AccessBlocked: the whole source stops. Every open task of the source is
- *   skipped, the owning runs end blocked and the source health becomes
- *   Incident;
- * - PolicyBlocked that does not clear by itself: same stop, run blocked (a
- *   disabled source cancels instead);
+ * - AccessBlocked: one refused page fails like a transport error (one counted
+ *   attempt). Only `access_blocked_fetch_threshold` refused pages in a row, or
+ *   a single one while the circuit breaker is probing, PAUSE the source: its
+ *   open tasks go back to the backlog, the owning runs end blocked and the
+ *   breaker opens. Nothing is lost; the probe run after the pause activates
+ *   the same work again;
+ * - a source the circuit breaker has paused: the tasks go back to the backlog
+ *   too and the run ends cancelled, with no error;
+ * - PolicyBlocked for this one URL (host or path off the allowlist): the task
+ *   fails, the source goes on;
+ * - PolicyBlocked for the source that does not clear by itself (status, review
+ *   expiry): the whole source stops. Every open task is skipped and the run
+ *   ends blocked (a disabled source cancels instead);
  * - ParseChanged and InvalidDomainData, and an identity conflict: the task
  *   fails (the same content would fail again) and the error is recorded
  *   (FEAT-007 turns this into quarantine);
@@ -96,6 +108,8 @@ final readonly class FetchListingDetail
         private QuarantineRecord $quarantine,
         private QuarantinedRecordRepository $quarantinedRecords,
         private FinalizeIngestionRun $finalize,
+        private AccessBlockStreak $accessBlocks,
+        private Repository $config,
         private LogContext $logContext,
         private Clock $clock,
         private LoggerInterface $logger,
@@ -208,7 +222,7 @@ final readonly class FetchListingDetail
 
             return $this->failTask($task, 'listing_identity_conflict');
         } catch (SourceFailure $failure) {
-            return $this->handleFailure($task, $source, $failure);
+            return $this->handleFailure($task, $source, $policy, $failure);
         }
 
         $outcome = match (true) {
@@ -217,6 +231,7 @@ final readonly class FetchListingDetail
             $committed->outcome === ObservationOutcome::Changed => FetchTaskOutcome::Changed,
             default => FetchTaskOutcome::Unchanged,
         };
+        $this->accessBlocks->clear($source->code);
         $this->tasks->complete($task->id, $outcome, $acquired->httpStatus, $this->clock->now()->toDateTimeImmutable());
         $this->logger->info('ingestion.fetch.done', ['outcome' => $outcome->value, 'requests' => $counter->count()]);
         $this->finalizeRun($task->runId);
@@ -230,6 +245,7 @@ final readonly class FetchListingDetail
 
         ($this->recordUnavailable)($source->id, $task->externalId, new ObservationContext($task->runId, ObservationKind::Detail, $now, $unavailable->httpStatus));
         $this->quarantinedRecords->resolveForListing($source->id, $task->externalId, $task->runId, $now);
+        $this->accessBlocks->clear($source->code);
         $this->tasks->complete($task->id, FetchTaskOutcome::Unavailable, $unavailable->httpStatus, $now);
         $this->logger->info('ingestion.fetch.unavailable', ['http_status' => $unavailable->httpStatus]);
         $this->finalizeRun($task->runId);
@@ -237,12 +253,12 @@ final readonly class FetchListingDetail
         return FetchResult::finished();
     }
 
-    private function handleFailure(FetchTask $task, SourceIdentity $source, SourceFailure $failure): FetchResult
+    private function handleFailure(FetchTask $task, SourceIdentity $source, SourcePolicy $policy, SourceFailure $failure): FetchResult
     {
         $now = $this->clock->now()->toDateTimeImmutable();
 
         if ($failure instanceof AccessBlocked) {
-            return $this->stopSource($task, $source, FinalizeIngestionRun::STOP_ACCESS_BLOCKED, $failure->reasonCode ?? 'access_blocked', $failure->getMessage(), $failure);
+            return $this->handleAccessBlocked($task, $source, $policy, $failure, $now);
         }
 
         if ($failure instanceof PolicyBlocked) {
@@ -272,13 +288,52 @@ final readonly class FetchListingDetail
             return $this->failTask($task, $failure->reasonCode ?? $failure->category()->value);
         }
 
-        return $this->retryTask($task, $failure->reasonCode ?? $failure->category()->value);
+        return $this->retryTask(
+            $task,
+            $failure->reasonCode ?? $failure->category()->value,
+            $failure instanceof RetryableTransport ? $failure->retryAfterSeconds : null,
+        );
+    }
+
+    /**
+     * One refused page is not yet a refusing source. Below the threshold the
+     * task retries like any transport error; at the threshold, or at once when
+     * the circuit breaker is probing, the source is paused.
+     */
+    private function handleAccessBlocked(FetchTask $task, SourceIdentity $source, SourcePolicy $policy, AccessBlocked $failure, DateTimeImmutable $now): FetchResult
+    {
+        $code = $failure->reasonCode ?? FailureCategory::AccessBlocked->value;
+        $streak = $this->accessBlocks->hit($source->code);
+        $threshold = max(1, $this->config->integer('sift.circuit_breaker.access_blocked_fetch_threshold', 3));
+        $probing = $policy->circuitState()->effectiveStateAt($now) === CircuitState::HalfOpen;
+
+        $this->recordError->fromFailure($task->runId, $failure, $task->externalId);
+
+        if ($streak < $threshold && ! $probing) {
+            $this->logger->warning('ingestion.fetch.access_blocked', ['reason_code' => $code, 'streak' => $streak, 'threshold' => $threshold]);
+
+            return $this->retryTask($task, $code);
+        }
+
+        $this->accessBlocks->clear($source->code);
+
+        return $this->pauseSource($task, $source, FinalizeIngestionRun::STOP_ACCESS_BLOCKED, $code);
     }
 
     private function handleDenied(FetchTask $task, SourceIdentity $source, DenialReason $reason, ?int $retryAfter, string $detail, DateTimeImmutable $now): FetchResult
     {
         if ($reason->isTransient()) {
             return $this->deferTask($task, max(self::MIN_RELEASE_SECONDS, $retryAfter ?? 0), $now, $reason->value);
+        }
+
+        if ($reason === DenialReason::CircuitOpen) {
+            return $this->pauseSource($task, $source, FinalizeIngestionRun::STOP_PAUSED, $reason->value);
+        }
+
+        if ($reason->concernsOneUrl()) {
+            ($this->recordError)($task->runId, FailureCategory::PolicyBlocked->value, $reason->value, $detail, false, $task->externalId);
+
+            return $this->failTask($task, $reason->value);
         }
 
         $stop = $reason === DenialReason::SourceDisabled ? FinalizeIngestionRun::STOP_CANCELLED : FinalizeIngestionRun::STOP_POLICY_BLOCKED;
@@ -301,11 +356,12 @@ final readonly class FetchListingDetail
     /**
      * Count one retryable failure. The task fails when the attempts are used up.
      */
-    private function retryTask(FetchTask $task, string $code): FetchResult
+    private function retryTask(FetchTask $task, string $code, ?int $retryAfterSeconds = null): FetchResult
     {
         $now = $this->clock->now()->toDateTimeImmutable();
         $base = self::BACKOFF_SECONDS[min($task->attempts, count(self::BACKOFF_SECONDS) - 1)];
-        $delay = $base + random_int(0, intdiv($base, 4));
+        // A Retry-After hint of the source may lengthen the wait, never shorten it.
+        $delay = max($base + random_int(0, intdiv($base, 4)), $retryAfterSeconds ?? 0);
         $attempts = $this->tasks->retryLater($task->id, $code, $now->modify('+'.$delay.' seconds'), $now);
 
         if ($attempts >= $task->maxAttempts) {
@@ -338,19 +394,37 @@ final readonly class FetchListingDetail
     }
 
     /**
+     * Pause the source: the circuit breaker has opened, or opens now. Every
+     * open task of the source goes back to the backlog, whatever run owns it,
+     * and each owning run ends with the stop reason. With `access_blocked` the
+     * finalised runs open the breaker; with `circuit_open` it already is open
+     * and the runs end cancelled, which leaves the breaker alone.
+     */
+    private function pauseSource(FetchTask $task, SourceIdentity $source, string $stop, string $code): FetchResult
+    {
+        $now = $this->clock->now()->toDateTimeImmutable();
+        $runIds = $this->tasks->returnActiveToBacklog($source->id, $now);
+
+        foreach (array_unique([...$runIds, $task->runId]) as $runId) {
+            $this->runs->mergeMetrics($runId, ['stop_reason' => $stop]);
+            $this->finalizeRun($runId);
+        }
+
+        $this->logger->warning('ingestion.fetch.source_paused', ['reason_code' => $code, 'stop_reason' => $stop, 'runs' => count($runIds)]);
+
+        return FetchResult::finished();
+    }
+
+    /**
      * Stop the whole source: no further request may be made on its behalf.
      * Every open task of the source is skipped, whatever run owns it, and each
      * owning run ends with the stop reason.
      */
-    private function stopSource(FetchTask $task, SourceIdentity $source, string $stop, string $code, string $message, ?SourceFailure $failure = null): FetchResult
+    private function stopSource(FetchTask $task, SourceIdentity $source, string $stop, string $code, string $message): FetchResult
     {
         $now = $this->clock->now()->toDateTimeImmutable();
 
-        if ($failure !== null) {
-            $this->recordError->fromFailure($task->runId, $failure, $task->externalId);
-        } else {
-            ($this->recordError)($task->runId, FailureCategory::PolicyBlocked->value, $code, $message, false, $task->externalId);
-        }
+        ($this->recordError)($task->runId, FailureCategory::PolicyBlocked->value, $code, $message, false, $task->externalId);
 
         $runIds = $this->tasks->skipActiveOfSource($source->id, $stop, $now);
 

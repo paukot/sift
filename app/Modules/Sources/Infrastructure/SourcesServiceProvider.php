@@ -56,10 +56,12 @@ final class SourcesServiceProvider extends ServiceProvider
                 parseFailureRatioThreshold: config()->float('sift.circuit_breaker.parse_failure_ratio_threshold', 0.5),
                 parseFailureMinSample: config()->integer('sift.circuit_breaker.parse_failure_min_sample', 5),
                 consecutiveParseFailureRuns: config()->integer('sift.circuit_breaker.consecutive_parse_failure_runs', 3),
-                consecutiveFailedRuns: config()->integer('sift.circuit_breaker.consecutive_failed_runs', 3),
+                consecutiveFailedRuns: config()->integer('sift.circuit_breaker.consecutive_failed_runs', 1),
                 consecutiveEmptyDiscoveryRuns: config()->integer('sift.circuit_breaker.consecutive_empty_discovery_runs', 2),
                 initialCooldownSeconds: config()->integer('sift.circuit_breaker.initial_cooldown_seconds', 900),
                 maxCooldownSeconds: config()->integer('sift.circuit_breaker.max_cooldown_seconds', 86400),
+                accessBlockedInitialCooldownSeconds: config()->integer('sift.circuit_breaker.access_blocked_initial_cooldown_seconds', 3600),
+                alertAfterConsecutiveFailures: max(1, config()->integer('sift.circuit_breaker.alert_after_consecutive_failures', 3)),
             ),
         );
 

@@ -28,27 +28,87 @@ class CircuitBreakerTest extends TestCase
             consecutiveEmptyDiscoveryRuns: 2,
             initialCooldownSeconds: 900,
             maxCooldownSeconds: 3600,
+            accessBlockedInitialCooldownSeconds: 1800,
         ));
         $this->now = new DateTimeImmutable('2026-12-11T12:00:00Z');
     }
 
-    public function test_access_blocked_opens_immediately_without_cooldown_until_manual_reset(): void
+    public function test_access_blocked_opens_immediately_with_its_own_pause_that_doubles_on_every_refused_probe(): void
     {
-        $state = $this->breaker->onRunOutcome(
-            CircuitSnapshot::closed(),
-            new RunOutcomeSignal(accessBlocked: true, failed: false, succeeded: false, cancelled: false, discoveredCount: 2),
-            $this->now,
-        );
+        $blocked = new RunOutcomeSignal(accessBlocked: true, failed: false, succeeded: false, cancelled: false, discoveredCount: 2);
+
+        $state = $this->breaker->onRunOutcome(CircuitSnapshot::closed(), $blocked, $this->now);
 
         $this->assertSame(CircuitState::Open, $state->state);
         $this->assertSame(CircuitBreaker::REASON_ACCESS_BLOCKED, $state->reason);
-        $this->assertNull($state->cooldownSeconds);
-        $this->assertTrue($state->requiresManualReset());
-        $this->assertSame(CircuitState::Open, $state->effectiveStateAt($this->now->modify('+48 hours')));
+        $this->assertSame(1800, $state->cooldownSeconds);
+        $this->assertSame(CircuitState::Open, $state->effectiveStateAt($this->now->modify('+1799 seconds')));
+        $this->assertSame(CircuitState::HalfOpen, $state->effectiveStateAt($this->now->modify('+1800 seconds')));
+
+        $probeAt = $this->now->modify('+1800 seconds');
+        $again = $this->breaker->onRunOutcome($state, $blocked, $probeAt);
+        $this->assertSame(3600, $again->cooldownSeconds);
+        $this->assertEquals($probeAt, $again->openedAt);
+
+        $capped = $this->breaker->onRunOutcome($again, $blocked, $probeAt->modify('+3600 seconds'));
+        $this->assertSame(3600, $capped->cooldownSeconds, 'Never longer than the maximum.');
 
         $reset = $this->breaker->reset($state);
         $this->assertSame(CircuitState::Closed, $reset->state);
         $this->assertTrue($reset->hasDiscoveredListings);
+    }
+
+    public function test_a_second_report_of_the_same_block_does_not_lengthen_a_pause_that_was_not_probed_yet(): void
+    {
+        $blocked = new RunOutcomeSignal(accessBlocked: true, failed: false, succeeded: false, cancelled: false);
+        $state = $this->breaker->onRunOutcome(CircuitSnapshot::closed(), $blocked, $this->now);
+
+        $again = $this->breaker->onRunOutcome($state, $blocked, $this->now->modify('+10 seconds'));
+
+        $this->assertEquals($state, $again);
+    }
+
+    public function test_an_open_breaker_stored_without_a_cooldown_ends_by_itself(): void
+    {
+        $legacy = new CircuitSnapshot(state: CircuitState::Open, openedAt: $this->now, reason: CircuitBreaker::REASON_ACCESS_BLOCKED, cooldownSeconds: null);
+
+        $this->assertSame(CircuitState::Open, $legacy->effectiveStateAt($this->now->modify('+3599 seconds')));
+        $this->assertSame(CircuitState::HalfOpen, $legacy->effectiveStateAt($this->now->modify('+3600 seconds')));
+    }
+
+    public function test_a_partial_probe_closes_the_breaker(): void
+    {
+        $open = new CircuitSnapshot(
+            state: CircuitState::Open,
+            openedAt: $this->now,
+            reason: CircuitBreaker::REASON_FAILED_RUNS,
+            cooldownSeconds: 900,
+            consecutiveFailedRuns: 3,
+            hasDiscoveredListings: true,
+        );
+        $partial = new RunOutcomeSignal(false, false, false, false, discoveredCount: 10, evaluatedCount: 10, parseOrInvalidCount: 2);
+
+        $closed = $this->breaker->onRunOutcome($open, $partial, $this->now->modify('+900 seconds'));
+
+        $this->assertSame(CircuitState::Closed, $closed->state);
+        $this->assertSame(0, $closed->failureStreak());
+    }
+
+    public function test_the_failure_streak_keeps_growing_while_probes_fail_for_different_reasons(): void
+    {
+        $open = new CircuitSnapshot(
+            state: CircuitState::Open,
+            openedAt: $this->now,
+            reason: CircuitBreaker::REASON_PARSE_FAILURES,
+            cooldownSeconds: 900,
+            consecutiveParseFailureRuns: 3,
+            hasDiscoveredListings: true,
+        );
+
+        $reopened = $this->breaker->onRunOutcome($open, new RunOutcomeSignal(false, true, false, false), $this->now->modify('+900 seconds'));
+
+        $this->assertSame(CircuitBreaker::REASON_FAILED_RUNS, $reopened->reason);
+        $this->assertSame(4, $reopened->failureStreak());
     }
 
     public function test_parse_failure_ratio_trips_after_consecutive_runs_with_min_sample(): void

@@ -8,14 +8,18 @@ use DateTimeImmutable;
  * Pure per-source circuit breaker state machine (docs/09, section 5; docs/02,
  * section 8).
  *
- * - AccessBlocked opens the breaker immediately with no automatic cooldown
- *   (admin reset required).
+ * Nothing here stops a source for good: every trip is a pause that ends by
+ * itself, and only the kill switch and the policy are hard stops.
+ *
+ * - AccessBlocked opens the breaker immediately with its own, longer initial
+ *   cooldown, doubled on every further block up to `maxCooldownSeconds`.
  * - Repeated parse/invalid runs above threshold, consecutive failed runs, or
  *   repeated empty discoveries for a source that previously returned listings
  *   open the breaker with an initial cooldown.
  * - After the cooldown elapses, the effective state becomes half-open for one
- *   probe run: success closes the breaker; failure re-opens with doubled
- *   cooldown capped at `maxCooldownSeconds`.
+ *   probe run. A probe that read anything (succeeded or partial) closes the
+ *   breaker; a failed, blocked, parse-failure or empty probe re-opens it with
+ *   a doubled cooldown capped at `maxCooldownSeconds`.
  */
 final readonly class CircuitBreaker
 {
@@ -38,11 +42,22 @@ final readonly class CircuitBreaker
         $hasDiscovered = $current->hasDiscoveredListings || $signal->discoveredCount > 0;
 
         if ($signal->accessBlocked) {
+            $alreadyBlocked = $current->state === CircuitState::Open && $current->reason === self::REASON_ACCESS_BLOCKED;
+
+            if ($alreadyBlocked && $current->isOpenAt($now)) {
+                // A second run reporting the same block must not lengthen a pause that has not been probed yet.
+                return $current;
+            }
+
+            $initial = min($this->config->maxCooldownSeconds, $this->config->accessBlockedInitialCooldownSeconds);
+
             return new CircuitSnapshot(
                 state: CircuitState::Open,
                 openedAt: $now,
                 reason: self::REASON_ACCESS_BLOCKED,
-                cooldownSeconds: null,
+                cooldownSeconds: $alreadyBlocked
+                    ? min($this->config->maxCooldownSeconds, max($initial, ($current->cooldownSeconds ?? $initial) * 2))
+                    : $initial,
                 consecutiveFailedRuns: $current->consecutiveFailedRuns + 1,
                 consecutiveParseFailureRuns: $current->consecutiveParseFailureRuns,
                 consecutiveEmptyRuns: $current->consecutiveEmptyRuns,
@@ -54,7 +69,7 @@ final readonly class CircuitBreaker
         $isEmptyAfterHistory = $current->hasDiscoveredListings && $signal->discoveredCount === 0 && ! $signal->failed;
 
         if ($current->effectiveStateAt($now) === CircuitState::HalfOpen) {
-            if ($signal->succeeded && ! $isParseFailureRun && ! $isEmptyAfterHistory) {
+            if (! $signal->failed && ! $isParseFailureRun && ! $isEmptyAfterHistory) {
                 return CircuitSnapshot::closed($hasDiscovered);
             }
 
@@ -63,7 +78,7 @@ final readonly class CircuitBreaker
             $reason = match (true) {
                 $isParseFailureRun => self::REASON_PARSE_FAILURES,
                 $isEmptyAfterHistory => self::REASON_EMPTY_DISCOVERY,
-                default => $current->reason ?? self::REASON_FAILED_RUNS,
+                default => self::REASON_FAILED_RUNS,
             };
 
             return new CircuitSnapshot(
@@ -71,9 +86,10 @@ final readonly class CircuitBreaker
                 openedAt: $now,
                 reason: $reason,
                 cooldownSeconds: $nextCooldown,
-                consecutiveFailedRuns: $signal->failed ? $current->consecutiveFailedRuns + 1 : 0,
-                consecutiveParseFailureRuns: $isParseFailureRun ? $current->consecutiveParseFailureRuns + 1 : 0,
-                consecutiveEmptyRuns: $isEmptyAfterHistory ? $current->consecutiveEmptyRuns + 1 : 0,
+                // The counters of a failed probe only grow, so the incident's streak keeps counting.
+                consecutiveFailedRuns: $current->consecutiveFailedRuns + ($signal->failed ? 1 : 0),
+                consecutiveParseFailureRuns: $current->consecutiveParseFailureRuns + ($isParseFailureRun ? 1 : 0),
+                consecutiveEmptyRuns: $current->consecutiveEmptyRuns + ($isEmptyAfterHistory ? 1 : 0),
                 hasDiscoveredListings: $hasDiscovered,
             );
         }

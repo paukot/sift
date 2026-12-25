@@ -29,12 +29,6 @@ interface IngestionRunRepository
     public function retryNotBefore(string $sourceId): ?DateTimeImmutable;
 
     /**
-     * Status of the source's most recently finished run, or null when no run
-     * has finished. Runs still queued or running are ignored.
-     */
-    public function latestFinishedStatus(string $sourceId): ?IngestionRunStatus;
-
-    /**
      * Forbid scheduled polls of the run's source before the given time. It
      * applies to a run in any status, since a finished run can carry a hint.
      */

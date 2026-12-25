@@ -12,7 +12,8 @@ final readonly class CircuitStatus
         public ?string $reason,
         public ?DateTimeImmutable $openedAt,
         public ?DateTimeImmutable $cooldownEndsAt,
-        public bool $manualResetRequired,
+        /** Failures in a row in the current incident, zero while closed. */
+        public int $failureStreak,
         public bool $resetAllowed,
     ) {}
 }

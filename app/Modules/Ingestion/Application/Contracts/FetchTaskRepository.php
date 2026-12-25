@@ -92,6 +92,17 @@ interface FetchTaskRepository
      */
     public function skipActiveOfSource(string $sourceId, string $reason, DateTimeImmutable $now): array;
 
+    /**
+     * The reverse of activate(): every open activated task of the source,
+     * whatever run owns it, becomes a backlog entry again and keeps its
+     * priority, relevance and attempts. Used when the source is paused, so the
+     * next run that may fetch again picks the same work up. A queued job of
+     * such a task finds it not activated and does nothing.
+     *
+     * @return list<string> Ids of the runs that owned at least one returned task.
+     */
+    public function returnActiveToBacklog(string $sourceId, DateTimeImmutable $now): array;
+
     public function skipActiveOfRun(string $runId, string $reason, DateTimeImmutable $now): int;
 
     /**

@@ -47,7 +47,8 @@ use Psr\Log\LoggerInterface;
  * success, so one rejected new listing does not fail a run that read every
  * known listing. No failure: succeeded. Successes only: partial. No success:
  * failed. A recorded stop reason wins: access_blocked and policy_blocked end
- * the run blocked, cancelled ends it cancelled.
+ * the run blocked, cancelled and circuit_open (the source was paused, the
+ * run's remaining tasks went back to the backlog) end it cancelled.
  *
  * Lifecycle: ApplyListingLifecycle receives `Complete` ONLY when the run
  * succeeded, its discovery was complete (metrics.discovery_complete: one pass
@@ -66,6 +67,9 @@ final readonly class FinalizeIngestionRun
     public const STOP_POLICY_BLOCKED = 'policy_blocked';
 
     public const STOP_CANCELLED = 'cancelled';
+
+    /** The circuit breaker paused the source while the run still had tasks; they went back to the backlog. */
+    public const STOP_PAUSED = 'circuit_open';
 
     public function __construct(
         private IngestionRunRepository $runs,
@@ -136,7 +140,7 @@ final readonly class FinalizeIngestionRun
 
         $status = match (true) {
             $stop === self::STOP_ACCESS_BLOCKED, $stop === self::STOP_POLICY_BLOCKED => IngestionRunStatus::Blocked,
-            $stop === self::STOP_CANCELLED => IngestionRunStatus::Cancelled,
+            $stop === self::STOP_CANCELLED, $stop === self::STOP_PAUSED => IngestionRunStatus::Cancelled,
             $failures === 0 => IngestionRunStatus::Succeeded,
             $successes === 0 => IngestionRunStatus::Failed,
             default => IngestionRunStatus::Partial,
@@ -196,8 +200,9 @@ final readonly class FinalizeIngestionRun
 
     private function afterFinal(IngestionRun $run, IngestionRunStatus $status, ?string $stop, FetchTaskSummary $summary, int $discoveredCount): void
     {
+        // An access block sets no health here: the circuit breaker, called below, judges it.
         $health = match (true) {
-            $stop === self::STOP_ACCESS_BLOCKED => SourceHealth::Incident,
+            $stop === self::STOP_ACCESS_BLOCKED => null,
             $status === IngestionRunStatus::Succeeded => SourceHealth::Healthy,
             $status === IngestionRunStatus::Partial, $status === IngestionRunStatus::Failed => SourceHealth::Degraded,
             default => null,

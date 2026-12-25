@@ -25,9 +25,10 @@ use Throwable;
  *
  * | Failure | Run / Task | Error row | Quarantine | Health | Breaker |
  * |---|---|---|---|---|---|
- * | AccessBlocked (401/403/CAPTCHA) | stop source, Blocked | yes | no | Incident | access_blocked (open) |
+ * | AccessBlocked (401/403/CAPTCHA) | pause source, Blocked (a detail page: retry, pause after several in a row) | yes | no | Incident | access_blocked (open, probes again by itself) |
  * | PolicyBlocked (transient: rate/concurrency/window) | defer / retry | no | no | none | none |
- * | PolicyBlocked (permanent / disabled) | stop source, Blocked/Cancelled | yes | no | none | none |
+ * | PolicyBlocked (one URL off the allowlist) | fail task / Blocked run | yes | no | Degraded | run_failure |
+ * | PolicyBlocked (status, review expiry, disabled) | stop source, Blocked/Cancelled | yes | no | none | none |
  * | RateLimited (429) | defer / retry with hint | yes (poll) / defer (fetch) | no | Degraded if exhausted | run_failure if exhausted |
  * | RetryableTransport (timeout, 5xx) | retry with backoff | yes | no | Degraded if exhausted | run_failure if exhausted |
  * | ParseChanged (missing structure/selector) | fail listing/task, Partial/Failed | yes | yes | Degraded | parse_failure |

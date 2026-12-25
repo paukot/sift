@@ -373,6 +373,8 @@ class PolicyEnforcingHttpClientTest extends TestCase
         return [
             '401' => [401, $html, 'login', AccessBlocked::class, false],
             '403' => [403, $html, 'forbidden', AccessBlocked::class, false],
+            '408' => [408, $html, 'timeout', RetryableTransport::class, true],
+            '425' => [425, $html, 'too early', RetryableTransport::class, true],
             '429' => [429, $html, 'slow down', RateLimited::class, true],
             '500' => [500, $html, 'oops', RetryableTransport::class, true],
             '503' => [503, $html, 'unavailable', RetryableTransport::class, true],
@@ -416,6 +418,22 @@ class PolicyEnforcingHttpClientTest extends TestCase
         }
 
         $this->assertSame([30, 90, 86400, null], $retryAfter);
+    }
+
+    public function test_a_server_error_carries_the_retry_after_hint_when_the_source_sends_one(): void
+    {
+        Http::fake(['fake-source.test/*' => Http::sequence()
+            ->push('', 503, ['Retry-After' => '120'])
+            ->push('', 503)]);
+        $client = $this->client();
+
+        $withHint = $this->failureOf(fn () => $client->get(self::JOB_URL));
+        $withoutHint = $this->failureOf(fn () => $client->get(self::JOB_URL));
+
+        $this->assertInstanceOf(RetryableTransport::class, $withHint);
+        $this->assertSame(120, $withHint->retryAfterSeconds);
+        $this->assertInstanceOf(RetryableTransport::class, $withoutHint);
+        $this->assertNull($withoutHint->retryAfterSeconds);
     }
 
     public function test_a_missing_page_is_returned_for_the_adapter_to_interpret(): void

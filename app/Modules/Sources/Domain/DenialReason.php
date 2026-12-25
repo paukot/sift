@@ -32,4 +32,17 @@ enum DenialReason: string
             || $this === self::ConcurrencyLimited
             || $this === self::OutsidePollingWindow;
     }
+
+    /**
+     * The denial is about one URL (its method, host or path), not about the
+     * source: other requests of the same source may still be allowed.
+     */
+    public function concernsOneUrl(): bool
+    {
+        return $this === self::HostNotAllowed
+            || $this === self::PathForbidden
+            || $this === self::PathNotAllowed
+            || $this === self::MethodNotAllowed
+            || $this === self::UnsafeUrl;
+    }
 }

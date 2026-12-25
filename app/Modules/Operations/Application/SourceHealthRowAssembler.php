@@ -59,7 +59,7 @@ final readonly class SourceHealthRowAssembler
             policyBlocksPolling: $source->policy === null || $this->policyBlocksPolling($source->policy),
             lastFinishedOutcome: $finished === null ? null : LastRunOutcome::from($finished->status->value),
             lastSucceededAt: $activity->lastSucceededAt,
-            incidentOpen: $source->health === SourceHealth::Incident || $circuitOpen,
+            incidentOpen: $source->health === SourceHealth::Incident,
             pollIntervalSeconds: $this->schedule->intervalSecondsFor($source->code),
             openSecondsSinceLastSuccess: $window === null || $activity->lastSucceededAt === null
                 ? null
@@ -83,7 +83,7 @@ final readonly class SourceHealthRowAssembler
             policyNextReviewAt: $terms?->nextReviewAt,
             lastAttemptedRun: $activity->lastAttempted === null ? null : IngestionRunSummary::fromRun($activity->lastAttempted),
             lastSucceededAt: $activity->lastSucceededAt,
-            incidentOpen: $source->health === SourceHealth::Incident || $circuitOpen,
+            incidentOpen: $source->health === SourceHealth::Incident,
             enableBlockedReason: $this->guard->enableBlockedReason($source),
             runBlockedReason: $this->guard->runBlockedReason($source),
             runAvailableAt: $this->cooldown->availableAt($source->code),
@@ -97,7 +97,7 @@ final readonly class SourceHealthRowAssembler
                 reason: $circuit->reason,
                 openedAt: $circuit->openedAt,
                 cooldownEndsAt: $circuit->cooldownEndsAt(),
-                manualResetRequired: $circuit->requiresManualReset(),
+                failureStreak: $circuit->state === CircuitState::Closed ? 0 : $circuit->failureStreak(),
                 resetAllowed: $circuit->state !== CircuitState::Closed,
             ),
             metrics: new AdapterHealthMetrics(

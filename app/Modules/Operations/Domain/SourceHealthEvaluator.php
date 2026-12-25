@@ -11,13 +11,14 @@ use App\Shared\Clock\Clock;
  * 1. Kill switch off: disabled.
  * 2. The policy gate refuses the source: blocked.
  * 3. No run has finished yet: never run.
- * 4. The last finished run was blocked: blocked.
- * 5. The last finished run failed or was partial, or an incident is open: degraded.
+ * 4. The circuit breaker paused the source: blocked, until the pause ends by itself.
+ * 5. The last finished run failed, was blocked or was partial, or an incident is open: degraded.
  * 6. No successful run within twice the poll interval: degraded. For a source with a
  *    polling window only the time the window was open counts.
  * 7. Otherwise: healthy.
  *
  * A closed polling window is not a fault: it never blocks or degrades a source.
+ * Only the kill switch and the policy stop a source until the admin acts.
  */
 final readonly class SourceHealthEvaluator
 {
@@ -39,7 +40,7 @@ final readonly class SourceHealthEvaluator
         if ($facts->circuitOpen) {
             $reason = $facts->circuitReason ?? 'failures';
 
-            return new SourceHealthAssessment(SourceHealthState::Blocked, 'The circuit breaker is open ('.$reason.').');
+            return new SourceHealthAssessment(SourceHealthState::Blocked, 'Paused after '.str_replace('_', ' ', $reason).'. The next try starts by itself when the pause ends.');
         }
 
         if ($facts->lastFinishedOutcome === null) {
@@ -47,7 +48,7 @@ final readonly class SourceHealthEvaluator
         }
 
         if ($facts->lastFinishedOutcome === LastRunOutcome::Blocked) {
-            return new SourceHealthAssessment(SourceHealthState::Blocked, 'The last run was blocked, so no automatic retry happens until you act.');
+            return new SourceHealthAssessment(SourceHealthState::Degraded, 'The last run was blocked. The next one starts by itself.');
         }
 
         if (in_array($facts->lastFinishedOutcome, [LastRunOutcome::Failed, LastRunOutcome::Partial], true)) {

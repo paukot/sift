@@ -408,6 +408,23 @@ class PollSourceTest extends TestCase
         }
     }
 
+    public function test_a_url_the_policy_forbids_blocks_the_run_and_makes_the_source_back_off(): void
+    {
+        $this->scriptedAdapter(onDiscover: fn () => throw new PolicyBlocked(DenialReason::PathNotAllowed, 'The path is not on the allowlist.', 'fake_source'));
+        $stub = new StubQueueJob($this->app, 'job-1', 'poll', 1);
+
+        $job = $this->pollJob();
+        $job->setJob($stub);
+        $job->handle($this->app->make(RunSourcePoll::class));
+
+        $this->assertSame(IngestionRunStatus::Blocked, $this->onlyRun()->status);
+        $this->assertFalse($stub->isReleased());
+        $source = Source::query()->where('code', 'fake_source')->sole();
+        $this->assertSame('open', $source->circuit_state->value, 'A blocked run is a pause with a probe, never a hold until the admin acts.');
+        $this->assertSame('consecutive_failed_runs', $source->circuit_reason);
+        $this->assertSame(900, $source->circuit_cooldown_seconds);
+    }
+
     public function test_an_access_block_stops_the_run_marks_an_incident_and_is_never_retried(): void
     {
         $adapter = $this->scriptedAdapter(onDiscover: fn () => throw new AccessBlocked('The source answered 403.', 'fake_source', 'http_403'));

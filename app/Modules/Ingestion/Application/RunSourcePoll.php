@@ -53,7 +53,10 @@ use Psr\Log\LoggerInterface;
  * - policy denied before the run: blocked (cancelled when only the kill switch is off), no request;
  * - polling window closed, before or during the run: cancelled and deferred, no error and no health
  *   change, so a source is never reported as faulty merely because it is outside working hours;
- * - AccessBlocked: blocked, source health Incident, never retried;
+ * - AccessBlocked: blocked. The circuit breaker pauses the source and probes it again by itself
+ *   when the pause ends;
+ * - a request our policy forbids for good (a path or host off the allowlist): blocked, and counted
+ *   as a failed run, so repeats back off instead of holding the source;
  * - our own policy gate throttling the run (its rate limit or concurrency
  *   slot): the run goes back to queued and the job waits for the budget. This
  *   is a free deferral: it records no error, changes no health and does not
@@ -246,7 +249,6 @@ final readonly class RunSourcePoll
 
         if ($failure instanceof AccessBlocked) {
             $this->complete($run, IngestionRunStatus::Blocked, $progress, $counter, $durationMilliseconds);
-            ($this->recordHealth)($sourceCode, SourceHealth::Incident);
             $this->recordTerminalOutcome($sourceCode, $progress, accessBlocked: true, failed: false);
             $this->logger->error('ingestion.run.access_blocked', $logFields + ['status' => 'blocked']);
 
@@ -255,6 +257,13 @@ final readonly class RunSourcePoll
 
         if ($failure instanceof PolicyBlocked && ! $failure->isRetryable()) {
             $this->complete($run, IngestionRunStatus::Blocked, $progress, $counter, $durationMilliseconds);
+
+            if ($failure->reason->concernsOneUrl()) {
+                // Counted as a failed run, so a source that keeps running into its own allowlist backs off.
+                ($this->recordHealth)($sourceCode, SourceHealth::Degraded);
+                $this->recordTerminalOutcome($sourceCode, $progress, accessBlocked: false, failed: true);
+            }
+
             $this->logger->warning('ingestion.run.policy_blocked', $logFields + ['status' => 'blocked']);
 
             return PollOutcome::finished($run->id, IngestionRunStatus::Blocked);
@@ -447,7 +456,7 @@ final readonly class RunSourcePoll
     private function retryAfterSecondsOf(SourceFailure $failure): ?int
     {
         return match (true) {
-            $failure instanceof RateLimited, $failure instanceof PolicyBlocked => $failure->retryAfterSeconds,
+            $failure instanceof RateLimited, $failure instanceof PolicyBlocked, $failure instanceof RetryableTransport => $failure->retryAfterSeconds,
             default => null,
         };
     }

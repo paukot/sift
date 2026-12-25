@@ -5,7 +5,6 @@ namespace App\Modules\Ingestion\Application;
 use App\Modules\Ingestion\Application\Contracts\IngestionRunRepository;
 use App\Modules\Ingestion\Application\Contracts\PollDispatcher;
 use App\Modules\Ingestion\Application\Data\PollRequest;
-use App\Modules\Ingestion\Domain\IngestionRunStatus;
 use App\Modules\Ingestion\Domain\PollSchedule;
 use App\Modules\Ingestion\Domain\RunSlot;
 use App\Modules\Sources\Application\Contracts\SourceRepository;
@@ -15,8 +14,6 @@ use App\Modules\Sources\Application\SourceAdapterRegistry;
 use App\Modules\Sources\Domain\CircuitState;
 use App\Modules\Sources\Domain\DenialReason;
 use App\Modules\Sources\Domain\PolicyDecision;
-use App\Modules\Sources\Domain\SourceHealth;
-use App\Modules\Sources\Domain\SourcePolicy;
 use App\Shared\Clock\Clock;
 use App\Shared\Observability\CorrelationId;
 use DateTimeImmutable;
@@ -26,12 +23,14 @@ use Psr\Log\LoggerInterface;
  * The scheduler's decision (docs/04, section 4.1): one `PollSource` request
  * per enabled source whose policy allows network access, which has an adapter
  * and whose next due time has passed. Disabled, unapproved and expired
- * sources are never dispatched. Two more states hold a source back until the
- * admin acts or the hint expires, so a source that just refused access is not
- * asked again (docs/04, section 9; docs/09, section 5):
+ * sources are never dispatched. Nothing else stops a source for good; these
+ * states only hold it back for a while:
  *
- * - its latest finished run was blocked, or its health is an incident: only a
- *   manual run, which ends the block when it succeeds, resumes the schedule;
+ * - its circuit breaker paused it after failures or a refused access. The
+ *   policy gate denies it until the cooldown ends; then exactly one probe run
+ *   is dispatched at once, without waiting for the poll interval, and its
+ *   outcome closes the breaker or doubles the pause;
+ * - an earlier run is still fetching detail pages;
  * - its latest run carries a not-before time from a Retry-After hint that has
  *   not passed yet.
  *
@@ -84,13 +83,16 @@ final readonly class DispatchDueSourcePolls
                 continue;
             }
 
-            if ($this->isHeldBack($code, $identity->id, $policy, $now->toDateTimeImmutable())) {
+            $isProbe = $policy->circuitState()->effectiveStateAt($now->toDateTimeImmutable()) === CircuitState::HalfOpen;
+
+            if ($this->isHeldBack($identity->id, $isProbe, $now->toDateTimeImmutable())) {
                 continue;
             }
 
             $lastRunAt = $this->runs->latestCreatedAt($identity->id);
 
-            if (! $this->schedule->isDue($code, $lastRunAt, $now->toDateTimeImmutable())) {
+            // A probe is due the moment its pause ends: the pause already was the wait.
+            if (! $isProbe && ! $this->schedule->isDue($code, $lastRunAt, $now->toDateTimeImmutable())) {
                 continue;
             }
 
@@ -116,25 +118,15 @@ final readonly class DispatchDueSourcePolls
         ]);
     }
 
-    private function isHeldBack(string $sourceCode, string $sourceId, SourcePolicy $policy, DateTimeImmutable $now): bool
+    private function isHeldBack(string $sourceId, bool $isProbe, DateTimeImmutable $now): bool
     {
-        if ($this->runs->latestFinishedStatus($sourceId) === IngestionRunStatus::Blocked) {
-            return true;
-        }
-
         if ($this->runs->hasOpenFetchingRun($sourceId)) {
             return true;
         }
 
-        $halfOpen = $policy->circuitState()->effectiveStateAt($now) === CircuitState::HalfOpen;
-
-        if ($halfOpen) {
+        if ($isProbe) {
             // Only one probe run may run while the circuit is half-open.
             return $this->runs->hasUnfinishedRun($sourceId);
-        }
-
-        if ($this->sources->healthOf($sourceCode) === SourceHealth::Incident) {
-            return true;
         }
 
         $notBefore = $this->runs->retryNotBefore($sourceId);

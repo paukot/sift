@@ -3,7 +3,7 @@
 namespace App\Modules\Notifications\Application\Data;
 
 /**
- * Trigger emitted when a source circuit breaker opens or reopens due to sustained failure.
+ * Trigger emitted when a source's circuit breaker has paused it for a sustained failure.
  */
 final readonly class SourceHealthTrigger
 {
@@ -13,6 +13,5 @@ final readonly class SourceHealthTrigger
         public string $reason,
         public int $consecutiveFailures,
         public ?int $cooldownSeconds,
-        public bool $requiresManualReset,
     ) {}
 }

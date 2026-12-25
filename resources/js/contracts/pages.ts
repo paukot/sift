@@ -119,7 +119,7 @@ export type CircuitStatus = {
     reason: string | null;
     openedAt: string | null;
     cooldownEndsAt: string | null;
-    manualResetRequired: boolean;
+    failureStreak: number;
     resetAllowed: boolean;
 };
 

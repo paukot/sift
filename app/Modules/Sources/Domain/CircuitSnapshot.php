@@ -6,6 +6,13 @@ use DateTimeImmutable;
 
 final readonly class CircuitSnapshot
 {
+    /**
+     * Pause of an open breaker stored without a cooldown. Such rows were
+     * written when an access block still waited for a manual reset; they now
+     * end by themselves like every other pause.
+     */
+    public const LEGACY_COOLDOWN_SECONDS = 3600;
+
     public function __construct(
         public CircuitState $state,
         public ?DateTimeImmutable $openedAt = null,
@@ -45,18 +52,23 @@ final readonly class CircuitSnapshot
         return $this->effectiveStateAt($now) === CircuitState::Open;
     }
 
-    public function requiresManualReset(): bool
+    /**
+     * How many failures followed each other in the current incident, of any
+     * kind. It only grows while the breaker keeps re-opening and is zero again
+     * once it closes.
+     */
+    public function failureStreak(): int
     {
-        return $this->state === CircuitState::Open && $this->cooldownSeconds === null;
+        return $this->consecutiveFailedRuns + $this->consecutiveParseFailureRuns + $this->consecutiveEmptyRuns;
     }
 
     public function cooldownEndsAt(): ?DateTimeImmutable
     {
-        if ($this->openedAt === null || $this->cooldownSeconds === null) {
+        if ($this->state !== CircuitState::Open || $this->openedAt === null) {
             return null;
         }
 
-        return $this->openedAt->modify('+'.$this->cooldownSeconds.' seconds');
+        return $this->openedAt->modify('+'.($this->cooldownSeconds ?? self::LEGACY_COOLDOWN_SECONDS).' seconds');
     }
 
     public function remainingCooldownSeconds(DateTimeImmutable $now): ?int

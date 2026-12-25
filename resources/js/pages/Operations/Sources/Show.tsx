@@ -304,12 +304,17 @@ export default function SourcesShow({ source, policy, runs, recentErrors }: Sour
                                 {source.circuit.reason !== null && (
                                     <span className="text-xs leading-5 text-muted-foreground">Reason: {source.circuit.reason}</span>
                                 )}
-                                {source.circuit.manualResetRequired && (
-                                    <span className="text-xs font-medium text-destructive">Manual reset required</span>
-                                )}
-                                {!source.circuit.manualResetRequired && source.circuit.cooldownEndsAt !== null && (
+                                {source.circuit.state === 'open' && source.circuit.cooldownEndsAt !== null && (
                                     <span className="text-xs leading-5 text-muted-foreground">
-                                        Cooldown ends <LocalTime value={source.circuit.cooldownEndsAt} />
+                                        Next try <LocalTime value={source.circuit.cooldownEndsAt} />
+                                    </span>
+                                )}
+                                {source.circuit.state === 'half_open' && (
+                                    <span className="text-xs leading-5 text-muted-foreground">Next try with the coming run</span>
+                                )}
+                                {source.circuit.failureStreak > 0 && (
+                                    <span className="text-xs leading-5 text-muted-foreground">
+                                        {source.circuit.failureStreak} {source.circuit.failureStreak === 1 ? 'failure' : 'failures'} in a row
                                     </span>
                                 )}
                                 {source.circuit.resetAllowed && (
@@ -321,7 +326,7 @@ export default function SourcesShow({ source, policy, runs, recentErrors }: Sour
                                         disabled={resetting}
                                     >
                                         <RotateCcw aria-hidden="true" />
-                                        Reset circuit
+                                        Try now
                                     </Button>
                                 )}
                             </div>
@@ -351,9 +356,9 @@ export default function SourcesShow({ source, policy, runs, recentErrors }: Sour
             {source.circuit !== null && (
                 <ConfirmDialog
                     open={confirmingReset}
-                    title={`Reset circuit breaker for ${source.name}?`}
-                    description="Resetting closes the breaker so the next scheduled or manual poll may run when policy permits."
-                    confirmLabel="Reset circuit"
+                    title={`End the pause for ${source.name}?`}
+                    description="The pause would end by itself. Ending it now lets the next scheduled or manual run contact the board at once."
+                    confirmLabel="Try now"
                     processing={resetting}
                     onConfirm={resetCircuit}
                     onCancel={() => setConfirmingReset(false)}

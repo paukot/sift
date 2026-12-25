@@ -98,7 +98,7 @@ class CircuitBreakerGateTest extends TestCase
         $source = Source::query()->where('code', 'fake_source')->sole();
         $this->assertSame(CircuitState::Open, $source->circuit_state);
         $this->assertSame(CircuitBreaker::REASON_FAILED_RUNS, $source->circuit_reason);
-        $this->assertSame('incident', $source->health_status);
+        $this->assertSame('degraded', $source->health_status, 'A short pause is not yet an incident.');
 
         // Gate denies, client sends zero requests, scheduler skips.
         Http::fake();
@@ -134,7 +134,7 @@ class CircuitBreakerGateTest extends TestCase
         $this->assertSame('healthy', $source->health_status);
     }
 
-    public function test_access_blocked_opens_circuit_requiring_manual_reset(): void
+    public function test_access_blocked_pauses_the_source_and_probes_again_by_itself(): void
     {
         Http::fake(['fake-source.test/*' => Http::response('Forbidden', 403)]);
 
@@ -162,12 +162,25 @@ class CircuitBreakerGateTest extends TestCase
         $source = Source::query()->where('code', 'fake_source')->sole();
         $this->assertSame(CircuitState::Open, $source->circuit_state);
         $this->assertSame(CircuitBreaker::REASON_ACCESS_BLOCKED, $source->circuit_reason);
-        $this->assertNull($source->circuit_cooldown_seconds);
+        $this->assertSame(3600, $source->circuit_cooldown_seconds);
+        $this->assertSame('incident', $source->health_status);
 
-        $this->clock->travelTo('2026-12-15 12:00:00');
+        $gate = $this->app->make(PolicyGate::class);
+        $this->clock->travelTo($this->clock->now()->addSeconds(3599));
         $policy = $this->app->make(GetEffectivePolicy::class)('fake_source');
         $this->assertNotNull($policy);
-        $this->assertSame(DenialReason::CircuitOpen, $this->app->make(PolicyGate::class)->evaluateSource($policy)->reason);
+        $this->assertSame(DenialReason::CircuitOpen, $gate->evaluateSource($policy)->reason);
+
+        $this->clock->travelTo($this->clock->now()->addSeconds(1));
+        $this->assertTrue($gate->evaluateSource($policy)->isAllowed(), 'After the pause one probe run may contact the source.');
+
+        // The probe is refused again: the pause doubles.
+        ($this->app->make(RunSourcePoll::class))(
+            new PollRequest('fake_source', RunSlot::manual('slot-blk-0002'), CorrelationId::generate()),
+            1,
+            3,
+        );
+        $this->assertSame(7200, $source->refresh()->circuit_cooldown_seconds);
     }
 
     public function test_per_source_max_response_bytes_accepts_large_sitemap_and_rejects_default_cap(): void

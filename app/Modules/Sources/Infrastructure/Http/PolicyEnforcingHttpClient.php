@@ -246,8 +246,17 @@ final class PolicyEnforcingHttpClient implements SourceHttpClient
             throw new RateLimited('The source rate limited the request.', $this->sourceCode, $this->retryAfterSeconds($headers['retry-after'] ?? null));
         }
 
+        if ($status === 408 || $status === 425) {
+            throw new RetryableTransport('The source asked to repeat the request later.', $this->sourceCode, 'http_'.$status);
+        }
+
         if ($status >= 500) {
-            throw new RetryableTransport('The source answered with a server error.', $this->sourceCode, 'http_'.$status);
+            throw new RetryableTransport(
+                'The source answered with a server error.',
+                $this->sourceCode,
+                'http_'.$status,
+                retryAfterSeconds: $this->retryAfterSeconds($headers['retry-after'] ?? null),
+            );
         }
 
         $contentType = $headers['content-type'] ?? null;

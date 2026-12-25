@@ -90,7 +90,7 @@ final class SourceHealthPresenter
                 'reason' => $row->circuit->reason,
                 'openedAt' => $this->time($row->circuit->openedAt),
                 'cooldownEndsAt' => $this->time($row->circuit->cooldownEndsAt),
-                'manualResetRequired' => $row->circuit->manualResetRequired,
+                'failureStreak' => $row->circuit->failureStreak,
                 'resetAllowed' => $row->circuit->resetAllowed,
             ],
             'metrics' => $row->metrics === null ? null : [

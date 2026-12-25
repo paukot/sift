@@ -263,7 +263,7 @@ class SourceScheduleTest extends TestCase
         ]);
     }
 
-    public function test_a_source_whose_latest_run_was_blocked_is_not_polled_again_until_the_admin_acts(): void
+    public function test_a_source_whose_latest_run_was_blocked_is_polled_again_without_the_admin(): void
     {
         Queue::fake();
         $this->fakeSourceRun(IngestionRunStatus::Blocked, '2026-12-11 10:00:00+00');
@@ -271,10 +271,10 @@ class SourceScheduleTest extends TestCase
 
         $this->command('sources:schedule')->assertSuccessful();
 
-        Queue::assertNothingPushed();
+        $this->assertSame(['fake_source'], $this->dispatchedSourceCodes());
     }
 
-    public function test_a_source_with_an_open_incident_is_not_polled_again(): void
+    public function test_an_incident_alone_does_not_hold_a_source_back(): void
     {
         Queue::fake();
         $this->fakeSourceRun(IngestionRunStatus::Succeeded, '2026-12-11 10:00:00+00');
@@ -282,10 +282,34 @@ class SourceScheduleTest extends TestCase
 
         $this->command('sources:schedule')->assertSuccessful();
 
-        Queue::assertNothingPushed();
+        $this->assertSame(['fake_source'], $this->dispatchedSourceCodes());
     }
 
-    public function test_a_later_successful_run_ends_the_hold_of_an_earlier_block(): void
+    public function test_a_paused_source_is_probed_when_its_pause_ends_without_waiting_for_the_poll_interval(): void
+    {
+        Queue::fake();
+        config(['sift.schedule.intervals.fake_source' => 240]);
+        $this->app->forgetInstance(PollSchedule::class);
+        $this->fakeSourceRun(IngestionRunStatus::Failed, '2026-12-11 12:00:00+00');
+        $pause = ['circuit_state' => 'open', 'circuit_reason' => 'consecutive_failed_runs', 'circuit_opened_at' => '2026-12-11 12:00:00+00', 'circuit_cooldown_seconds' => 900];
+        Source::query()->where('code', 'fake_source')->update($pause);
+
+        $this->clock->travelTo('2026-12-11 12:14:59');
+        $this->command('sources:schedule')->assertSuccessful();
+        Queue::assertNothingPushed();
+
+        // Without a pause the next poll would be hours away.
+        Source::query()->where('code', 'fake_source')->update(['circuit_state' => 'closed', 'circuit_opened_at' => null, 'circuit_cooldown_seconds' => null]);
+        $this->clock->travelTo('2026-12-11 12:15:00');
+        $this->command('sources:schedule')->assertSuccessful();
+        Queue::assertNothingPushed();
+
+        Source::query()->where('code', 'fake_source')->update($pause);
+        $this->command('sources:schedule')->assertSuccessful();
+        $this->assertSame(['fake_source'], $this->dispatchedSourceCodes());
+    }
+
+    public function test_a_successful_run_after_a_blocked_one_is_followed_by_the_next_poll(): void
     {
         Queue::fake();
         $this->fakeSourceRun(IngestionRunStatus::Blocked, '2026-12-11 09:00:00+00');

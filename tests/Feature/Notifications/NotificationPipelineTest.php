@@ -28,6 +28,7 @@ use App\Modules\Notifications\Infrastructure\Fake\FakeChannelDeliveryTransport;
 use App\Modules\Notifications\Infrastructure\Models\NotificationOutboxModel;
 use App\Modules\Sources\Application\RecordSourceRunOutcome;
 use App\Modules\Sources\Domain\RunOutcomeSignal;
+use App\Modules\Sources\Infrastructure\Models\Source;
 use App\Modules\Workflow\Application\AddJobNote;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -353,6 +354,50 @@ final class NotificationPipelineTest extends TestCase
         $this->assertNotNull($healthRow);
         $this->assertSame('just_join_it', $healthRow->source_code);
         $this->assertSame(OutboxStatus::Sent->value, $healthRow->status);
+    }
+
+    public function test_a_source_alerts_once_when_its_failures_are_sustained_and_once_when_it_recovers(): void
+    {
+        CarbonImmutable::setTestNow('2026-12-16T07:00:00Z');
+        $webhook = $this->createVerifiedWebhook('Ops Webhook');
+        app(CreateNotificationRule::class)(
+            userId: $this->admin->id,
+            channelId: $webhook,
+            rolePresetId: null,
+            eventTypes: [NotificationEventType::SourceHealth],
+            minScore: 0,
+            deliveryMode: DeliveryMode::Immediate,
+            quietHoursEnabled: false,
+        );
+        $recorder = app(RecordSourceRunOutcome::class);
+        $failed = new RunOutcomeSignal(accessBlocked: false, failed: true, succeeded: false, cancelled: false);
+        $alerts = fn (): array => NotificationOutboxModel::query()
+            ->where('channel_id', $webhook)
+            ->where('event_type', NotificationEventType::SourceHealth->value)
+            ->orderBy('created_at')
+            ->get()
+            ->map(fn (NotificationOutboxModel $row): string => $row->payload['circuit_state'])
+            ->all();
+
+        // The pause after each failed run is 15, 30, 60 and 120 minutes.
+        $recorder('just_join_it', $failed);
+        CarbonImmutable::setTestNow('2026-12-16T07:15:00Z');
+        $recorder('just_join_it', $failed);
+        $this->assertSame([], $alerts(), 'Two failed runs are a blip, not an incident.');
+        $this->assertSame('degraded', Source::query()->where('code', 'just_join_it')->sole()->health_status);
+
+        CarbonImmutable::setTestNow('2026-12-16T07:45:00Z');
+        $recorder('just_join_it', $failed);
+        $this->assertSame(['open'], $alerts());
+        $this->assertSame('incident', Source::query()->where('code', 'just_join_it')->sole()->health_status);
+
+        CarbonImmutable::setTestNow('2026-12-16T08:45:00Z');
+        $recorder('just_join_it', $failed);
+        $this->assertSame(['open'], $alerts(), 'A further failed probe of the same incident stays quiet.');
+
+        CarbonImmutable::setTestNow('2026-12-16T10:45:00Z');
+        $recorder('just_join_it', new RunOutcomeSignal(accessBlocked: false, failed: false, succeeded: true, cancelled: false, discoveredCount: 5));
+        $this->assertSame(['open', 'recovered'], $alerts());
     }
 
     private function createVerifiedWebhook(string $name): string

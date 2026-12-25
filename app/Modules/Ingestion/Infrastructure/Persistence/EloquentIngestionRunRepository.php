@@ -64,15 +64,6 @@ final readonly class EloquentIngestionRunRepository implements IngestionRunRepos
         return $this->latestRecordOf($sourceId)?->retry_not_before?->toDateTimeImmutable();
     }
 
-    public function latestFinishedStatus(string $sourceId): ?IngestionRunStatus
-    {
-        return IngestionRunRecord::query()
-            ->where('source_id', $sourceId)
-            ->whereNotIn('status', $this->unfinishedStatuses())
-            ->orderByDesc('finished_at')
-            ->first()?->status;
-    }
-
     public function holdUntil(string $runId, DateTimeImmutable $notBefore): void
     {
         IngestionRunRecord::query()->whereKey($runId)->update([

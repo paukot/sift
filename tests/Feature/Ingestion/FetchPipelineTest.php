@@ -42,6 +42,7 @@ use App\Modules\Sources\Application\GetEffectivePolicy;
 use App\Modules\Sources\Application\PublishSourcePolicyVersion;
 use App\Modules\Sources\Application\SourceAdapterRegistry;
 use App\Modules\Sources\Domain\AcquisitionMethod;
+use App\Modules\Sources\Domain\CircuitState;
 use App\Modules\Sources\Domain\DenialReason;
 use App\Modules\Sources\Domain\Failure\AccessBlocked;
 use App\Modules\Sources\Domain\Failure\PolicyBlocked;
@@ -618,6 +619,21 @@ class FetchPipelineTest extends TestCase
         $this->assertSame(1, $task->refresh()->attempts, 'The successful retry adds no attempt.');
     }
 
+    public function test_a_retry_after_hint_of_a_server_error_lengthens_the_wait_of_the_retry(): void
+    {
+        $this->useScriptedAdapter(beforeFetch: function (ListingReference $reference): void {
+            throw new RetryableTransport('The board is down for maintenance.', 'fake_source', 'http_503', retryAfterSeconds: 600);
+        });
+        $this->poll('slot-run-0001');
+        $this->clock->travelTo($this->clock->now()->addMinutes(2));
+
+        $result = $this->fetchTask($this->taskOf('fake-001')->id);
+
+        $this->assertTrue($result->release);
+        $this->assertSame(600, $result->releaseAfterSeconds);
+        $this->assertSame(1, $this->taskOf('fake-001')->attempts);
+    }
+
     public function test_a_task_fails_when_its_retryable_attempts_are_used_up_and_the_run_ends_partial(): void
     {
         $this->useScriptedAdapter(beforeFetch: function (ListingReference $reference): void {
@@ -722,7 +738,7 @@ class FetchPipelineTest extends TestCase
         $this->assertSame(IngestionRunStatus::Succeeded, $this->runOf('slot-run-0001')->status);
     }
 
-    public function test_access_blocked_stops_the_source_skips_the_other_tasks_and_blocks_the_run(): void
+    public function test_one_blocked_detail_page_is_retried_and_the_source_goes_on(): void
     {
         $this->useScriptedAdapter(beforeFetch: function (ListingReference $reference): void {
             if ($reference->externalId === 'fake-001') {
@@ -732,23 +748,139 @@ class FetchPipelineTest extends TestCase
         $this->poll('slot-run-0001');
         $this->clock->travelTo($this->clock->now()->addMinutes(2));
 
-        $this->fetchTask($this->taskOf('fake-001')->id);
+        $result = $this->fetchTask($this->taskOf('fake-001')->id);
 
-        $run = $this->runOf('slot-run-0001');
-        $this->assertSame(IngestionRunStatus::Blocked, $run->status);
-        $this->assertSame([FetchTaskState::Skipped], FetchTaskRecord::query()->get()->pluck('state')->unique()->values()->all());
-        $this->assertSame('access_blocked', $this->taskOf('fake-002')->last_error_code);
-        $this->assertSame('incident', Source::query()->where('code', 'fake_source')->sole()->health_status);
+        $this->assertTrue($result->release, 'The blocked page is tried again later.');
+        $blocked = $this->taskOf('fake-001');
+        $this->assertSame(FetchTaskState::Pending, $blocked->state);
+        $this->assertSame(1, $blocked->attempts);
+        $this->assertSame('http_403', $blocked->last_error_code);
         $this->assertSame('access_blocked', IngestionErrorRecord::query()->sole()->failure_category);
-        $this->assertSame(1, $this->adapter->fetchCalls, 'Nothing else was requested after the block.');
+        $this->assertSame(IngestionRunStatus::Running, $this->runOf('slot-run-0001')->status);
+        $source = Source::query()->where('code', 'fake_source')->sole();
+        $this->assertSame(CircuitState::Closed, $source->circuit_state);
+        $this->assertNotSame('incident', $source->health_status);
+
         $this->assertFalse($this->fetchTask($this->taskOf('fake-002')->id)->release);
-        $this->assertSame(1, $this->adapter->fetchCalls);
+        $this->assertSame(FetchTaskState::Done, $this->taskOf('fake-002')->state, 'The other pages are still read.');
     }
 
-    public function test_a_policy_block_that_does_not_clear_blocks_the_run_without_an_incident(): void
+    public function test_blocked_detail_pages_in_a_row_pause_the_source_and_return_its_tasks_to_the_backlog(): void
     {
         $this->useScriptedAdapter(beforeFetch: function (ListingReference $reference): void {
-            throw new PolicyBlocked(DenialReason::HostNotAllowed, 'The host is not allowed.', 'fake_source');
+            throw new AccessBlocked('The board answered 403.', 'fake_source', 'http_403');
+        });
+        $this->poll('slot-run-0001');
+        $this->clock->travelTo($this->clock->now()->addMinutes(2));
+
+        $this->fetchTask($this->taskOf('fake-001')->id);
+        $this->fetchTask($this->taskOf('fake-002')->id);
+        $this->assertSame(IngestionRunStatus::Running, $this->runOf('slot-run-0001')->status, 'Two blocked pages are not yet a pause.');
+
+        $this->fetchTask($this->taskOf('fake-003')->id);
+
+        $this->assertSame(IngestionRunStatus::Blocked, $this->runOf('slot-run-0001')->status);
+        $tasks = FetchTaskRecord::query()->get();
+        $this->assertSame([FetchTaskState::Pending], $tasks->pluck('state')->unique()->values()->all(), 'Nothing is skipped.');
+        $this->assertSame([null], $tasks->pluck('activated_at')->unique()->values()->all(), 'Every task is a backlog entry again.');
+        $source = Source::query()->where('code', 'fake_source')->sole();
+        $this->assertSame(CircuitState::Open, $source->circuit_state);
+        $this->assertSame('access_blocked', $source->circuit_reason);
+        $this->assertSame(3600, $source->circuit_cooldown_seconds);
+        $this->assertSame('incident', $source->health_status);
+
+        $this->assertFalse($this->fetchTask($this->taskOf('fake-001')->id)->release);
+        $this->assertSame(3, $this->adapter->fetchCalls, 'A job left in the queue requests nothing while the source is paused.');
+    }
+
+    public function test_a_page_that_is_read_between_blocked_ones_ends_the_streak(): void
+    {
+        $this->useScriptedAdapter(beforeFetch: function (ListingReference $reference): void {
+            if ($reference->externalId !== 'fake-002') {
+                throw new AccessBlocked('The board answered 403.', 'fake_source', 'http_403');
+            }
+        });
+        $this->poll('slot-run-0001');
+        $this->clock->travelTo($this->clock->now()->addMinutes(2));
+
+        $this->fetchTask($this->taskOf('fake-001')->id);
+        $this->fetchTask($this->taskOf('fake-002')->id);
+        $this->fetchTask($this->taskOf('fake-003')->id);
+        $this->clock->travelTo($this->clock->now()->addMinutes(2));
+        $this->fetchTask($this->taskOf('fake-001')->id);
+
+        $this->assertSame(IngestionRunStatus::Running, $this->runOf('slot-run-0001')->status, 'Three blocks, but never three in a row.');
+        $this->assertSame(CircuitState::Closed, Source::query()->where('code', 'fake_source')->sole()->circuit_state);
+    }
+
+    public function test_a_single_blocked_page_re_opens_the_breaker_while_it_is_probing(): void
+    {
+        $this->useScriptedAdapter(beforeFetch: function (ListingReference $reference): void {
+            throw new AccessBlocked('The board answered 403.', 'fake_source', 'http_403');
+        });
+        $this->poll('slot-run-0001');
+        Source::query()->where('code', 'fake_source')->update([
+            'circuit_state' => 'open',
+            'circuit_reason' => 'access_blocked',
+            'circuit_opened_at' => $this->clock->now()->subHours(2),
+            'circuit_cooldown_seconds' => 3600,
+        ]);
+        $this->clock->travelTo($this->clock->now()->addMinutes(2));
+
+        $this->fetchTask($this->taskOf('fake-001')->id);
+
+        $this->assertSame(IngestionRunStatus::Blocked, $this->runOf('slot-run-0001')->status);
+        $source = Source::query()->where('code', 'fake_source')->sole();
+        $this->assertSame(CircuitState::Open, $source->circuit_state);
+        $this->assertSame(7200, $source->circuit_cooldown_seconds, 'A failed probe doubles the pause.');
+    }
+
+    public function test_a_source_its_circuit_breaker_paused_returns_the_tasks_to_the_backlog_without_an_error(): void
+    {
+        $this->poll('slot-run-0001');
+        Source::query()->where('code', 'fake_source')->update([
+            'circuit_state' => 'open',
+            'circuit_reason' => 'consecutive_failed_runs',
+            'circuit_opened_at' => $this->clock->now(),
+            'circuit_cooldown_seconds' => 900,
+        ]);
+        $this->clock->travelTo($this->clock->now()->addMinutes(2));
+
+        $result = $this->fetchTask($this->taskOf('fake-001')->id);
+
+        $this->assertFalse($result->release);
+        $this->assertSame(0, $this->adapter->fetchCalls);
+        $run = $this->runOf('slot-run-0001');
+        $this->assertSame(IngestionRunStatus::Cancelled, $run->status);
+        $this->assertSame('circuit_open', $run->metrics['stop_reason']);
+        $this->assertSame(0, IngestionErrorRecord::query()->count());
+        $this->assertSame(3, FetchTaskRecord::query()->where('state', FetchTaskState::Pending->value)->whereNull('activated_at')->count());
+        $this->assertSame(900, Source::query()->where('code', 'fake_source')->sole()->circuit_cooldown_seconds, 'The pause itself is unchanged.');
+    }
+
+    public function test_a_url_the_policy_forbids_fails_only_its_own_task(): void
+    {
+        $this->useScriptedAdapter(beforeFetch: function (ListingReference $reference): void {
+            if ($reference->externalId === 'fake-001') {
+                throw new PolicyBlocked(DenialReason::HostNotAllowed, 'The host is not allowed.', 'fake_source');
+            }
+        });
+        $this->poll('slot-run-0001');
+        $this->clock->travelTo($this->clock->now()->addMinutes(2));
+
+        $this->fetchTask($this->taskOf('fake-001')->id);
+
+        $forbidden = $this->taskOf('fake-001');
+        $this->assertSame(FetchTaskState::Failed, $forbidden->state);
+        $this->assertSame('host_not_allowed', $forbidden->last_error_code);
+        $this->assertSame(IngestionRunStatus::Running, $this->runOf('slot-run-0001')->status);
+        $this->assertSame(FetchTaskState::Pending, $this->taskOf('fake-002')->state, 'The other tasks are untouched.');
+    }
+
+    public function test_a_policy_block_of_the_whole_source_blocks_the_run_without_an_incident(): void
+    {
+        $this->useScriptedAdapter(beforeFetch: function (ListingReference $reference): void {
+            throw new PolicyBlocked(DenialReason::StatusNotApproved, 'The policy is not approved.', 'fake_source');
         });
         $this->poll('slot-run-0001');
         $this->clock->travelTo($this->clock->now()->addMinutes(2));
@@ -756,7 +888,9 @@ class FetchPipelineTest extends TestCase
         $this->fetchTask($this->taskOf('fake-001')->id);
 
         $this->assertSame(IngestionRunStatus::Blocked, $this->runOf('slot-run-0001')->status);
-        $this->assertSame('unknown', Source::query()->where('code', 'fake_source')->sole()->health_status);
+        $source = Source::query()->where('code', 'fake_source')->sole();
+        $this->assertSame('unknown', $source->health_status);
+        $this->assertSame(CircuitState::Closed, $source->circuit_state, 'A policy stop is the admin\'s doing, not a failure of the source.');
         $this->assertSame([FetchTaskState::Skipped], FetchTaskRecord::query()->get()->pluck('state')->unique()->values()->all());
     }
 
@@ -1043,7 +1177,7 @@ class FetchPipelineTest extends TestCase
             'partial' => fn (ListingReference $reference) => $reference->externalId === 'fake-001' ? throw new ResponseRejected('Changed.', 'fake_source', 'unexpected_markup') : null,
             'failed' => fn (ListingReference $reference) => throw new ResponseRejected('Changed.', 'fake_source', 'unexpected_markup'),
             'access_blocked' => fn (ListingReference $reference) => throw new AccessBlocked('Blocked.', 'fake_source', 'http_403'),
-            'policy_blocked' => fn (ListingReference $reference) => throw new PolicyBlocked(DenialReason::HostNotAllowed, 'Not allowed.', 'fake_source'),
+            'policy_blocked' => fn (ListingReference $reference) => throw new PolicyBlocked(DenialReason::StatusNotApproved, 'Not approved.', 'fake_source'),
             'cancelled' => fn (ListingReference $reference) => throw new PolicyBlocked(DenialReason::SourceDisabled, 'Disabled.', 'fake_source'),
             default => null,
         };
@@ -1051,6 +1185,7 @@ class FetchPipelineTest extends TestCase
             ? fn (DiscoveryCursor $cursor): DiscoveryPage => new DiscoveryPage([$this->reference('fake-001')], $cursor->advancedTo('p2'))
             : fn (DiscoveryCursor $cursor): DiscoveryPage => new DiscoveryPage([$this->reference('fake-001'), $this->reference('fake-002')], null);
         $this->useScriptedAdapter(beforeFetch: $beforeFetch, maxPages: $scenario === 'truncated' ? 1 : 5, onDiscover: $onDiscover);
+        config(['sift.circuit_breaker.access_blocked_fetch_threshold' => 1]);
         $this->clock->travelTo('2026-12-20 12:00:00');
 
         $this->poll('slot-run-0002');

@@ -33,19 +33,40 @@ final readonly class EnqueueSourceHealthNotifications implements SourceHealthNot
 
     public function enqueueCircuitOpened(SourceHealthTrigger $trigger): int
     {
+        $minutes = (int) ceil(($trigger->cooldownSeconds ?? 0) / 60);
+
+        return $this->enqueue($trigger->sourceCode, 'open', [
+            'circuit_state' => $trigger->circuitState,
+            'reason' => $trigger->reason,
+            'consecutive_failures' => $trigger->consecutiveFailures,
+            'cooldown_summary' => sprintf('Paused for %d minutes, then one probe run. Every failed probe doubles the pause; no reset is needed.', $minutes),
+        ]);
+    }
+
+    public function enqueueRecovered(string $sourceCode): int
+    {
+        return $this->enqueue($sourceCode, 'recovered', [
+            'circuit_state' => 'recovered',
+            'reason' => 'A probe run read the source again.',
+            'consecutive_failures' => 0,
+            'cooldown_summary' => 'None. Polling is back on its normal schedule.',
+        ]);
+    }
+
+    /**
+     * @param  array{circuit_state: string, reason: string, consecutive_failures: int, cooldown_summary: string}  $fields
+     */
+    private function enqueue(string $sourceCode, string $kind, array $fields): int
+    {
         $rules = $this->rules->activeSourceHealthRules();
         if ($rules === []) {
             return 0;
         }
 
         $now = $this->clock->now()->toDateTimeImmutable();
-        $windowBucket = $now->format('YmdH');
-        $source = $this->sources->find($trigger->sourceCode);
-        $sourceName = $source !== null ? $source->name : $trigger->sourceCode;
-
-        $cooldownSummary = $trigger->requiresManualReset
-            ? 'Manual reset required in Operations before polling resumes.'
-            : sprintf('Automatic cooldown of %d seconds before next probe.', $trigger->cooldownSeconds ?? 0);
+        $windowBucket = $now->format('YmdH').($kind === 'open' ? '' : '-'.$kind);
+        $source = $this->sources->find($sourceCode);
+        $sourceName = $source !== null ? $source->name : $sourceCode;
 
         $enqueued = 0;
 
@@ -75,19 +96,16 @@ final readonly class EnqueueSourceHealthNotifications implements SourceHealthNot
                 ruleId: $rule->id,
                 clusterId: null,
                 presetVersionId: null,
-                sourceCode: $trigger->sourceCode,
+                sourceCode: $sourceCode,
                 eventType: NotificationEventType::SourceHealth,
                 eventVersion: $windowBucket,
-                idempotencyKey: IdempotencyKey::forSourceHealth($rule->userId, $channel->id, $trigger->sourceCode, $windowBucket),
+                idempotencyKey: IdempotencyKey::forSourceHealth($rule->userId, $channel->id, $sourceCode, $windowBucket),
                 status: $status,
                 payload: [
-                    'source_code' => $trigger->sourceCode,
+                    'source_code' => $sourceCode,
                     'source_name' => $sourceName,
-                    'circuit_state' => $trigger->circuitState,
-                    'reason' => $trigger->reason,
-                    'consecutive_failures' => $trigger->consecutiveFailures,
-                    'cooldown_summary' => $cooldownSummary,
-                    'app_source_url' => url('/operations/sources/'.$trigger->sourceCode),
+                    ...$fields,
+                    'app_source_url' => url('/operations/sources/'.$sourceCode),
                 ],
                 notBefore: $notBefore,
             ));

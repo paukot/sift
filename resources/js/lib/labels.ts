@@ -69,7 +69,7 @@ export const healthMeanings: Record<SourceHealthState, LabelMeaning> = {
     blocked: {
         label: 'Blocked',
         meaning:
-            'The board refused Sift, the circuit breaker opened or the policy stopped the run. Nothing is sent until it clears.',
+            'Paused after failures or a refusal, and tried again by itself when the pause ends. Or the policy forbids the board, which lasts until you change it.',
     },
     disabled: {
         label: 'Disabled',
@@ -89,7 +89,7 @@ export const circuitMeanings: Record<CircuitState, LabelMeaning> = {
     },
     open: {
         label: 'Circuit open',
-        meaning: 'Repeated failures or a block stopped all requests to this board until the pause ends or you reset it.',
+        meaning: 'Failures or a refusal paused this board. When the pause ends one run tries again; each failed try doubles the pause, up to a day.',
     },
 };
 
@@ -113,7 +113,7 @@ export const runStatusMeanings: Record<RunStatus, LabelMeaning> = {
     },
     blocked: {
         label: 'Blocked',
-        meaning: 'Sent nothing because the policy, the window or the circuit breaker stopped it.',
+        meaning: 'The board refused access or the policy stopped the run. The board is tried again by itself after a pause.',
     },
     cancelled: {
         label: 'Cancelled',

@@ -81,19 +81,12 @@ final readonly class PolicyGate
 
         $reason = $circuit->reason ?? 'failures';
 
-        if ($circuit->requiresManualReset()) {
-            return PolicyDecision::deny(
-                DenialReason::CircuitOpen,
-                'The circuit breaker is open ('.$reason.') until you reset it.',
-            );
-        }
-
         $endsAt = $circuit->cooldownEndsAt();
-        $when = $endsAt === null ? '' : ' Next probe after '.$endsAt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i \U\T\C').'.';
+        $when = $endsAt === null ? '' : ' Next try after '.$endsAt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i \U\T\C').'.';
 
         return PolicyDecision::deny(
             DenialReason::CircuitOpen,
-            'The circuit breaker is open ('.$reason.').'.$when,
+            'The source is paused ('.$reason.').'.$when,
             $circuit->remainingCooldownSeconds($now),
         );
     }

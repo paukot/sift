@@ -97,9 +97,16 @@ return [
     | Circuit breaker
     |--------------------------------------------------------------------------
     |
-    | Trips a source open to prevent retry storms after access blocks, systemic
-    | parse failures, consecutive failed runs or repeated empty discoveries
-    | (docs/09, section 5).
+    | Pauses a source after access blocks, systemic parse failures, failed
+    | runs or repeated empty discoveries. A pause never needs a manual reset:
+    | when its cooldown ends one probe run is sent, and a probe that fails
+    | doubles the cooldown up to `max_cooldown_seconds`. A failed run pauses
+    | for `initial_cooldown_seconds`, an access block (401, 403, a challenge
+    | page) for `access_blocked_initial_cooldown_seconds`. A detail page that
+    | is blocked pauses the source only after `access_blocked_fetch_threshold`
+    | blocked responses in a row. An alert is sent once per incident, when
+    | `alert_after_consecutive_failures` failures followed each other (an
+    | access block alerts at once), and once more when the source recovers.
     |
     */
 
@@ -107,10 +114,13 @@ return [
         'parse_failure_ratio_threshold' => (float) env('SIFT_BREAKER_PARSE_FAILURE_RATIO', 0.5),
         'parse_failure_min_sample' => (int) env('SIFT_BREAKER_PARSE_FAILURE_MIN_SAMPLE', 5),
         'consecutive_parse_failure_runs' => (int) env('SIFT_BREAKER_CONSECUTIVE_PARSE_RUNS', 3),
-        'consecutive_failed_runs' => (int) env('SIFT_BREAKER_CONSECUTIVE_FAILED_RUNS', 3),
+        'consecutive_failed_runs' => (int) env('SIFT_BREAKER_CONSECUTIVE_FAILED_RUNS', 1),
         'consecutive_empty_discovery_runs' => (int) env('SIFT_BREAKER_CONSECUTIVE_EMPTY_RUNS', 2),
         'initial_cooldown_seconds' => (int) env('SIFT_BREAKER_INITIAL_COOLDOWN_SECONDS', 900),
         'max_cooldown_seconds' => (int) env('SIFT_BREAKER_MAX_COOLDOWN_SECONDS', 86400),
+        'access_blocked_initial_cooldown_seconds' => (int) env('SIFT_BREAKER_ACCESS_BLOCKED_COOLDOWN_SECONDS', 3600),
+        'access_blocked_fetch_threshold' => (int) env('SIFT_BREAKER_ACCESS_BLOCKED_FETCH_THRESHOLD', 3),
+        'alert_after_consecutive_failures' => (int) env('SIFT_BREAKER_ALERT_AFTER_FAILURES', 3),
     ],
 
     /*

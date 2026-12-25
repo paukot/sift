@@ -50,9 +50,9 @@ class SourceHealthEvaluatorTest extends TestCase
             ['lastFinishedOutcome' => null, 'lastSucceededAt' => null],
             SourceHealthState::NeverRun,
         ];
-        yield 'a blocked last run is blocked even after an earlier success' => [
+        yield 'a blocked last run only degrades, because the next run starts by itself' => [
             ['lastFinishedOutcome' => LastRunOutcome::Blocked],
-            SourceHealthState::Blocked,
+            SourceHealthState::Degraded,
         ];
         yield 'a failed last run is degraded' => [
             ['lastFinishedOutcome' => LastRunOutcome::Failed],
