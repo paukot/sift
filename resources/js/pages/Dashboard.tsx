@@ -1,12 +1,11 @@
-import { Head, Link, usePage } from '@inertiajs/react';
-import { Activity, ArrowRight, BriefcaseBusiness, CircleCheck, CircleMinus, LayoutDashboard, Send, ShieldAlert, TriangleAlert } from 'lucide-react';
+import { Head, usePage } from '@inertiajs/react';
+import { Activity, ArrowRight, BriefcaseBusiness, CircleCheck, CircleMinus, LayoutDashboard, ShieldAlert, TriangleAlert } from 'lucide-react';
 import EmptyState from '@/components/EmptyState';
 import HealthSummary from '@/components/HealthSummary';
 import MySearchSection from '@/components/MySearchSection';
 import PageHeader from '@/components/PageHeader';
-import SectionHeader from '@/components/SectionHeader';
+import SectionHeader, { SectionLink } from '@/components/SectionHeader';
 import StatCard, { StatGrid } from '@/components/StatCard';
-import { Button } from '@/components/ui/button';
 import type { DashboardPageProps } from '@/contracts/pages';
 
 export default function Dashboard({ mySearch, counts, listingCounts, openQuarantineCount, hidesBlocked }: DashboardPageProps) {
@@ -25,20 +24,13 @@ export default function Dashboard({ mySearch, counts, listingCounts, openQuarant
                 }
             />
 
-            <div className="flex flex-col gap-10">
+            <div className="section-stack">
                 <section aria-labelledby="my-search-heading" className="flex flex-col gap-4">
                     <SectionHeader
                         id="my-search-heading"
                         title="My search"
                         description="What needs a follow-up, what is under way and what is new in your feed."
-                        actions={
-                            <Button variant="outline" size="sm" asChild>
-                                <Link href={nav.applications}>
-                                    <Send aria-hidden="true" />
-                                    Open applications
-                                </Link>
-                            </Button>
-                        }
+                        actions={<SectionLink href={nav.applications}>Open applications</SectionLink>}
                     />
                     <MySearchSection search={mySearch} />
                 </section>
@@ -50,14 +42,7 @@ export default function Dashboard({ mySearch, counts, listingCounts, openQuarant
                                 id="source-health-heading"
                                 title="Source health"
                                 description="Every job board Sift polls, grouped by its current state."
-                                actions={
-                                    <Button variant="outline" size="sm" asChild>
-                                        <Link href={nav.sources}>
-                                            <Activity aria-hidden="true" />
-                                            Open sources health
-                                        </Link>
-                                    </Button>
-                                }
+                                actions={<SectionLink href={nav.sources}>Open sources health</SectionLink>}
                             />
                             {counts.total === 0 ? (
                                 <EmptyState icon={Activity} title="No sources are registered yet." />
@@ -75,18 +60,8 @@ export default function Dashboard({ mySearch, counts, listingCounts, openQuarant
                                 }`}
                                 actions={
                                     <>
-                                        <Button variant="outline" size="sm" asChild>
-                                            <Link href={nav.listings}>
-                                                <BriefcaseBusiness aria-hidden="true" />
-                                                Browse listings
-                                            </Link>
-                                        </Button>
-                                        <Button variant="outline" size="sm" asChild>
-                                            <Link href={nav.quarantine}>
-                                                <ShieldAlert aria-hidden="true" />
-                                                Review quarantine
-                                            </Link>
-                                        </Button>
+                                        <SectionLink href={nav.listings}>Browse listings</SectionLink>
+                                        <SectionLink href={nav.quarantine}>Review quarantine</SectionLink>
                                     </>
                                 }
                             />

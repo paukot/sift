@@ -150,114 +150,127 @@ export default function PresetEditor({ mode, preset, baseVersion, configuration,
                 />
             </div>
 
-            <form onSubmit={submit} className="flex flex-col gap-6">
-                <Section title="Basics">
-                    <Field label="Name" wide error={errorFor(errors, 'name')}>
-                        {({ id, invalid, describedBy }) => (
-                            <Input
-                                id={id}
-                                maxLength={120}
-                                required
-                                aria-invalid={invalid}
-                                aria-describedby={describedBy}
-                                value={asText(document.name)}
-                                onChange={(event) => update({ name: event.target.value })}
-                            />
-                        )}
-                    </Field>
-                    <Field label="Description (optional)" error={form.errors.description}>
-                        {({ id, invalid, describedBy }) => (
-                            <Input
-                                id={id}
-                                maxLength={500}
-                                aria-invalid={invalid}
-                                aria-describedby={describedBy}
-                                value={form.data.description}
-                                onChange={(event) => form.setData('description', event.target.value)}
-                            />
-                        )}
-                    </Field>
-                    <Field label="Priority" hint="Lower numbers win when two presets score a listing the same." error={form.errors.priority}>
-                        {({ id, invalid, describedBy }) => (
-                            <Input
-                                id={id}
-                                type="number"
-                                min={1}
-                                max={1000}
-                                required
-                                aria-invalid={invalid}
-                                aria-describedby={describedBy}
-                                value={form.data.priority}
-                                onChange={(event) => form.setData('priority', event.target.value)}
-                            />
-                        )}
-                    </Field>
-                </Section>
+            <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_24rem]">
+                <form onSubmit={submit} className="flex min-w-0 flex-col gap-8">
+                    <div className="section-stack">
+                        <Section title="Basics">
+                            <Field label="Name" wide error={errorFor(errors, 'name')}>
+                                {({ id, invalid, describedBy }) => (
+                                    <Input
+                                        id={id}
+                                        maxLength={120}
+                                        required
+                                        aria-invalid={invalid}
+                                        aria-describedby={describedBy}
+                                        value={asText(document.name)}
+                                        onChange={(event) => update({ name: event.target.value })}
+                                    />
+                                )}
+                            </Field>
+                            <Field label="Description (optional)" error={form.errors.description}>
+                                {({ id, invalid, describedBy }) => (
+                                    <Input
+                                        id={id}
+                                        maxLength={500}
+                                        aria-invalid={invalid}
+                                        aria-describedby={describedBy}
+                                        value={form.data.description}
+                                        onChange={(event) => form.setData('description', event.target.value)}
+                                    />
+                                )}
+                            </Field>
+                            <Field label="Priority" hint="Lower numbers win when two presets score a listing the same." error={form.errors.priority}>
+                                {({ id, invalid, describedBy }) => (
+                                    <Input
+                                        id={id}
+                                        type="number"
+                                        min={1}
+                                        max={1000}
+                                        required
+                                        aria-invalid={invalid}
+                                        aria-describedby={describedBy}
+                                        value={form.data.priority}
+                                        onChange={(event) => form.setData('priority', event.target.value)}
+                                    />
+                                )}
+                            </Field>
+                        </Section>
 
-                <SearchSection {...section} />
-                <SkillsSection {...section} />
-                <PlaceSection {...section} />
-                <PaySection {...section} />
-                <EmployerSection {...section} />
-                <UnknownSection {...section} />
-                <ScoringSection {...section} />
+                        <SearchSection {...section} />
+                        <SkillsSection {...section} />
+                        <PlaceSection {...section} />
+                        <PaySection {...section} />
+                        <EmployerSection {...section} />
+                        <UnknownSection {...section} />
+                        <ScoringSection {...section} />
 
-                <details className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
-                    <summary className="text-sm font-medium text-foreground">Advanced: edit JSON</summary>
-                    <label htmlFor={jsonId} className="sr-only">
-                        Configuration (JSON)
-                    </label>
-                    <Textarea
-                        id={jsonId}
-                        rows={24}
-                        spellCheck={false}
-                        value={jsonDraft ?? JSON.stringify(document, null, 4)}
-                        onChange={(event) => editJson(event.target.value)}
-                        onBlur={() => !jsonIsInvalid && setJsonDraft(null)}
-                        aria-invalid={jsonIsInvalid}
-                        aria-describedby={`${jsonId}-note`}
-                        className="mt-3 font-mono text-xs leading-6"
-                    />
-                    <p
-                        id={`${jsonId}-note`}
-                        className={
-                            jsonIsInvalid
-                                ? 'mt-1.5 text-xs leading-5 font-medium text-destructive'
-                                : 'mt-1.5 text-xs leading-5 text-muted-foreground'
-                        }
-                    >
-                        {jsonIsInvalid
-                            ? 'This is not a JSON object yet, so the form above still shows the last version that was.'
-                            : 'The same configuration as the fields above; a change in either shows in both.'}
-                    </p>
-                </details>
-
-                <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-popover/95 px-5 py-3 shadow-xl backdrop-blur-md">
-                    <p role="status" className="text-sm text-foreground-secondary">
-                        {summary}
-                    </p>
-                    <div className="flex items-center gap-2.5">
-                        <Link href={urls.cancel} className={buttonVariants({ variant: 'outline' })}>
-                            Cancel
-                        </Link>
-                        <Button type="submit" disabled={form.processing || jsonIsInvalid}>
-                            {form.processing ? 'Saving…' : isCreate ? 'Create preset' : 'Save'}
-                        </Button>
+                        <details>
+                            <summary className="text-sm font-medium text-foreground">Advanced: edit JSON</summary>
+                            <label htmlFor={jsonId} className="sr-only">
+                                Configuration (JSON)
+                            </label>
+                            <Textarea
+                                id={jsonId}
+                                rows={24}
+                                spellCheck={false}
+                                value={jsonDraft ?? JSON.stringify(document, null, 4)}
+                                onChange={(event) => editJson(event.target.value)}
+                                onBlur={() => !jsonIsInvalid && setJsonDraft(null)}
+                                aria-invalid={jsonIsInvalid}
+                                aria-describedby={`${jsonId}-note`}
+                                className="mt-3 font-mono text-xs leading-6"
+                            />
+                            <p
+                                id={`${jsonId}-note`}
+                                className={
+                                    jsonIsInvalid
+                                        ? 'mt-1.5 text-xs leading-5 font-medium text-destructive'
+                                        : 'mt-1.5 text-xs leading-5 text-muted-foreground'
+                                }
+                            >
+                                {jsonIsInvalid
+                                    ? 'This is not a JSON object yet, so the form above still shows the last version that was.'
+                                    : 'The same configuration as the fields above; a change in either shows in both.'}
+                            </p>
+                        </details>
                     </div>
-                </div>
-            </form>
 
-            {previewed !== null && !preview.hasErrors && (
-                <div className="flex flex-col gap-3">
-                    {isStale && (
-                        <Alert role="status" variant="warning">
-                            <TriangleAlert aria-hidden="true" />
-                            <AlertTitle className="font-normal">Updating the preview…</AlertTitle>
-                        </Alert>
+                    <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background px-5 py-3 shadow-xl">
+                        <p role="status" className="text-sm text-foreground-secondary">
+                            {summary}
+                        </p>
+                        <div className="flex items-center gap-2.5">
+                            <Link href={urls.cancel} className={buttonVariants({ variant: 'outline' })}>
+                                Cancel
+                            </Link>
+                            <Button type="submit" disabled={form.processing || jsonIsInvalid}>
+                                {form.processing ? 'Saving…' : isCreate ? 'Create preset' : 'Save'}
+                            </Button>
+                        </div>
+                    </div>
+                </form>
+
+                <aside aria-label="Preview" className="side-rail flex flex-col gap-3">
+                    {previewed !== null && !preview.hasErrors ? (
+                        <>
+                            {isStale && (
+                                <Alert role="status" variant="warning">
+                                    <TriangleAlert aria-hidden="true" />
+                                    <AlertTitle className="font-normal">Updating the preview…</AlertTitle>
+                                </Alert>
+                            )}
+                            <PresetPreviewPanel result={previewed.result} />
+                        </>
+                    ) : (
+                        <div className="flex flex-col gap-2 rounded-xl border border-border p-5">
+                            <p className="text-base font-semibold text-foreground">Preview</p>
+                            <p className="text-sm leading-6 text-muted-foreground">
+                                What this preset would select from the stored listings appears here as you edit.
+                            </p>
+                        </div>
                     )}
-                    <PresetPreviewPanel result={previewed.result} />
-                </div>
-            )}
+                </aside>
+            </div>
         </>
     );
 }

@@ -15,7 +15,7 @@ function PresetRow({ preset }: { preset: PresetListItem }) {
     return (
         <tr>
             <th scope="row" className="min-w-64">
-                <Link href={preset.urls.show} className="link font-medium">
+                <Link href={preset.urls.show} className="link-title">
                     {preset.name}
                 </Link>
                 {preset.description !== null && <div className="mt-0.5 text-xs leading-5 text-muted-foreground">{preset.description}</div>}
@@ -56,8 +56,8 @@ function PresetRow({ preset }: { preset: PresetListItem }) {
                     {preset.versionCount > 1 && <div className="text-xs leading-5 text-muted-foreground">{preset.versionCount} versions</div>}
                 </div>
             </td>
-            <td className="tabular-nums text-foreground">{preset.priority}</td>
-            <td className="font-semibold tabular-nums text-foreground">{preset.matchCount}</td>
+            <td className="num text-foreground">{preset.priority}</td>
+            <td className="num font-medium text-foreground">{preset.matchCount}</td>
             <td>
                 <div className="flex justify-end gap-1.5">
                     {!isArchived && (
@@ -108,7 +108,7 @@ export default function PresetsIndex({ presets, showArchived, archivedCount, url
             {presets.length === 0 ? (
                 <EmptyState icon={SlidersHorizontal} title={archivedCount > 0 ? 'All your presets are archived.' : 'You have no presets yet.'}>
                     Create one, or install the shipped templates with{' '}
-                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+                    <code className="rounded-sm bg-background px-2 py-0.5 font-mono text-[13px] text-foreground">
                         php artisan presets:install-templates
                     </code>
                     .

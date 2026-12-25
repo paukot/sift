@@ -16,8 +16,8 @@ type SectionHeaderProps = {
  */
 export default function SectionHeader({ title, description, actions, id, className }: SectionHeaderProps) {
     return (
-        <div className={cn('flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-6', className)}>
-            <div className="flex min-w-0 flex-col gap-1">
+        <div className={cn('flex flex-wrap items-end justify-between gap-x-6 gap-y-2', className)}>
+            <div className="flex min-w-0 flex-1 basis-72 flex-col gap-1">
                 <h2 id={id} className="text-xl leading-7 font-semibold text-foreground">
                     {title}
                 </h2>
@@ -25,7 +25,7 @@ export default function SectionHeader({ title, description, actions, id, classNa
                     <p className="max-w-3xl text-sm leading-6 text-muted-foreground">{description}</p>
                 )}
             </div>
-            {actions !== undefined && <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2">{actions}</div>}
+            {actions !== undefined && <div className="flex flex-wrap items-center gap-x-5 gap-y-2">{actions}</div>}
         </div>
     );
 }

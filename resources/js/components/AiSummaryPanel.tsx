@@ -18,13 +18,13 @@ function SummaryBody({ summary }: { summary: AiSummaryDetail }) {
                             <li key={`${item.text}-${index}`} className="text-sm leading-6 text-foreground">
                                 {item.text}
                                 <details className="ml-2 inline-block align-top text-xs text-muted-foreground">
-                                    <summary className="cursor-pointer text-primary">
+                                    <summary className="cursor-pointer text-ring">
                                         evidence<span className="sr-only"> for: {item.text}</span>
                                     </summary>
-                                    <ul className="mt-1 flex flex-col gap-1 rounded-md border border-border-subtle bg-card/80 p-2.5 text-xs leading-5">
+                                    <ul className="mt-1 flex flex-col gap-1 rounded-md bg-surface-subtle p-2.5 text-xs leading-5">
                                         {item.evidence.map((evidence) => (
                                             <li key={evidence.id} className="break-words text-foreground-secondary">
-                                                <span className="font-mono font-medium text-foreground">{evidence.id}</span>
+                                                <span className="num font-medium text-foreground">{evidence.id}</span>
                                                 {evidence.line === null ? ' (the listing text has changed)' : `: ${evidence.line}`}
                                             </li>
                                         ))}
@@ -75,11 +75,11 @@ export default function AiSummaryPanel({ ai, sourceName }: { ai: ListingAi; sour
         return (
             <section
                 aria-label={`Summary of the listing on ${sourceName}`}
-                className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface-subtle p-4"
+                className="flex flex-col gap-2 rounded-xl border border-border bg-background p-5"
             >
-                <h4 className="text-sm font-semibold text-foreground">
+                <h4 className="eyebrow leading-5">
                     Summary{' '}
-                    <span className="font-normal text-muted-foreground">
+                    <span className="font-normal tracking-normal normal-case">
                         · start of the source’s description. Gemini is not set up.
                     </span>
                 </h4>
@@ -91,12 +91,12 @@ export default function AiSummaryPanel({ ai, sourceName }: { ai: ListingAi; sour
     return (
         <section
             aria-label={`AI summary of the listing on ${sourceName}`}
-            className="flex flex-col gap-3 rounded-lg border border-primary/30 bg-primary/8 p-4"
+            className="flex flex-col gap-3 rounded-xl border border-border bg-background p-5"
         >
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-sm font-semibold text-foreground">
+                <h4 className="eyebrow leading-5">
                     AI summary{' '}
-                    <span className="font-normal text-muted-foreground">
+                    <span className="font-normal tracking-normal normal-case">
                         · generated, may be wrong. Check it against the source.
                     </span>
                 </h4>

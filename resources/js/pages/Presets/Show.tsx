@@ -36,7 +36,7 @@ function VersionCard({ version, archived }: { version: PresetVersionItem; archiv
     };
 
     return (
-        <li className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+        <li className="flex flex-col gap-4 p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex flex-col gap-1">
                     <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold text-foreground">
@@ -56,7 +56,7 @@ function VersionCard({ version, archived }: { version: PresetVersionItem; archiv
                                 first activated <LocalTime value={version.activatedAt} />
                             </>
                         )}{' '}
-                        · <span className="font-mono">{version.shortHash}</span>
+                        · <span className="num">{version.shortHash}</span>
                     </p>
                 </div>
 
@@ -71,7 +71,7 @@ function VersionCard({ version, archived }: { version: PresetVersionItem; archiv
                         </Link>
                     )}
                     {!archived && !version.isActive && (
-                        <Button type="button" size="sm" onClick={activate} disabled={activating}>
+                        <Button type="button" variant="outline" size="sm" onClick={activate} disabled={activating}>
                             {activating && <LoaderCircle className="animate-spin" aria-hidden="true" />}
                             {activating ? 'Working…' : version.isRollback ? 'Roll back to this version' : 'Activate'}
                         </Button>
@@ -95,8 +95,8 @@ function VersionCard({ version, archived }: { version: PresetVersionItem; archiv
             </FactList>
 
             <details>
-                <summary className="text-sm font-medium text-primary">Show the configuration</summary>
-                <pre className="relative mt-3 max-h-96 overflow-auto rounded-lg border border-border-subtle bg-surface-subtle p-4 font-mono text-xs leading-6 text-foreground-secondary">
+                <summary className="text-sm font-medium text-ring">Show the configuration</summary>
+                <pre className="relative mt-3 max-h-96 overflow-auto rounded-lg bg-surface-subtle p-4 font-mono text-[13px] leading-6 text-foreground-secondary">
                     {version.configurationJson}
                 </pre>
             </details>
@@ -134,7 +134,7 @@ export default function PresetShow({ preset, activeVersionId, versions, urls }: 
                                     <br />
                                 </>
                             )}
-                            Priority {preset.priority} · {preset.matchCount} open {preset.matchCount === 1 ? 'match' : 'matches'} in your
+                            Priority <span className="num">{preset.priority}</span> · <span className="num">{preset.matchCount}</span> open {preset.matchCount === 1 ? 'match' : 'matches'} in your
                             feed
                         </>
                     }
@@ -190,7 +190,7 @@ export default function PresetShow({ preset, activeVersionId, versions, urls }: 
 
             <section aria-labelledby="versions-heading" className="flex flex-col gap-4">
                 <SectionHeader id="versions-heading" title="Version history" />
-                <ul className="flex flex-col gap-4">
+                <ul className="divide-y divide-border rounded-xl border border-border bg-card">
                     {versions.map((version) => (
                         <VersionCard key={version.id} version={version} archived={isArchived} />
                     ))}

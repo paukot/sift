@@ -11,16 +11,16 @@ function Sample({ sample }: { sample: PreviewSampleItem }) {
     const isAdmin = usePage().props.auth.user?.isAdmin === true;
 
     return (
-        <li className="rounded-xl border border-border bg-card shadow-xs">
+        <li>
             <details>
                 <summary className="flex w-full cursor-pointer flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 text-sm">
-                    <span className="inline-block min-w-10 num font-medium text-primary">
+                    <span className="inline-block num min-w-7 font-medium text-foreground">
                         <span className="sr-only">Score </span>
                         {sample.score}
                     </span>
                     <span className="font-medium text-foreground">{sample.title}</span>
                     {sample.employerName !== null && <span className="text-foreground-secondary">{sample.employerName}</span>}
-                    <span className="font-mono text-xs text-muted-foreground">{sample.sourceCode}</span>
+                    <span className="num text-xs text-muted-foreground">{sample.sourceCode}</span>
                 </summary>
                 <div className="flex flex-col gap-3 border-t border-border-subtle px-4 py-3.5">
                     <ul className="flex flex-col gap-2">
@@ -52,7 +52,7 @@ function SampleList({ title, hint, samples }: { title: string; hint: string; sam
             {samples.length === 0 ? (
                 <p className="text-sm text-muted-foreground">None.</p>
             ) : (
-                <ul className="flex flex-col gap-2.5">
+                <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
                     {samples.map((sample) => (
                         <Sample key={sample.listingId} sample={sample} />
                     ))}
@@ -74,7 +74,7 @@ export default function PresetPreviewPanel({ result }: PresetPreviewPanelProps) 
     const share = result.evaluatedCount === 0 ? 0 : Math.round((result.eligibleCount * 100) / result.evaluatedCount);
 
     return (
-        <section aria-label="Preview result" className="flex flex-col gap-5 rounded-xl border border-border-subtle bg-surface-subtle p-5">
+        <section aria-label="Preview result" className="flex flex-col @container gap-5 rounded-xl border border-border bg-card p-5">
             <header className="flex flex-col gap-1">
                 <h3 className="text-base font-semibold text-foreground">Preview</h3>
                 <p className="text-xs leading-5 text-muted-foreground">
@@ -97,7 +97,7 @@ export default function PresetPreviewPanel({ result }: PresetPreviewPanelProps) 
                 </div>
             )}
 
-            <StatGrid className="grid-cols-2">
+            <StatGrid className="grid-cols-2 @2xl:grid-cols-4">
                 <StatCard label="Evaluated" value={result.evaluatedCount} srSuffix="listings" />
                 <StatCard
                     label="Selected"
@@ -139,7 +139,7 @@ export default function PresetPreviewPanel({ result }: PresetPreviewPanelProps) 
                 </section>
             )}
 
-            <div className="grid gap-5 lg:grid-cols-2">
+            <div className="grid gap-5 @3xl:grid-cols-2">
                 <SampleList title="Best selected listings" hint="Highest scores first." samples={result.included} />
                 <SampleList
                     title="Closest excluded listings"

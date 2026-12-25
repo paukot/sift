@@ -2,7 +2,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import {
     ArrowDownWideNarrow,
     Banknote,
-    Briefcase,
+    ChevronDown,
     CircleMinus,
     Code2,
     Download,
@@ -10,7 +10,6 @@ import {
     Globe,
     GraduationCap,
     Laptop,
-    Layers,
     LoaderCircle,
     MapPin,
     RefreshCw,
@@ -22,7 +21,7 @@ import {
     Tag,
     X,
 } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useId, useState } from 'react';
 import AppliedMarker from '@/components/AppliedMarker';
 import BlockCompanyControl from '@/components/BlockCompanyControl';
 import BlockedBadge from '@/components/BlockedBadge';
@@ -70,6 +69,9 @@ function hasActiveFilters(filters: FeedFilters): boolean {
     );
 }
 
+const toggleClasses =
+    'inline-flex h-9 items-center gap-1.5 rounded-lg border bg-background px-3 text-xs font-medium transition-colors hover:bg-surface-subtle';
+
 const cardId = (clusterId: string) => `vacancy-${clusterId}`;
 
 type FeedCardProps = { item: FeedRow; today: string; selected: boolean; onToggle: () => void; onActed: () => void };
@@ -81,136 +83,115 @@ function FeedCard({ item, today, selected, onToggle, onActed }: FeedCardProps) {
             tabIndex={-1}
             aria-label={item.title}
             className={cn(
-                'rounded-xl border border-border bg-card p-5 shadow-xs transition-colors outline-none hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring',
-                selected && 'border-primary/50 bg-primary/5',
+                'group/row relative flex items-start gap-3 p-4 transition-colors outline-none hover:bg-surface-subtle/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:gap-5 sm:p-5',
+                item.isApplied && 'before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary',
+                selected && 'bg-surface-subtle',
             )}
         >
-            <div className="flex items-start gap-4">
+            <div className="flex shrink-0 flex-col items-center gap-3 sm:flex-row sm:items-start sm:gap-4">
                 <Checkbox
                     checked={selected}
                     onCheckedChange={onToggle}
                     aria-label={`Select ${item.title}`}
                     className="mt-1 shrink-0"
                 />
-                <ScoreTile score={item.score} size="sm" applied={item.isApplied} />
+                {/* A fixed column, so titles line up whether or not the tile carries the "Applied" badge. */}
+                <div className="flex w-20 justify-center">
+                    <ScoreTile score={item.score} size="sm" applied={item.isApplied} />
+                </div>
+            </div>
 
-                <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-                    <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                        <div className="flex min-w-0 flex-col gap-0.5">
-                            <h2 className="text-base font-semibold leading-snug">
-                                <Link href={item.urls.show} className="rounded-xs text-foreground transition-colors hover:text-primary">
-                                    {item.title}
+            <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+                <div className="flex flex-col gap-1 lg:flex-row lg:items-start lg:justify-between lg:gap-6">
+                    <div className="flex min-w-0 flex-col gap-1">
+                        <h2 className="text-base leading-snug font-semibold break-words">
+                            <Link href={item.urls.show} className="link-title font-semibold">
+                                {item.title}
+                            </Link>
+                        </h2>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
+                            {item.urls.employer !== null && item.employerName !== null ? (
+                                <Link href={item.urls.employer} className="link-title font-normal text-foreground-secondary">
+                                    {item.employerName}
+                                    <span className="sr-only">: show only this employer</span>
                                 </Link>
-                            </h2>
-                            <p className="text-sm text-muted-foreground">
-                                {item.urls.employer !== null && item.employerName !== null ? (
-                                    <Link href={item.urls.employer} className="link font-normal text-foreground-secondary hover:text-primary">
-                                        {item.employerName}
-                                        <span className="sr-only">: show only this employer</span>
-                                    </Link>
-                                ) : (
-                                    (item.employerName ?? 'Employer unknown')
-                                )}
-                            </p>
-                        </div>
-
-                        {item.salary !== null ? (
-                            <span className="inline-flex w-fit shrink-0 items-center rounded-lg border border-border-subtle bg-surface-subtle/80 px-2.5 py-1 text-xs font-semibold text-foreground tabular-nums">
-                                {item.salary}
-                            </span>
-                        ) : (
-                            <span className="shrink-0 text-xs text-muted-foreground">Salary not published</span>
-                        )}
-                    </div>
-
-                    {(item.isNew ||
-                        (item.isChanged && !item.isNew) ||
-                        item.block !== null ||
-                        item.isClosed ||
-                        item.sourceCount > 1 ||
-                        item.workflowStatus !== 'new') && (
-                        <div className="flex flex-wrap items-center gap-1.5">
+                            ) : (
+                                <span>{item.employerName ?? 'Employer unknown'}</span>
+                            )}
                             {item.isNew && (
                                 <StatusPill tone="success" icon={Sparkles}>
                                     New
                                 </StatusPill>
                             )}
-                            {item.isChanged && !item.isNew && <StatusPill tone="warning">Changed</StatusPill>}
+                            {item.isChanged && !item.isNew && (
+                                <StatusPill tone="warning" icon={RefreshCw}>
+                                    Changed
+                                </StatusPill>
+                            )}
                             {item.block !== null && <BlockedBadge />}
                             {item.isClosed && (
                                 <StatusPill tone="neutral" icon={CircleMinus}>
                                     No longer listed
                                 </StatusPill>
                             )}
-                            {item.sourceCount > 1 && (
-                                <StatusPill tone="primary" icon={Layers}>
-                                    {item.sourceCount} sources
-                                    <span className="sr-only"> ({item.sources.join(', ')})</span>
-                                </StatusPill>
+                            {/* The tile already carries the "Applied" badge. */}
+                            {item.workflowStatus !== 'new' && !(item.isApplied && item.workflowStatus === 'applied') && (
+                                <WorkflowStatusBadge status={item.workflowStatus} />
                             )}
-                            {item.workflowStatus !== 'new' && <WorkflowStatusBadge status={item.workflowStatus} />}
                         </div>
-                    )}
-
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-5 text-foreground-secondary">
-                        <span className="inline-flex items-center gap-1.5">
-                            <Laptop className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                            {item.workModes.length > 0 ? item.workModes.join(' or ') : (item.workMode ?? 'Work mode unspecified')}
-                        </span>
-                        {item.seniority !== null && (
-                            <>
-                                <span aria-hidden="true" className="text-border">
-                                    ·
-                                </span>
-                                <span className="inline-flex items-center gap-1.5">
-                                    <Briefcase className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                                    {item.seniority}
-                                </span>
-                            </>
-                        )}
-                        <span aria-hidden="true" className="text-border">
-                            ·
-                        </span>
-                        <span className="text-muted-foreground">
-                            {item.sourceCount === 1 ? 'Listed on' : `Listed on ${item.sourceCount} sources:`} {item.sources.join(', ')}
-                        </span>
                     </div>
 
-                    {item.technologies.length > 0 && (
-                        <ul className="flex flex-wrap gap-1.5" aria-label="Technologies">
-                            {item.technologies.map((technology) => (
-                                <li key={technology}>
-                                    <TechChip>{technology}</TechChip>
-                                </li>
-                            ))}
-                        </ul>
+                    {item.salary !== null ? (
+                        <span className="num shrink-0 text-sm leading-6 font-medium text-foreground">{item.salary}</span>
+                    ) : (
+                        <span className="shrink-0 text-xs leading-6 text-muted-foreground">Salary not published</span>
                     )}
-
-                    <p className="text-xs leading-5 text-muted-foreground">
-                        Matched by <span className="font-medium text-foreground-secondary">{item.presetName}</span> ·{' '}
-                        {item.publishedAt !== null ? 'published ' : 'first seen '}
-                        <LocalTime value={item.publishedAt ?? item.firstSeenAt} />
-                        {item.materialChangeAt !== null && (
-                            <>
-                                {' '}
-                                · changed <LocalTime value={item.materialChangeAt} />
-                            </>
-                        )}
-                    </p>
-
-                    {item.applied !== null && <AppliedMarker on={item.applied.on} via={item.applied.via} />}
-
-                    <FeedQuickActions
-                        item={item}
-                        today={today}
-                        onDone={onActed}
-                        trailing={
-                            item.employerId !== null ? (
-                                <BlockCompanyControl employerId={item.employerId} employerName={item.employerName} block={item.block} />
-                            ) : undefined
-                        }
-                    />
                 </div>
+
+                <p className="text-sm leading-6 text-foreground-secondary">
+                    {[
+                        item.workModes.length > 0 ? item.workModes.join(' or ') : (item.workMode ?? 'Work mode unspecified'),
+                        item.seniority,
+                        `${item.sourceCount === 1 ? 'on' : `on ${item.sourceCount} sources:`} ${item.sources.join(', ')}`,
+                    ]
+                        .filter((fact) => fact !== null)
+                        .join(' · ')}
+                </p>
+
+                {item.technologies.length > 0 && (
+                    <ul className="flex flex-wrap gap-1.5" aria-label="Technologies">
+                        {item.technologies.map((technology) => (
+                            <li key={technology}>
+                                <TechChip>{technology}</TechChip>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+
+                <p className="text-xs leading-5 text-muted-foreground">
+                    Matched by <span className="font-medium text-foreground-secondary">{item.presetName}</span> ·{' '}
+                    {item.publishedAt !== null ? 'published ' : 'first seen '}
+                    <LocalTime value={item.publishedAt ?? item.firstSeenAt} />
+                    {item.materialChangeAt !== null && (
+                        <>
+                            {' '}
+                            · changed <LocalTime value={item.materialChangeAt} />
+                        </>
+                    )}
+                </p>
+
+                {item.applied !== null && <AppliedMarker on={item.applied.on} via={item.applied.via} />}
+
+                <FeedQuickActions
+                    item={item}
+                    today={today}
+                    onDone={onActed}
+                    trailing={
+                        item.employerId !== null ? (
+                            <BlockCompanyControl employerId={item.employerId} employerName={item.employerName} block={item.block} />
+                        ) : undefined
+                    }
+                />
             </div>
         </li>
     );
@@ -218,6 +199,13 @@ function FeedCard({ item, today, selected, onToggle, onActed }: FeedCardProps) {
 
 export default function FeedIndex({ filters, options, items, today, pagination, urls }: FeedIndexPageProps) {
     const filtered = hasActiveFilters(filters);
+    const moreFiltersId = useId();
+    const [showsMore, setShowsMore] = useState(false);
+    const foldedCount =
+        [filters.preset, filters.minScore, filters.source, filters.salary].filter((value) => value !== '').length +
+        [filters.workMode, filters.seniority, filters.technology, filters.city, filters.contract, filters.status].filter(
+            (values) => values.length > 0,
+        ).length;
     const [searchText, setSearchText] = useState(filters.q);
     const [filtering, setFiltering] = useState(false);
     const [picked, setPicked] = useState<string[]>([]);
@@ -320,8 +308,8 @@ export default function FeedIndex({ filters, options, items, today, pagination, 
                 }
             />
 
-            <section aria-label="Feed filters" className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-                <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4">
+            <section aria-label="Feed filters" className="overflow-hidden rounded-xl border border-border bg-card">
+                <div className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
                     <form onSubmit={submitSearch} className="relative flex min-w-0 flex-1 items-center">
                         <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" aria-hidden="true" />
                         <Input
@@ -358,13 +346,11 @@ export default function FeedIndex({ filters, options, items, today, pagination, 
                             aria-pressed={filters.onlyNew}
                             onClick={() => updateFilter({ onlyNew: !filters.onlyNew })}
                             className={cn(
-                                'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors',
-                                filters.onlyNew
-                                    ? 'border-success/45 bg-success/12 text-success'
-                                    : 'border-border bg-surface-subtle/60 text-foreground-secondary hover:border-ring/50 hover:text-foreground',
+                                toggleClasses,
+                                filters.onlyNew ? 'border-primary text-foreground' : 'border-border text-foreground-secondary hover:text-foreground',
                             )}
                         >
-                            <Sparkles className="size-3.5" aria-hidden="true" />
+                            <Sparkles className={cn('size-3.5', filters.onlyNew && 'text-primary')} aria-hidden="true" />
                             New
                         </button>
                         <button
@@ -372,13 +358,11 @@ export default function FeedIndex({ filters, options, items, today, pagination, 
                             aria-pressed={filters.onlyChanged}
                             onClick={() => updateFilter({ onlyChanged: !filters.onlyChanged })}
                             className={cn(
-                                'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors',
-                                filters.onlyChanged
-                                    ? 'border-warning/45 bg-warning/12 text-warning'
-                                    : 'border-border bg-surface-subtle/60 text-foreground-secondary hover:border-ring/50 hover:text-foreground',
+                                toggleClasses,
+                                filters.onlyChanged ? 'border-primary text-foreground' : 'border-border text-foreground-secondary hover:text-foreground',
                             )}
                         >
-                            <RefreshCw className="size-3.5" aria-hidden="true" />
+                            <RefreshCw className={cn('size-3.5', filters.onlyChanged && 'text-primary')} aria-hidden="true" />
                             Changed
                         </button>
                         <SingleSelectFilter
@@ -394,10 +378,32 @@ export default function FeedIndex({ filters, options, items, today, pagination, 
                             showBlocked={filters.showBlocked}
                             onChange={(patch) => updateFilter(patch)}
                         />
+                        <button
+                            type="button"
+                            aria-expanded={showsMore}
+                            aria-controls={moreFiltersId}
+                            onClick={() => setShowsMore(!showsMore)}
+                            className={cn(
+                                toggleClasses,
+                                'lg:hidden',
+                                foldedCount > 0 ? 'border-primary/60 text-foreground' : 'border-border text-foreground-secondary hover:text-foreground',
+                            )}
+                        >
+                            <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+                            Filters
+                            {foldedCount > 0 && <span className="num text-primary">({foldedCount})</span>}
+                            <ChevronDown className={cn('size-3.5 text-muted-foreground transition-transform', showsMore && 'rotate-180')} aria-hidden="true" />
+                        </button>
+                        {filtering && (
+                            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" role="status">
+                                <LoaderCircle className="size-3.5 animate-spin text-primary" aria-hidden="true" />
+                                Updating…
+                            </span>
+                        )}
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle bg-surface-subtle/35 px-4 py-3 sm:px-5">
+                <div id={moreFiltersId} className={cn('border-t border-border-subtle px-4 py-3', !showsMore && 'max-lg:hidden')}>
                     <div className="flex flex-wrap items-center gap-2">
                         {options.presets.length > 0 && (
                             <SingleSelectFilter
@@ -500,13 +506,6 @@ export default function FeedIndex({ filters, options, items, today, pagination, 
                             />
                         )}
                     </div>
-
-                    {filtering && (
-                        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" role="status">
-                            <LoaderCircle className="size-3.5 animate-spin text-primary" aria-hidden="true" />
-                            Updating…
-                        </span>
-                    )}
                 </div>
 
                 {filtered && (
@@ -531,11 +530,15 @@ export default function FeedIndex({ filters, options, items, today, pagination, 
                     </EmptyState>
                 )
             ) : (
-                <div className="flex flex-col gap-3">
+                <div className="rounded-xl border border-border bg-card">
                     <div
                         role="group"
                         aria-label="Bulk actions"
-                        className="sticky top-[calc(var(--topbar-height)+0.75rem)] z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-popover/95 px-4 py-2.5 shadow-lg backdrop-blur-md"
+                        className={cn(
+                            'top-(--topbar-height) z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-xl border-b border-border bg-background px-4 py-2.5 sm:sticky sm:px-5',
+                            // On a phone the bar takes two lines, so it only stays in view while it has something to act on.
+                            chosen.length > 0 && 'sticky',
+                        )}
                     >
                         <div className="flex flex-wrap items-center gap-4">
                             <Label className="cursor-pointer font-normal text-foreground-secondary">
@@ -545,7 +548,7 @@ export default function FeedIndex({ filters, options, items, today, pagination, 
                                 />
                                 <span>Select all on this page</span>
                             </Label>
-                            <span role="status" className="text-sm font-medium text-muted-foreground tabular-nums">
+                            <span role="status" className="num text-xs text-muted-foreground">
                                 {chosen.length > 0 ? `${chosen.length} selected` : `${items.length} shown`}
                             </span>
                             {chosen.length > 0 && (
@@ -567,7 +570,7 @@ export default function FeedIndex({ filters, options, items, today, pagination, 
                             </Button>
                         </div>
                     </div>
-                    <ul className="flex flex-col gap-3" aria-label="Vacancies">
+                    <ul className="divide-y divide-border-subtle overflow-hidden rounded-b-xl" aria-label="Vacancies">
                         {items.map((item, position) => (
                             <FeedCard
                                 key={item.clusterId}

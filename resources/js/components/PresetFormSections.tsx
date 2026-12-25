@@ -69,9 +69,9 @@ export function Section({ title, description, children }: { title: string; descr
     const id = useId();
 
     return (
-        <section aria-labelledby={id} className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+        <section aria-labelledby={id} className="flex flex-col gap-5">
             <div className="flex flex-col gap-1">
-                <h2 id={id} className="text-lg font-semibold tracking-tight text-foreground">
+                <h2 id={id} className="eyebrow">
                     {title}
                 </h2>
                 {description !== undefined && <p className="text-sm leading-6 text-muted-foreground">{description}</p>}
@@ -536,7 +536,7 @@ export function ScoringSection({ document, update, errors, options }: SectionPro
                                 }
                                 className="h-2 w-full cursor-pointer rounded-full accent-primary"
                             />
-                            <span className="text-right font-semibold tabular-nums text-foreground">{weights[component.key]}</span>
+                            <span className="num text-right font-medium text-foreground">{weights[component.key]}</span>
                         </label>
                     ))}
                 </div>

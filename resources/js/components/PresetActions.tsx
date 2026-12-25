@@ -54,7 +54,7 @@ export default function PresetActions({ name, urls, archived, compact = false }:
         <>
             <Button
                 type="button"
-                variant="outline"
+                variant={compact ? 'ghost' : 'outline'}
                 size={compact ? 'icon-sm' : 'default'}
                 disabled={processing}
                 onClick={() => router.post(urls.duplicate, {}, track)}
@@ -67,7 +67,7 @@ export default function PresetActions({ name, urls, archived, compact = false }:
             {!archived && (
                 <Button
                     type="button"
-                    variant="outline"
+                    variant={compact ? 'ghost' : 'outline'}
                     size={compact ? 'icon-sm' : 'default'}
                     disabled={processing}
                     onClick={() => setConfirming(true)}

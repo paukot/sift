@@ -40,7 +40,7 @@ function StatusForm({ workflow, urls, sources }: { workflow: ClusterWorkflow; ur
     };
 
     return (
-        <form onSubmit={submit} aria-label="Change status" className="grid gap-4 md:grid-cols-2">
+        <form onSubmit={submit} aria-label="Change status" className="grid gap-4 @lg:grid-cols-2">
             <FormField label="Move to" htmlFor={statusId} error={errors.status} required>
                 <NativeSelect
                     id={statusId}
@@ -76,7 +76,7 @@ function StatusForm({ workflow, urls, sources }: { workflow: ClusterWorkflow; ur
                     onListingChange={(value) => setData('applied_listing_id', value)}
                 />
             )}
-            <div className="md:col-span-2">
+            <div className="@lg:col-span-2">
                 <Button type="submit" disabled={processing || data.status === ''}>
                     Change status
                 </Button>
@@ -103,7 +103,7 @@ function FollowUpForm({ workflow, urls }: { workflow: ClusterWorkflow; urls: Wor
     };
 
     return (
-        <form onSubmit={submit} aria-label="Follow-up" className="grid gap-4 md:grid-cols-3">
+        <form onSubmit={submit} aria-label="Follow-up" className="grid gap-4 @lg:grid-cols-3">
             <FormField label="Follow up on" htmlFor={dateId} error={errors.follow_up_on}>
                 <Input
                     id={dateId}
@@ -112,7 +112,7 @@ function FollowUpForm({ workflow, urls }: { workflow: ClusterWorkflow; urls: Wor
                     onChange={(event) => setData('follow_up_on', event.target.value)}
                 />
             </FormField>
-            <FormField label="Next action" htmlFor={actionId} error={errors.next_action} className="md:col-span-2">
+            <FormField label="Next action" htmlFor={actionId} error={errors.next_action} className="@lg:col-span-2">
                 <Input
                     id={actionId}
                     type="text"
@@ -121,7 +121,7 @@ function FollowUpForm({ workflow, urls }: { workflow: ClusterWorkflow; urls: Wor
                     onChange={(event) => setData('next_action', event.target.value)}
                 />
             </FormField>
-            <div className="flex flex-wrap gap-2.5 md:col-span-3">
+            <div className="flex flex-wrap gap-2.5 @lg:col-span-3">
                 <Button type="submit" variant="outline" disabled={processing}>
                     Save follow-up
                 </Button>
@@ -160,14 +160,14 @@ function Tags({ workflow, urls }: { workflow: ClusterWorkflow; urls: WorkflowUrl
                     {workflow.tags.map((tag) => (
                         <li
                             key={tag.id}
-                            className="inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/14 py-0.5 pr-1 pl-2.5 text-xs font-medium text-primary"
+                            className="inline-flex items-center gap-1 rounded-full border border-border py-0.5 pr-1 pl-2.5 text-xs font-medium text-foreground"
                         >
                             <span>{tag.name}</span>
                             <button
                                 type="button"
                                 onClick={() => remove(tag)}
                                 aria-label={`Remove the tag ${tag.name}`}
-                                className="rounded-sm p-0.5 transition-colors hover:bg-primary/25"
+                                className="rounded-full p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                             >
                                 <X className="size-3" aria-hidden="true" />
                             </button>
@@ -245,8 +245,8 @@ function Notes({ workflow, urls }: { workflow: ClusterWorkflow; urls: WorkflowUr
             {workflow.notes.length > 0 && (
                 <ul className="flex flex-col gap-3" aria-label="Notes on this vacancy">
                     {workflow.notes.map((note) => (
-                        <li key={note.id} className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface-subtle p-4">
-                            <p className="max-w-[70ch] whitespace-pre-wrap break-words text-[0.9375rem] leading-7 text-foreground-secondary">
+                        <li key={note.id} className="flex flex-col gap-2 rounded-lg bg-surface-subtle p-4">
+                            <p className="max-w-[70ch] whitespace-pre-wrap break-words text-sm leading-6 text-foreground-secondary">
                                 {note.body}
                             </p>
                             <div className="flex items-center justify-between gap-3 text-xs leading-5 text-muted-foreground">
@@ -258,7 +258,7 @@ function Notes({ workflow, urls }: { workflow: ClusterWorkflow; urls: WorkflowUr
                                     variant="ghost"
                                     size="xs"
                                     onClick={() => setDeleting(note)}
-                                    className="text-destructive hover:bg-destructive/12 hover:text-destructive"
+                                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                                 >
                                     Delete<span className="sr-only"> this note</span>
                                 </Button>
@@ -321,10 +321,10 @@ export default function WorkflowPanel({ workflow, urls, sources }: { workflow: C
     const sourceName = sources.find((source) => source.listingId === workflow.appliedListingId)?.sourceName ?? null;
 
     return (
-        <section aria-labelledby="workflow-heading" className="flex flex-col gap-6 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+        <section aria-labelledby="workflow-heading" className="@container flex flex-col gap-6 rounded-xl border border-border bg-card p-5">
             <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 id="workflow-heading" className="text-lg font-semibold tracking-tight text-foreground">
+                    <h2 id="workflow-heading" className="text-xl leading-7 font-semibold text-foreground">
                         Your workflow
                     </h2>
                     <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -354,7 +354,7 @@ export default function WorkflowPanel({ workflow, urls, sources }: { workflow: C
                             This vacancy is {workflow.statusLabel.toLowerCase()}, so it is hidden from the feed. Restoring brings it
                             back as {workflow.restoreTo.label.toLowerCase()}.
                         </span>
-                        <Button type="button" size="sm" onClick={() => router.post(urls.restore, {}, { preserveScroll: true })}>
+                        <Button type="button" variant="outline" size="sm" onClick={() => router.post(urls.restore, {}, { preserveScroll: true })}>
                             Restore as {workflow.restoreTo.label.toLowerCase()}
                         </Button>
                     </AlertDescription>

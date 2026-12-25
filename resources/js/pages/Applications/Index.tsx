@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import type { ApplicationRow, ApplicationsIndexPageProps, FeedOption, VacancyCandidate } from '@/contracts/pages';
+import { cn } from '@/lib/utils';
 
 const LOOKALIKE_DELAY_MS = 400;
 const SEARCH_MIN_LENGTH = 2;
@@ -223,7 +224,7 @@ function VacancyPicker({
                                 type="button"
                                 disabled={!vacancy.isTrackable}
                                 onClick={() => onPick(vacancy)}
-                                className="w-full rounded-lg border border-border-subtle bg-surface-subtle p-3.5 text-left text-sm transition-colors hover:border-primary/40 hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-60"
+                                className="w-full rounded-lg border border-border p-3.5 text-left text-sm transition-colors hover:border-primary hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-60"
                             >
                                 <span className="block font-medium text-foreground">{vacancy.title}</span>
                                 <span className="block text-xs leading-5 text-muted-foreground">
@@ -438,7 +439,7 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, paginat
                 actions={addButton}
             />
 
-            <div className="flex flex-wrap items-end gap-4 rounded-xl border border-border bg-card p-5 shadow-xs">
+            <div className="flex flex-wrap items-end gap-4">
                 <FormField label="Stage" htmlFor={stageId} className="min-w-44">
                     <NativeSelect id={stageId} className="w-full" value={filters.stage} onChange={(event) => filter({ stage: event.target.value })}>
                         <NativeSelectOption value="">Any stage</NativeSelectOption>
@@ -491,11 +492,11 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, paginat
                             <tr key={`${row.kind}-${row.id}`}>
                                 <td className="min-w-48">
                                     {row.urls.show !== null ? (
-                                        <Link href={row.urls.show} className="link font-medium">
+                                        <Link href={row.urls.show} className="link-title">
                                             {row.title}
                                         </Link>
                                     ) : row.externalUrl !== null ? (
-                                        <a href={row.externalUrl} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1 font-medium">
+                                        <a href={row.externalUrl} target="_blank" rel="noopener noreferrer" className="link-title inline-flex items-center gap-1">
                                             <span>{row.title}</span>
                                             <ExternalLink className="size-3.5" aria-hidden="true" />
                                             <span className="sr-only"> (opens in a new tab)</span>
@@ -506,22 +507,25 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, paginat
                                     <div className="mt-0.5 text-xs leading-5 text-muted-foreground">{row.company ?? 'Employer unknown'}</div>
                                 </td>
                                 <td>
-                                    <StatusPill tone={row.kind === 'sift' ? 'primary' : 'neutral'}>
+                                    <StatusPill tone={row.kind === 'sift' ? 'info' : 'neutral'}>
                                         {row.kind === 'sift' ? 'Sift' : 'Manual'}
                                     </StatusPill>
                                 </td>
                                 <td className="whitespace-nowrap">
-                                    <span className="text-foreground">{row.appliedOn ?? '—'}</span>
+                                    <span className="num text-[13px] text-foreground">{row.appliedOn ?? '—'}</span>
                                     {row.channel !== null && <div className="text-xs leading-5 text-muted-foreground">via {row.channel}</div>}
                                 </td>
                                 <td>
                                     <StageSelect row={row} stages={stages} />
                                 </td>
                                 <td>
-                                    <span className={row.followUpOverdue ? 'whitespace-nowrap font-medium text-destructive' : 'whitespace-nowrap text-foreground'}>
+                                    <span className={cn('num text-[13px] whitespace-nowrap', row.followUpOverdue ? 'font-medium text-warning' : 'text-foreground')}>
                                         {row.followUpOn ?? '—'}
                                     </span>
-                                    {row.followUpOverdue && <div className="text-xs leading-5 font-medium text-destructive">Overdue</div>}
+                                    {row.followUpOverdue && <div className="flex items-center gap-1 text-xs leading-5 font-medium text-warning">
+                                            <TriangleAlert className="size-3.5" aria-hidden="true" />
+                                            Overdue
+                                        </div>}
                                     {row.nextAction !== null && <div className="text-xs leading-5 text-muted-foreground">{row.nextAction}</div>}
                                 </td>
                                 <td className="max-w-64 text-xs leading-5 text-muted-foreground">

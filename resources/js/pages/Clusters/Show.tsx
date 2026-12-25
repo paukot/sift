@@ -61,7 +61,7 @@ function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMembe
     const isAdmin = usePage().props.auth.user?.isAdmin === true;
 
     return (
-        <li className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+        <li className="flex flex-col gap-5 p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex flex-col gap-1">
                     <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold text-foreground">
@@ -143,7 +143,7 @@ function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMembe
                     <ul className="flex flex-col gap-2">
                         {member.salaries.map((salary, index) => (
                             <li key={`${salary.formatted}-${index}`} className="text-sm leading-6">
-                                <span className="font-medium text-foreground">
+                                <span className="num text-[13px] font-medium text-foreground">
                                     {salary.contractLabel !== null ? `${salary.contractLabel}: ` : ''}
                                     {salary.formatted}
                                 </span>
@@ -179,8 +179,8 @@ function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMembe
 
             {member.description !== null && member.description !== '' && (
                 <details>
-                    <summary className="text-sm font-medium text-primary">Description from the source</summary>
-                    <div className="mt-3 max-w-[70ch] whitespace-pre-wrap break-words rounded-lg border border-border-subtle bg-surface-subtle p-4 text-[0.9375rem] leading-7 text-foreground-secondary">
+                    <summary className="text-sm font-medium text-ring">Description from the source</summary>
+                    <div className="mt-3 max-w-[70ch] whitespace-pre-wrap break-words rounded-lg bg-surface-subtle p-4 text-[0.9375rem] leading-7 text-foreground-secondary">
                         {member.description}
                     </div>
                 </details>
@@ -193,14 +193,14 @@ function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMembe
 
 function EvaluationBlock({ evaluation, preset }: { evaluation: ExplanationEvaluation; preset: PresetExplanationItem }) {
     return (
-        <div className="flex flex-col gap-4 rounded-lg border border-border-subtle bg-surface-subtle p-4">
+        <div className="flex flex-col gap-4 border-t border-border-subtle pt-4">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <h5 className="text-sm font-semibold text-foreground">
                     {evaluation.sourceName}
                     {evaluation.isRepresentative && <span className="font-normal text-muted-foreground"> (shown in the feed)</span>}
                 </h5>
                 <span className="text-sm text-foreground-secondary">
-                    Score <span className="font-semibold tabular-nums text-foreground">{evaluation.score}</span>
+                    Score <span className="num font-medium text-foreground">{evaluation.score}</span>
                     {preset.eligibilityThreshold !== null && (
                         <span className="text-muted-foreground">
                             {' '}
@@ -245,7 +245,7 @@ function EvaluationBlock({ evaluation, preset }: { evaluation: ExplanationEvalua
                         {evaluation.components.map((component) => (
                             <tr key={component.component}>
                                 <th scope="row">{component.label}</th>
-                                <td className="text-right tabular-nums">
+                                <td className="num text-right">
                                     {component.points} <span className="text-muted-foreground">/ {component.maxPoints}</span>
                                 </td>
                             </tr>
@@ -253,18 +253,18 @@ function EvaluationBlock({ evaluation, preset }: { evaluation: ExplanationEvalua
                         {evaluation.adjustments.map((adjustment) => (
                             <tr key={adjustment.code}>
                                 <th scope="row">{adjustment.label}</th>
-                                <td className="text-right tabular-nums">
+                                <td className="num text-right">
                                     {adjustment.points > 0 ? `+${adjustment.points}` : adjustment.points}
                                 </td>
                             </tr>
                         ))}
                     </tbody>
                     <tfoot>
-                        <tr className="border-t border-border bg-muted/30">
+                        <tr className="border-t border-border">
                             <th scope="row" className="px-3 py-2.5 text-left font-semibold text-foreground">
                                 Score
                             </th>
-                            <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-foreground">{evaluation.score}</td>
+                            <td className="px-3 py-2.5 num text-right font-medium text-foreground">{evaluation.score}</td>
                         </tr>
                     </tfoot>
                 </DataTable>
@@ -286,7 +286,7 @@ function PresetSection({ explanation }: { explanation: PresetExplanationItem }) 
     const badge = statusBadges[explanation.status];
 
     return (
-        <li className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+        <li className="flex flex-col gap-4 p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="text-base font-semibold">
                     <Link href={explanation.urls.preset} className="link">
@@ -456,7 +456,7 @@ export default function ClusterShow({ cluster, feed, members, explanations, work
                     <Alert role="status" variant="success">
                         <CircleCheck aria-hidden="true" />
                         <AlertTitle className="font-normal">
-                            In your feed with score <span className="font-semibold text-success">{feed.score}</span>
+                            In your feed with score <span className="num font-medium text-success">{feed.score}</span>
                             {workflow.isApplied && (
                                 <>
                                     {' '}
@@ -476,25 +476,49 @@ export default function ClusterShow({ cluster, feed, members, explanations, work
                 )}
             </div>
 
-            <WorkflowPanel
-                workflow={workflow}
-                urls={urls}
-                sources={members.map((member) => ({ listingId: member.listingId, sourceName: member.sourceName, isLive: member.isLive }))}
-            />
+            {/* The workflow comes first in reading order and stands beside the listings once there is room. */}
+            <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
+                <div className="side-rail xl:col-start-2 xl:row-start-1">
+                    <WorkflowPanel
+                        workflow={workflow}
+                        urls={urls}
+                        sources={members.map((member) => ({ listingId: member.listingId, sourceName: member.sourceName, isLive: member.isLive }))}
+                    />
+                </div>
 
-            <section aria-labelledby="members-heading" className="flex flex-col gap-4">
-                <SectionHeader id="members-heading" title="Where it is listed" />
-                <ul className="flex flex-col gap-4">
-                    {members.map((member) => (
-                        <MemberCard
-                            key={member.listingId}
-                            member={member}
-                            canSplit={members.length > 1}
-                            onRequestSplit={(next) => setSplitTarget(next)}
+                <div className="section-stack min-w-0 xl:col-start-1 xl:row-start-1">
+                    <section aria-labelledby="members-heading" className="flex flex-col gap-4">
+                        <SectionHeader id="members-heading" title="Where it is listed" />
+                        <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+                            {members.map((member) => (
+                                <MemberCard
+                                    key={member.listingId}
+                                    member={member}
+                                    canSplit={members.length > 1}
+                                    onRequestSplit={(next) => setSplitTarget(next)}
+                                />
+                            ))}
+                        </ul>
+                    </section>
+
+                    <section aria-labelledby="explanations-heading" className="flex flex-col gap-4">
+                        <SectionHeader
+                            id="explanations-heading"
+                            title="Why it matches, or does not"
+                            description="What each of your presets decided, as stored when the listing was evaluated. Every rule that applied is listed with the exact values it used."
                         />
-                    ))}
-                </ul>
-            </section>
+                        {explanations.length === 0 ? (
+                            <EmptyState icon={SlidersHorizontal} title="You have no presets, so nothing has evaluated this vacancy." />
+                        ) : (
+                            <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+                                {explanations.map((explanation) => (
+                                    <PresetSection key={explanation.presetId} explanation={explanation} />
+                                ))}
+                            </ul>
+                        )}
+                    </section>
+                </div>
+            </div>
 
             <SplitMemberDialog
                 key={splitTarget?.listingId ?? 'closed'}
@@ -502,23 +526,6 @@ export default function ClusterShow({ cluster, feed, members, explanations, work
                 splitUrl={urls.split}
                 onClose={() => setSplitTarget(null)}
             />
-
-            <section aria-labelledby="explanations-heading" className="flex flex-col gap-4">
-                <SectionHeader
-                    id="explanations-heading"
-                    title="Why it matches, or does not"
-                    description="What each of your presets decided, as stored when the listing was evaluated. Every rule that applied is listed with the exact values it used."
-                />
-                {explanations.length === 0 ? (
-                    <EmptyState icon={SlidersHorizontal} title="You have no presets, so nothing has evaluated this vacancy." />
-                ) : (
-                    <ul className="flex flex-col gap-4">
-                        {explanations.map((explanation) => (
-                            <PresetSection key={explanation.presetId} explanation={explanation} />
-                        ))}
-                    </ul>
-                )}
-            </section>
         </>
     );
 }

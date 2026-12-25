@@ -78,10 +78,10 @@ function sameSelection(left: string[], right: string[]): boolean {
 
 function triggerClasses(active: boolean): string {
     return cn(
-        'inline-flex h-8.5 max-w-full items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
+        'inline-flex h-9 max-w-full items-center gap-1.5 rounded-lg border bg-background px-3 text-xs font-medium transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
         active
-            ? 'border-primary/45 bg-primary/10 text-foreground hover:border-primary/65 hover:bg-primary/14'
-            : 'border-border bg-surface-subtle/60 text-foreground-secondary hover:border-ring/50 hover:bg-surface-subtle hover:text-foreground',
+            ? 'border-primary/60 text-foreground hover:border-primary'
+            : 'border-border text-foreground-secondary hover:bg-surface-subtle hover:text-foreground',
     );
 }
 
@@ -185,11 +185,11 @@ export function MultiSelectFilter({
                     <span className="shrink-0">{label}</span>
                     {selected.length > 0 && (
                         <>
-                            <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-primary/30" />
+                            <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border" />
                             {activeLabels.length <= 2 ? (
-                                <span className="truncate font-semibold text-primary">{activeLabels.join(', ')}</span>
+                                <span className="truncate font-semibold text-foreground">{activeLabels.join(', ')}</span>
                             ) : (
-                                <span className="inline-flex items-center rounded-md bg-primary/18 px-1.5 py-0.5 text-[11px] leading-none font-semibold text-primary tabular-nums">
+                                <span className="inline-flex items-center num text-xs leading-none font-medium text-primary">
                                     {selected.length}
                                 </span>
                             )}
@@ -225,7 +225,7 @@ export function MultiSelectFilter({
                 )}
 
                 {matchHint !== undefined && (
-                    <div className="border-b border-border-subtle bg-surface-subtle/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+                    <div className="border-b border-border-subtle px-3 py-1.5 text-xs text-muted-foreground">
                         {matchHint}
                     </div>
                 )}
@@ -247,14 +247,14 @@ export function MultiSelectFilter({
                                     className={cn(
                                         'flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors',
                                         checked
-                                            ? 'bg-primary/10 font-medium text-foreground'
-                                            : 'text-foreground-secondary hover:bg-muted/60 hover:text-foreground',
+                                            ? 'font-medium text-foreground'
+                                            : 'text-foreground-secondary hover:bg-accent hover:text-foreground',
                                     )}
                                 >
                                     <span
                                         className={cn(
                                             'flex size-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors',
-                                            checked ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-input-bg',
+                                            checked ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground bg-input-bg',
                                         )}
                                         aria-hidden="true"
                                     >
@@ -267,7 +267,7 @@ export function MultiSelectFilter({
                     )}
                 </div>
 
-                <div className="flex items-center justify-between gap-2 border-t border-border-subtle bg-surface-subtle/50 px-2.5 py-2">
+                <div className="flex items-center justify-between gap-2 border-t border-border-subtle px-2.5 py-2">
                     <button
                         type="button"
                         disabled={draft.length === 0}
@@ -278,7 +278,7 @@ export function MultiSelectFilter({
                     </button>
                     <div className="flex items-center gap-2">
                         {draft.length > 0 && (
-                            <span className="text-[11px] text-muted-foreground tabular-nums">{draft.length} selected</span>
+                            <span className="text-xs text-muted-foreground tabular-nums">{draft.length} selected</span>
                         )}
                         <Button type="button" size="xs" onClick={applyAndClose}>
                             Apply
@@ -352,8 +352,8 @@ export function SingleSelectFilter({
                     <span className="shrink-0">{label}</span>
                     {selectedOption !== undefined && (
                         <>
-                            <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-primary/30" />
-                            <span className="max-w-36 truncate font-semibold text-primary">{selectedOption.label}</span>
+                            <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border" />
+                            <span className="max-w-36 truncate font-semibold text-foreground">{selectedOption.label}</span>
                         </>
                     )}
                     <ChevronDown className={cn('ml-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden="true" />
@@ -383,7 +383,7 @@ export function SingleSelectFilter({
                         onClick={() => pick('')}
                         className={cn(
                             'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors',
-                            value === '' ? 'bg-primary/10 font-medium text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                            value === '' ? 'font-medium text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
                         )}
                     >
                         <span>{emptyLabel}</span>
@@ -403,8 +403,8 @@ export function SingleSelectFilter({
                                 className={cn(
                                     'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors',
                                     active
-                                        ? 'bg-primary/10 font-medium text-foreground'
-                                        : 'text-foreground-secondary hover:bg-muted/60 hover:text-foreground',
+                                        ? 'font-medium text-foreground'
+                                        : 'text-foreground-secondary hover:bg-accent hover:text-foreground',
                                 )}
                             >
                                 <span className="truncate">{option.label}</span>
@@ -458,8 +458,8 @@ export function ScoreFilterPopover({ value, onChange }: { value: string; onChang
                     <span>Min score</span>
                     {value !== '' && (
                         <>
-                            <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-primary/30" />
-                            <span className="font-semibold text-primary tabular-nums">&ge; {value}</span>
+                            <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border" />
+                            <span className="num font-medium text-foreground">&ge; {value}</span>
                         </>
                     )}
                     <ChevronDown className={cn('ml-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden="true" />
@@ -468,7 +468,7 @@ export function ScoreFilterPopover({ value, onChange }: { value: string; onChang
             <PopoverContent className="w-64 p-3">
                 <div className="flex flex-col gap-3">
                     <div className="flex flex-col gap-1.5">
-                        <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Quick thresholds</span>
+                        <span className="eyebrow">Quick thresholds</span>
                         <div className="grid grid-cols-5 gap-1.5">
                             {SCORE_PRESETS.map((preset) => {
                                 const active = value === preset;
@@ -481,8 +481,8 @@ export function ScoreFilterPopover({ value, onChange }: { value: string; onChang
                                         className={cn(
                                             'rounded-md border px-1.5 py-1 text-xs font-medium tabular-nums transition-colors',
                                             active
-                                                ? 'border-primary/50 bg-primary/15 text-primary'
-                                                : 'border-border-subtle bg-surface-subtle/60 text-foreground-secondary hover:border-ring/50 hover:text-foreground',
+                                                ? 'border-primary text-foreground'
+                                                : 'border-border text-foreground-secondary hover:bg-accent hover:text-foreground',
                                         )}
                                     >
                                         {preset === '' ? 'Any' : `${preset}+`}
@@ -527,11 +527,11 @@ export function VisibilityFilterPopover({
     return (
         <Popover>
             <PopoverTrigger asChild>
-                <button type="button" className={cn(triggerClasses(count > 0), 'h-9 px-3')}>
+                <button type="button" className={triggerClasses(count > 0)}>
                     <SlidersHorizontal className={cn('size-3.5 shrink-0', count > 0 ? 'text-primary' : 'text-muted-foreground')} aria-hidden="true" />
                     <span>Display</span>
                     {count > 0 && (
-                        <span className="inline-flex items-center rounded-md bg-primary/18 px-1.5 py-0.5 text-[11px] leading-none font-semibold text-primary tabular-nums">
+                        <span className="inline-flex items-center num text-xs leading-none font-medium text-primary">
                             {count}
                         </span>
                     )}
@@ -539,11 +539,11 @@ export function VisibilityFilterPopover({
             </PopoverTrigger>
             <PopoverContent align="end" className="w-72 p-3">
                 <div className="flex flex-col gap-3">
-                    <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Visibility options</span>
+                    <span className="eyebrow">Visibility options</span>
                     <div className="flex items-start justify-between gap-3">
                         <Label htmlFor="feed-opt-closed" className="flex cursor-pointer flex-col items-start gap-0.5 font-normal">
                             <span className="text-xs font-medium text-foreground">Include closed vacancies</span>
-                            <span className="text-[11px] leading-4 text-muted-foreground">Show vacancies no longer listed on boards.</span>
+                            <span className="text-xs leading-4 text-muted-foreground">Show vacancies no longer listed on boards.</span>
                         </Label>
                         <Switch
                             id="feed-opt-closed"
@@ -554,7 +554,7 @@ export function VisibilityFilterPopover({
                     <div className="flex items-start justify-between gap-3 border-t border-border-subtle pt-3">
                         <Label htmlFor="feed-opt-blocked" className="flex cursor-pointer flex-col items-start gap-0.5 font-normal">
                             <span className="text-xs font-medium text-foreground">Show blocked companies</span>
-                            <span className="text-[11px] leading-4 text-muted-foreground">Include offers from employers you blocked.</span>
+                            <span className="text-xs leading-4 text-muted-foreground">Include offers from employers you blocked.</span>
                         </Label>
                         <Switch
                             id="feed-opt-blocked"
@@ -735,19 +735,19 @@ export function ActiveFilterChips({
     return (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle px-4 py-2.5 sm:px-5">
             <div className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-[11px] font-medium text-muted-foreground">Active:</span>
+                <span className="mr-1 text-xs font-medium text-muted-foreground">Active:</span>
                 {chips.map((chip) => (
                     <span
                         key={chip.key}
-                        className="inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/10 py-0.5 pr-1 pl-2 text-xs text-foreground"
+                        className="inline-flex items-center gap-1 max-w-full rounded-full border border-border py-1 pr-1.5 pl-3 text-xs text-foreground"
                     >
                         <span className="text-muted-foreground">{chip.label}:</span>
-                        <span className="font-medium text-primary">{chip.value}</span>
+                        <span className="min-w-0 truncate font-medium text-foreground">{chip.value}</span>
                         <button
                             type="button"
                             onClick={chip.onRemove}
                             aria-label={`Remove ${chip.label}: ${chip.value}`}
-                            className="rounded-sm p-0.5 text-muted-foreground transition-colors hover:bg-primary/20 hover:text-foreground"
+                            className="shrink-0 rounded-full p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                         >
                             <X className="size-3" aria-hidden="true" />
                         </button>

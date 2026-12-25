@@ -23,8 +23,8 @@ export default function PageHeader({ title, description, eyebrow, actions, child
     const label = eyebrow ?? active?.group.label;
 
     return (
-        <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-            <div className="flex min-w-0 flex-col gap-2">
+        <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+            <div className="flex min-w-0 flex-1 basis-80 flex-col gap-2 md:basis-lg">
                 {label !== undefined && <p className="eyebrow">{label}</p>}
                 <h1 className="text-3xl font-normal tracking-[-0.025em] text-balance break-words text-foreground sm:text-4xl">{title}</h1>
                 {description !== undefined && (
@@ -32,7 +32,7 @@ export default function PageHeader({ title, description, eyebrow, actions, child
                 )}
                 {children}
             </div>
-            {actions !== undefined && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+            {actions !== undefined && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </header>
     );
 }

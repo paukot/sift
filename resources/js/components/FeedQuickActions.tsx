@@ -6,6 +6,7 @@ import FieldError from '@/components/FieldError';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { FeedQuickMove, FeedRow } from '@/contracts/pages';
+import { cn } from '@/lib/utils';
 
 const actions: { status: FeedQuickMove; label: string; name: (title: string) => string }[] = [
     { status: 'saved', label: 'Save', name: (title) => `Save ${title}` },
@@ -129,8 +130,8 @@ export default function FeedQuickActions({
     };
 
     return (
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="-mx-3 flex flex-wrap items-center justify-between gap-1">
+            <div className="flex flex-wrap items-center gap-1">
                 {actions
                     .filter((action) => item.moves.includes(action.status))
                     .map((action) => (
@@ -138,8 +139,9 @@ export default function FeedQuickActions({
                             key={action.status}
                             ref={action.status === 'applied' ? appliedButton : undefined}
                             type="button"
-                            variant="outline"
+                            variant="ghost"
                             size="sm"
+                            className="text-foreground-secondary"
                             disabled={busy}
                             onClick={() => move(action.status)}
                             aria-label={action.name(item.title)}
@@ -152,7 +154,7 @@ export default function FeedQuickActions({
                         href={item.board.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                        className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'text-foreground-secondary')}
                     >
                         <ExternalLink aria-hidden="true" />
                         Open on board
