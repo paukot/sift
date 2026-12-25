@@ -23,6 +23,9 @@ Architecture decision records (ADRs) preserve decisions that implementation agen
 - [ADR-0010: Retention, revocation, recovery and release safety](0010-hardening-and-release.md)
 - [ADR-0011: Admin-controlled collection](0011-admin-controlled-collection.md) (supersedes the restrictive parts of ADR-0003)
 - [ADR-0012: Multiple personal accounts](0012-multiple-personal-accounts.md)
+- [ADR-0013: One company across its legal forms](0013-companies-across-legal-forms.md)
+- [ADR-0014: Copies of ads the user applied to outlive retention](0014-kept-ads.md)
+- [ADR-0015: One daily Discord reminder about the user's own search](0015-daily-search-reminder.md)
 
 ## Template
 

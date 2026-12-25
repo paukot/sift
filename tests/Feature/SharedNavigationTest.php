@@ -26,6 +26,7 @@ class SharedNavigationTest extends TestCase
         'sources' => '/operations/sources',
         'feed' => '/feed',
         'applications' => '/applications',
+        'applicationKit' => '/applications/kit',
         'analytics' => '/analytics',
         'duplicates' => '/duplicates',
         'listings' => '/listings',

@@ -9,9 +9,9 @@ use App\Modules\Taxonomy\Domain\TextNormalizer;
  * compatibility folding, lowercase, Polish diacritics to ASCII, punctuation to
  * spaces). Two spellings that differ only in case, spacing, punctuation or
  * diacritics resolve to the same employer. Legal-form suffixes are NOT
- * stripped: merging "X Sp. z o.o." with "X" is a decision for a person, not a
- * rule. A change here changes employer identity, so treat it like a hash
- * version bump.
+ * stripped, so "X Sp. z o.o." and "X" stay two employers; EmployerLegalForm
+ * links them where that matters (ADR-0013). A change here changes employer
+ * identity, so treat it like a hash version bump.
  */
 final readonly class EmployerNameNormalizer
 {

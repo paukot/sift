@@ -12,7 +12,7 @@ Looking for a job across five boards means opening each one every day, scrolling
 
 1. **Collect.** On a schedule, Sift reads public pages of the boards you switched on, within the hours and request rate you set.
 2. **Normalise.** Titles, employers, locations, work modes, office days, seniority, contract types, technologies and salaries are put into one common shape.
-3. **Merge.** The same vacancy posted on several boards becomes one entry. Uncertain cases wait for a person to decide, and a merge can be split again.
+3. **Merge.** The same vacancy posted on several boards becomes one entry, and a company is recognised with or without its legal form ("Acme" and "Acme Sp. z o.o."). Uncertain cases wait for a person to decide, and a merge can be split again.
 4. **Match.** Each vacancy is scored against your presets (your saved searches). The rules are fixed and explained, not guessed by AI.
 5. **Act.** You work through a ranked feed, get Discord alerts for good matches, and track applications.
 6. **Learn.** The collected history becomes market analytics: demand, salaries, technologies, trends.
@@ -40,15 +40,16 @@ Changing a preset or the matching rules never rewrites history: scores are recal
 | Screen | What it is for |
 | --- | --- |
 | **Dashboard** | Your search at a glance. The admin also sees how the sources are doing |
-| **Feed** | Ranked matches, sorted by best match or newest. Filter by technology, city, contract, employer, or what is new or changed, act on several at once, and export. Rows show an **Applied** badge beside the score when you already applied. Dismissing a vacancy offers an **Undo**, and going back to the feed returns you to the same place |
-| **A vacancy** | Why it matched and how it scored, where it was posted, your status, notes, tags and follow-up date |
-| **Applications** | Every application and its stage, including ones you made outside Sift. Overdue follow-ups are flagged |
+| **Feed** | Ranked matches, sorted by best match or newest. Filter by technology, city, contract, employer, or what is new or changed, act on several at once, and export. On a wide screen the chosen vacancy opens beside the list, and the keyboard does the rest: **J**/**K** to move, **S** save, **L** shortlist, **A** applied, **X** dismiss, **Z** undo, **?** for all of them. Several postings of one job share a row, and expired ones are hidden. Rows show an **Applied** badge beside the score when you already applied. Dismissing a vacancy offers an **Undo**, and going back to the feed returns you to the same place |
+| **A vacancy** | The full description, the required skills you have and lack, what else the company has posted, why it matched, your status, notes, tags and follow-up date. Once you apply, your own copy of the ad |
+| **Applications** | Every application and its stage, including ones you made outside Sift. Shows how long each has been quiet, flags overdue follow-ups, and counts replies and interviews per CV |
+| **CVs and answers** | The versions of your CV, with an optional PDF, so each application records which one you sent; and the answers every form asks for, ready to copy |
 | **Presets** | What you are looking for: must-haves, weights and priorities. Start from a template, preview a change before saving, and restore earlier versions |
-| **Analytics** | Market, salary, source-coverage, funnel and data-quality charts, with CSV and JSON export |
-| **Notifications** | Discord channels, and rules for what to send: at once, hourly or as a daily digest, with quiet hours |
+| **Analytics** | Market, salary, source-coverage, funnel and data-quality charts, with CSV and JSON export, and the skills worth learning: what the jobs in your feed require and your presets do not name |
+| **Notifications** | Discord channels, and rules for what to send: at once, hourly or as a daily digest, with quiet hours. A **daily reminder** can be switched on for due follow-ups, saved jobs about to expire and ads taken down after you applied |
 | **AI summaries** | Optional short summaries through Google Gemini. Off by default |
 | **Blocked companies** | Hide an employer everywhere without stopping collection; unblocking brings everything back |
-| **Account** | Your name, password and timezone |
+| **Account** | Your name, password and timezone, and after how many days Sift sets a follow-up when you apply |
 
 Long lists share one pagination bar with a choice of rows per page.
 
@@ -175,6 +176,7 @@ Anyone who has the URL can post to that channel, so treat it like a password.
 
 - **Settings → Discord → Send test message** sends to each of your enabled, verified channels and says which failed and why.
 - A channel alone sends no alerts. On **Notifications**, add a **notification rule**: which preset, the minimum score and when to deliver.
+- The **daily reminder** has its own switch, channel and hour on the same page. It is off until you turn it on, and never includes your notes or next actions ([ADR-0015](documentation/adr/0015-daily-search-reminder.md)).
 - Alerts are delivered by the workers, so `horizon` and `schedule:work` must be running.
 
 To configure the same from `.env` instead, set `SIFT_FAKE_DISCORD=false` and `SIFT_DISCORD_BOT_TOKEN=`.
@@ -198,6 +200,7 @@ lerd php artisan clusters:backfill
 lerd php artisan dedup:scan --chunk=200
 lerd php artisan dedup:status
 lerd php artisan feed:rebuild
+lerd php artisan feed:age            # also hourly: freshness points and expiry
 
 # Presets: install the starter templates, or re-score after a matcher, ranking
 # or conversion version changes (run feed:rebuild once the match queue drains)
@@ -211,8 +214,9 @@ lerd php artisan analytics:rebuild 2026-12-01 2026-12-16
 # AI summaries sweep (also every five minutes)
 lerd php artisan summaries:dispatch
 
-# One user's workflow history
+# One user's workflow history, and copies of the ads applied to (also daily)
 lerd php artisan workflow:export <user-id>
+lerd php artisan workflow:keep-ads
 
 # Operations (see the runbooks)
 lerd php artisan retention:purge
@@ -241,7 +245,7 @@ lerd php artisan ops:preflight
 | `Taxonomy` | The dictionaries of technologies, roles and seniority |
 | `Deduplication` | Merging copies of a vacancy into one cluster |
 | `Matching` | Presets, scoring, ranking and the feed |
-| `Workflow` | Your statuses, notes, tags, follow-ups and applications |
+| `Workflow` | Your statuses, notes, tags, follow-ups, applications, CVs, saved answers and kept ads |
 | `Notifications` | Discord channels, rules, digests and delivery |
 | `Summaries` | Optional AI summaries |
 | `Analytics` | Market, salary and funnel aggregates |

@@ -9,7 +9,7 @@ use Inertia\Middleware;
 class HandleInertiaRequests extends Middleware
 {
     /** The pages that record an application or show the saved answers. */
-    private const KIT_ROUTES = ['feed.*', 'clusters.*', 'applications.*', 'listings.*'];
+    private const KIT_ROUTES = ['feed.*', 'clusters.*', 'applications.*', 'listings.show'];
 
     /**
      * The root template that's loaded on the first page visit.
