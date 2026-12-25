@@ -18,8 +18,11 @@ use App\Modules\Matching\Application\Data\ListingEvaluationView;
 use App\Modules\Matching\Application\Data\PresetExplanation;
 use App\Modules\Matching\Application\Data\PresetSummary;
 use App\Modules\Matching\Application\Data\SalaryContextView;
+use App\Modules\Matching\Application\Data\SkillFit;
 use App\Modules\Matching\Application\Data\SkillView;
 use App\Modules\Matching\Application\Data\StoredEvaluation;
+use App\Modules\Matching\Domain\OpenUntil;
+use App\Modules\Matching\Domain\ReasonCode;
 use App\Modules\Sources\Application\Contracts\SourceCatalog;
 use App\Modules\Sources\Application\Data\SourceOverview;
 use App\Modules\Summaries\Application\Data\ListingSummaryView;
@@ -50,6 +53,7 @@ final readonly class InspectCluster
         private ViewJobWorkflow $workflow,
         private ViewListingSummaries $summaries,
         private BlockedEmployers $blocked,
+        private DescribeCompany $company,
     ) {}
 
     /**
@@ -68,11 +72,21 @@ final readonly class InspectCluster
         }
 
         $members = [];
+        $live = [];
+        $company = null;
 
         foreach ($this->clusters->memberListingIds($clusterId) as $listingId) {
             $detail = $this->listings->find($listingId);
 
             if ($detail !== null) {
+                if ($detail->lifecycleStatus !== LifecycleStatus::Removed) {
+                    $live[] = ['expiresAt' => $detail->expiresAt, 'lastSeenAt' => $detail->lastSeenAt];
+                }
+
+                if ($listingId === $cluster->representativeListingId && $detail->employer !== null && $detail->currentSnapshot !== null) {
+                    $company = ($this->company)($userId, $clusterId, $detail->employer->id, $detail->currentSnapshot->normalizedTitle);
+                }
+
                 $members[] = $this->member(
                     $detail,
                     $listingId === $cluster->representativeListingId,
@@ -84,6 +98,8 @@ final readonly class InspectCluster
 
         usort($members, static fn (ClusterMemberView $a, ClusterMemberView $b): int => [! $a->isRepresentative, ! $a->isLive, $a->firstSeenAt, $a->listingId] <=> [! $b->isRepresentative, ! $b->isLive, $b->firstSeenAt, $b->listingId]);
 
+        $explanations = $this->explanations($userId, $members, $feedItem?->bestEvaluationId);
+
         return new ClusterDetail(
             id: $cluster->id,
             isClosed: $cluster->status === ClusterStatus::Closed,
@@ -91,14 +107,55 @@ final readonly class InspectCluster
             lastActiveAt: $cluster->lastActiveAt,
             feedItem: $feedItem,
             members: $members,
-            explanations: $this->explanations($userId, $members, $feedItem?->bestEvaluationId),
+            explanations: $explanations,
             workflow: ($this->workflow)($userId, $clusterId)->toArray(),
             summaries: array_map(
                 static fn (ListingSummaryView $view): array => $view->toArray(),
                 ($this->summaries)($userId, array_map(static fn (ClusterMemberView $member): string => $member->listingId, $members)),
             ),
             blockIdsByEmployerId: $this->blocked->blockIdsByEmployerId($userId),
+            openUntil: OpenUntil::of($live),
+            skillFit: $this->skillFit($explanations, $members),
+            company: $company,
         );
+    }
+
+    /**
+     * From the evaluation that put the vacancy in the feed, or without one from
+     * the best evaluation of the first preset that has any.
+     *
+     * @param  list<PresetExplanation>  $explanations
+     * @param  list<ClusterMemberView>  $members
+     */
+    private function skillFit(array $explanations, array $members): ?SkillFit
+    {
+        $names = [];
+
+        foreach ($members as $member) {
+            foreach ($member->skills as $skill) {
+                $names[$skill->code] = $skill->name;
+            }
+        }
+
+        $chosen = null;
+
+        foreach ($explanations as $explanation) {
+            foreach ($explanation->evaluations as $view) {
+                if ($view->decidedFeed || $chosen === null) {
+                    $chosen = [$explanation->presetName, $view->evaluation->reasons];
+                }
+            }
+        }
+
+        foreach ($chosen[1] ?? [] as $reason) {
+            if ($reason['code'] === ReasonCode::StackFit->value) {
+                $named = static fn (mixed $codes): array => array_values(array_map(static fn (string $code): string => $names[$code] ?? $code, array_filter((array) $codes, is_string(...))));
+
+                return new SkillFit($chosen[0], $named($reason['evidence']['covered'] ?? []), $named($reason['evidence']['uncovered'] ?? []));
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -125,7 +182,7 @@ final readonly class InspectCluster
         $skills = [];
 
         foreach ($snapshot->termsByRelation['skill'] ?? [] as $term) {
-            $skills[] = new SkillView($term->displayName, $term->requirement->value);
+            $skills[] = new SkillView($term->displayName, $term->requirement->value, $term->code);
         }
 
         return new ClusterMemberView(

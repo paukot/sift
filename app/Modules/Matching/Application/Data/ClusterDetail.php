@@ -16,6 +16,7 @@ final readonly class ClusterDetail
      * @param  array<string, mixed>  $workflow  the user's status, dates, moves, timeline, notes and tags, as plain values
      * @param  array<string, array<string, mixed>>  $summaries  AI panel by listing id, as plain values; empty while the user has AI off
      * @param  array<string, string>  $blockIdsByEmployerId  the user's blocked employers
+     * @param  DateTimeImmutable|null  $openUntil  until when it can be applied to, when every live board states it
      */
     public function __construct(
         public string $id,
@@ -28,6 +29,9 @@ final readonly class ClusterDetail
         public array $workflow,
         public array $summaries = [],
         public array $blockIdsByEmployerId = [],
+        public ?DateTimeImmutable $openUntil = null,
+        public ?SkillFit $skillFit = null,
+        public ?CompanyView $company = null,
     ) {}
 
     public function representative(): ?ClusterMemberView

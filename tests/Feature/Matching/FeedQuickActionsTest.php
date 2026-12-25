@@ -126,33 +126,45 @@ class FeedQuickActionsTest extends TestCase
         $this->assertSame('shortlisted', ClusterFeedItemRecord::query()->firstOrFail()->workflow_status);
     }
 
-    public function test_dismissing_offers_a_way_back_that_restores_the_vacancy(): void
+    public function test_a_triage_move_offers_a_way_back_that_undoes_it_once(): void
     {
         $this->listing('offer-1');
         $feed = route('feed.index');
+        $undo = ['url' => route('workflow.undo', absolute: false), 'clusters' => [$this->clusterId()]];
 
-        $this->from($feed)
-            ->post(route('workflow.status', $this->clusterId()), ['status' => 'dismissed'])
-            ->assertRedirect($feed)
-            ->assertSessionHas('undo', route('workflow.restore', $this->clusterId(), absolute: false));
+        $this->from($feed)->post(route('workflow.status', $this->clusterId()), ['status' => 'saved'])->assertRedirect($feed);
+        $this->from($feed)->post(route('workflow.status', $this->clusterId()), ['status' => 'dismissed'])->assertRedirect($feed);
 
-        $this->assertSame('dismissed', ClusterFeedItemRecord::query()->firstOrFail()->workflow_status);
-
-        $this->get($feed)->assertInertia(fn (AssertableInertia $page) => $page->where('flash.undo', route('workflow.restore', $this->clusterId(), absolute: false)));
+        $this->get($feed)->assertInertia(fn (AssertableInertia $page) => $page->where('flash.undo', $undo));
         $this->get($feed)->assertInertia(fn (AssertableInertia $page) => $page->where('flash.undo', null));
 
-        $this->from($feed)->post(route('workflow.restore', $this->clusterId()))->assertSessionHas('success', 'The vacancy is back.');
+        $this->from($feed)->post(route('workflow.undo'), ['clusters' => [$this->clusterId()]])->assertSessionHas('success');
+        $this->assertSame('saved', ClusterFeedItemRecord::query()->firstOrFail()->workflow_status);
 
-        $this->assertSame('new', ClusterFeedItemRecord::query()->firstOrFail()->workflow_status);
+        $this->from($feed)->post(route('workflow.undo'), ['clusters' => [$this->clusterId()]])->assertSessionHas('error', 'There is nothing left to undo.');
+        $this->assertDatabaseHas('cluster_feed_items', ['workflow_status' => 'saved']);
     }
 
-    public function test_a_move_other_than_dismissing_offers_no_way_back(): void
+    public function test_undoing_a_bulk_dismissal_brings_every_vacancy_back(): void
+    {
+        $this->listing('offer-1');
+        $this->listing('offer-2');
+        $clusters = ClusterFeedItemRecord::query()->orderBy('cluster_id')->pluck('cluster_id')->all();
+
+        $this->post(route('workflow.bulk'), ['action' => 'dismiss', 'clusters' => $clusters])->assertSessionHas('undo', $clusters);
+        $this->post(route('workflow.undo'), ['clusters' => $clusters])->assertSessionHas('success', '2 vacancies are back where they were.');
+
+        $this->assertSame(['new', 'new'], ClusterFeedItemRecord::query()->pluck('workflow_status')->all());
+    }
+
+    public function test_an_application_offers_no_way_back_and_cannot_be_undone(): void
     {
         $this->listing('offer-1');
 
-        $this->from(route('feed.index'))
-            ->post(route('workflow.status', $this->clusterId()), ['status' => 'saved'])
-            ->assertSessionMissing('undo');
+        $this->post(route('workflow.status', $this->clusterId()), ['status' => 'applied'])->assertSessionMissing('undo');
+        $this->post(route('workflow.undo'), ['clusters' => [$this->clusterId()]])->assertSessionHas('error');
+
+        $this->assertSame('applied', ClusterFeedItemRecord::query()->firstOrFail()->workflow_status);
     }
 
     public function test_applying_from_the_feed_records_the_date_and_the_board(): void

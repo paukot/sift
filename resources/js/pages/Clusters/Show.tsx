@@ -33,6 +33,7 @@ import { Alert, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { AboutCompany, VacancyDescription, VacancyFacts, VacancySkills } from '@/components/VacancyDetails';
 import WorkflowPanel from '@/components/WorkflowPanel';
 import type {
     ClusterMember,
@@ -406,7 +407,7 @@ function SplitMemberDialog({
     );
 }
 
-export default function ClusterShow({ cluster, feed, members, explanations, workflow, urls }: ClusterShowPageProps) {
+export default function ClusterShow({ cluster, skillFit, company, feed, members, explanations, workflow, urls }: ClusterShowPageProps) {
     const [splitTarget, setSplitTarget] = useState<ClusterMember | null>(null);
 
     return (
@@ -487,6 +488,15 @@ export default function ClusterShow({ cluster, feed, members, explanations, work
                 </div>
 
                 <div className="section-stack min-w-0 xl:col-start-1 xl:row-start-1">
+                    <section aria-label="About this job" className="flex flex-col gap-8">
+                        <VacancyFacts cluster={cluster} members={members} />
+                        <VacancySkills skillFit={skillFit} members={members} level={2} />
+                        <VacancyDescription members={members} level={2} />
+                        {company !== null && cluster.employerName !== null && (
+                            <AboutCompany name={cluster.employerName} company={company} level={2} />
+                        )}
+                    </section>
+
                     <section aria-labelledby="members-heading" className="flex flex-col gap-4">
                         <SectionHeader id="members-heading" title="Where it is listed" />
                         <ul className="divide-y divide-border rounded-xl border border-border bg-card">

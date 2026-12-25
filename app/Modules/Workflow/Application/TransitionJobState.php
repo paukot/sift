@@ -34,11 +34,12 @@ final readonly class TransitionJobState
     /**
      * @param  string|null  $appliedOn  a Y-m-d date, only with a move to Applied
      * @param  string|null  $appliedListingId  only with a move to Applied
+     * @return bool whether the move can be taken back with UndoLastMoves
      *
      * @throws WorkflowItemNotFound
      * @throws WorkflowRejected
      */
-    public function __invoke(string $userId, string $clusterId, string $status, ?string $reason = null, ?string $appliedOn = null, ?string $appliedListingId = null): void
+    public function __invoke(string $userId, string $clusterId, string $status, ?string $reason = null, ?string $appliedOn = null, ?string $appliedListingId = null): bool
     {
         $target = JobStatus::tryFrom($status) ?? throw new WorkflowRejected("{$status} is not a status.");
         $reason = JobStateWriter::reason($reason);
@@ -62,6 +63,8 @@ final readonly class TransitionJobState
 
             ($this->write)($before, $after, ChangeOrigin::Manual, $reason);
         });
+
+        return $target->isUndoable();
     }
 
     private function appliedAt(JobStatus $target, ?string $appliedOn, DateTimeImmutable $now): ?DateTimeImmutable

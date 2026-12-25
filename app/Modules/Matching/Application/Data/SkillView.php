@@ -7,5 +7,6 @@ final readonly class SkillView
     public function __construct(
         public string $name,
         public string $requirement,
+        public string $code = '',
     ) {}
 }

@@ -4,9 +4,13 @@ namespace App\Modules\Matching\Presentation\Http;
 
 use App\Modules\Matching\Application\Data\ClusterDetail;
 use App\Modules\Matching\Application\Data\ClusterMemberView;
+use App\Modules\Matching\Application\Data\CompanyApplication;
+use App\Modules\Matching\Application\Data\CompanyVacancy;
+use App\Modules\Matching\Application\Data\CompanyView;
 use App\Modules\Matching\Application\Data\ListingEvaluationView;
 use App\Modules\Matching\Application\Data\PresetExplanation;
 use App\Modules\Matching\Application\Data\SalaryContextView;
+use App\Shared\Clock\Clock;
 use App\Shared\Presentation\DisplayText;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -18,7 +22,10 @@ use DateTimeZone;
  */
 final class ClusterPresenter
 {
-    public function __construct(private readonly ReasonPresenter $reasons) {}
+    public function __construct(
+        private readonly ReasonPresenter $reasons,
+        private readonly Clock $clock,
+    ) {}
 
     /**
      * @param  array<int|string, mixed>  $feedQuery  the feed's filters and page the vacancy was opened from
@@ -41,7 +48,15 @@ final class ClusterPresenter
                 'isClosed' => $detail->isClosed,
                 'firstSeenAt' => $this->time($detail->firstSeenAt),
                 'lastActiveAt' => $this->time($detail->lastActiveAt),
+                'openUntil' => $detail->isClosed ? null : $this->time($detail->openUntil),
+                'isExpired' => ! $detail->isClosed && $detail->openUntil !== null && $detail->openUntil <= $this->clock->now(),
             ],
+            'skillFit' => $detail->skillFit === null ? null : [
+                'presetName' => $detail->skillFit->presetName,
+                'known' => $detail->skillFit->known,
+                'missing' => $detail->skillFit->missing,
+            ],
+            'company' => $detail->company === null ? null : $this->company($detail->company, $feedQuery),
             'feed' => $feed === null ? null : [
                 'score' => $feed->score,
                 'presetId' => $feed->presetId,
@@ -55,6 +70,7 @@ final class ClusterPresenter
             'explanations' => array_map($this->explanation(...), $detail->explanations),
             'workflow' => $detail->workflow,
             'urls' => [
+                'show' => $this->showUrl($detail->id, $feedQuery),
                 'feed' => route('feed.index', $feedQuery, absolute: false),
                 'split' => route('clusters.split', $detail->id, absolute: false),
                 'status' => route('workflow.status', $detail->id, absolute: false),
@@ -64,6 +80,52 @@ final class ClusterPresenter
                 'tags' => route('workflow.tags.store', $detail->id, absolute: false),
             ],
         ];
+    }
+
+    /**
+     * The same vacancy for the feed's reading pane, without the rule by rule
+     * explanation, which only the vacancy's own page shows.
+     *
+     * @param  array<int|string, mixed>  $feedQuery
+     * @return array<string, mixed>
+     */
+    public function reading(ClusterDetail $detail, array $feedQuery): array
+    {
+        return array_diff_key($this->show($detail, $feedQuery), ['explanations' => true]);
+    }
+
+    /**
+     * @param  array<int|string, mixed>  $feedQuery
+     * @return array<string, mixed>
+     */
+    private function company(CompanyView $company, array $feedQuery): array
+    {
+        return [
+            'openCount' => $company->openCount,
+            'openVacancies' => array_map(fn (CompanyVacancy $vacancy): array => [
+                'title' => $vacancy->title,
+                'cities' => array_map(DisplayText::city(...), $vacancy->cities),
+                'postedAt' => $this->time($vacancy->postedAt),
+                'score' => $vacancy->score,
+                'url' => $this->showUrl($vacancy->clusterId, $feedQuery),
+            ], $company->openVacancies),
+            'timesPosted' => $company->history->timesPosted,
+            'firstPostedAt' => $this->time($company->history->firstPostedAt),
+            'applications' => array_map(fn (CompanyApplication $application): array => [
+                'title' => $application->title,
+                'on' => $application->appliedOn?->format('Y-m-d'),
+                'status' => $application->status,
+                'url' => $application->clusterId === null ? null : $this->showUrl($application->clusterId, $feedQuery),
+            ], $company->applications),
+        ];
+    }
+
+    /**
+     * @param  array<int|string, mixed>  $feedQuery
+     */
+    private function showUrl(string $clusterId, array $feedQuery): string
+    {
+        return route('clusters.show', ['cluster' => $clusterId, ...($feedQuery === [] ? [] : ['feed' => http_build_query($feedQuery)])], absolute: false);
     }
 
     /**

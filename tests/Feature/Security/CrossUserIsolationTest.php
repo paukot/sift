@@ -64,7 +64,7 @@ class CrossUserIsolationTest extends TestCase
     /** Writes that can only ever create or change the member's own rows. */
     private const OWN_DATA_WRITES = [
         'applications.store', 'applications.track', 'workflow.status', 'workflow.restore', 'workflow.follow-up', 'workflow.notes.store',
-        'workflow.tags.store', 'workflow.bulk', 'presets.store', 'presets.preview', 'notifications.channels.store',
+        'workflow.tags.store', 'workflow.bulk', 'workflow.undo', 'presets.store', 'presets.preview', 'notifications.channels.store',
         'notifications.rules.store', 'settings.blocked-companies.store', 'settings.timezone', 'account.update',
         'account.password', 'summaries.settings.update', 'summaries.generate',
     ];
@@ -260,6 +260,7 @@ class CrossUserIsolationTest extends TestCase
         $before = $this->adminsRows();
 
         $this->post(route('workflow.status', $cluster), ['status' => 'dismissed'])->assertSessionHasNoErrors();
+        $this->post(route('workflow.undo'), ['clusters' => [$cluster]]);
         $this->post(route('workflow.restore', $cluster));
         $this->put(route('workflow.follow-up', $cluster), ['follow_up_on' => '2026-12-30', 'next_action' => 'Mine']);
         $this->post(route('workflow.notes.store', $cluster), ['body' => 'Mine']);

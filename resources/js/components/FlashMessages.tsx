@@ -3,6 +3,7 @@ import { CircleAlert, CircleCheck, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { Alert, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import type { UndoOffer } from '@/contracts/pages';
 
 /**
  * Flash messages from the last action, plus the validation errors Laravel returned for it. Errors are announced
@@ -14,8 +15,8 @@ export default function FlashMessages() {
     const [undoing, setUndoing] = useState(false);
     const errorMessages = Object.values(errors);
 
-    const undo = (url: string) => {
-        router.post(url, {}, { preserveScroll: true, onStart: () => setUndoing(true), onFinish: () => setUndoing(false) });
+    const undo = ({ url, clusters }: UndoOffer) => {
+        router.post(url, { clusters }, { preserveScroll: true, onStart: () => setUndoing(true), onFinish: () => setUndoing(false) });
     };
 
     if (flash.success === null && flash.error === null && errorMessages.length === 0) {
@@ -35,7 +36,7 @@ export default function FlashMessages() {
                             size="xs"
                             className="col-start-2 mt-1 w-fit justify-self-start"
                             disabled={undoing}
-                            onClick={() => undo(flash.undo as string)}
+                            onClick={() => flash.undo !== null && undo(flash.undo)}
                         >
                             <Undo2 aria-hidden="true" />
                             Undo

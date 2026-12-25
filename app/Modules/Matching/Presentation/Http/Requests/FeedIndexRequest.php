@@ -53,6 +53,7 @@ final class FeedIndexRequest extends FormRequest
             'changed' => ['nullable', Rule::in(['1'])],
             'sort' => ['nullable', Rule::enum(FeedSort::class)],
             'cursor' => ['nullable', 'string', 'max:500'],
+            'open' => ['nullable', 'uuid'],
             PageSize::PARAMETER => PageSize::rules(),
         ];
     }
@@ -86,6 +87,23 @@ final class FeedIndexRequest extends FormRequest
     public function cursor(): ?string
     {
         return $this->filled('cursor') ? $this->string('cursor')->toString() : null;
+    }
+
+    /**
+     * The vacancy open in the reading pane.
+     */
+    public function openVacancy(): ?string
+    {
+        return $this->filled('open') ? $this->string('open')->toString() : null;
+    }
+
+    /**
+     * Whether the page only asks for the reading pane, so the list it already
+     * has need not be built again.
+     */
+    public function wantsOnlyReading(): bool
+    {
+        return $this->header('X-Inertia-Partial-Component') === 'Feed/Index' && $this->header('X-Inertia-Partial-Data') === 'reading';
     }
 
     public function pageSize(): int

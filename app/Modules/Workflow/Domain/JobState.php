@@ -10,8 +10,8 @@ use DateTimeImmutable;
  * removed or a cluster being closed, and no source lifecycle change touches it.
  *
  * Instances are immutable: every change returns a new state, and a status
- * change is only possible through `transitionedTo` or `restoredTo`, which
- * enforce the rules in JobStatus.
+ * change is only possible through `transitionedTo`, `restoredTo` or
+ * `undoneTo`, which enforce the rules in JobStatus.
  */
 final readonly class JobState
 {
@@ -101,6 +101,34 @@ final readonly class JobState
             status: $previous,
             appliedListingId: $this->appliedListingId,
             savedAt: $this->savedAt,
+            appliedAt: $this->appliedAt,
+            dismissedAt: $this->status === JobStatus::Dismissed ? null : $this->dismissedAt,
+            archivedAt: $this->status === JobStatus::Archived ? null : $this->archivedAt,
+            followUpOn: $this->followUpOn,
+            nextAction: $this->nextAction,
+            createdAt: $this->createdAt,
+            updatedAt: $at,
+        );
+    }
+
+    /**
+     * Takes back the move into the current status, as if it had not been made.
+     *
+     * @throws InvalidJobTransition
+     */
+    public function undoneTo(JobStatus $previous, DateTimeImmutable $at): self
+    {
+        if (! $this->status->isUndoable()) {
+            throw InvalidJobTransition::notUndoable($this->status);
+        }
+
+        return new self(
+            id: $this->id,
+            userId: $this->userId,
+            clusterId: $this->clusterId,
+            status: $previous,
+            appliedListingId: $this->appliedListingId,
+            savedAt: $this->status === JobStatus::Saved ? null : $this->savedAt,
             appliedAt: $this->appliedAt,
             dismissedAt: $this->status === JobStatus::Dismissed ? null : $this->dismissedAt,
             archivedAt: $this->status === JobStatus::Archived ? null : $this->archivedAt,

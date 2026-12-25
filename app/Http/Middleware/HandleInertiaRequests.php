@@ -75,7 +75,10 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => fn (): mixed => $request->session()->get('success'),
                 'error' => fn (): mixed => $request->session()->get('error'),
-                'undo' => fn (): mixed => $request->session()->get('undo'),
+                // The vacancies whose last move can be taken back, and where to ask for it.
+                'undo' => fn (): ?array => ($clusters = $request->session()->get('undo')) === null
+                    ? null
+                    : ['url' => route('workflow.undo', absolute: false), 'clusters' => $clusters],
             ],
         ];
     }

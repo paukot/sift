@@ -21,7 +21,7 @@ final class JobStateController
     public function transition(TransitionJobStateRequest $request, TransitionJobState $transition, string $cluster): RedirectResponse
     {
         try {
-            $transition($request->userId(), $cluster, $request->status(), $request->reason(), $request->appliedOn(), $request->appliedListingId());
+            $undoable = $transition($request->userId(), $cluster, $request->status(), $request->reason(), $request->appliedOn(), $request->appliedListingId());
         } catch (WorkflowItemNotFound) {
             abort(404);
         } catch (WorkflowRejected $rejected) {
@@ -30,10 +30,8 @@ final class JobStateController
 
         $response = back()->with('success', 'Status changed to '.$request->status().'.');
 
-        // A dismissal is the move a stray click makes, so it comes with the way back.
-        return $request->status() === 'dismissed'
-            ? $response->with('undo', route('workflow.restore', $cluster, absolute: false))
-            : $response;
+        // An application is recorded through a dialog; every other move is one click or key away, so it can be taken back.
+        return $undoable ? $response->with('undo', [$cluster]) : $response;
     }
 
     public function restore(WorkflowRequest $request, RestoreJobState $restore, string $cluster): RedirectResponse

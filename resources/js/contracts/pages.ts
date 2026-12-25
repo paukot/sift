@@ -11,11 +11,14 @@ export type AuthUser = {
     isAdmin: boolean;
 };
 
+/** The vacancies whose last move can be taken back. */
+export type UndoOffer = { url: string; clusters: string[] };
+
 export type FlashMessages = {
     success: string | null;
     error: string | null;
-    /** Where to post to take back the move the success message reports, when it can be taken back. */
-    undo: string | null;
+    /** What Undo takes back: the move the success message reports. Null when it cannot be taken back. */
+    undo: UndoOffer | null;
 };
 
 /**
@@ -815,6 +818,8 @@ export type FeedIndexPageProps = {
     today: string;
     pagination: Pagination;
     urls: { feed: string; withoutEmployer: string; bulk: string; exportCsv: string; exportJson: string };
+    /** The vacancy the URL opens in the reading pane. */
+    reading: ReadingVacancy | null;
 };
 
 /**
@@ -1008,6 +1013,20 @@ export type PresetExplanationItem = {
     urls: { preset: string };
 };
 
+/** The required skills of a vacancy, split by whether the preset that selected it names them. */
+export type SkillFit = { presetName: string; known: string[]; missing: string[] };
+
+export type CompanyApplication = { title: string; on: string | null; status: string; url: string | null };
+
+/** What Sift knows about the company behind a vacancy, apart from that vacancy. */
+export type CompanyActivity = {
+    openCount: number;
+    openVacancies: { title: string; cities: string[]; postedAt: string; score: number | null; url: string }[];
+    timesPosted: number;
+    firstPostedAt: string | null;
+    applications: CompanyApplication[];
+};
+
 export type ClusterShowPageProps = {
     cluster: {
         id: string;
@@ -1018,7 +1037,13 @@ export type ClusterShowPageProps = {
         isClosed: boolean;
         firstSeenAt: string;
         lastActiveAt: string;
+        openUntil: string | null;
+        isExpired: boolean;
     };
+    /** Null when no evaluation of the vacancy compared its stack. */
+    skillFit: SkillFit | null;
+    /** Null when the vacancy names no employer. */
+    company: CompanyActivity | null;
     /** Null when no preset of the user selects this cluster, so it is not in the feed. */
     feed: {
         score: number;
@@ -1030,8 +1055,11 @@ export type ClusterShowPageProps = {
     members: ClusterMember[];
     explanations: PresetExplanationItem[];
     workflow: ClusterWorkflow;
-    urls: { feed: string; split: string } & WorkflowUrls;
+    urls: { show: string; feed: string; split: string } & WorkflowUrls;
 };
+
+/** A vacancy in the feed's reading pane. */
+export type ReadingVacancy = Omit<ClusterShowPageProps, 'explanations'>;
 
 /**
  * The private workflow of one vacancy (App\Modules\Workflow\Application\Data\JobWorkflowView::toArray).

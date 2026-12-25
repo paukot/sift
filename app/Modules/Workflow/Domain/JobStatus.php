@@ -70,6 +70,15 @@ enum JobStatus: string
     }
 
     /**
+     * Whether a move into this status can be taken back. An application stage
+     * cannot: it records something that happened outside Sift.
+     */
+    public function isUndoable(): bool
+    {
+        return $this !== self::New && ! $this->isApplicationStage();
+    }
+
+    /**
      * Dismissed and archived vacancies: out of the way, but restorable.
      */
     public function isHolding(): bool

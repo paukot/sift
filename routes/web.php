@@ -66,6 +66,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/feed/export', FeedExportController::class)->name('feed.export');
         Route::get('/clusters/{cluster}', [ClusterController::class, 'show'])->whereUuid('cluster')->name('clusters.show');
         Route::post('/workflow/bulk', [BulkJobController::class, 'store'])->name('workflow.bulk');
+        Route::post('/workflow/undo', [BulkJobController::class, 'undo'])->name('workflow.undo');
 
         Route::prefix('applications')->name('applications.')->group(function (): void {
             Route::get('/', [ApplicationController::class, 'index'])->name('index');

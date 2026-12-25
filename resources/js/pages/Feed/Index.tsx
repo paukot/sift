@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowDownWideNarrow,
     Banknote,
@@ -9,6 +9,7 @@ import {
     FileText,
     Globe,
     GraduationCap,
+    Keyboard,
     Laptop,
     LoaderCircle,
     MapPin,
@@ -21,7 +22,8 @@ import {
     Tag,
     X,
 } from 'lucide-react';
-import { type FormEvent, useEffect, useId, useState } from 'react';
+import { type FormEvent, type MouseEvent, useEffect, useId, useRef, useState } from 'react';
+import AppliedDialog from '@/components/AppliedDialog';
 import AppliedMarker from '@/components/AppliedMarker';
 import BlockCompanyControl from '@/components/BlockCompanyControl';
 import BlockedBadge from '@/components/BlockedBadge';
@@ -40,14 +42,18 @@ import LocalTime from '@/components/LocalTime';
 import OtherPostings from '@/components/OtherPostings';
 import PageHeader from '@/components/PageHeader';
 import Pagination from '@/components/Pagination';
+import ReadingPane from '@/components/ReadingPane';
 import ScoreTile from '@/components/ScoreTile';
+import ShortcutHelp from '@/components/ShortcutHelp';
 import { StatusPill, WorkflowStatusBadge } from '@/components/StatusBadges';
 import TechChip from '@/components/TechChip';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { FeedFilters, FeedIndexPageProps, FeedRow } from '@/contracts/pages';
+import type { FeedFilters, FeedIndexPageProps, FeedQuickMove, FeedRow } from '@/contracts/pages';
+import { useFeedShortcuts, useShortcutPreference } from '@/hooks/use-feed-shortcuts';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 
 function hasActiveFilters(filters: FeedFilters): boolean {
@@ -80,21 +86,44 @@ const cardId = (clusterId: string) => `vacancy-${clusterId}`;
 /** The most vacancies one bulk action accepts, as the server enforces it. */
 const MAX_BULK_VACANCIES = 200;
 
-type FeedCardProps = { item: FeedRow; today: string; bulkUrl: string; selected: boolean; onToggle: () => void; onActed: () => void };
+/** Wide enough for the list and the reading pane side by side; the same width as Tailwind's `xl`. */
+const PANE_QUERY = '(min-width: 80rem)';
 
-function FeedCard({ item, today, bulkUrl, selected, onToggle, onActed }: FeedCardProps) {
+const moveLabels: Record<FeedQuickMove, string> = {
+    saved: 'Saved',
+    shortlisted: 'Shortlisted',
+    applied: 'Applied to',
+    dismissed: 'Dismissed',
+};
+
+type FeedCardProps = {
+    item: FeedRow;
+    /** Ticked for a bulk action. */
+    selected: boolean;
+    /** The one job the reading pane and the keyboard act on. */
+    isCurrent: boolean;
+    busy: boolean;
+    onToggle: () => void;
+    onOpen: (event: MouseEvent) => void;
+    onMove: (status: FeedQuickMove) => void;
+};
+
+function FeedCard({ item, selected, isCurrent, busy, onToggle, onOpen, onMove }: FeedCardProps) {
     return (
         <li
             id={cardId(item.clusterId)}
             tabIndex={-1}
             aria-label={item.title}
+            aria-current={isCurrent ? 'true' : undefined}
+            onClick={onOpen}
             className={cn(
-                'group/row relative flex items-start gap-3 p-4 transition-colors outline-none hover:bg-surface-subtle/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:gap-5 sm:p-5',
+                'group/row relative flex items-start gap-3 p-4 transition-colors outline-none hover:bg-surface-subtle/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:gap-5 sm:p-5 xl:gap-3 xl:p-4',
                 item.isApplied && 'before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary',
                 selected && 'bg-surface-subtle',
+                isCurrent && 'xl:bg-surface-subtle xl:ring-1 xl:ring-border xl:ring-inset',
             )}
         >
-            <div className="flex shrink-0 flex-col items-center gap-3 sm:flex-row sm:items-start sm:gap-4">
+            <div className="flex shrink-0 flex-col items-center gap-3 sm:flex-row sm:items-start sm:gap-4 xl:gap-2">
                 <Checkbox
                     checked={selected}
                     onCheckedChange={onToggle}
@@ -108,10 +137,10 @@ function FeedCard({ item, today, bulkUrl, selected, onToggle, onActed }: FeedCar
             </div>
 
             <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-                <div className="flex flex-col gap-1 lg:flex-row lg:items-start lg:justify-between lg:gap-6">
+                <div className="flex flex-col gap-1 lg:flex-row lg:items-start lg:justify-between lg:gap-6 xl:flex-col xl:gap-1">
                     <div className="flex min-w-0 flex-col gap-1">
                         <h2 className="text-base leading-snug font-semibold break-words">
-                            <Link href={item.urls.show} className="link-title font-semibold">
+                            <Link href={item.urls.show} data-opens-job="" onClick={onOpen} className="link-title font-semibold">
                                 {item.title}
                             </Link>
                         </h2>
@@ -166,7 +195,7 @@ function FeedCard({ item, today, bulkUrl, selected, onToggle, onActed }: FeedCar
                 </p>
 
                 {item.technologies.length > 0 && (
-                    <ul className="flex flex-wrap gap-1.5" aria-label="Technologies">
+                    <ul className="flex flex-wrap gap-1.5 xl:hidden" aria-label="Technologies">
                         {item.technologies.map((technology) => (
                             <li key={technology}>
                                 <TechChip>{technology}</TechChip>
@@ -175,7 +204,7 @@ function FeedCard({ item, today, bulkUrl, selected, onToggle, onActed }: FeedCar
                     </ul>
                 )}
 
-                <p className="text-xs leading-5 text-muted-foreground">
+                <p className="text-xs leading-5 text-muted-foreground xl:hidden">
                     Matched by <span className="font-medium text-foreground-secondary">{item.presetName}</span> ·{' '}
                     {item.publishedAt !== null ? 'published ' : 'first seen '}
                     <LocalTime value={item.publishedAt ?? item.firstSeenAt} />
@@ -194,9 +223,9 @@ function FeedCard({ item, today, bulkUrl, selected, onToggle, onActed }: FeedCar
 
                 <FeedQuickActions
                     item={item}
-                    today={today}
-                    bulkUrl={bulkUrl}
-                    onDone={onActed}
+                    busy={busy}
+                    onMove={onMove}
+                    className="xl:hidden"
                     trailing={
                         item.employerId !== null ? (
                             <BlockCompanyControl employerId={item.employerId} employerName={item.employerName} block={item.block} />
@@ -208,7 +237,9 @@ function FeedCard({ item, today, bulkUrl, selected, onToggle, onActed }: FeedCar
     );
 }
 
-export default function FeedIndex({ filters, options, items, today, pagination, urls }: FeedIndexPageProps) {
+export default function FeedIndex({ filters, options, items, today, pagination, urls, reading }: FeedIndexPageProps) {
+    const { flash } = usePage().props;
+    const hasPane = useMediaQuery(PANE_QUERY);
     const filtered = hasActiveFilters(filters);
     const moreFiltersId = useId();
     const [showsMore, setShowsMore] = useState(false);
@@ -223,26 +254,151 @@ export default function FeedIndex({ filters, options, items, today, pagination, 
     const [busy, setBusy] = useState(false);
     const chosen = picked.filter((id) => items.some((item) => item.clusterId === id));
     const allChosen = items.length > 0 && chosen.length === items.length;
-    const [acted, setActed] = useState<{ clusterId: string; position: number } | null>(null);
+    const [currentId, setCurrentId] = useState<string | null>(reading?.cluster.id ?? null);
+    const [applying, setApplying] = useState<FeedRow | null>(null);
+    const [lastMove, setLastMove] = useState<string | null>(null);
+    const [showsHelp, setShowsHelp] = useState(false);
+    const [shortcutsOn, setShortcutsOn] = useShortcutPreference();
+    const opener = useRef<Element | null>(null);
+    // Set by a move: the row to go to once the list without the moved one has arrived.
+    const [upcoming, setUpcoming] = useState<{ clusterId: string | null; position: number } | null>(null);
 
     useEffect(() => {
         setSearchText(filters.q);
     }, [filters.q]);
 
-    // After a quick action focus goes back to the card, or to the one that took its place when the action hid it.
-    useEffect(() => {
-        if (acted === null) {
+    const open = (clusterId: string) => {
+        setCurrentId(clusterId);
+
+        if (!hasPane || reading?.cluster.id === clusterId) {
             return;
         }
 
-        const next = items.find((item) => item.clusterId === acted.clusterId) ?? items[Math.min(acted.position, items.length - 1)];
+        const url = new URL(window.location.href);
+        url.searchParams.set('open', clusterId);
+        router.visit(url.pathname + url.search, { only: ['reading'], replace: true, preserveState: true, preserveScroll: true });
+    };
 
-        if (next !== undefined) {
-            document.getElementById(cardId(next.clusterId))?.focus({ preventScroll: true });
+    const goTo = (item: FeedRow | undefined) => {
+        if (item === undefined) {
+            return;
         }
 
-        setActed(null);
-    }, [acted, items]);
+        open(item.clusterId);
+        const row = document.getElementById(cardId(item.clusterId));
+        row?.focus({ preventScroll: true });
+        row?.scrollIntoView({ block: 'nearest' });
+    };
+
+    // Beside an empty pane the first job opens by itself, so reading starts without a click.
+    const firstId = items[0]?.clusterId;
+    useEffect(() => {
+        if (hasPane && reading === null && firstId !== undefined && !new URLSearchParams(window.location.search).has('open')) {
+            open(firstId);
+        }
+    }, [hasPane, firstId]);
+
+    useEffect(() => {
+        if (upcoming !== null) {
+            setUpcoming(null);
+            goTo(items.find((item) => item.clusterId === upcoming.clusterId) ?? items[Math.min(upcoming.position, items.length - 1)]);
+        }
+    }, [upcoming]);
+
+    /** The job after this one, which the list may still hold once this one has moved. */
+    const advanceFrom = (item: FeedRow, status: FeedQuickMove) => {
+        const position = items.findIndex((other) => other.clusterId === item.clusterId);
+        setLastMove(`${moveLabels[status]} ${item.title}`);
+        setUpcoming({ clusterId: items[position + 1]?.clusterId ?? null, position });
+    };
+
+    const move = (item: FeedRow, status: FeedQuickMove) => {
+        if (busy || !item.moves.includes(status)) {
+            return;
+        }
+
+        if (status === 'applied') {
+            opener.current = document.activeElement;
+            setApplying(item);
+
+            return;
+        }
+
+        const wholeJob = status === 'dismissed' && item.postings.length > 0;
+
+        router.post(
+            wholeJob ? urls.bulk : item.urls.status,
+            wholeJob ? { action: 'dismiss', clusters: [item.clusterId, ...item.postings.map((posting) => posting.clusterId)] } : { status },
+            {
+                preserveScroll: true,
+                onStart: () => setBusy(true),
+                onFinish: () => setBusy(false),
+                onSuccess: () => advanceFrom(item, status),
+            },
+        );
+    };
+
+    const undo = () => {
+        if (busy || flash.undo === null) {
+            return;
+        }
+
+        const [clusterId] = flash.undo.clusters;
+        router.post(
+            flash.undo.url,
+            { clusters: flash.undo.clusters },
+            {
+                preserveScroll: true,
+                onStart: () => setBusy(true),
+                onFinish: () => setBusy(false),
+                onSuccess: () => {
+                    setLastMove(null);
+                    setUpcoming({ clusterId, position: 0 });
+                },
+            },
+        );
+    };
+
+    const closeApplying = () => {
+        setApplying(null);
+
+        if (opener.current instanceof HTMLElement) {
+            opener.current.focus({ preventScroll: true });
+        }
+    };
+
+    const position = items.findIndex((item) => item.clusterId === currentId);
+    const current = items[position];
+
+    useFeedShortcuts(shortcutsOn, {
+        j: () => goTo(items[Math.min(position + 1, items.length - 1)]),
+        k: () => goTo(items[Math.max(position - 1, 0)]),
+        s: () => current !== undefined && move(current, 'saved'),
+        l: () => current !== undefined && move(current, 'shortlisted'),
+        a: () => current !== undefined && move(current, 'applied'),
+        x: () => current !== undefined && move(current, 'dismissed'),
+        z: undo,
+        o: () => {
+            if (current?.board != null) {
+                window.open(current.board.url, '_blank', 'noopener,noreferrer');
+            }
+        },
+        Enter: () => current !== undefined && router.visit(current.urls.show),
+        '?': () => setShowsHelp(true),
+    });
+
+    /** A plain click on a row reads it in the pane; its links and buttons, and a click that opens a tab, keep their meaning. */
+    const openFromClick = (item: FeedRow) => (event: MouseEvent) => {
+        const target = event.target as HTMLElement;
+        const isTitle = target.closest('[data-opens-job]') !== null;
+
+        if (!hasPane || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || (!isTitle && target.closest('a, button, label') !== null)) {
+            return;
+        }
+
+        event.preventDefault();
+        open(item.clusterId);
+    };
 
     const navigate = (nextFilters: FeedFilters) => {
         router.get(urls.feed, { ...buildFeedQuery(nextFilters), per_page: String(pagination.perPage) }, {
@@ -304,10 +460,8 @@ export default function FeedIndex({ filters, options, items, today, pagination, 
                 icon={Rss}
                 description={
                     <>
-                        One entry per job, even when several boards list it or the company posts it several times. {filters.sort === 'newest' ? 'Newest first' : 'Best match first'}; open an entry to see where it
-                        is listed and why it matched.
-                        {filters.status.length === 0 &&
-                            ' Dismissed and archived vacancies are hidden; select them under Status to view or restore.'}
+                        One entry per job, {filters.sort === 'newest' ? 'newest' : 'best match'} first.
+                        {filters.status.length === 0 && ' Dismissed and archived jobs are hidden; choose them under Status to bring one back.'}
                     </>
                 }
                 actions={
@@ -321,6 +475,10 @@ export default function FeedIndex({ filters, options, items, today, pagination, 
                             <Download aria-hidden="true" />
                             JSON
                         </a>
+                        <Button type="button" variant="outline" size="sm" onClick={() => setShowsHelp(true)}>
+                            <Keyboard aria-hidden="true" />
+                            Shortcuts
+                        </Button>
                     </>
                 }
             />
@@ -548,64 +706,87 @@ export default function FeedIndex({ filters, options, items, today, pagination, 
                     </EmptyState>
                 )
             ) : (
-                <div className="rounded-xl border border-border bg-card">
-                    <div
-                        role="group"
-                        aria-label="Bulk actions"
-                        data-sticky-bar="top"
-                        className={cn(
-                            'top-(--topbar-height) z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-xl border-b border-border bg-background px-4 py-2.5 sm:sticky sm:px-5',
-                            // On a phone the bar takes two lines, so it only stays in view while it has something to act on.
-                            chosen.length > 0 && 'sticky',
-                        )}
-                    >
-                        <div className="flex flex-wrap items-center gap-4">
-                            <Label className="cursor-pointer font-normal text-foreground-secondary">
-                                <Checkbox
-                                    checked={allChosen}
-                                    onCheckedChange={() => setPicked(allChosen ? [] : items.map((item) => item.clusterId))}
-                                />
-                                <span>Select all on this page</span>
-                            </Label>
-                            <span role="status" className="num text-xs text-muted-foreground">
-                                {chosen.length > 0 ? `${chosen.length} selected` : `${items.length} shown`}
-                            </span>
-                            {chosen.length > 0 && (
-                                <button
-                                    type="button"
-                                    onClick={() => setPicked([])}
-                                    className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-                                >
-                                    Clear selection
-                                </button>
+                <div className="grid items-start gap-6 xl:grid-cols-[26rem_minmax(0,1fr)]">
+                    <div className="rounded-xl border border-border bg-card">
+                        <div
+                            role="group"
+                            aria-label="Bulk actions"
+                            data-sticky-bar="top"
+                            className={cn(
+                                'top-(--topbar-height) z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-xl border-b border-border bg-background px-4 py-2.5 sm:sticky sm:px-5',
+                                // On a phone the bar takes two lines, so it only stays in view while it has something to act on.
+                                chosen.length > 0 && 'sticky',
                             )}
+                        >
+                            <div className="flex flex-wrap items-center gap-4">
+                                <Label className="cursor-pointer font-normal text-foreground-secondary">
+                                    <Checkbox
+                                        checked={allChosen}
+                                        onCheckedChange={() => setPicked(allChosen ? [] : items.map((item) => item.clusterId))}
+                                    />
+                                    <span>Select all on this page</span>
+                                </Label>
+                                <span role="status" className="num text-xs text-muted-foreground">
+                                    {chosen.length > 0 ? `${chosen.length} selected` : `${items.length} shown`}
+                                </span>
+                                {chosen.length > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setPicked([])}
+                                        className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                                    >
+                                        Clear selection
+                                    </button>
+                                )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button type="button" variant="outline" size="sm" disabled={chosen.length === 0 || busy} onClick={() => act('seen')}>
+                                    Mark as seen
+                                </Button>
+                                <Button type="button" variant="outline" size="sm" disabled={chosen.length === 0 || busy} onClick={() => act('dismiss')}>
+                                    Dismiss
+                                </Button>
+                            </div>
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Button type="button" variant="outline" size="sm" disabled={chosen.length === 0 || busy} onClick={() => act('seen')}>
-                                Mark as seen
-                            </Button>
-                            <Button type="button" variant="outline" size="sm" disabled={chosen.length === 0 || busy} onClick={() => act('dismiss')}>
-                                Dismiss
-                            </Button>
-                        </div>
+                        <ul className="divide-y divide-border-subtle overflow-hidden rounded-b-xl" aria-label="Vacancies">
+                            {items.map((item) => (
+                                <FeedCard
+                                    key={item.clusterId}
+                                    item={item}
+                                    selected={chosen.includes(item.clusterId)}
+                                    isCurrent={item.clusterId === currentId}
+                                    busy={busy}
+                                    onToggle={() => toggle(item.clusterId)}
+                                    onOpen={openFromClick(item)}
+                                    onMove={(status) => move(item, status)}
+                                />
+                            ))}
+                        </ul>
                     </div>
-                    <ul className="divide-y divide-border-subtle overflow-hidden rounded-b-xl" aria-label="Vacancies">
-                        {items.map((item, position) => (
-                            <FeedCard
-                                key={item.clusterId}
-                                item={item}
-                                today={today}
-                                bulkUrl={urls.bulk}
-                                selected={chosen.includes(item.clusterId)}
-                                onToggle={() => toggle(item.clusterId)}
-                                onActed={() => setActed({ clusterId: item.clusterId, position })}
-                            />
-                        ))}
-                    </ul>
+                    <ReadingPane
+                        reading={reading}
+                        row={items.find((item) => item.clusterId === reading?.cluster.id)}
+                        loading={currentId !== null && reading !== null && reading.cluster.id !== currentId}
+                        busy={busy}
+                        lastMove={lastMove}
+                        onMove={move}
+                        onUndo={undo}
+                    />
                 </div>
             )}
 
             <Pagination label="Feed pages" pagination={pagination} noun="vacancies" nextLabel="Next" />
+
+            {applying !== null && (
+                <AppliedDialog
+                    key={applying.clusterId}
+                    item={applying}
+                    today={today}
+                    onClose={closeApplying}
+                    onApplied={() => advanceFrom(applying, 'applied')}
+                />
+            )}
+            <ShortcutHelp open={showsHelp} enabled={shortcutsOn} onOpenChange={setShowsHelp} onEnabledChange={setShortcutsOn} />
         </>
     );
 }
