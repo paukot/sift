@@ -13,7 +13,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { useActiveNavigation, useCurrentPath } from '@/lib/navigation';
+import { subPageTitle, useActiveNavigation, useCurrentPath } from '@/lib/navigation';
 
 type AppLayoutProps = {
     children?: ReactNode;
@@ -52,7 +52,7 @@ function TopBarTrail() {
                     <>
                         <BreadcrumbSeparator />
                         <BreadcrumbItem>
-                            <BreadcrumbPage>Details</BreadcrumbPage>
+                            <BreadcrumbPage>{subPageTitle(path)}</BreadcrumbPage>
                         </BreadcrumbItem>
                     </>
                 )}

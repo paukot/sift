@@ -670,6 +670,8 @@ export type PresetEditorPageProps = {
     baseVersion: number | null;
     /** The configuration as pretty-printed JSON text. */
     configuration: string;
+    /** The name of a skill the form was opened to add, which the configuration then already has. */
+    addedSkill: string | null;
     defaults: { priority: number; description: string };
     options: PresetFormOptions;
     urls: { submit: string; preview: string; cancel: string; terms: Record<PresetTermType, string> };
@@ -1464,6 +1466,13 @@ export type AnalyticsContext = {
     sources: { code: string; name: string; gapDays: number }[];
 };
 
+/** The skills that jobs in one preset's part of the feed require and the preset does not name. */
+export type MissingSkills = {
+    presetName: string;
+    jobs: number;
+    skills: { name: string; jobs: number; addUrl: string }[];
+};
+
 export type AnalyticsPageProps = {
     section: string;
     filters: AnalyticsFilters;
@@ -1477,6 +1486,8 @@ export type AnalyticsPageProps = {
     };
     context: AnalyticsContext;
     charts: AnalyticsChart[];
+    /** Only on the roles and skills dashboard. */
+    missingSkills: MissingSkills[] | null;
     urls: { index: string; export: string };
 };
 

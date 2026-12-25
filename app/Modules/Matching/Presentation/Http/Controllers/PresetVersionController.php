@@ -2,6 +2,7 @@
 
 namespace App\Modules\Matching\Presentation\Http\Controllers;
 
+use App\Modules\Matching\Application\AddKnownSkill;
 use App\Modules\Matching\Application\Data\PresetDetail;
 use App\Modules\Matching\Application\InspectPreset;
 use App\Modules\Matching\Application\PresetArchived;
@@ -26,7 +27,7 @@ final class PresetVersionController
 {
     public function __construct(private readonly PresetPresenter $presenter) {}
 
-    public function create(PresetPageRequest $request, InspectPreset $inspect, PresetFormOptions $options, string $preset): Response|RedirectResponse
+    public function create(PresetPageRequest $request, InspectPreset $inspect, PresetFormOptions $options, AddKnownSkill $addSkill, string $preset): Response|RedirectResponse
     {
         $detail = $this->detail($inspect, $preset, (string) $request->user()?->getKey());
 
@@ -39,7 +40,10 @@ final class PresetVersionController
             ?? $detail->versions[0]
             ?? abort(404);
 
-        return Inertia::render('Presets/Editor', $this->presenter->versionForm($detail, $base, $options()));
+        $skill = $request->skillToAdd();
+        $added = $skill === null ? null : $addSkill($base->configuration, $skill);
+
+        return Inertia::render('Presets/Editor', $this->presenter->versionForm($detail, $base, $options(), $added));
     }
 
     public function store(StorePresetVersionRequest $request, InspectPreset $inspect, PresetDocuments $documents, string $preset): RedirectResponse

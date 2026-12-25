@@ -31,7 +31,7 @@ const PREVIEW_DELAY_MS = 800;
  * Create or edit a preset. The form edits the configuration document itself, so the fields, the JSON view and the
  * preview can never disagree. Saving makes a new version and activates it; the server checks every rule.
  */
-export default function PresetEditor({ mode, preset, baseVersion, configuration, defaults, options, urls }: PresetEditorPageProps) {
+export default function PresetEditor({ mode, preset, baseVersion, configuration, addedSkill, defaults, options, urls }: PresetEditorPageProps) {
     const jsonId = useId();
     const isCreate = mode === 'create';
     const terms = usePresetTerms(urls.terms);
@@ -149,6 +149,15 @@ export default function PresetEditor({ mode, preset, baseVersion, configuration,
                     }
                 />
             </div>
+
+            {addedSkill !== null && (
+                <Alert role="status">
+                    <Plus aria-hidden="true" />
+                    <AlertTitle className="font-normal">
+                        {addedSkill} is added under Skills, Neutral. Save to apply it, or move it to Preferred if you want it in the job.
+                    </AlertTitle>
+                </Alert>
+            )}
 
             <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_24rem]">
                 <form onSubmit={submit} className="flex min-w-0 flex-col gap-8">

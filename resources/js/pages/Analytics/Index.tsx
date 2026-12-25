@@ -5,6 +5,7 @@ import DataTable from '@/components/DataTable';
 import { FactItem, FactList } from '@/components/FactList';
 import FormField from '@/components/FormField';
 import LocalTime from '@/components/LocalTime';
+import MissingSkillsSection from '@/components/MissingSkillsSection';
 import PageHeader from '@/components/PageHeader';
 import SegmentedNav from '@/components/SegmentedNav';
 import { Alert, AlertTitle } from '@/components/ui/alert';
@@ -213,7 +214,7 @@ function ChartCard({ chart, exportUrl }: { chart: AnalyticsChart; exportUrl: (fo
     );
 }
 
-export default function AnalyticsIndex({ section, filters, options, context, charts, urls }: AnalyticsPageProps) {
+export default function AnalyticsIndex({ section, filters, options, context, charts, missingSkills, urls }: AnalyticsPageProps) {
     const errors = usePage().props.errors;
     const moreFiltersId = useId();
     const [showsMore, setShowsMore] = useState(false);
@@ -287,6 +288,8 @@ export default function AnalyticsIndex({ section, filters, options, context, cha
                     </p>
                 ))}
             </form>
+
+            {missingSkills !== null && <MissingSkillsSection presets={missingSkills} />}
 
             {context.asOf === null ? (
                 <Alert role="status" variant="warning">

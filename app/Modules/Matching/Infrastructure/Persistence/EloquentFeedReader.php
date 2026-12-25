@@ -7,10 +7,12 @@ use App\Modules\Matching\Application\Data\FeedCriteria;
 use App\Modules\Matching\Application\Data\FeedItem;
 use App\Modules\Matching\Application\Data\FeedSort;
 use App\Modules\Matching\Domain\FeedCursor;
+use App\Modules\Matching\Domain\ReasonCode;
 use App\Modules\Matching\Infrastructure\Models\ClusterFeedItemRecord;
 use App\Shared\Clock\Clock;
 use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Facades\DB;
 
 final readonly class EloquentFeedReader implements FeedReader
@@ -175,6 +177,49 @@ final readonly class EloquentFeedReader implements FeedReader
         }
 
         return $counts;
+    }
+
+    public function missingSkills(string $userId, FeedCriteria $criteria): array
+    {
+        $query = ClusterFeedItemRecord::query()->where('user_id', $userId);
+        $this->filter($query, $criteria);
+
+        if ($criteria->grouped) {
+            $query = $this->bestOfEachFamily($query, $criteria->sort);
+        }
+
+        $skills = [];
+
+        foreach ((clone $query)
+            ->join('match_evaluations', 'match_evaluations.id', '=', 'cluster_feed_items.best_evaluation_id')
+            ->crossJoin(new Expression("LATERAL jsonb_array_elements(match_evaluations.evidence -> 'reasons') AS reason"))
+            ->crossJoin(new Expression("LATERAL jsonb_array_elements_text(reason -> 'evidence' -> 'uncovered') AS skill"))
+            ->whereRaw("reason ->> 'code' = ?", [ReasonCode::StackFit->value])
+            ->groupBy('cluster_feed_items.preset_id')
+            ->groupByRaw('skill')
+            ->orderByRaw('count(*) DESC, skill')
+            ->selectRaw('cluster_feed_items.preset_id, skill, count(*) AS jobs')
+            ->get() as $row) {
+            $skills[(string) $row->getAttribute('preset_id')][] = ['code' => (string) $row->getAttribute('skill'), 'jobs' => (int) $row->getAttribute('jobs')];
+        }
+
+        $presets = [];
+
+        foreach ($query
+            ->groupBy('preset_id', 'preset_name')
+            ->orderByRaw('count(*) DESC, preset_name, preset_id')
+            ->selectRaw('preset_id, preset_name, count(*) AS jobs')
+            ->get() as $row) {
+            $presetId = (string) $row->getAttribute('preset_id');
+            $presets[] = [
+                'presetId' => $presetId,
+                'presetName' => (string) $row->getAttribute('preset_name'),
+                'jobs' => (int) $row->getAttribute('jobs'),
+                'skills' => $skills[$presetId] ?? [],
+            ];
+        }
+
+        return $presets;
     }
 
     /**

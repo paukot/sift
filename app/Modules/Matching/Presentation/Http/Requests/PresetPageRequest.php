@@ -19,12 +19,22 @@ final class PresetPageRequest extends FormRequest
      */
     public function rules(): array
     {
-        return ['from' => ['nullable', 'uuid'], 'archived' => ['nullable', 'boolean']];
+        return ['from' => ['nullable', 'uuid'], 'archived' => ['nullable', 'boolean'], 'skill' => ['nullable', 'string', 'max:100']];
     }
 
     public function showArchived(): bool
     {
         return $this->boolean('archived');
+    }
+
+    /**
+     * A skill the edit form is opened to add, by its code.
+     */
+    public function skillToAdd(): ?string
+    {
+        $skill = $this->query('skill');
+
+        return is_string($skill) && $skill !== '' ? $skill : null;
     }
 
     public function fromVersionId(): ?string

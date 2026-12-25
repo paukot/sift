@@ -229,19 +229,21 @@ export function WorkflowStatusBadge({ status, className }: { status: string; cla
     );
 }
 
-const outboxToneMap: Record<string, BadgeTone> = {
-    SENT: 'success',
-    PENDING: 'neutral',
-    DEFERRED_QUIET_HOURS: 'warning',
-    SENDING: 'primary',
-    RETRYABLE_FAILURE: 'warning',
-    PERMANENT_FAILURE: 'danger',
-    SUPPRESSED_DUPLICATE: 'neutral',
-    SUPPRESSED_COOLDOWN: 'neutral',
+const outboxStatuses: Record<string, { tone: BadgeTone; label: string }> = {
+    SENT: { tone: 'success', label: 'Sent' },
+    PENDING: { tone: 'neutral', label: 'Waiting to send' },
+    DEFERRED_QUIET_HOURS: { tone: 'warning', label: 'Waiting for quiet hours to end' },
+    SENDING: { tone: 'primary', label: 'Sending' },
+    RETRYABLE_FAILURE: { tone: 'warning', label: 'Failed, will retry' },
+    PERMANENT_FAILURE: { tone: 'danger', label: 'Failed' },
+    SUPPRESSED_DUPLICATE: { tone: 'neutral', label: 'Skipped, already sent' },
+    SUPPRESSED_COOLDOWN: { tone: 'neutral', label: 'Held back' },
 };
 
 export function OutboxStatusBadge({ status }: { status: string }) {
-    return <StatusPill tone={outboxToneMap[status] ?? 'neutral'}>{status}</StatusPill>;
+    const known = outboxStatuses[status];
+
+    return <StatusPill tone={known?.tone ?? 'neutral'}>{known?.label ?? status}</StatusPill>;
 }
 
 export function ChannelTypeBadge({ type }: { type: string }) {

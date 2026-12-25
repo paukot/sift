@@ -64,7 +64,7 @@ export default function BlockedCompanies({ companies, suggestions, settingsUrl }
                 <form onSubmit={submit} aria-label="Block a company" className="flex flex-col gap-5">
                     <SectionHeader
                         title="Block a company"
-                        description="The whole name must match, ignoring case, punctuation and Polish diacritics. “Acme” and “Acme Sp. z o.o.” are separate companies."
+                        description="The whole name must match, ignoring case, punctuation, Polish diacritics and the legal form: blocking “Acme” also blocks “Acme Sp. z o.o.”, but not “Acme Polska”."
                     />
                     <div className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-start">
                         <FormField label="Company name" htmlFor={nameId} error={form.errors.name} required>

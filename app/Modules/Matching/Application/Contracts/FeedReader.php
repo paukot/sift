@@ -83,4 +83,13 @@ interface FeedReader
      * The name of an employer as the user's feed shows it, when it is there.
      */
     public function employerName(string $userId, string $employerId): ?string;
+
+    /**
+     * For each preset that represents matching items: how many it represents,
+     * and the skills they require that the preset does not name, by how many of
+     * them require each.
+     *
+     * @return list<array{presetId: string, presetName: string, jobs: int, skills: list<array{code: string, jobs: int}>}> most items first
+     */
+    public function missingSkills(string $userId, FeedCriteria $criteria): array;
 }

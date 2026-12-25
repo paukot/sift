@@ -106,6 +106,16 @@ function allGroups(nav: SharedNav): NavGroup[] {
     ];
 }
 
+/** What the breadcrumb calls a page below its section, where the page is not about one record. */
+const SUB_PAGES: Record<string, string> = {
+    '/settings/blocked-companies': 'Blocked companies',
+    '/presets/create': 'New preset',
+};
+
+export function subPageTitle(path: string): string {
+    return SUB_PAGES[path] ?? 'Details';
+}
+
 /** The current path without its query string. */
 export function useCurrentPath(): string {
     const { url } = usePage();

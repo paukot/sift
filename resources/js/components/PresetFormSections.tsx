@@ -196,7 +196,7 @@ const SKILL_GROUPS = [
     { key: 'requiredAny', label: 'Required: any of', hint: 'A listing needs at least one.' },
     { key: 'requiredAll', label: 'Required: all of', hint: 'A listing needs every one.' },
     { key: 'preferred', label: 'Preferred', hint: 'Raises the score.' },
-    { key: 'neutral', label: 'Neutral', hint: 'Neither raises nor lowers the score.' },
+    { key: 'neutral', label: 'Neutral', hint: 'Skills you also know. A listing that requires one fits you better; the rest are not affected.' },
     { key: 'excludedRequiredSkills', label: 'Excluded', hint: 'A listing that requires one of these is left out.' },
 ];
 

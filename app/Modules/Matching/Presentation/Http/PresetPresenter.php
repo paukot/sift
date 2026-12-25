@@ -122,6 +122,7 @@ final class PresetPresenter
             'preset' => null,
             'baseVersion' => null,
             'configuration' => $this->json($starter),
+            'addedSkill' => null,
             'defaults' => ['priority' => 100, 'description' => ''],
             'options' => $options,
             'urls' => [
@@ -137,9 +138,10 @@ final class PresetPresenter
      * The form that edits a preset, starting from one of its versions.
      *
      * @param  array<string, mixed>  $options  the values the form offers
+     * @param  array{name: string, document: array<string, mixed>}|null  $added  that version with a skill already added
      * @return array<string, mixed>
      */
-    public function versionForm(PresetDetail $detail, PresetVersion $base, array $options): array
+    public function versionForm(PresetDetail $detail, PresetVersion $base, array $options, ?array $added = null): array
     {
         $presetId = $detail->preset->id;
 
@@ -147,7 +149,8 @@ final class PresetPresenter
             'mode' => 'version',
             'preset' => ['id' => $presetId, 'name' => $detail->preset->name],
             'baseVersion' => $base->version,
-            'configuration' => $this->json($base->configuration->toCanonicalArray()),
+            'configuration' => $this->json($added['document'] ?? $base->configuration->toCanonicalArray()),
+            'addedSkill' => $added['name'] ?? null,
             'defaults' => ['priority' => $detail->preset->priority, 'description' => $detail->preset->description ?? ''],
             'options' => $options,
             'urls' => [

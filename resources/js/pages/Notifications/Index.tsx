@@ -374,13 +374,23 @@ function RuleRow({ rule, onDelete }: { rule: NotificationRuleItem; onDelete: (ru
     );
 }
 
+const EVENT_LABELS: Record<string, string> = {
+    new_match: 'New match',
+    material_change: 'Changed match',
+    hourly_batch: 'Hourly batch',
+    daily_digest: 'Daily digest',
+    source_health: 'Source health',
+    search_reminder: 'Daily reminder',
+    test: 'Test message',
+};
+
 function OutboxRow({ item }: { item: NotificationOutboxItem }) {
     return (
         <tr>
             <td>
                 <div className="flex flex-col gap-1">
                     <OutboxStatusBadge status={item.status} />
-                    <div className="text-xs leading-5 text-muted-foreground">{item.eventType}</div>
+                    <div className="text-xs leading-5 text-muted-foreground">{EVENT_LABELS[item.eventType] ?? item.eventType}</div>
                 </div>
             </td>
             <td>

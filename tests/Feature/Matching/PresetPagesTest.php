@@ -300,6 +300,24 @@ class PresetPagesTest extends TestCase
         $this->get(route('presets.versions.create', [$first->presetId, 'from' => 'not-a-uuid']))->assertSessionHasErrors('from');
     }
 
+    public function test_the_edit_form_opens_with_a_skill_from_analytics_added_but_not_saved(): void
+    {
+        $preset = $this->presetOf($this->admin);
+        $form = fn (string $skill): array => $this->get(route('presets.versions.create', [$preset->presetId, 'skill' => $skill]))->assertOk()->inertiaProps();
+
+        $props = $form('mysql');
+        $this->assertSame('MySQL', $props['addedSkill']);
+        $this->assertSame(['mysql'], json_decode($props['configuration'], true)['skills']['neutral']);
+        $this->assertSame(1, RolePresetVersionRecord::query()->count());
+
+        // Already in the preset, and not a technology Sift knows: the form opens as it is.
+        foreach (['laravel', 'no-such-skill'] as $code) {
+            $props = $form($code);
+            $this->assertNull($props['addedSkill']);
+            $this->assertSame([], json_decode($props['configuration'], true)['skills']['neutral']);
+        }
+    }
+
     public function test_saving_a_changed_configuration_adds_the_next_version_without_touching_the_others(): void
     {
         $first = $this->presetOf($this->admin);

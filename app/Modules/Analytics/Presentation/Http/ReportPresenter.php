@@ -64,4 +64,21 @@ final class ReportPresenter
             'notes' => $chart->notes,
         ];
     }
+
+    /**
+     * @param  array{presetId: string, presetName: string, jobs: int, skills: list<array{code: string, name: string, jobs: int}>}  $preset
+     * @return array{presetName: string, jobs: int, skills: list<array{name: string, jobs: int, addUrl: string}>}
+     */
+    public function missingSkills(array $preset): array
+    {
+        return [
+            'presetName' => $preset['presetName'],
+            'jobs' => $preset['jobs'],
+            'skills' => array_map(static fn (array $skill): array => [
+                'name' => $skill['name'],
+                'jobs' => $skill['jobs'],
+                'addUrl' => route('presets.versions.create', [$preset['presetId'], 'skill' => $skill['code']], absolute: false),
+            ], $preset['skills']),
+        ];
+    }
 }
