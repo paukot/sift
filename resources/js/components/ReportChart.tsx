@@ -8,14 +8,15 @@ import type { AnalyticsChart } from '@/contracts/pages';
 echarts.use([BarChart, LineChart, AriaComponent, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer]);
 
 /**
- * The dark theme's chart colours. They are hex, not the CSS oklch tokens, because ECharts parses colours itself to
- * shade hover states and does not understand oklch. Keep them in step with --chart-1 to --chart-5 in app.css.
+ * Chart colours, written out because ECharts draws on a canvas and cannot read CSS variables. Keep them in step with
+ * --chart-1 to --chart-5 and the neutrals in app.css. The neutrals come before amber and red, which mean a status
+ * everywhere else.
  */
-const palette = ['#2dd4bf', '#60a5fa', '#fbbf24', '#f472b6', '#4ade80'];
-const mutedText = '#b8c2d1';
-const gridLine = 'rgba(255, 255, 255, 0.09)';
-const axisLine = 'rgba(255, 255, 255, 0.18)';
-const textStyle = { color: mutedText, fontSize: 12, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif" };
+const palette = ['#00d992', '#f2f2f2', '#8b949e', '#fbbf24', '#ef4444'];
+const mutedText = '#8b949e';
+const hairline = '#3d3a39';
+const gridLine = '#2a2827';
+const textStyle = { color: mutedText, fontSize: 12, fontFamily: "'Inter Variable', ui-sans-serif, system-ui, sans-serif" };
 
 /**
  * Draws the plotted columns of a chart. The table beside it holds the same figures, so the drawing adds nothing a reader
@@ -35,7 +36,7 @@ export default function ReportChart({ chart }: { chart: AnalyticsChart }) {
         type: 'category' as const,
         data: categories,
         inverse: !overTime,
-        axisLine: { lineStyle: { color: axisLine } },
+        axisLine: { lineStyle: { color: hairline } },
         axisTick: { show: false },
         axisLabel: { color: mutedText },
     };
@@ -54,10 +55,10 @@ export default function ReportChart({ chart }: { chart: AnalyticsChart }) {
         textStyle,
         tooltip: {
             trigger: 'axis' as const,
-            backgroundColor: '#1b2029',
-            borderColor: axisLine,
-            textStyle: { ...textStyle, color: '#edf1f7' },
-            axisPointer: { type: 'shadow' as const, shadowStyle: { color: 'rgba(45, 212, 191, 0.1)' } },
+            backgroundColor: '#1a1a1a',
+            borderColor: hairline,
+            textStyle: { ...textStyle, color: '#f2f2f2' },
+            axisPointer: { type: 'shadow' as const, shadowStyle: { color: 'rgba(0, 217, 146, 0.08)' } },
         },
         legend: chart.series.length > 1 ? { top: 0, textStyle, icon: 'roundRect' } : undefined,
         grid: { left: 8, right: 16, top: chart.series.length > 1 ? 32 : 8, bottom: 8, containLabel: true },

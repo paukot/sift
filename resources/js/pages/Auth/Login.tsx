@@ -36,7 +36,7 @@ export default function Login(_props: LoginPageProps) {
                 />
 
                 <div className="relative flex w-full max-w-sm flex-col items-center gap-6">
-                    <span className="flex size-12 items-center justify-center rounded-2xl bg-linear-to-br from-brand-from to-brand-to text-primary-foreground shadow-lg">
+                    <span className="flex size-12 items-center justify-center rounded-xl border border-border text-primary">
                         <Funnel className="size-6" aria-hidden="true" />
                     </span>
 

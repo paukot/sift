@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/geist';
+@import '@fontsource-variable/inter';
 @import '@fontsource-variable/geist-mono';
 
 @custom-variant dark (&:is(.dark *));
@@ -10,7 +10,7 @@
 @source '../../storage/framework/views/*.php';
 
 @theme inline {
-    --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
     --font-heading: var(--font-sans);
     --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
 
@@ -42,8 +42,7 @@
     --color-success: var(--success);
     --color-warning: var(--warning);
     --color-info: var(--info);
-    --color-brand-from: var(--brand-from);
-    --color-brand-to: var(--brand-to);
+    --color-link: var(--link);
 
     --color-chart-1: var(--chart-1);
     --color-chart-2: var(--chart-2);
@@ -60,103 +59,90 @@
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-ring: var(--sidebar-ring);
 
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+    /*
+     * DESIGN.md has three radii: 4px chips, 6px controls, 8px cards. Controls are written as rounded-lg (or -md) and
+     * cards as rounded-xl throughout the components, so the names are mapped to those sizes here.
+     */
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 6px;
+    --radius-xl: 8px;
+    --radius-2xl: 8px;
+    --radius-3xl: 8px;
+    --radius-4xl: 8px;
+
+    /* Hairlines carry elevation: small shadows draw nothing, large ones are the modal level, glow marks a hovered card. */
+    --shadow-2xs: 0 0 #0000;
+    --shadow-xs: 0 0 #0000;
+    --shadow-sm: 0 0 #0000;
+    --shadow-md: 0 0 #0000;
+    --shadow-lg: 0 20px 60px rgb(0 0 0 / 0.7), inset 0 0 0 1px rgb(148 163 184 / 0.1);
+    --shadow-xl: 0 20px 60px rgb(0 0 0 / 0.7), inset 0 0 0 1px rgb(148 163 184 / 0.1);
+    --shadow-2xl: 0 20px 60px rgb(0 0 0 / 0.7), inset 0 0 0 1px rgb(148 163 184 / 0.1);
+    --shadow-glow: 0 0 15px rgb(92 88 85 / 0.2);
 }
 
-/* Light fallback tokens kept legible if rendered outside .dark. The app ships dark. */
+/*
+ * The one palette, from DESIGN.md. The app is dark only; the .dark class on <html> stays so shadcn's dark: variants
+ * apply. Values are hex so ReportChart.tsx can share them with ECharts.
+ */
 :root {
-    --radius: 0.625rem;
+    --radius: 6px;
     --topbar-height: 3.5rem;
-    --background: oklch(0.985 0.003 250);
-    --surface-subtle: oklch(0.962 0.004 250);
-    --input-bg: oklch(1 0 0);
-    --foreground: oklch(0.17 0.012 250);
-    --foreground-secondary: oklch(0.28 0.012 250);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.17 0.012 250);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.17 0.012 250);
-    --primary: oklch(0.46 0.12 195);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.955 0.006 250);
-    --secondary-foreground: oklch(0.21 0.012 250);
-    --muted: oklch(0.955 0.006 250);
-    --muted-foreground: oklch(0.45 0.014 250);
-    --accent: oklch(0.94 0.02 195);
-    --accent-foreground: oklch(0.21 0.012 250);
-    --destructive: oklch(0.54 0.21 25);
-    --success: oklch(0.48 0.14 152);
-    --warning: oklch(0.55 0.14 78);
-    --info: oklch(0.5 0.14 238);
-    --brand-from: oklch(0.56 0.13 190);
-    --brand-to: oklch(0.46 0.13 218);
-    --border: oklch(0.89 0.008 250);
-    --border-subtle: oklch(0.93 0.006 250);
-    --input: oklch(0.86 0.01 250);
-    --ring: oklch(0.46 0.12 195);
-    --chart-1: #0d9488;
-    --chart-2: #2563eb;
-    --chart-3: #d97706;
-    --chart-4: #db2777;
-    --chart-5: #16a34a;
-    --sidebar: oklch(0.97 0.004 250);
-    --sidebar-foreground: oklch(0.17 0.012 250);
-    --sidebar-primary: oklch(0.46 0.12 195);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.93 0.018 195);
-    --sidebar-accent-foreground: oklch(0.17 0.012 250);
-    --sidebar-border: oklch(0.89 0.008 250);
-    --sidebar-ring: oklch(0.46 0.12 195);
+
+    /* Canvas, canvas-soft and hairlines. */
+    --background: #101010;
+    --card: #101010;
+    --sidebar: #101010;
+    --surface-subtle: #1a1a1a;
+    --input-bg: #1a1a1a;
+    --secondary: #1a1a1a;
+    --muted: #1a1a1a;
+    --accent: #1a1a1a;
+    --popover: #1a1a1a;
+    --sidebar-accent: #1a1a1a;
+    --border: #3d3a39;
+    --input: #3d3a39;
+    --sidebar-border: #3d3a39;
+    --border-subtle: #2a2827;
+
+    /* Ink, body and mute. */
+    --foreground: #f2f2f2;
+    --card-foreground: #f2f2f2;
+    --popover-foreground: #f2f2f2;
+    --secondary-foreground: #f2f2f2;
+    --accent-foreground: #f2f2f2;
+    --sidebar-accent-foreground: #f2f2f2;
+    --foreground-secondary: #bdbdbd;
+    --sidebar-foreground: #bdbdbd;
+    --muted-foreground: #8b949e;
+
+    /* The single accent, its focus tint and its in-text link shade. */
+    --primary: #00d992;
+    --primary-foreground: #101010;
+    --sidebar-primary: #00d992;
+    --sidebar-primary-foreground: #101010;
+    --ring: #2fd6a1;
+    --sidebar-ring: #2fd6a1;
+    --link: #10b981;
+
+    /* Status. Success is the brand green and info is neutral; both are always paired with an icon or a label. */
+    --success: #00d992;
+    --warning: #fbbf24;
+    --destructive: #ef4444;
+    --info: #8b949e;
+
+    /* Neutrals come before amber and red, so a chart of up to three series never borrows a status colour. */
+    --chart-1: #00d992;
+    --chart-2: #f2f2f2;
+    --chart-3: #8b949e;
+    --chart-4: #fbbf24;
+    --chart-5: #ef4444;
 }
 
-/* Primary shipped theme: Obsidian Slate & Signal Teal. */
-.dark {
-    --background: oklch(0.145 0.009 250);
-    --surface-subtle: oklch(0.165 0.01 250);
-    --input-bg: oklch(0.155 0.01 250);
-    --foreground: oklch(0.955 0.005 250);
-    --foreground-secondary: oklch(0.865 0.008 250);
-    --card: oklch(0.188 0.011 250);
-    --card-foreground: oklch(0.955 0.005 250);
-    --popover: oklch(0.22 0.012 250);
-    --popover-foreground: oklch(0.955 0.005 250);
-    --primary: oklch(0.78 0.13 192);
-    --primary-foreground: oklch(0.16 0.03 195);
-    --secondary: oklch(0.235 0.012 250);
-    --secondary-foreground: oklch(0.955 0.005 250);
-    --muted: oklch(0.235 0.012 250);
-    --muted-foreground: oklch(0.775 0.012 250);
-    --accent: oklch(0.245 0.028 196);
-    --accent-foreground: oklch(0.96 0.005 250);
-    --destructive: oklch(0.73 0.175 22);
-    --success: oklch(0.79 0.145 152);
-    --warning: oklch(0.84 0.14 82);
-    --info: oklch(0.78 0.115 238);
-    --brand-from: oklch(0.8 0.13 190);
-    --brand-to: oklch(0.68 0.14 218);
-    --border: oklch(0.305 0.014 250);
-    --border-subtle: oklch(0.25 0.012 250);
-    --input: oklch(0.35 0.016 250);
-    --ring: oklch(0.78 0.13 192);
-    --chart-1: #2dd4bf;
-    --chart-2: #60a5fa;
-    --chart-3: #fbbf24;
-    --chart-4: #f472b6;
-    --chart-5: #4ade80;
-    --sidebar: oklch(0.125 0.009 250);
-    --sidebar-foreground: oklch(0.91 0.007 250);
-    --sidebar-primary: oklch(0.78 0.13 192);
-    --sidebar-primary-foreground: oklch(0.16 0.03 195);
-    --sidebar-accent: oklch(0.22 0.024 196);
-    --sidebar-accent-foreground: oklch(0.96 0.005 250);
-    --sidebar-border: oklch(0.24 0.011 250);
-    --sidebar-ring: oklch(0.78 0.13 192);
+/* Anything countable: scores, counts, dates, durations and identifiers. */
+@utility num {
+    @apply font-mono tabular-nums;
 }
 
 @layer base {
@@ -171,6 +157,7 @@
 
     body {
         @apply bg-background text-foreground antialiased;
+        font-feature-settings: 'calt', 'rlig';
     }
 
     button:not(:disabled),
@@ -194,7 +181,7 @@
 @layer components {
     /* An in-text link: the accent colour, underlined on hover and when focused. */
     .link {
-        @apply rounded-xs font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring/60;
+        @apply rounded-xs font-medium text-link underline-offset-4 outline-none hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring/60;
     }
 
     /* A semantic table inside a card. Pages write plain thead, tr, th and td. */
@@ -207,11 +194,11 @@
     }
 
     .data-table thead {
-        @apply border-b border-border bg-muted/50;
+        @apply border-b border-border bg-surface-subtle;
     }
 
     .data-table thead th {
-        @apply px-4 py-3 text-left text-xs font-semibold tracking-wider whitespace-nowrap text-muted-foreground uppercase;
+        @apply px-4 py-3 text-left text-xs font-semibold tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase;
     }
 
     .data-table tbody tr {
@@ -219,7 +206,7 @@
     }
 
     .data-table tbody tr:hover {
-        @apply bg-muted/30;
+        @apply bg-surface-subtle/60;
     }
 
     .data-table tbody td,
@@ -259,8 +246,13 @@
         @apply rotate-90;
     }
 
-    /* The small uppercase label reserved for table headers and compact group kickers. */
+    /* The tracked uppercase label above a heading or a group. */
     .eyebrow {
-        @apply text-xs font-semibold tracking-wider text-muted-foreground uppercase;
+        @apply text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase;
+    }
+
+    /* The dashed line between the sections of a page. */
+    .divider-dashed {
+        border-top: 1px dashed rgb(79 93 117 / 0.4);
     }
 }
