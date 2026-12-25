@@ -1,7 +1,8 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { ChartColumn, Clock, Download, ListFilter } from 'lucide-react';
-import { type FormEvent, lazy, Suspense, useId } from 'react';
+import { ChartColumn, Clock, Download, ListFilter, SlidersHorizontal, TriangleAlert } from 'lucide-react';
+import { type FormEvent, lazy, Suspense, useId, useState } from 'react';
 import DataTable from '@/components/DataTable';
+import { FactItem, FactList } from '@/components/FactList';
 import FormField from '@/components/FormField';
 import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
@@ -11,6 +12,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import type { AnalyticsChart, AnalyticsContext, AnalyticsFilters, AnalyticsPageProps } from '@/contracts/pages';
+import { cn } from '@/lib/utils';
 
 /** Loaded on demand so the charting library stays out of the page's own chunk and the figures render before it arrives. */
 const ReportChart = lazy(() => import('@/components/ReportChart'));
@@ -85,7 +87,7 @@ function ChartDataTable({ chart }: { chart: AnalyticsChart }) {
                 {chart.rows.map((row, index) => (
                     <tr key={index}>
                         {chart.columns.map((column) => (
-                            <td key={column.key} className="tabular-nums">
+                            <td key={column.key} className={typeof row[column.key] === 'number' ? 'num' : undefined}>
                                 {cell(row[column.key] ?? null)}
                             </td>
                         ))}
@@ -96,8 +98,8 @@ function ChartDataTable({ chart }: { chart: AnalyticsChart }) {
     );
 }
 
-/** What every chart is measured from: range, filters, timezone, count basis, refresh time and source health. */
-function ContextLine({ context, filters, options }: { context: AnalyticsContext; filters: AnalyticsFilters; options: AnalyticsPageProps['options'] }) {
+/** What every chart below is measured from: range, filters, timezone, count basis, refresh time and source health. */
+function MeasuredFrom({ context, filters, options }: { context: AnalyticsContext; filters: AnalyticsFilters; options: AnalyticsPageProps['options'] }) {
     const chosen = [
         filters.source === '' ? null : (options.sources[filters.source] ?? filters.source),
         filters.role === '' ? null : (options.roles[filters.role] ?? filters.role),
@@ -105,43 +107,56 @@ function ContextLine({ context, filters, options }: { context: AnalyticsContext;
         filters.work_mode === '' ? null : (options.workModes[filters.work_mode] ?? filters.work_mode),
     ].filter((value) => value !== null);
     const gaps = context.sources.filter((source) => source.gapDays > 0);
-    const health =
-        context.sources.length === 0
-            ? 'no source runs recorded'
-            : gaps.length === 0
-              ? `${context.sources.map((source) => source.name).join(', ')}: no gaps`
-              : gaps.map((source) => `${source.name}: ${source.gapDays} days not observed`).join(', ');
 
     return (
-        <p className="text-xs leading-5 text-muted-foreground">
-            {filters.from} to {filters.to} ({context.timezone}) · counting {context.basisLabel} · filters: {chosen.length === 0 ? 'none' : chosen.join(', ')} · sources: {health} · refreshed{' '}
-            {context.refreshedAt === null ? 'never' : <LocalTime value={context.refreshedAt} />} · {context.version}
-        </p>
+        <section aria-label="What the charts are measured from">
+            <FactList columns={3}>
+                <FactItem term="Days">
+                    <span className="num">
+                        {filters.from} – {filters.to}
+                    </span>
+                    <span className="block text-xs leading-5 text-muted-foreground">{context.timezone}</span>
+                </FactItem>
+                <FactItem term="Counting">{context.basisLabel}</FactItem>
+                <FactItem term="Filters">{chosen.length === 0 ? 'None' : chosen.join(', ')}</FactItem>
+                <FactItem term="Refreshed">
+                    {context.refreshedAt === null ? 'Never' : <LocalTime value={context.refreshedAt} />}
+                    <span className="num block text-xs leading-5 text-muted-foreground">{context.version}</span>
+                </FactItem>
+                <FactItem term="Sources" className="sm:col-span-2">
+                    {context.sources.length === 0 ? (
+                        'No source runs recorded'
+                    ) : gaps.length === 0 ? (
+                        `${context.sources.map((source) => source.name).join(', ')}: no gaps`
+                    ) : (
+                        <span className="flex items-start gap-2">
+                            <TriangleAlert className="mt-1 size-4 shrink-0 text-warning" aria-hidden="true" />
+                            <span>
+                                {gaps.map((source, index) => (
+                                    <span key={source.name}>
+                                        {index > 0 && ', '}
+                                        {source.name}: <span className="num">{source.gapDays}</span> {source.gapDays === 1 ? 'day' : 'days'} not observed
+                                    </span>
+                                ))}
+                            </span>
+                        </span>
+                    )}
+                </FactItem>
+            </FactList>
+        </section>
     );
 }
 
-function ChartCard({
-    chart,
-    context,
-    filters,
-    options,
-    exportUrl,
-}: {
-    chart: AnalyticsChart;
-    context: AnalyticsContext;
-    filters: AnalyticsFilters;
-    options: AnalyticsPageProps['options'];
-    exportUrl: (format: string) => string;
-}) {
+function ChartCard({ chart, exportUrl }: { chart: AnalyticsChart; exportUrl: (format: string) => string }) {
     const headingId = useId();
     const drawn = chart.kind !== 'table' && chart.rows.length > 0;
     const folded = drawn || chart.rows.length > OPEN_ROWS;
 
     return (
-        <section aria-labelledby={headingId} className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+        <section aria-labelledby={headingId} className="flex flex-col gap-5 rounded-xl border border-border p-4 sm:p-6">
             <div className="flex flex-col gap-1">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h2 id={headingId} className="text-base font-semibold text-foreground">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 id={headingId} className="text-lg leading-7 font-semibold text-foreground">
                         {chart.title}
                     </h2>
                     <div className="flex gap-1.5">
@@ -163,12 +178,11 @@ function ChartCard({
                         </a>
                     </div>
                 </div>
-                <p className="text-sm text-foreground-secondary">
-                    Sample: <span className="font-medium tabular-nums text-foreground">{chart.sample.toLocaleString('en-GB')}</span> {chart.sampleOf}
+                <p className="text-sm leading-6 text-foreground-secondary">
+                    Sample: <span className="num text-foreground">{chart.sample.toLocaleString('en-GB')}</span> {chart.sampleOf}
                 </p>
-                <ContextLine context={context} filters={filters} options={options} />
                 {chart.notes.map((note) => (
-                    <p key={note} className="text-sm leading-6 text-warning">
+                    <p key={note} className="max-w-[80ch] text-sm leading-6 text-muted-foreground">
                         {note}
                     </p>
                 ))}
@@ -201,6 +215,9 @@ function ChartCard({
 
 export default function AnalyticsIndex({ section, filters, options, context, charts, urls }: AnalyticsPageProps) {
     const errors = usePage().props.errors;
+    const moreFiltersId = useId();
+    const [showsMore, setShowsMore] = useState(false);
+    const foldedCount = [filters.source, filters.role, filters.seniority, filters.work_mode].filter((value) => value !== '').length;
 
     const apply = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -232,21 +249,36 @@ export default function AnalyticsIndex({ section, filters, options, context, cha
                 key={JSON.stringify(filters)}
                 onSubmit={apply}
                 aria-label="Analytics filters"
-                className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
+                className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:p-5"
             >
-                <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                     <DateField label="From" name="from" value={filters.from} />
                     <DateField label="To" name="to" value={filters.to} />
-                    <SelectField label="Count" name="basis" value={filters.basis} options={options.bases} />
-                    <SelectField label="Source" name="source" value={filters.source} options={options.sources} emptyLabel="All sources" />
-                    <SelectField label="Role" name="role" value={filters.role} options={options.roles} emptyLabel="Any role" />
-                    <SelectField label="Seniority" name="seniority" value={filters.seniority} options={options.seniorities} emptyLabel="Any seniority" />
-                    <SelectField label="Work mode" name="work_mode" value={filters.work_mode} options={options.workModes} emptyLabel="Any work mode" />
+                    {/* One grid with the dates from lg up; folded away behind the button below it. */}
+                    <div id={moreFiltersId} className={cn('lg:contents', showsMore ? 'contents' : 'max-lg:hidden')}>
+                        <SelectField label="Count" name="basis" value={filters.basis} options={options.bases} />
+                        <SelectField label="Source" name="source" value={filters.source} options={options.sources} emptyLabel="All sources" />
+                        <SelectField label="Role" name="role" value={filters.role} options={options.roles} emptyLabel="Any role" />
+                        <SelectField label="Seniority" name="seniority" value={filters.seniority} options={options.seniorities} emptyLabel="Any seniority" />
+                        <SelectField label="Work mode" name="work_mode" value={filters.work_mode} options={options.workModes} emptyLabel="Any work mode" />
+                    </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                     <Button type="submit">
                         <ListFilter aria-hidden="true" />
                         Apply
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        aria-expanded={showsMore}
+                        aria-controls={moreFiltersId}
+                        onClick={() => setShowsMore(!showsMore)}
+                        className="lg:hidden"
+                    >
+                        <SlidersHorizontal aria-hidden="true" />
+                        Filters
+                        {foldedCount > 0 && <span className="num text-primary">({foldedCount})</span>}
                     </Button>
                 </div>
                 {Object.values(errors).map((message) => (
@@ -261,21 +293,19 @@ export default function AnalyticsIndex({ section, filters, options, context, cha
                     <Clock aria-hidden="true" />
                     <AlertTitle className="font-normal">
                         No facts have been built for these days yet. They are built every hour; to build them now run{' '}
-                        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+                        <code className="num rounded-md border border-border px-1.5 py-0.5 text-xs text-foreground">
                             php artisan analytics:rebuild
                         </code>
                         .
                     </AlertTitle>
                 </Alert>
             ) : (
-                <div className="flex flex-col gap-6">
+                <div className="flex flex-col gap-8">
+                    <MeasuredFrom context={context} filters={filters} options={options} />
                     {charts.map((chart) => (
                         <ChartCard
                             key={chart.id}
                             chart={chart}
-                            context={context}
-                            filters={filters}
-                            options={options}
                             exportUrl={(format) => `${urls.export}?${new URLSearchParams(query(filters, { section, chart: chart.id, format })).toString()}`}
                         />
                     ))}

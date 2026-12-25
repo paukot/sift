@@ -10,7 +10,6 @@ import {
     Copy,
     Database,
     ExternalLink,
-    Gauge,
     Globe,
     Layers,
     type LucideIcon,
@@ -23,8 +22,8 @@ import {
     Users,
 } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useState } from 'react';
-import FormField from '@/components/FormField';
 import PageHeader from '@/components/PageHeader';
+import SectionHeader from '@/components/SectionHeader';
 import {
     countSaved,
     type FormValues,
@@ -32,6 +31,8 @@ import {
     isVisible,
     parseTerms,
     SettingFieldRow,
+    SettingRow,
+    SettingRows,
     SettingsFormFooter,
     TIMEZONE_LIST_ID,
     WindowSummaryBanner,
@@ -39,6 +40,7 @@ import {
 import { StatusPill } from '@/components/StatusBadges';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import type { SettingField, SettingsGroup, SettingsPageProps } from '@/contracts/pages';
 import { cn } from '@/lib/utils';
 
@@ -52,7 +54,7 @@ type NavTab = {
     label: string;
     icon: LucideIcon;
     group: 'workspace' | 'integrations';
-    badge?: ReactNode;
+    badge?: string;
     dotTone?: 'success' | 'warning' | 'muted';
 };
 
@@ -60,53 +62,97 @@ function errorFor(errors: Record<string, string | undefined>, field: string): st
     return errors[field] ?? Object.entries(errors).find(([key]) => key.startsWith(`${field}.`))?.[1];
 }
 
-function CardTitleBar({
-    icon: Icon,
+/** One group of the category rail: a heading and its categories, the current one marked by a green edge. */
+function CategoryList({
     title,
-    description,
-    headingId,
-    right,
+    tabs,
+    currentTab,
+    onSelect,
 }: {
-    icon: LucideIcon;
     title: string;
-    description?: string;
-    headingId: string;
-    right?: ReactNode;
+    tabs: NavTab[];
+    currentTab: string;
+    onSelect: (tabId: string) => void;
 }) {
     return (
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border-subtle px-5 py-4 sm:px-6 sm:py-5">
-            <div className="flex min-w-0 items-start gap-3.5">
-                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
-                    <Icon className="size-4" aria-hidden="true" />
-                </span>
-                <div className="flex min-w-0 flex-col gap-0.5">
-                    <h2 id={headingId} className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
-                        {title}
-                    </h2>
-                    {description !== undefined && <p className="text-sm leading-6 text-muted-foreground">{description}</p>}
-                </div>
-            </div>
-            {right !== undefined && <div className="flex shrink-0 flex-wrap items-center gap-2">{right}</div>}
+        <div className="flex flex-col gap-1">
+            <p className="eyebrow px-2.5 pb-1.5">{title}</p>
+            {tabs.map((tab) => {
+                const active = currentTab === tab.id;
+
+                return (
+                    <button
+                        key={tab.id}
+                        type="button"
+                        aria-current={active ? 'page' : undefined}
+                        onClick={() => onSelect(tab.id)}
+                        className={cn(
+                            'relative flex w-full items-center justify-between gap-2.5 rounded-md px-2.5 py-2 text-left text-sm font-medium transition-colors',
+                            active
+                                ? 'bg-surface-subtle text-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary'
+                                : 'text-muted-foreground hover:bg-surface-subtle hover:text-foreground',
+                        )}
+                    >
+                        <span className="flex min-w-0 items-center gap-2.5">
+                            <tab.icon className={cn('size-4 shrink-0', active && 'text-primary')} aria-hidden="true" />
+                            <span className="truncate">{tab.label}</span>
+                        </span>
+                        {tab.badge !== undefined && <span className="num text-xs font-normal text-muted-foreground">{tab.badge}</span>}
+                        {tab.dotTone !== undefined && (
+                            <span
+                                className={cn(
+                                    'size-1.5 shrink-0 rounded-full',
+                                    tab.dotTone === 'success' ? 'bg-success' : tab.dotTone === 'warning' ? 'bg-warning' : 'bg-muted-foreground',
+                                )}
+                                aria-hidden="true"
+                            />
+                        )}
+                    </button>
+                );
+            })}
         </div>
     );
 }
 
-function SubSectionHeader({ icon: Icon, title, description }: { icon?: LucideIcon; title: string; description?: string }) {
+function SettingsSection({
+    title,
+    description,
+    actions,
+    children,
+}: {
+    title: string;
+    description?: string;
+    actions?: ReactNode;
+    children: ReactNode;
+}) {
+    const headingId = useId();
+
     return (
-        <div className="flex flex-col gap-0.5">
-            <h3 className="flex items-center gap-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                {Icon !== undefined && <Icon className="size-3.5 text-primary" aria-hidden="true" />}
-                {title}
-            </h3>
-            {description !== undefined && <p className="text-xs leading-5 text-muted-foreground">{description}</p>}
+        <section aria-labelledby={headingId} className="flex flex-col gap-7">
+            <SectionHeader id={headingId} title={title} description={description} actions={actions} />
+            {children}
+        </section>
+    );
+}
+
+/** Settings that belong together inside a section, under a small heading. */
+function SettingsSubSection({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+    return (
+        <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-1">
+                <h3 className="eyebrow">{title}</h3>
+                {description !== undefined && <p className="text-xs leading-5 text-muted-foreground">{description}</p>}
+            </div>
+            <SettingRows>{children}</SettingRows>
         </div>
     );
 }
 
 function TimezoneCard({ url, timezone, timezones }: { url: string; timezone: string; timezones: string[] }) {
     const { data, setData, put, processing, errors, isDirty, reset, clearErrors } = useForm({ timezone });
-    const headingId = useId();
     const inputId = useId();
+    const helpId = useId();
+    const errorId = useId();
 
     const browserTimezone = useMemo(() => {
         try {
@@ -125,49 +171,41 @@ function TimezoneCard({ url, timezone, timezones }: { url: string; timezone: str
     };
 
     return (
-        <section aria-labelledby={headingId} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-            <CardTitleBar
-                icon={Globe}
-                title="Your timezone"
-                description="Times across Sift are shown in your timezone. The collection window follows it while both stay in the same zone."
-                headingId={headingId}
-            />
-            <form onSubmit={save} noValidate>
-                <div className="flex flex-col gap-4 p-5 sm:p-6">
-                    <FormField
-                        label="Display timezone"
-                        htmlFor={inputId}
-                        hint="Type to search, for example Europe/Warsaw."
+        <SettingsSection
+            title="Your timezone"
+            description="Times across Sift are shown in your timezone. The collection window follows it while both stay in the same zone."
+        >
+            <form onSubmit={save} noValidate className="flex flex-col gap-6">
+                <SettingRows>
+                    <SettingRow
+                        label={<Label htmlFor={inputId}>Display timezone</Label>}
+                        help="Type to search, for example Europe/Warsaw."
+                        helpId={helpId}
                         error={errors.timezone}
+                        errorId={errorId}
                     >
-                        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-                            <div className="relative flex w-full items-center sm:max-w-sm">
-                                <Globe className="pointer-events-none absolute left-3 size-4 text-muted-foreground" aria-hidden="true" />
-                                <Input
-                                    id={inputId}
-                                    type="text"
-                                    list={TIMEZONE_LIST_ID}
-                                    spellCheck={false}
-                                    autoComplete="off"
-                                    value={data.timezone}
-                                    onChange={(event) => setData('timezone', event.target.value)}
-                                    aria-invalid={errors.timezone !== undefined}
-                                    className="pl-9"
-                                />
-                            </div>
-                            {canUseBrowserTimezone && (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => setData('timezone', browserTimezone)}
-                                    className="w-fit shrink-0"
-                                >
-                                    Use browser timezone ({browserTimezone})
-                                </Button>
-                            )}
+                        <div className="relative flex items-center">
+                            <Globe className="pointer-events-none absolute left-3 size-4 text-muted-foreground" aria-hidden="true" />
+                            <Input
+                                id={inputId}
+                                type="text"
+                                list={TIMEZONE_LIST_ID}
+                                spellCheck={false}
+                                autoComplete="off"
+                                value={data.timezone}
+                                onChange={(event) => setData('timezone', event.target.value)}
+                                aria-invalid={errors.timezone !== undefined}
+                                aria-describedby={errors.timezone === undefined ? helpId : `${helpId} ${errorId}`}
+                                className="pl-9"
+                            />
                         </div>
-                    </FormField>
-                </div>
+                        {canUseBrowserTimezone && (
+                            <Button type="button" variant="outline" size="sm" onClick={() => setData('timezone', browserTimezone)} className="w-fit">
+                                Use browser timezone ({browserTimezone})
+                            </Button>
+                        )}
+                    </SettingRow>
+                </SettingRows>
                 <SettingsFormFooter
                     isDirty={isDirty}
                     processing={processing}
@@ -183,13 +221,12 @@ function TimezoneCard({ url, timezone, timezones }: { url: string; timezone: str
                     }
                 />
             </form>
-        </section>
+        </SettingsSection>
     );
 }
 
 function RetentionCard({ url, settings }: { url: string; settings: SettingField[] }) {
     const { data, setData, put, processing, errors, isDirty, reset, clearErrors } = useForm<FormValues>(initialValues(settings));
-    const headingId = useId();
     const savedCount = countSaved(settings);
 
     const save = (event: FormEvent): void => {
@@ -198,20 +235,17 @@ function RetentionCard({ url, settings }: { url: string; settings: SettingField[
     };
 
     return (
-        <section aria-labelledby={headingId} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-            <CardTitleBar
-                icon={Database}
-                title="Fetched pages"
-                description="Control how long raw job board responses are retained on disk for parser debugging."
-                headingId={headingId}
-                right={
-                    savedCount > 0 ? (
-                        <StatusPill tone="primary">{savedCount} customized</StatusPill>
-                    ) : undefined
-                }
-            />
-            <form onSubmit={save} noValidate>
-                <div className="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
+        <SettingsSection
+            title="Fetched pages"
+            description="Control how long raw job board responses are retained on disk for parser debugging."
+            actions={
+                savedCount > 0 ? (
+                    <StatusPill tone="primary">{savedCount} customized</StatusPill>
+                ) : undefined
+            }
+        >
+            <form onSubmit={save} noValidate className="flex flex-col gap-6">
+                <SettingRows>
                     {settings
                         .filter((setting) => isVisible(setting, data))
                         .map((setting) => (
@@ -224,7 +258,7 @@ function RetentionCard({ url, settings }: { url: string; settings: SettingField[
                                 onReset={() => router.put(url, { reset: [setting.field] }, { preserveScroll: true })}
                             />
                         ))}
-                </div>
+                </SettingRows>
                 <SettingsFormFooter
                     isDirty={isDirty}
                     processing={processing}
@@ -235,7 +269,7 @@ function RetentionCard({ url, settings }: { url: string; settings: SettingField[
                     saveAriaLabel="Save fetched pages"
                 />
             </form>
-        </section>
+        </SettingsSection>
     );
 }
 
@@ -258,38 +292,36 @@ function ShortcutCards({ presetsUrl }: { presetsUrl: string }) {
     ];
 
     return (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {shortcuts.map((shortcut) => (
-                <Link
-                    key={shortcut.href}
-                    href={shortcut.href}
-                    className="group flex items-start justify-between gap-4 rounded-xl border border-border bg-card p-5 shadow-xs transition-colors hover:border-primary/45 hover:bg-surface-subtle/60"
-                >
-                    <div className="flex min-w-0 items-start gap-3.5">
-                        <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface-subtle text-muted-foreground transition-colors group-hover:border-primary/25 group-hover:bg-primary/10 group-hover:text-primary">
-                            <shortcut.icon className="size-4" aria-hidden="true" />
+        <div>
+            <nav aria-label="Related settings" className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+                {shortcuts.map((shortcut) => (
+                    <Link
+                        key={shortcut.href}
+                        href={shortcut.href}
+                        className="group flex items-center justify-between gap-4 px-4 py-4 -outline-offset-2 transition-colors hover:bg-surface-subtle sm:px-5"
+                    >
+                        <span className="flex min-w-0 items-start gap-3">
+                            <shortcut.icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                            <span className="flex min-w-0 flex-col gap-1">
+                                <span className="text-sm font-semibold text-foreground">{shortcut.title}</span>
+                                <span className="text-xs leading-5 text-muted-foreground">{shortcut.description}</span>
+                            </span>
                         </span>
-                        <div className="flex min-w-0 flex-col gap-1">
-                            <span className="text-sm font-semibold text-foreground">{shortcut.title}</span>
-                            <span className="text-xs leading-5 text-muted-foreground">{shortcut.description}</span>
-                        </div>
-                    </div>
-                    <ArrowRight
-                        className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
-                        aria-hidden="true"
-                    />
-                </Link>
-            ))}
+                        <ArrowRight
+                            className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+                            aria-hidden="true"
+                        />
+                    </Link>
+                ))}
+            </nav>
         </div>
     );
 }
 
 function CollectionWindowCard({ url, settings }: { url: string; settings: SettingField[] }) {
     const { data, setData, put, processing, errors, isDirty, reset, clearErrors } = useForm<FormValues>(initialValues(settings));
-    const headingId = useId();
-    const visible = settings.filter((setting) => isVisible(setting, data));
-    const anyTimeSetting = visible.find((setting) => setting.field === 'collection_window_any_time');
-    const detailSettings = visible.filter((setting) => setting.field !== 'collection_window_any_time');
+    const anyTimeFirst = (setting: SettingField): number => (setting.field === 'collection_window_any_time' ? 0 : 1);
+    const visible = settings.filter((setting) => isVisible(setting, data)).sort((a, b) => anyTimeFirst(a) - anyTimeFirst(b));
     const anyTime = data.collection_window_any_time === true;
     const savedCount = countSaved(settings);
 
@@ -299,57 +331,39 @@ function CollectionWindowCard({ url, settings }: { url: string; settings: Settin
     };
 
     return (
-        <section aria-labelledby={headingId} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-            <CardTitleBar
-                icon={Clock}
-                title="Default collection window"
-                description="Days and hours when Sift may contact job boards. Individual boards inherit this unless they use their own window."
-                headingId={headingId}
-                right={
-                    <div className="flex flex-wrap items-center gap-2">
-                        <StatusPill tone={anyTime ? 'info' : 'primary'}>
-                            {anyTime ? '24/7 polling' : 'Scheduled window'}
-                        </StatusPill>
-                        {savedCount > 0 && <StatusPill tone="primary">{savedCount} customized</StatusPill>}
-                    </div>
-                }
-            />
-            <form onSubmit={save} noValidate>
-                <div className="flex flex-col gap-5 p-5 sm:p-6">
-                    <WindowSummaryBanner
-                        anyTime={anyTime}
-                        days={Array.isArray(data.collection_window_days) ? data.collection_window_days : []}
-                        start={String(data.collection_window_start ?? '')}
-                        end={String(data.collection_window_end ?? '')}
-                        timezone={String(data.collection_window_timezone ?? '')}
-                    />
-
-                    {anyTimeSetting !== undefined && (
-                        <SettingFieldRow
-                            setting={anyTimeSetting}
-                            value={data[anyTimeSetting.field] ?? false}
-                            error={errorFor(errors, anyTimeSetting.field)}
-                            onChange={(value) => setData(anyTimeSetting.field, value)}
-                            onReset={() => router.put(url, { reset: [anyTimeSetting.field] }, { preserveScroll: true })}
-                        />
-                    )}
-
-                    {detailSettings.length > 0 && (
-                        <div className="grid grid-cols-1 gap-5 rounded-xl border border-border-subtle bg-surface-subtle/40 p-4 sm:grid-cols-2 sm:p-5">
-                            {detailSettings.map((setting) => (
-                                <SettingFieldRow
-                                    key={setting.field}
-                                    setting={setting}
-                                    value={data[setting.field] ?? ''}
-                                    error={errorFor(errors, setting.field)}
-                                    onChange={(value) => setData(setting.field, value)}
-                                    onReset={() => router.put(url, { reset: [setting.field] }, { preserveScroll: true })}
-                                    className={setting.type === 'timezone' ? 'sm:col-span-2' : undefined}
-                                />
-                            ))}
-                        </div>
-                    )}
+        <SettingsSection
+            title="Default collection window"
+            description="Days and hours when Sift may contact job boards. Individual boards inherit this unless they use their own window."
+            actions={
+                <div className="flex flex-wrap items-center gap-2">
+                    <StatusPill tone={anyTime ? 'info' : 'primary'}>
+                        {anyTime ? '24/7 polling' : 'Scheduled window'}
+                    </StatusPill>
+                    {savedCount > 0 && <StatusPill tone="primary">{savedCount} customized</StatusPill>}
                 </div>
+            }
+        >
+            <form onSubmit={save} noValidate className="flex flex-col gap-6">
+                <WindowSummaryBanner
+                    anyTime={anyTime}
+                    days={Array.isArray(data.collection_window_days) ? data.collection_window_days : []}
+                    start={String(data.collection_window_start ?? '')}
+                    end={String(data.collection_window_end ?? '')}
+                    timezone={String(data.collection_window_timezone ?? '')}
+                />
+                <SettingRows>
+                    {visible.map((setting) => (
+                        <SettingFieldRow
+                            key={setting.field}
+                            setting={setting}
+                            value={data[setting.field] ?? ''}
+                            error={errorFor(errors, setting.field)}
+                            onChange={(value) => setData(setting.field, value)}
+                            onReset={() => router.put(url, { reset: [setting.field] }, { preserveScroll: true })}
+                        />
+                    ))}
+                </SettingRows>
+
                 <SettingsFormFooter
                     isDirty={isDirty}
                     processing={processing}
@@ -360,7 +374,7 @@ function CollectionWindowCard({ url, settings }: { url: string; settings: Settin
                     saveAriaLabel="Save collection window"
                 />
             </form>
-        </section>
+        </SettingsSection>
     );
 }
 
@@ -379,7 +393,6 @@ function boardOverview(board: BoardSection): { termCount: number; interval: stri
 
 function BoardSettingsCard({ board, url }: { board: BoardSection; url: string }) {
     const { data, setData, put, processing, errors, isDirty, reset, clearErrors } = useForm<FormValues>(initialValues(board.settings));
-    const headingId = useId();
     const visible = board.settings.filter((setting) => isVisible(setting, data));
     const savedCount = countSaved(board.settings);
 
@@ -405,7 +418,7 @@ function BoardSettingsCard({ board, url }: { board: BoardSection; url: string })
         put(url, { preserveScroll: true });
     };
 
-    const renderField = (setting: SettingField, className?: string) => (
+    const renderField = (setting: SettingField) => (
         <SettingFieldRow
             key={setting.field}
             setting={setting}
@@ -413,75 +426,53 @@ function BoardSettingsCard({ board, url }: { board: BoardSection; url: string })
             error={errorFor(errors, setting.field)}
             onChange={(value) => setData(setting.field, value)}
             onReset={() => router.put(url, { reset: [setting.field] }, { preserveScroll: true })}
-            className={className}
         />
     );
 
     return (
-        <section aria-labelledby={headingId} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-            <CardTitleBar
-                icon={Layers}
-                title={board.name}
-                description="Search terms, polling cadence, rate limits and optional board-specific schedule."
-                headingId={headingId}
-                right={
-                    <div className="flex flex-wrap items-center gap-2">
-                        <StatusPill tone={hasOwnWindow ? 'info' : 'neutral'}>
-                            {hasOwnWindow ? 'Custom window' : 'Default window'}
-                        </StatusPill>
-                        {savedCount > 0 && <StatusPill tone="primary">{savedCount} customized</StatusPill>}
-                    </div>
-                }
-            />
-
-            <form onSubmit={save} noValidate>
-                <div className="flex flex-col divide-y divide-border-subtle">
+        <SettingsSection
+            title={board.name}
+            description="Search terms, polling cadence, rate limits and optional board-specific schedule."
+            actions={
+                <div className="flex flex-wrap items-center gap-2">
+                    <StatusPill tone={hasOwnWindow ? 'info' : 'neutral'}>
+                        {hasOwnWindow ? 'Custom window' : 'Default window'}
+                    </StatusPill>
+                    {savedCount > 0 && <StatusPill tone="primary">{savedCount} customized</StatusPill>}
+                </div>
+            }
+        >
+            <form onSubmit={save} noValidate className="flex flex-col gap-6">
+                <div className="section-stack">
                     {scopeSettings.length > 0 && (
-                        <div className="flex flex-col gap-4 p-5 sm:p-6">
-                            <SubSectionHeader icon={Search} title="Search scope" />
-                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                                {scopeSettings.map((setting) => renderField(setting))}
-                            </div>
-                        </div>
+                        <SettingsSubSection title="Search scope">{scopeSettings.map(renderField)}</SettingsSubSection>
                     )}
 
                     {rateSettings.length > 0 && (
-                        <div className="flex flex-col gap-4 p-5 sm:p-6">
-                            <SubSectionHeader
-                                icon={Gauge}
-                                title="Schedule & rate limits"
-                                description="Rate changes publish a new board policy version enforced from the next run."
-                            />
-                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-                                {rateSettings.map((setting) => renderField(setting))}
-                            </div>
-                        </div>
+                        <SettingsSubSection
+                            title="Schedule & rate limits"
+                            description="Rate changes publish a new board policy version enforced from the next run."
+                        >
+                            {rateSettings.map(renderField)}
+                        </SettingsSubSection>
                     )}
 
                     {windowSettings.length > 0 && (
-                        <div className="flex flex-col gap-4 p-5 sm:p-6">
-                            <SubSectionHeader icon={Clock} title="Collection window" />
-                            <div className="flex flex-col gap-4">
-                                {ownToggle !== undefined && renderField(ownToggle)}
-
-                                {hasOwnWindow && windowSubFields.length > 0 && (
-                                    <div className="flex flex-col gap-5 rounded-xl border border-border-subtle bg-surface-subtle/40 p-4 sm:p-5">
-                                        <WindowSummaryBanner
-                                            anyTime={windowAnyTime ? data[windowAnyTime.field] === true : false}
-                                            days={windowDays && Array.isArray(data[windowDays.field]) ? (data[windowDays.field] as number[]) : []}
-                                            start={windowStart ? String(data[windowStart.field] ?? '') : ''}
-                                            end={windowEnd ? String(data[windowEnd.field] ?? '') : ''}
-                                            timezone={windowTimezone ? String(data[windowTimezone.field] ?? '') : ''}
-                                        />
-                                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                                            {windowSubFields.map((setting) =>
-                                                renderField(setting, setting.type === 'timezone' ? 'sm:col-span-2' : undefined),
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
+                        <SettingsSubSection title="Collection window">
+                            {ownToggle !== undefined && renderField(ownToggle)}
+                            {hasOwnWindow && windowSubFields.length > 0 && (
+                                <div className="py-5">
+                                    <WindowSummaryBanner
+                                        anyTime={windowAnyTime ? data[windowAnyTime.field] === true : false}
+                                        days={windowDays && Array.isArray(data[windowDays.field]) ? (data[windowDays.field] as number[]) : []}
+                                        start={windowStart ? String(data[windowStart.field] ?? '') : ''}
+                                        end={windowEnd ? String(data[windowEnd.field] ?? '') : ''}
+                                        timezone={windowTimezone ? String(data[windowTimezone.field] ?? '') : ''}
+                                    />
+                                </div>
+                            )}
+                            {hasOwnWindow && windowSubFields.map(renderField)}
+                        </SettingsSubSection>
                     )}
                 </div>
 
@@ -495,7 +486,7 @@ function BoardSettingsCard({ board, url }: { board: BoardSection; url: string })
                     saveAriaLabel={`Save ${board.name}`}
                 />
             </form>
-        </section>
+        </SettingsSection>
     );
 }
 
@@ -518,7 +509,7 @@ function BoardsPanel({
     }
 
     return (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-muted-foreground">
                     Choose a board to adjust its search terms, polling cadence and rate limits.
@@ -542,31 +533,30 @@ function BoardsPanel({
                             aria-selected={active}
                             onClick={() => onSelectBoard(board.name)}
                             className={cn(
-                                'flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition-all',
-                                active
-                                    ? 'border-primary/60 bg-primary/10 text-foreground shadow-xs'
-                                    : 'border-border bg-card text-foreground-secondary hover:border-ring/50 hover:bg-surface-subtle/60 hover:text-foreground',
+                                'flex flex-col items-start gap-1 rounded-lg border px-3.5 py-3 text-left transition-colors',
+                                active ? 'border-primary' : 'border-border hover:bg-surface-subtle',
                             )}
                         >
-                            <div className="flex w-full items-center justify-between gap-2">
+                            <span className="flex w-full items-center justify-between gap-2">
                                 <span className="truncate text-sm font-semibold text-foreground">{board.name}</span>
                                 {summary.savedCount > 0 && (
                                     <span
+                                        role="img"
                                         title={`${summary.savedCount} customized settings`}
-                                        className="size-2 shrink-0 rounded-full bg-primary"
+                                        className="size-1.5 shrink-0 rounded-full bg-primary"
                                         aria-label={`${summary.savedCount} customized`}
                                     />
                                 )}
-                            </div>
-                            <span className="text-xs text-muted-foreground tabular-nums">
-                                {summary.termCount} {summary.termCount === 1 ? 'term' : 'terms'}
-                                {summary.interval !== null ? ` · ${summary.interval}m` : ''}
                             </span>
-                            {summary.ownWindow && (
-                                <span className="rounded-md border border-border px-1.5 py-0.5 text-[11px] font-medium text-foreground-secondary">
-                                    Own window
-                                </span>
-                            )}
+                            <span className="text-xs leading-5 text-muted-foreground">
+                                <span className="num">{summary.termCount}</span> {summary.termCount === 1 ? 'term' : 'terms'}
+                                {summary.interval !== null && (
+                                    <>
+                                        , <span className="num">{summary.interval}</span> min
+                                    </>
+                                )}
+                            </span>
+                            {summary.ownWindow && <span className="text-xs leading-5 text-foreground-secondary">Own window</span>}
                         </button>
                     );
                 })}
@@ -584,7 +574,6 @@ function BoardsPanel({
 function AiSettingsCard({ group }: { group: SettingsGroup }) {
     const { nav } = usePage().props;
     const { data, setData, put, processing, errors, isDirty, reset, clearErrors } = useForm<FormValues>(initialValues(group.settings));
-    const headingId = useId();
     const visible = group.settings.filter((setting) => isVisible(setting, data));
     const apiKeySetting = group.settings.find((setting) => setting.field === 'gemini_api_key');
 
@@ -619,64 +608,43 @@ function AiSettingsCard({ group }: { group: SettingsGroup }) {
     );
 
     return (
-        <section aria-labelledby={headingId} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-            <CardTitleBar
-                icon={Sparkles}
-                title={group.title}
-                description={group.description}
-                headingId={headingId}
-                right={
-                    <div className="flex flex-wrap items-center gap-2">
-                        {apiKeySetting !== undefined && (
-                            <StatusPill tone={apiKeySetting.isSet ? 'success' : 'warning'}>
-                                {apiKeySetting.isSet ? 'API key set' : 'No API key'}
-                            </StatusPill>
-                        )}
-                        <Link href={nav.summaries} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-                            <Sparkles aria-hidden="true" />
-                            Open AI summaries
-                        </Link>
-                    </div>
-                }
-            />
-
-            <form onSubmit={save} noValidate>
-                <div className="flex flex-col divide-y divide-border-subtle">
+        <SettingsSection
+            title={group.title}
+            description={group.description}
+            actions={
+                <div className="flex flex-wrap items-center gap-2">
+                    {apiKeySetting !== undefined && (
+                        <StatusPill tone={apiKeySetting.isSet ? 'success' : 'warning'}>
+                            {apiKeySetting.isSet ? 'API key set' : 'No API key'}
+                        </StatusPill>
+                    )}
+                    <Link href={nav.summaries} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                        <Sparkles aria-hidden="true" />
+                        Open AI summaries
+                    </Link>
+                </div>
+            }
+        >
+            <form onSubmit={save} noValidate className="flex flex-col gap-6">
+                <div className="section-stack">
                     {providerSettings.length > 0 && (
-                        <div className="flex flex-col gap-4 p-5 sm:p-6">
-                            <SubSectionHeader title="Provider & model" />
-                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                                {providerSettings.map(renderField)}
-                            </div>
-                        </div>
+                        <SettingsSubSection title="Provider & model">{providerSettings.map(renderField)}</SettingsSubSection>
                     )}
 
                     {limitSettings.length > 0 && (
-                        <div className="flex flex-col gap-4 p-5 sm:p-6">
-                            <SubSectionHeader title="Daily limits" />
-                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-                                {limitSettings.map(renderField)}
-                            </div>
-                        </div>
+                        <SettingsSubSection title="Daily limits">{limitSettings.map(renderField)}</SettingsSubSection>
                     )}
 
                     {priceSettings.length > 0 && (
-                        <div className="flex flex-col gap-4 p-5 sm:p-6">
-                            <SubSectionHeader
-                                title="Token pricing"
-                                description="Used to estimate daily USD spend and enforce the cost cap above."
-                            />
-                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                                {priceSettings.map(renderField)}
-                            </div>
-                        </div>
+                        <SettingsSubSection
+                            title="Token pricing"
+                            description="Used to estimate daily USD spend and enforce the cost cap above."
+                        >
+                            {priceSettings.map(renderField)}
+                        </SettingsSubSection>
                     )}
 
-                    {otherSettings.length > 0 && (
-                        <div className="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
-                            {otherSettings.map(renderField)}
-                        </div>
-                    )}
+                    {otherSettings.length > 0 && <SettingRows>{otherSettings.map(renderField)}</SettingRows>}
                 </div>
 
                 <SettingsFormFooter
@@ -689,7 +657,7 @@ function AiSettingsCard({ group }: { group: SettingsGroup }) {
                     saveAriaLabel={`Save ${group.title}`}
                 />
             </form>
-        </section>
+        </SettingsSection>
     );
 }
 
@@ -747,29 +715,24 @@ function DiscordInvitePreview({ applicationId, notificationsUrl }: { application
     };
 
     return (
-        <div className="flex flex-col gap-3 rounded-xl border border-primary/25 bg-primary/8 p-4 sm:col-span-2">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex min-w-0 items-start gap-3">
-                    <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/12 text-primary">
-                        <Bot className="size-4" aria-hidden="true" />
+        <div className="flex flex-col gap-3 rounded-xl border border-border p-4 sm:p-5">
+            <div className="flex flex-col gap-3">
+                <div className="flex min-w-0 flex-col gap-1">
+                    <span className="text-sm font-medium text-foreground">Bot invite link preview</span>
+                    <span className="text-xs leading-5 text-muted-foreground">
+                        Once saved, every user sees this invite card on{' '}
+                        <Link href={notificationsUrl} className="link">
+                            Notifications
+                        </Link>
+                        . In Discord Developer Portal → Installation, enable User Install and/or Guild Install.
                     </span>
-                    <div className="flex min-w-0 flex-col gap-0.5">
-                        <span className="text-sm font-medium text-foreground">Bot invite link preview</span>
-                        <span className="text-xs leading-5 text-muted-foreground">
-                            Once saved, every user sees this invite card on{' '}
-                            <Link href={notificationsUrl} className="link">
-                                Notifications
-                            </Link>
-                            . In Discord Developer Portal → Installation, enable User Install and/or Guild Install.
-                        </span>
-                    </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <a
                         href={installUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className={buttonVariants({ variant: 'default', size: 'sm' })}
+                        className={buttonVariants({ variant: 'outline', size: 'sm' })}
                     >
                         <ExternalLink aria-hidden="true" />
                         Open in Discord
@@ -789,7 +752,7 @@ function DiscordInvitePreview({ applicationId, notificationsUrl }: { application
                     </Button>
                 </div>
             </div>
-            <div className="overflow-x-auto rounded-lg border border-border-subtle bg-card/80 px-3 py-2 font-mono text-xs text-foreground-secondary select-all">
+            <div className="num overflow-x-auto rounded-md border border-border px-3 py-2 text-xs text-foreground-secondary select-all">
                 {installUrl}
             </div>
         </div>
@@ -799,7 +762,6 @@ function DiscordInvitePreview({ applicationId, notificationsUrl }: { application
 function DiscordSettingsCard({ group, testUrl }: { group: SettingsGroup; testUrl: string }) {
     const { nav } = usePage().props;
     const { data, setData, put, processing, errors, isDirty, reset, clearErrors } = useForm<FormValues>(initialValues(group.settings));
-    const headingId = useId();
     const visible = group.settings.filter((setting) => isVisible(setting, data));
     const isTestMode = data.discord_test_mode === true;
     const applicationId = String(data.discord_application_id ?? '').trim();
@@ -818,26 +780,22 @@ function DiscordSettingsCard({ group, testUrl }: { group: SettingsGroup; testUrl
     };
 
     return (
-        <section aria-labelledby={headingId} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-            <CardTitleBar
-                icon={MessageSquare}
-                title={group.title}
-                description={group.description}
-                headingId={headingId}
-                right={
-                    <div className="flex flex-wrap items-center gap-2">
-                        <StatusPill tone={isTestMode ? 'warning' : 'success'}>
-                            {isTestMode ? 'Test mode' : 'Live delivery'}
-                        </StatusPill>
-                        <Link href={nav.notifications} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-                            Manage channels
-                        </Link>
-                    </div>
-                }
-            />
-
-            <form onSubmit={save} noValidate>
-                <div className="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
+        <SettingsSection
+            title={group.title}
+            description={group.description}
+            actions={
+                <div className="flex flex-wrap items-center gap-2">
+                    <StatusPill tone={isTestMode ? 'warning' : 'success'}>
+                        {isTestMode ? 'Test mode' : 'Live delivery'}
+                    </StatusPill>
+                    <Link href={nav.notifications} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                        Manage channels
+                    </Link>
+                </div>
+            }
+        >
+            <form onSubmit={save} noValidate className="flex flex-col gap-6">
+                <SettingRows>
                     {visible.map((setting) => (
                         <SettingFieldRow
                             key={setting.field}
@@ -848,11 +806,11 @@ function DiscordSettingsCard({ group, testUrl }: { group: SettingsGroup; testUrl
                             onReset={() => router.put(group.url, { reset: [setting.field] }, { preserveScroll: true })}
                         />
                     ))}
+                </SettingRows>
 
-                    {hasValidApplicationId && (
-                        <DiscordInvitePreview applicationId={applicationId} notificationsUrl={nav.notifications} />
-                    )}
-                </div>
+                {hasValidApplicationId && (
+                    <DiscordInvitePreview applicationId={applicationId} notificationsUrl={nav.notifications} />
+                )}
 
                 <SettingsFormFooter
                     isDirty={isDirty}
@@ -865,13 +823,12 @@ function DiscordSettingsCard({ group, testUrl }: { group: SettingsGroup; testUrl
                     left={<DiscordTest url={testUrl} unsaved={isDirty} />}
                 />
             </form>
-        </section>
+        </SettingsSection>
     );
 }
 
 function GenericGroupCard({ group }: { group: SettingsGroup }) {
     const { data, setData, put, processing, errors, isDirty, reset, clearErrors } = useForm<FormValues>(initialValues(group.settings));
-    const headingId = useId();
     const visible = group.settings.filter((setting) => isVisible(setting, data));
 
     const save = (event: FormEvent): void => {
@@ -887,10 +844,9 @@ function GenericGroupCard({ group }: { group: SettingsGroup }) {
     };
 
     return (
-        <section aria-labelledby={headingId} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-            <CardTitleBar icon={Settings} title={group.title} description={group.description} headingId={headingId} />
-            <form onSubmit={save} noValidate>
-                <div className="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
+        <SettingsSection title={group.title} description={group.description}>
+            <form onSubmit={save} noValidate className="flex flex-col gap-6">
+                <SettingRows>
                     {visible.map((setting) => (
                         <SettingFieldRow
                             key={setting.field}
@@ -901,7 +857,7 @@ function GenericGroupCard({ group }: { group: SettingsGroup }) {
                             onReset={() => router.put(group.url, { reset: [setting.field] }, { preserveScroll: true })}
                         />
                     ))}
-                </div>
+                </SettingRows>
                 <SettingsFormFooter
                     isDirty={isDirty}
                     processing={processing}
@@ -912,7 +868,7 @@ function GenericGroupCard({ group }: { group: SettingsGroup }) {
                     saveAriaLabel={`Save ${group.title}`}
                 />
             </form>
-        </section>
+        </SettingsSection>
     );
 }
 
@@ -959,9 +915,7 @@ export default function SettingsIndex({ groups, discordTestUrl, presetsUrl, time
                 label: 'Schedule',
                 icon: Clock,
                 group: 'workspace',
-                badge: anyTime ? (
-                    <span className="rounded-md border border-border px-1.5 py-0.5 text-[11px] font-medium text-foreground-secondary">24/7</span>
-                ) : undefined,
+                badge: anyTime ? '24/7' : undefined,
             });
         }
 
@@ -971,11 +925,7 @@ export default function SettingsIndex({ groups, discordTestUrl, presetsUrl, time
                 label: 'Job boards',
                 icon: Layers,
                 group: 'workspace',
-                badge: (
-                    <span className="rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
-                        {boardSections.length}
-                    </span>
-                ),
+                badge: String(boardSections.length),
             });
         }
 
@@ -1059,9 +1009,6 @@ export default function SettingsIndex({ groups, discordTestUrl, presetsUrl, time
         { label: 'Matching presets', href: presetsUrl, icon: SlidersHorizontal },
     ];
 
-    const dotClass = (tone: NavTab['dotTone']) =>
-        tone === 'success' ? 'bg-success' : tone === 'warning' ? 'bg-warning' : 'bg-muted-foreground/50';
-
     return (
         <>
             <Head title="Settings" />
@@ -1084,7 +1031,7 @@ export default function SettingsIndex({ groups, discordTestUrl, presetsUrl, time
             </datalist>
 
             {/* Mobile & tablet category strip */}
-            <nav aria-label="Settings categories" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:hidden">
+            <nav aria-label="Settings categories" className="flex gap-6 overflow-x-auto border-b border-border [scrollbar-width:none] lg:hidden">
                 {tabs.map((tab) => {
                     const active = currentTab === tab.id;
 
@@ -1095,106 +1042,42 @@ export default function SettingsIndex({ groups, discordTestUrl, presetsUrl, time
                             aria-current={active ? 'page' : undefined}
                             onClick={() => selectTab(tab.id)}
                             className={cn(
-                                'inline-flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors',
-                                active
-                                    ? 'border-primary/40 bg-primary/12 text-foreground shadow-xs'
-                                    : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                                'inline-flex shrink-0 items-center gap-2 border-b-2 pt-1 pb-2.5 text-sm font-medium -outline-offset-2 transition-colors',
+                                active ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
                             )}
                         >
-                            <tab.icon className={cn('size-4', active ? 'text-primary' : 'text-muted-foreground')} aria-hidden="true" />
-                            <span>{tab.label}</span>
-                            {tab.badge}
+                            {tab.label}
+                            {tab.badge !== undefined && <span className="num text-xs text-muted-foreground">{tab.badge}</span>}
                         </button>
                     );
                 })}
             </nav>
 
-            <div className="lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:items-start lg:gap-8">
+            <div className="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start lg:gap-10">
                 {/* Desktop sticky category rail */}
-                <aside className="hidden lg:sticky lg:top-[calc(var(--topbar-height)+1.5rem)] lg:flex lg:flex-col lg:gap-5">
-                    <nav aria-label="Settings navigation" className="flex flex-col gap-5">
-                        <div className="flex flex-col gap-1">
-                            <p className="eyebrow px-2.5 pb-1">Workspace</p>
-                            {workspaceTabs.map((tab) => {
-                                const active = currentTab === tab.id;
-
-                                return (
-                                    <button
-                                        key={tab.id}
-                                        type="button"
-                                        aria-current={active ? 'page' : undefined}
-                                        onClick={() => selectTab(tab.id)}
-                                        className={cn(
-                                            'flex w-full items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium transition-colors',
-                                            active
-                                                ? 'bg-primary/12 text-foreground ring-1 ring-primary/25 ring-inset'
-                                                : 'text-muted-foreground hover:bg-surface-subtle hover:text-foreground',
-                                        )}
-                                    >
-                                        <span className="flex min-w-0 items-center gap-2.5">
-                                            <tab.icon
-                                                className={cn('size-4 shrink-0', active ? 'text-primary' : 'text-muted-foreground')}
-                                                aria-hidden="true"
-                                            />
-                                            <span className="truncate">{tab.label}</span>
-                                        </span>
-                                        {tab.badge}
-                                    </button>
-                                );
-                            })}
-                        </div>
-
+                <aside className="hidden lg:sticky lg:top-[calc(var(--topbar-height)+1.5rem)] lg:flex lg:flex-col lg:gap-6">
+                    <nav aria-label="Settings navigation" className="flex flex-col gap-6">
+                        <CategoryList title="Workspace" tabs={workspaceTabs} currentTab={currentTab} onSelect={selectTab} />
                         {integrationTabs.length > 0 && (
-                            <div className="flex flex-col gap-1">
-                                <p className="eyebrow px-2.5 pb-1">Integrations</p>
-                                {integrationTabs.map((tab) => {
-                                    const active = currentTab === tab.id;
-
-                                    return (
-                                        <button
-                                            key={tab.id}
-                                            type="button"
-                                            aria-current={active ? 'page' : undefined}
-                                            onClick={() => selectTab(tab.id)}
-                                            className={cn(
-                                                'flex w-full items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium transition-colors',
-                                                active
-                                                    ? 'bg-primary/12 text-foreground ring-1 ring-primary/25 ring-inset'
-                                                    : 'text-muted-foreground hover:bg-surface-subtle hover:text-foreground',
-                                            )}
-                                        >
-                                            <span className="flex min-w-0 items-center gap-2.5">
-                                                <tab.icon
-                                                    className={cn('size-4 shrink-0', active ? 'text-primary' : 'text-muted-foreground')}
-                                                    aria-hidden="true"
-                                                />
-                                                <span className="truncate">{tab.label}</span>
-                                            </span>
-                                            {tab.dotTone !== undefined && (
-                                                <span className={cn('size-2 shrink-0 rounded-full', dotClass(tab.dotTone))} aria-hidden="true" />
-                                            )}
-                                        </button>
-                                    );
-                                })}
-                            </div>
+                            <CategoryList title="Integrations" tabs={integrationTabs} currentTab={currentTab} onSelect={selectTab} />
                         )}
                     </nav>
 
-                    <div className="border-t border-border-subtle pt-4">
+                    <div>
                         <p className="eyebrow px-2.5 pb-1.5">Shortcuts</p>
                         <div className="flex flex-col gap-1">
                             {shortcuts.map((shortcut) => (
                                 <Link
                                     key={shortcut.href}
                                     href={shortcut.href}
-                                    className="group flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground"
+                                    className="group flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground"
                                 >
                                     <span className="flex min-w-0 items-center gap-2.5">
                                         <shortcut.icon className="size-4 shrink-0" aria-hidden="true" />
                                         <span className="truncate">{shortcut.label}</span>
                                     </span>
                                     <ChevronRight
-                                        className="size-3.5 shrink-0 opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100"
+                                        className="size-3.5 shrink-0"
                                         aria-hidden="true"
                                     />
                                 </Link>
@@ -1204,7 +1087,7 @@ export default function SettingsIndex({ groups, discordTestUrl, presetsUrl, time
                 </aside>
 
                 {/* Active category content */}
-                <div className="flex min-w-0 flex-col gap-6">
+                <div className="section-stack min-w-0">
                     {currentTab === 'general' && (
                         <>
                             {/* Remount when the saved timezone changes, so the form starts again from it. */}

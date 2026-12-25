@@ -5,6 +5,7 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import DataTable from '@/components/DataTable';
 import FormField from '@/components/FormField';
 import PageHeader from '@/components/PageHeader';
+import SectionHeader from '@/components/SectionHeader';
 import { StatusPill } from '@/components/StatusBadges';
 import { Alert, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -77,7 +78,7 @@ export default function People({ people, oneTimePassword, urls }: PeoplePageProp
                     <AlertTitle className="flex flex-wrap items-center justify-between gap-3 font-normal">
                         <span>
                             Password for {oneTimePassword.email}:{' '}
-                            <code className="rounded bg-success/15 px-1.5 py-0.5 font-mono font-semibold text-success select-all">
+                            <code className="num rounded-md border border-border px-1.5 py-0.5 font-medium text-foreground select-all">
                                 {oneTimePassword.password}
                             </code>
                             <br />
@@ -96,95 +97,92 @@ export default function People({ people, oneTimePassword, urls }: PeoplePageProp
                 </Alert>
             )}
 
-            <form
-                onSubmit={create}
-                aria-label="Add a member"
-                className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
-            >
-                <div className="flex flex-col gap-1 border-b border-border-subtle pb-4">
-                    <h2 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">Add a member</h2>
-                    <p className="text-xs leading-5 text-muted-foreground">
-                        A one-time password is generated and shown once after creation.
-                    </p>
-                </div>
-                <div className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-start">
-                    <FormField label="Name" htmlFor={`${ids}-name`} error={form.errors.name} required>
-                        <Input
-                            id={`${ids}-name`}
-                            value={form.data.name}
-                            required
-                            maxLength={255}
-                            autoComplete="off"
-                            onChange={(event) => form.setData('name', event.target.value)}
-                            aria-invalid={form.errors.name !== undefined}
-                        />
-                    </FormField>
-                    <FormField label="Email" htmlFor={`${ids}-email`} error={form.errors.email} required>
-                        <Input
-                            id={`${ids}-email`}
-                            type="email"
-                            value={form.data.email}
-                            required
-                            maxLength={255}
-                            autoComplete="off"
-                            onChange={(event) => form.setData('email', event.target.value)}
-                            aria-invalid={form.errors.email !== undefined}
-                        />
-                    </FormField>
-                    <Button type="submit" className="md:mt-6.5" disabled={form.processing}>
-                        <UserPlus aria-hidden="true" />
-                        Add member
-                    </Button>
-                </div>
-            </form>
+            <div className="section-stack">
+                <form onSubmit={create} aria-label="Add a member" className="flex flex-col gap-5">
+                    <SectionHeader title="Add a member" description="A one-time password is generated and shown once after creation." />
+                    <div className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-start">
+                        <FormField label="Name" htmlFor={`${ids}-name`} error={form.errors.name} required>
+                            <Input
+                                id={`${ids}-name`}
+                                value={form.data.name}
+                                required
+                                maxLength={255}
+                                autoComplete="off"
+                                onChange={(event) => form.setData('name', event.target.value)}
+                                aria-invalid={form.errors.name !== undefined}
+                            />
+                        </FormField>
+                        <FormField label="Email" htmlFor={`${ids}-email`} error={form.errors.email} required>
+                            <Input
+                                id={`${ids}-email`}
+                                type="email"
+                                value={form.data.email}
+                                required
+                                maxLength={255}
+                                autoComplete="off"
+                                onChange={(event) => form.setData('email', event.target.value)}
+                                aria-invalid={form.errors.email !== undefined}
+                            />
+                        </FormField>
+                        <Button type="submit" className="md:mt-6.5" disabled={form.processing}>
+                            <UserPlus aria-hidden="true" />
+                            Add member
+                        </Button>
+                    </div>
+                </form>
 
-            <div className="flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-sm font-semibold text-foreground">Accounts</h2>
-                    <StatusPill tone="neutral">{people.length} accounts</StatusPill>
-                </div>
-                <DataTable label="Accounts table, scrollable">
-                    <thead>
-                        <tr>
-                            <th scope="col">Name</th>
-                            <th scope="col">Email</th>
-                            <th scope="col">Role</th>
-                            <th scope="col">
-                                <span className="sr-only">Actions</span>
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {people.map((person) => (
-                            <tr key={person.id}>
-                                <td className="font-medium text-foreground">{person.name}</td>
-                                <td>{person.email}</td>
-                                <td>
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <StatusPill tone={person.isAdmin ? 'primary' : 'neutral'}>
-                                            {person.isAdmin ? 'Admin' : 'Member'}
-                                        </StatusPill>
-                                        {person.isDeactivated && <StatusPill tone="danger">Deactivated</StatusPill>}
-                                    </div>
-                                </td>
-                                <td>
-                                    {person.urls !== null && (
-                                        <div className="flex justify-end gap-2">
-                                            <Button type="button" variant="outline" size="sm" onClick={() => setPending({ person, action: 'password' })}>
-                                                <KeyRound aria-hidden="true" />
-                                                Reset password
-                                            </Button>
-                                            <Button type="button" variant="outline" size="sm" onClick={() => setPending({ person, action: 'destroy' })}>
-                                                <UserX aria-hidden="true" />
-                                                Deactivate
-                                            </Button>
-                                        </div>
-                                    )}
-                                </td>
+                <div className="flex flex-col gap-5">
+                    <SectionHeader
+                        title="Accounts"
+                        actions={
+                            <p className="text-sm text-muted-foreground">
+                                <span className="num text-foreground">{people.length}</span> {people.length === 1 ? 'account' : 'accounts'}
+                            </p>
+                        }
+                    />
+                    <DataTable label="Accounts table, scrollable">
+                        <thead>
+                            <tr>
+                                <th scope="col">Name</th>
+                                <th scope="col">Email</th>
+                                <th scope="col">Role</th>
+                                <th scope="col">
+                                    <span className="sr-only">Actions</span>
+                                </th>
                             </tr>
-                        ))}
-                    </tbody>
-                </DataTable>
+                        </thead>
+                        <tbody>
+                            {people.map((person) => (
+                                <tr key={person.id}>
+                                    <td className="font-medium text-foreground">{person.name}</td>
+                                    <td>{person.email}</td>
+                                    <td>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <StatusPill tone={person.isAdmin ? 'primary' : 'neutral'}>
+                                                {person.isAdmin ? 'Admin' : 'Member'}
+                                            </StatusPill>
+                                            {person.isDeactivated && <StatusPill tone="danger">Deactivated</StatusPill>}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        {person.urls !== null && (
+                                            <div className="flex justify-end gap-2">
+                                                <Button type="button" variant="outline" size="sm" onClick={() => setPending({ person, action: 'password' })}>
+                                                    <KeyRound aria-hidden="true" />
+                                                    Reset password
+                                                </Button>
+                                                <Button type="button" variant="outline" size="sm" onClick={() => setPending({ person, action: 'destroy' })}>
+                                                    <UserX aria-hidden="true" />
+                                                    Deactivate
+                                                </Button>
+                                            </div>
+                                        )}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </DataTable>
+                </div>
             </div>
 
             <ConfirmDialog

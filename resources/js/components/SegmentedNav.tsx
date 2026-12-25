@@ -23,7 +23,7 @@ export default function SegmentedNav({
         <nav
             aria-label={label}
             className={cn(
-                'flex max-w-full gap-6 overflow-x-auto border-b border-border',
+                'flex max-w-full gap-6 overflow-x-auto border-b border-border [scrollbar-width:none]',
                 className,
             )}
         >

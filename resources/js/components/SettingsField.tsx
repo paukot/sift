@@ -142,20 +142,17 @@ type OriginIndicatorProps = {
 
 export function OriginIndicator({ origin, originId, label, onReset, className }: OriginIndicatorProps) {
     return (
-        <span className={cn('inline-flex shrink-0 items-center gap-1.5 text-xs', className)}>
+        <span className={cn('inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground', className)}>
             {origin === 'saved' && (
                 <>
-                    <span
-                        id={originId}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-2 py-0.5 text-[11px] font-medium text-primary ring-1 ring-primary/25 ring-inset"
-                    >
+                    <span id={originId} className="inline-flex items-center gap-1.5 font-medium text-foreground-secondary">
                         <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
                         Saved
                     </span>
                     <button
                         type="button"
                         onClick={onReset}
-                        className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        className="inline-flex min-h-6 items-center gap-1 rounded-sm px-1.5 font-medium transition-colors hover:text-foreground"
                         aria-label={`Reset ${label}`}
                     >
                         <RotateCcw className="size-3" aria-hidden="true" />
@@ -164,71 +161,34 @@ export function OriginIndicator({ origin, originId, label, onReset, className }:
                 </>
             )}
             {origin === 'env' && (
-                <span
-                    id={originId}
-                    title="Loaded from .env"
-                    className="rounded-md border border-border-subtle bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground"
-                >
+                <span id={originId} title="Loaded from .env" className="num">
                     .env
                 </span>
             )}
-            {origin === 'default' && (
-                <span id={originId} className="text-[11px] text-muted-foreground/80">
-                    Default
-                </span>
-            )}
+            {origin === 'default' && <span id={originId}>Default</span>}
         </span>
     );
 }
 
 type WeekdayPickerProps = {
-    label: string;
+    labelledBy: string;
+    describedBy: string;
     value: number[];
     onChange: (days: number[]) => void;
-    describedBy: string;
-    origin: SettingField['origin'];
-    originId: string;
-    onReset: () => void;
 };
 
-export function WeekdayPicker({ label, value, onChange, describedBy, origin, originId, onReset }: WeekdayPickerProps) {
+export function WeekdayPicker({ labelledBy, describedBy, value, onChange }: WeekdayPickerProps) {
     const toggle = (day: number, checked: boolean): void =>
         onChange(checked ? [...value.filter((other) => other !== day), day].sort((a, b) => a - b) : value.filter((other) => other !== day));
 
-    const isWeekdays = value.length === 5 && [1, 2, 3, 4, 5].every((day, index) => value[index] === day);
-    const isEveryDay = value.length === 7;
+    const presets = [
+        { label: 'Weekdays', days: [1, 2, 3, 4, 5] },
+        { label: 'Every day', days: [1, 2, 3, 4, 5, 6, 7] },
+    ];
 
     return (
-        <fieldset aria-describedby={describedBy} className="flex flex-col gap-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <legend className="text-sm font-medium text-foreground">{label}</legend>
-                <div className="flex flex-wrap items-center gap-2">
-                    <div className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-surface-subtle p-0.5">
-                        <button
-                            type="button"
-                            onClick={() => onChange([1, 2, 3, 4, 5])}
-                            className={cn(
-                                'rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors',
-                                isWeekdays ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
-                            )}
-                        >
-                            Weekdays
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => onChange([1, 2, 3, 4, 5, 6, 7])}
-                            className={cn(
-                                'rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors',
-                                isEveryDay ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
-                            )}
-                        >
-                            Every day
-                        </button>
-                    </div>
-                    <OriginIndicator origin={origin} originId={originId} label={label} onReset={onReset} />
-                </div>
-            </div>
-            <div className="grid grid-cols-7 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
+        <div role="group" aria-labelledby={labelledBy} aria-describedby={describedBy} className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
+            <div className="grid grow grid-cols-7 gap-1.5 sm:flex sm:grow-0 sm:flex-wrap">
                 {WEEKDAYS.map(({ day, short, long }) => {
                     const active = value.includes(day);
 
@@ -236,10 +196,10 @@ export function WeekdayPicker({ label, value, onChange, describedBy, origin, ori
                         <label
                             key={day}
                             className={cn(
-                                'inline-flex h-9 cursor-pointer items-center justify-center rounded-lg border px-2 text-xs transition-all select-none has-focus-visible:ring-2 has-focus-visible:ring-ring sm:min-w-12 sm:px-3 sm:text-sm',
+                                'inline-flex h-9 cursor-pointer items-center justify-center rounded-md border text-sm transition-colors select-none has-focus-visible:ring-2 has-focus-visible:ring-ring sm:w-12',
                                 active
-                                    ? 'border-primary/50 bg-primary/15 font-medium text-primary shadow-xs'
-                                    : 'border-input bg-input-bg font-normal text-foreground-secondary hover:border-ring/60 hover:text-foreground',
+                                    ? 'border-primary font-medium text-foreground'
+                                    : 'border-input text-muted-foreground hover:text-foreground',
                             )}
                         >
                             <input
@@ -254,7 +214,20 @@ export function WeekdayPicker({ label, value, onChange, describedBy, origin, ori
                     );
                 })}
             </div>
-        </fieldset>
+            <div className="flex gap-4">
+                {presets.map((preset) => (
+                    <button
+                        key={preset.label}
+                        type="button"
+                        aria-pressed={value.join() === preset.days.join()}
+                        onClick={() => onChange(preset.days)}
+                        className="min-h-6 rounded-sm text-xs font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:text-foreground"
+                    >
+                        {preset.label}
+                    </button>
+                ))}
+            </div>
+        </div>
     );
 }
 
@@ -272,35 +245,74 @@ export function WindowSummaryBanner({
     timezone: string;
 }) {
     return (
-        <div
-            className={cn(
-                'flex flex-wrap items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs leading-5',
-                anyTime
-                    ? 'border-border bg-surface-subtle text-foreground'
-                    : 'border-border-subtle bg-surface-subtle/70 text-foreground-secondary',
-            )}
-        >
-            <Clock className={cn('size-4 shrink-0', anyTime ? 'text-muted-foreground' : 'text-primary')} aria-hidden="true" />
+        <div className="flex items-start gap-2.5 rounded-lg border border-border px-3.5 py-2.5 text-sm leading-6 text-foreground-secondary">
+            <Clock className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             {anyTime ? (
                 <span>
                     <strong className="font-medium text-foreground">Active 24/7</strong> — boards are polled whenever a run is due.
                 </span>
             ) : (
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                <span className="flex flex-wrap items-center gap-x-4">
                     <span className="font-medium text-foreground">{formatWeekdaysSummary(days)}</span>
-                    <span aria-hidden="true" className="text-muted-foreground">
-                        ·
-                    </span>
-                    <span>
+                    <span className="num text-foreground">
                         {start || '—'} – {end || '—'}
                     </span>
-                    <span aria-hidden="true" className="text-muted-foreground">
-                        ·
-                    </span>
-                    <span className="font-mono text-[11px] text-muted-foreground">{timezone || 'UTC'}</span>
+                    <span className="num text-muted-foreground">{timezone || 'UTC'}</span>
                 </span>
             )}
         </div>
+    );
+}
+
+/** A group of settings, one row each with a hairline between them. The rows lay themselves out by the width of the group. */
+export function SettingRows({ children }: { children: ReactNode }) {
+    return <div className="@container divide-y divide-border-subtle">{children}</div>;
+}
+
+type SettingRowProps = {
+    /** The label and anything read beside it, such as where the value comes from. */
+    label: ReactNode;
+    help?: ReactNode;
+    helpId?: string;
+    error?: string;
+    errorId?: string;
+    /** `beside`: control right of the label where there is room. `switch`: always right. `below`: full width under it. */
+    control?: 'beside' | 'switch' | 'below';
+    children: ReactNode;
+};
+
+/** One setting of a <SettingRows>: label and help on the left, its control on the right. */
+export function SettingRow({ label, help, helpId, error, errorId, control = 'beside', children }: SettingRowProps) {
+    return (
+        <div
+            className={cn(
+                'gap-x-8 gap-y-3 py-5 first:pt-0 last:pb-0',
+                control === 'switch' ? 'flex items-start justify-between' : 'grid',
+                control === 'beside' && '@xl:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]',
+            )}
+        >
+            <div className="flex min-w-0 flex-col gap-1">
+                <div className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1">{label}</div>
+                {help !== undefined && help !== null && (
+                    <p id={helpId} className="max-w-[65ch] text-xs leading-5 text-muted-foreground">
+                        {help}
+                    </p>
+                )}
+                {control === 'switch' && error !== undefined && <RowError id={errorId}>{error}</RowError>}
+            </div>
+            <div className={cn('flex min-w-0 flex-col gap-1.5', control === 'switch' && 'shrink-0 pt-0.5')}>
+                {children}
+                {control !== 'switch' && error !== undefined && <RowError id={errorId}>{error}</RowError>}
+            </div>
+        </div>
+    );
+}
+
+function RowError({ id, children }: { id?: string; children: ReactNode }) {
+    return (
+        <p id={id} className="text-xs leading-5 font-medium text-destructive" role="alert">
+            {children}
+        </p>
     );
 }
 
@@ -310,83 +322,68 @@ type SettingFieldRowProps = {
     error: string | undefined;
     onChange: (value: FieldValue) => void;
     onReset: () => void;
-    className?: string;
 };
 
-export function SettingFieldRow({ setting, value, error, onChange, onReset, className }: SettingFieldRowProps) {
+export function SettingFieldRow({ setting, value, error, onChange, onReset }: SettingFieldRowProps) {
     const id = useId();
     const [revealed, setRevealed] = useState(false);
 
+    const labelId = `${id}-label`;
     const originId = `${id}-origin`;
     const helpId = `${id}-help`;
     const errorId = `${id}-error`;
 
-    const describedBy = [setting.help === null ? null : helpId, originId, error === undefined ? null : errorId]
+    const intervalHint = setting.field.endsWith('_interval') ? formatIntervalHint(String(value)) : null;
+    const hasHelp = setting.help !== null || intervalHint !== null;
+
+    const describedBy = [hasHelp ? helpId : null, originId, error === undefined ? null : errorId]
         .filter((part) => part !== null)
         .join(' ');
 
     const shared = { id, 'aria-describedby': describedBy, 'aria-invalid': error !== undefined };
+    const origin = <OriginIndicator origin={setting.origin} originId={originId} label={setting.label} onReset={onReset} />;
+    const row = { help: setting.help, helpId, error, errorId };
 
     if (setting.type === 'toggle') {
-        const isTestModeActive = setting.field === 'discord_test_mode' && value === true;
-
         return (
-            <div className={cn('flex flex-col gap-1.5 sm:col-span-2', className)}>
-                <div
-                    className={cn(
-                        'flex items-start justify-between gap-4 rounded-xl border px-4 py-3.5 transition-colors',
-                        isTestModeActive
-                            ? 'border-warning/35 bg-warning/8'
-                            : 'border-border-subtle bg-surface-subtle/60 hover:border-border',
-                    )}
-                >
-                    <div className="flex min-w-0 flex-col gap-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Label htmlFor={id} className="cursor-pointer font-medium text-foreground">
-                                {setting.label}
-                            </Label>
-                            <OriginIndicator origin={setting.origin} originId={originId} label={setting.label} onReset={onReset} />
-                        </div>
-                        {setting.help !== null && (
-                            <p id={helpId} className="text-xs leading-5 text-muted-foreground">
-                                {setting.help}
-                            </p>
-                        )}
-                    </div>
-                    <Switch {...shared} className="mt-0.5 shrink-0" checked={value === true} onCheckedChange={(checked) => onChange(checked)} />
-                </div>
-                {error !== undefined && (
-                    <p id={errorId} className="text-xs leading-5 font-medium text-destructive" role="alert">
-                        {error}
-                    </p>
-                )}
-            </div>
+            <SettingRow
+                {...row}
+                control="switch"
+                label={
+                    <>
+                        <Label htmlFor={id} className="cursor-pointer">
+                            {setting.label}
+                        </Label>
+                        {origin}
+                    </>
+                }
+            >
+                <Switch {...shared} checked={value === true} onCheckedChange={(checked) => onChange(checked)} />
+            </SettingRow>
         );
     }
 
     if (setting.type === 'weekdays') {
         return (
-            <div className={cn('flex flex-col gap-1.5 sm:col-span-2', className)}>
+            <SettingRow
+                {...row}
+                control="below"
+                label={
+                    <>
+                        <span id={labelId} className="text-sm font-medium text-foreground">
+                            {setting.label}
+                        </span>
+                        {origin}
+                    </>
+                }
+            >
                 <WeekdayPicker
-                    label={setting.label}
+                    labelledBy={labelId}
+                    describedBy={describedBy}
                     value={Array.isArray(value) ? value : []}
                     onChange={onChange}
-                    describedBy={describedBy}
-                    origin={setting.origin}
-                    originId={originId}
-                    onReset={onReset}
                 />
-                {setting.help !== null && (
-                    <p id={helpId} className="text-xs leading-5 text-muted-foreground">
-                        {setting.help}
-                    </p>
-                )}
-                {error !== undefined && (
-                    <p id={errorId} className="text-xs leading-5 font-medium text-destructive" role="alert">
-                        {error}
-                    </p>
-                )}
-            </div>
+            </SettingRow>
         );
     }
 
@@ -394,16 +391,17 @@ export function SettingFieldRow({ setting, value, error, onChange, onReset, clas
         const terms = parseTerms(String(value));
 
         return (
-            <div className={cn('flex flex-col gap-1.5 sm:col-span-2', className)}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+            <SettingRow
+                {...row}
+                control="below"
+                label={
+                    <>
                         <Label htmlFor={id}>{setting.label}</Label>
-                        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
-                            {terms.length}
-                        </span>
-                    </div>
-                    <OriginIndicator origin={setting.origin} originId={originId} label={setting.label} onReset={onReset} />
-                </div>
+                        <span className="num text-xs text-muted-foreground">{terms.length}</span>
+                        {origin}
+                    </>
+                }
+            >
                 <TagInput
                     id={id}
                     values={terms}
@@ -414,32 +412,23 @@ export function SettingFieldRow({ setting, value, error, onChange, onReset, clas
                     invalid={error !== undefined}
                     describedBy={describedBy}
                 />
-                {setting.help !== null && (
-                    <p id={helpId} className="text-xs leading-5 text-muted-foreground">
-                        {setting.help}
-                    </p>
-                )}
-                {error !== undefined && (
-                    <p id={errorId} className="text-xs leading-5 font-medium text-destructive" role="alert">
-                        {error}
-                    </p>
-                )}
-            </div>
+            </SettingRow>
         );
     }
 
     if (setting.type === 'secret') {
         return (
-            <div className={cn('flex flex-col gap-1.5 sm:col-span-2', className)}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
+            <SettingRow
+                {...row}
+                control="below"
+                label={
+                    <>
                         <Label htmlFor={id}>{setting.label}</Label>
-                        <StatusPill tone={setting.isSet ? 'success' : 'neutral'} className="py-0 text-[11px]">
-                            {setting.isSet ? 'Configured' : 'Not set'}
-                        </StatusPill>
-                    </div>
-                    <OriginIndicator origin={setting.origin} originId={originId} label={setting.label} onReset={onReset} />
-                </div>
+                        <StatusPill tone={setting.isSet ? 'success' : 'neutral'}>{setting.isSet ? 'Configured' : 'Not set'}</StatusPill>
+                        {origin}
+                    </>
+                }
+            >
                 <div className="relative">
                     <Input
                         {...shared}
@@ -448,43 +437,48 @@ export function SettingFieldRow({ setting, value, error, onChange, onReset, clas
                         placeholder={setting.isSet ? '••••••••••••  Enter a new value to replace' : 'Paste secret value…'}
                         value={String(value)}
                         onChange={(event) => onChange(event.target.value)}
-                        className="pr-10 font-mono text-sm"
+                        className="num pr-10"
                     />
                     <button
                         type="button"
                         onClick={() => setRevealed((current) => !current)}
                         aria-label={revealed ? 'Hide value' : 'Show value'}
-                        className="absolute inset-y-0 right-0 flex w-9 items-center justify-center rounded-r-lg text-muted-foreground transition-colors hover:text-foreground"
+                        className="absolute inset-y-0 right-0 flex w-9 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground"
                     >
                         {revealed ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
                     </button>
                 </div>
-                {setting.help !== null && (
-                    <p id={helpId} className="text-xs leading-5 text-muted-foreground">
-                        {setting.help}
-                    </p>
-                )}
-                {error !== undefined && (
-                    <p id={errorId} className="text-xs leading-5 font-medium text-destructive" role="alert">
-                        {error}
-                    </p>
-                )}
-            </div>
+            </SettingRow>
         );
     }
 
     const unit = setting.type === 'integer' ? integerUnit(setting.field) : null;
-    const intervalHint = setting.field.endsWith('_interval') ? formatIntervalHint(String(value)) : null;
     const dollarSuffix = setting.type === 'dollars' ? (setting.field.endsWith('_price') ? '/ 1M' : 'USD') : null;
     const isDiscordAppId = setting.field === 'discord_application_id';
 
     return (
-        <div className={cn('flex flex-col gap-1.5', isDiscordAppId && 'sm:col-span-2', className)}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label htmlFor={id}>{setting.label}</Label>
-                <OriginIndicator origin={setting.origin} originId={originId} label={setting.label} onReset={onReset} />
-            </div>
-
+        <SettingRow
+            {...row}
+            help={
+                hasHelp ? (
+                    <>
+                        {intervalHint !== null && (
+                            <span className="font-medium text-foreground-secondary">
+                                {intervalHint}
+                                {setting.help !== null ? ' · ' : ''}
+                            </span>
+                        )}
+                        {setting.help}
+                    </>
+                ) : null
+            }
+            label={
+                <>
+                    <Label htmlFor={id}>{setting.label}</Label>
+                    {origin}
+                </>
+            }
+        >
             {setting.type === 'dollars' ? (
                 <div className="relative flex items-center">
                     <span className="pointer-events-none absolute left-3 text-xs font-medium text-muted-foreground select-none">$</span>
@@ -495,7 +489,7 @@ export function SettingFieldRow({ setting, value, error, onChange, onReset, clas
                         autoComplete="off"
                         value={String(value)}
                         onChange={(event) => onChange(event.target.value)}
-                        className="pl-7 pr-14 tabular-nums"
+                        className="num pr-14 pl-7"
                     />
                     <span className="pointer-events-none absolute right-3 text-xs text-muted-foreground select-none">{dollarSuffix}</span>
                 </div>
@@ -525,9 +519,8 @@ export function SettingFieldRow({ setting, value, error, onChange, onReset, clas
                         value={String(value)}
                         onChange={(event) => onChange(event.target.value)}
                         className={cn(
-                            setting.type === 'integer' && unit !== null && 'pr-18 tabular-nums',
-                            setting.type === 'time_of_day' && 'tabular-nums',
-                            isDiscordAppId && 'font-mono text-sm',
+                            (setting.type === 'integer' || setting.type === 'time_of_day' || isDiscordAppId) && 'num',
+                            unit !== null && 'pr-18',
                         )}
                     />
                     {unit !== null && (
@@ -535,24 +528,7 @@ export function SettingFieldRow({ setting, value, error, onChange, onReset, clas
                     )}
                 </div>
             )}
-
-            {(setting.help !== null || intervalHint !== null) && (
-                <p id={helpId} className="text-xs leading-5 text-muted-foreground">
-                    {intervalHint !== null && (
-                        <span className="font-medium text-foreground-secondary">
-                            {intervalHint}
-                            {setting.help !== null ? ' · ' : ''}
-                        </span>
-                    )}
-                    {setting.help}
-                </p>
-            )}
-            {error !== undefined && (
-                <p id={errorId} className="text-xs leading-5 font-medium text-destructive" role="alert">
-                    {error}
-                </p>
-            )}
-        </div>
+        </SettingRow>
     );
 }
 
@@ -574,7 +550,7 @@ export function SettingsFormFooter({
     left,
 }: SettingsFormFooterProps) {
     return (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-b-xl border-t border-border-subtle bg-surface-subtle/40 px-5 py-3.5 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
             <div className="flex flex-wrap items-center gap-3">
                 {left ?? (
                     <p className="flex items-center gap-2 text-xs leading-5 text-muted-foreground">
@@ -589,13 +565,14 @@ export function SettingsFormFooter({
                     </p>
                 )}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="ml-auto flex items-center gap-2">
                 {isDirty && (
-                    <Button type="button" variant="ghost" size="sm" onClick={onDiscard} disabled={processing}>
+                    <Button type="button" variant="ghost" onClick={onDiscard} disabled={processing}>
                         Discard
                     </Button>
                 )}
-                <Button type="submit" disabled={processing || !isDirty} aria-label={saveAriaLabel}>
+                {/* Green only while there is something to save, so the page never shows a row of dimmed green buttons. */}
+                <Button type="submit" variant={isDirty ? 'default' : 'outline'} disabled={processing || !isDirty} aria-label={saveAriaLabel}>
                     {processing ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Save aria-hidden="true" />}
                     {saveLabel}
                 </Button>
