@@ -10,6 +10,7 @@ import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
 import Pagination from '@/components/Pagination';
 import PollingWindowBadge from '@/components/PollingWindowBadge';
+import SectionedPage from '@/components/SectionedPage';
 import SectionHeader from '@/components/SectionHeader';
 import SourceActions from '@/components/SourceActions';
 import SourcesLegend from '@/components/SourcesLegend';
@@ -26,9 +27,9 @@ function yesNo(value: boolean): string {
 
 function PolicySection({ policy, reviewBadge }: { policy: SourcePolicy; reviewBadge: ReactNode }) {
     return (
-        <section aria-labelledby="policy-heading" className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+        <section aria-labelledby="policy-heading" className="flex flex-col gap-5">
             <div className="flex flex-col gap-1">
-                <h2 id="policy-heading" className="text-lg font-semibold tracking-tight text-foreground">
+                <h2 id="policy-heading" className="text-xl leading-7 font-semibold text-foreground">
                     Policy
                 </h2>
                 <p className="text-sm leading-6 text-muted-foreground">
@@ -83,7 +84,7 @@ function PolicySection({ policy, reviewBadge }: { policy: SourcePolicy; reviewBa
                 </FactItem>
             </FactList>
             {policy.decisionNotes !== null && (
-                <div className="rounded-lg border border-border-subtle bg-surface-subtle p-4">
+                <div className="rounded-lg bg-surface-subtle p-4">
                     <p className="max-w-[70ch] whitespace-pre-line text-[0.9375rem] leading-7 text-foreground-secondary">
                         <span className="font-semibold text-foreground">Decision notes: </span>
                         {policy.decisionNotes}
@@ -150,9 +151,9 @@ function RunRow({ run }: { run: IngestionRun }) {
                 <RunStatusBadge status={run.status} />
             </td>
             <td>{run.trigger === 'manual' ? 'Manual' : 'Scheduled'}</td>
-            <td className="whitespace-nowrap tabular-nums">{duration === null ? (run.inProgress ? 'In progress' : '-') : `${duration} s`}</td>
+            <td className="num text-[13px] whitespace-nowrap">{duration === null ? (run.inProgress ? 'In progress' : '-') : `${duration} s`}</td>
             <td>
-                <dl className="flex max-w-xs flex-wrap gap-x-4 gap-y-1 text-xs leading-5">
+                <dl className="flex w-56 flex-wrap gap-x-4 gap-y-1 text-xs leading-5">
                     {(
                         [
                             ['Requests', run.counts.requests],
@@ -166,7 +167,7 @@ function RunRow({ run }: { run: IngestionRun }) {
                     ).map(([label, value]) => (
                         <div key={label} className="flex gap-1">
                             <dt className="text-muted-foreground">{label}</dt>
-                            <dd className="font-semibold text-foreground">{value}</dd>
+                            <dd className="num font-medium text-foreground">{value}</dd>
                         </div>
                     ))}
                 </dl>
@@ -185,11 +186,11 @@ function ErrorsSection({ errors }: { errors: RunError[] }) {
             {errors.length === 0 ? (
                 <EmptyState title="No errors have been recorded for this source." />
             ) : (
-                <ul className="flex flex-col gap-3">
+                <ul className="divide-y divide-border rounded-xl border border-border bg-card">
                     {errors.map((error, index) => (
                         <li
                             key={`${error.runId}-${error.occurredAt}-${index}`}
-                            className="flex flex-col gap-2 rounded-xl border border-border bg-card p-5 text-sm shadow-xs"
+                            className="flex flex-col gap-2 p-5 text-sm"
                         >
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                                 <span className="font-semibold text-foreground">{error.failureCategory}</span>
@@ -249,7 +250,7 @@ export default function SourcesShow({ source, policy, runs, recentErrors }: Sour
                             <span className="font-mono text-xs">{source.code}</span> · {source.baseUrl}
                         </>
                     }
-                    actions={<SourceActions source={source} />}
+                    actions={<SourceActions source={source} prominent />}
                 >
                     <div className="flex flex-wrap gap-2 pt-1">
                         <Button variant="outline" size="sm" asChild>
@@ -268,90 +269,109 @@ export default function SourcesShow({ source, policy, runs, recentErrors }: Sour
                 </PageHeader>
             </div>
 
-            <SourcesLegend />
-
-            <section aria-labelledby="health-heading" className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
-                <h2 id="health-heading" className="text-lg font-semibold tracking-tight text-foreground">
-                    Health
-                </h2>
-                <div className="flex flex-wrap items-center gap-3">
-                    <HealthBadge state={source.state} />
-                    <span className="text-sm text-foreground-secondary">{source.stateReason}</span>
-                    {source.incidentOpen && <span className="text-sm font-medium text-destructive">Incident open</span>}
-                </div>
-                <FactList columns={3}>
-                    <FactItem term="Last attempted">
-                        <LocalTime value={source.lastAttemptedRun?.createdAt ?? null} />
-                    </FactItem>
-                    <FactItem term="Last successful">
-                        <LocalTime value={source.lastSucceededAt} />
-                    </FactItem>
-                    <FactItem term="Policy">
-                        {source.policy === null ? 'No policy' : <PolicyBadge status={source.policy.status} version={source.policy.version} />}
-                    </FactItem>
-                    <FactItem term="Collection window">
-                        <span className="flex flex-col items-start gap-1">
-                            <PollingWindowBadge state={source.pollingWindow} />
-                            {source.pollingWindow !== null && (
-                                <span className="text-xs leading-5 text-muted-foreground">{source.pollingWindow.description}</span>
-                            )}
-                        </span>
-                    </FactItem>
-                    {source.circuit !== null && (
-                        <FactItem term="Circuit breaker">
-                            <div className="flex flex-col items-start gap-1.5">
-                                <CircuitBadge state={source.circuit.state} />
-                                {source.circuit.reason !== null && (
-                                    <span className="text-xs leading-5 text-muted-foreground">Reason: {source.circuit.reason}</span>
-                                )}
-                                {source.circuit.state === 'open' && source.circuit.cooldownEndsAt !== null && (
-                                    <span className="text-xs leading-5 text-muted-foreground">
-                                        Next try <LocalTime value={source.circuit.cooldownEndsAt} />
-                                    </span>
-                                )}
-                                {source.circuit.state === 'half_open' && (
-                                    <span className="text-xs leading-5 text-muted-foreground">Next try with the coming run</span>
-                                )}
-                                {source.circuit.failureStreak > 0 && (
-                                    <span className="text-xs leading-5 text-muted-foreground">
-                                        {source.circuit.failureStreak} {source.circuit.failureStreak === 1 ? 'failure' : 'failures'} in a row
-                                    </span>
-                                )}
-                                {source.circuit.resetAllowed && (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => setConfirmingReset(true)}
-                                        disabled={resetting}
-                                    >
-                                        <RotateCcw aria-hidden="true" />
-                                        Try now
-                                    </Button>
-                                )}
-                            </div>
+            <SectionedPage
+                sections={[
+                    { id: 'health-heading', label: 'Health' },
+                    ...(policy === null ? [] : [{ id: 'policy-heading', label: 'Policy' }]),
+                    { id: 'runs-heading', label: 'Recent runs' },
+                    { id: 'errors-heading', label: 'Recent errors' },
+                ]}
+            >
+                <section aria-labelledby="health-heading" className="flex flex-col gap-5">
+                    <h2 id="health-heading" className="text-xl leading-7 font-semibold text-foreground">
+                        Health
+                    </h2>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <HealthBadge state={source.state} />
+                        <span className="text-sm text-foreground-secondary">{source.stateReason}</span>
+                        {source.incidentOpen && <span className="text-sm font-medium text-destructive">Incident open</span>}
+                    </div>
+                    <FactList columns={3}>
+                        <FactItem term="Last attempted">
+                            <LocalTime value={source.lastAttemptedRun?.createdAt ?? null} />
                         </FactItem>
-                    )}
-                    {source.metrics !== null && (
-                        <>
-                            <FactItem term="Last 10 runs">
-                                {source.metrics.recentRunsTotal === 0
-                                    ? 'No finished runs'
-                                    : `${source.metrics.recentRunsSucceeded}/${source.metrics.recentRunsTotal} succeeded`}
+                        <FactItem term="Last successful">
+                            <LocalTime value={source.lastSucceededAt} />
+                        </FactItem>
+                        <FactItem term="Policy">
+                            {source.policy === null ? 'No policy' : <PolicyBadge status={source.policy.status} version={source.policy.version} />}
+                        </FactItem>
+                        <FactItem term="Collection window">
+                            <span className="flex flex-col items-start gap-1">
+                                <PollingWindowBadge state={source.pollingWindow} />
+                                {source.pollingWindow !== null && (
+                                    <span className="text-xs leading-5 text-muted-foreground">{source.pollingWindow.description}</span>
+                                )}
+                            </span>
+                        </FactItem>
+                        {source.circuit !== null && (
+                            <FactItem term="Circuit breaker">
+                                <div className="flex flex-col items-start gap-1.5">
+                                    <CircuitBadge state={source.circuit.state} />
+                                    {source.circuit.reason !== null && (
+                                        <span className="text-xs leading-5 text-muted-foreground">Reason: {source.circuit.reason}</span>
+                                    )}
+                                    {source.circuit.state === 'open' && source.circuit.cooldownEndsAt !== null && (
+                                        <span className="text-xs leading-5 text-muted-foreground">
+                                            Next try <LocalTime value={source.circuit.cooldownEndsAt} />
+                                        </span>
+                                    )}
+                                    {source.circuit.state === 'half_open' && (
+                                        <span className="text-xs leading-5 text-muted-foreground">Next try with the coming run</span>
+                                    )}
+                                    {source.circuit.failureStreak > 0 && (
+                                        <span className="text-xs leading-5 text-muted-foreground">
+                                            {source.circuit.failureStreak} {source.circuit.failureStreak === 1 ? 'failure' : 'failures'} in a row
+                                        </span>
+                                    )}
+                                    {source.circuit.resetAllowed && (
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => setConfirmingReset(true)}
+                                            disabled={resetting}
+                                        >
+                                            <RotateCcw aria-hidden="true" />
+                                            Try now
+                                        </Button>
+                                    )}
+                                </div>
                             </FactItem>
-                            <FactItem term="Recent parse failures">{source.metrics.recentParseFailures}</FactItem>
-                            <FactItem term="Open quarantine">
-                                <Link href={source.urls.quarantine} className="link">
-                                    {source.metrics.openQuarantineCount}
-                                </Link>
-                            </FactItem>
-                            <FactItem term="Last complete run">
-                                <LocalTime value={source.metrics.lastCompleteRunAt} empty="Never" />
-                            </FactItem>
-                        </>
-                    )}
-                </FactList>
-            </section>
+                        )}
+                        {source.metrics !== null && (
+                            <>
+                                <FactItem term="Last 10 runs">
+                                    {source.metrics.recentRunsTotal === 0
+                                        ? 'No finished runs'
+                                        : `${source.metrics.recentRunsSucceeded}/${source.metrics.recentRunsTotal} succeeded`}
+                                </FactItem>
+                                <FactItem term="Recent parse failures">{source.metrics.recentParseFailures}</FactItem>
+                                <FactItem term="Open quarantine">
+                                    <Link href={source.urls.quarantine} className="link">
+                                        {source.metrics.openQuarantineCount}
+                                    </Link>
+                                </FactItem>
+                                <FactItem term="Last complete run">
+                                    <LocalTime value={source.metrics.lastCompleteRunAt} empty="Never" />
+                                </FactItem>
+                            </>
+                        )}
+                    </FactList>
+                    <SourcesLegend />
+                </section>
+
+                {policy === null ? (
+                    <EmptyState title="This source has no effective policy, so it cannot be enabled or polled." />
+                ) : (
+                    <PolicySection
+                        policy={policy}
+                        reviewBadge={source.policy === null ? null : <ReviewBadge state={source.policy.reviewState} />}
+                    />
+                )}
+                <RunsSection runs={runs} />
+                <ErrorsSection errors={recentErrors} />
+            </SectionedPage>
 
             {source.circuit !== null && (
                 <ConfirmDialog
@@ -364,19 +384,6 @@ export default function SourcesShow({ source, policy, runs, recentErrors }: Sour
                     onCancel={() => setConfirmingReset(false)}
                 />
             )}
-
-            <div className="flex flex-col gap-8">
-                {policy === null ? (
-                    <EmptyState title="This source has no effective policy, so it cannot be enabled or polled." />
-                ) : (
-                    <PolicySection
-                        policy={policy}
-                        reviewBadge={source.policy === null ? null : <ReviewBadge state={source.policy.reviewState} />}
-                    />
-                )}
-                <RunsSection runs={runs} />
-                <ErrorsSection errors={recentErrors} />
-            </div>
         </>
     );
 }

@@ -158,7 +158,7 @@ export default function QuarantineIndex({ selectedSource, totalOpen, sources, re
                             <tr key={record.id}>
                                 <th scope="row">
                                     {record.urls.source !== null ? (
-                                        <Link href={record.urls.source} className="link font-medium">
+                                        <Link href={record.urls.source} className="link-title">
                                             {record.sourceName}
                                         </Link>
                                     ) : (
@@ -178,17 +178,17 @@ export default function QuarantineIndex({ selectedSource, totalOpen, sources, re
                                     <p className="max-w-md text-sm leading-6 text-foreground-secondary">{record.message}</p>
                                     <p className="mt-1 font-mono text-muted-foreground">Run {record.runId}</p>
                                     {Object.keys(record.context).length > 0 && (
-                                        <dl className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
+                                        <dl className="mt-2 flex max-w-md flex-wrap gap-x-3 gap-y-1 rounded-sm bg-surface-subtle px-3 py-2 font-mono text-muted-foreground">
                                             {Object.entries(record.context).map(([key, value]) => (
                                                 <div key={key} className="flex gap-1">
                                                     <dt>{key}:</dt>
-                                                    <dd className="font-mono text-foreground-secondary">{value}</dd>
+                                                    <dd className="min-w-0 break-all text-foreground-secondary">{value}</dd>
                                                 </div>
                                             ))}
                                         </dl>
                                     )}
                                 </td>
-                                <td className="font-semibold tabular-nums text-foreground">{record.occurrences}</td>
+                                <td className="num font-medium text-foreground">{record.occurrences}</td>
                                 <td className="text-xs leading-5 whitespace-nowrap text-muted-foreground">
                                     <div>
                                         Last: <LocalTime value={record.lastSeenAt} />

@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage, usePoll } from '@inertiajs/react';
-import { Activity, LoaderCircle, Play } from 'lucide-react';
+import { Activity, CircleAlert, LoaderCircle, Play } from 'lucide-react';
 import { useState } from 'react';
 import DataTable from '@/components/DataTable';
 import EmptyState from '@/components/EmptyState';
@@ -27,7 +27,8 @@ function LastRun({ run }: { run: IngestionRun | null }) {
                 <span className="text-xs text-muted-foreground">{run.trigger === 'manual' ? 'Manual' : 'Scheduled'}</span>
             </div>
             <span className="text-xs text-muted-foreground">
-                {run.counts.discovered} discovered, {run.counts.requests} requests, {run.counts.errors} errors
+                <span className="num">{run.counts.discovered}</span> discovered, <span className="num">{run.counts.requests}</span> requests,{' '}
+                <span className="num">{run.counts.errors}</span> errors
             </span>
         </div>
     );
@@ -37,7 +38,7 @@ function SourceTableRow({ source }: { source: SourceRow }) {
     return (
         <tr>
             <th scope="row">
-                <Link href={source.urls.show} className="link">
+                <Link href={source.urls.show} className="link-title">
                     {source.name}
                 </Link>
                 <div className="font-mono text-xs text-muted-foreground">{source.code}</div>
@@ -53,7 +54,7 @@ function SourceTableRow({ source }: { source: SourceRow }) {
             <td>
                 <HealthBadge state={source.state} />
                 <p className="mt-1.5 max-w-48 text-xs leading-5 text-muted-foreground">{source.stateReason}</p>
-                {source.incidentOpen && <p className="mt-1 text-xs font-medium text-destructive">Incident open</p>}
+                {source.incidentOpen && <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-destructive"><CircleAlert className="size-3.5" aria-hidden="true" />Incident open</p>}
                 {source.circuit !== null && source.circuit.state !== 'closed' && (
                     <div className="mt-1.5">
                         <CircuitBadge state={source.circuit.state} />
@@ -124,7 +125,7 @@ export default function SourcesIndex({ counts, sources, urls }: SourcesIndexPage
                 icon={Activity}
                 description="Every job board Sift polls, with its kill switch, crawl policy and latest run. Refreshes every ten seconds."
                 actions={
-                    <Button type="button" size="sm" onClick={runAll} disabled={runningAll || activeCount === 0}>
+                    <Button type="button" onClick={runAll} disabled={runningAll || activeCount === 0}>
                         {runningAll ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Play aria-hidden="true" />}
                         Run all active ({activeCount})
                     </Button>
@@ -139,6 +140,7 @@ export default function SourcesIndex({ counts, sources, urls }: SourcesIndexPage
                 <EmptyState icon={Activity} title="No sources are registered yet." />
             ) : (
                 <DataTable
+                    density="compact"
                     label="Sources table, scrollable"
                     caption={
                         <>
@@ -152,8 +154,8 @@ export default function SourcesIndex({ counts, sources, urls }: SourcesIndexPage
                             <th scope="col">Source</th>
                             <th scope="col">Health</th>
                             <th scope="col">Policy</th>
-                            <th scope="col">Last attempted</th>
-                            <th scope="col">Last successful</th>
+                            <th scope="col" className="whitespace-normal!">Last attempted</th>
+                            <th scope="col" className="whitespace-normal!">Last successful</th>
                             <th scope="col">Last run</th>
                             <th scope="col">Actions</th>
                         </tr>

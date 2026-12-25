@@ -22,7 +22,7 @@ export default function AddApplicationButton({ application, tracking }: { applic
 
     return (
         <>
-            <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)} aria-label={`Add ${application.title} to applications`}>
+            <Button type="button" variant="outline" onClick={() => setOpen(true)} aria-label={`Add ${application.title} to applications`}>
                 <Plus aria-hidden="true" />
                 Add application
             </Button>

@@ -8,12 +8,15 @@ import DataTable from '@/components/DataTable';
 import EmptyState from '@/components/EmptyState';
 import { FactItem, FactList } from '@/components/FactList';
 import LocalTime from '@/components/LocalTime';
+import PageHeader from '@/components/PageHeader';
 import ScoreTile from '@/components/ScoreTile';
+import SectionedPage from '@/components/SectionedPage';
 import SectionHeader from '@/components/SectionHeader';
 import { LifecycleBadge, MaterialityBadge, ObservationResultBadge, StatusPill } from '@/components/StatusBadges';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
 import type { ListingDetailPageProps } from '@/contracts/pages';
+import { cn } from '@/lib/utils';
 
 const relationLabels: Record<string, string> = {
     role: 'Roles',
@@ -36,24 +39,53 @@ export default function ListingShow({ listing, tracking }: ListingDetailPageProp
             <div className="flex flex-col gap-3">
                 <BackLink href={nav.listings}>Back to listings</BackLink>
 
-                <header className="flex flex-col gap-6 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
-                    <div className="flex flex-wrap items-start justify-between gap-4">
-                        <ScoreTile score={listing.score} size="lg" applied={listing.isApplied} />
-                        <div className="flex min-w-0 flex-1 flex-col gap-2">
-                            <div className="flex flex-wrap items-center gap-3">
-                                <h1 className="text-2xl font-semibold tracking-tight leading-tight text-balance text-foreground sm:text-[1.75rem]">
-                                    {pageTitle}
-                                </h1>
+                <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+                    <ScoreTile score={listing.score} size="lg" applied={listing.isApplied} />
+                    <div className="min-w-0 flex-1">
+                        <PageHeader
+                            title={pageTitle}
+                            description={
+                                <>
+                                    {listing.employer !== null ? listing.employer.canonicalName : 'Employer not identified'}
+                                    {listing.employer?.country !== null && listing.employer?.country !== undefined && (
+                                        <span className="text-muted-foreground"> ({listing.employer.country})</span>
+                                    )}
+                                    {listing.employer?.isAgency === true && <span className="text-muted-foreground"> · Recruiting agency</span>}
+                                </>
+                            }
+                            actions={
+                                <>
+                                    {listing.canonicalUrl !== null ? (
+                                        <a
+                                            href={listing.canonicalUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className={buttonVariants({ variant: 'outline' })}
+                                        >
+                                            Open on {listing.source.showSourceName ? listing.source.name : 'source site'}
+                                            <ExternalLink aria-hidden="true" />
+                                        </a>
+                                    ) : (
+                                        <span className="text-xs text-muted-foreground">Original URL scheme unavailable</span>
+                                    )}
+                                    {listing.application !== null && (
+                                        <AddApplicationButton application={listing.application} tracking={tracking} />
+                                    )}
+                                    {listing.employer !== null && (
+                                        <BlockCompanyControl
+                                            employerId={listing.employer.id}
+                                            employerName={listing.employer.canonicalName}
+                                            block={listing.employer.block}
+                                            appearance="button"
+                                        />
+                                    )}
+                                </>
+                            }
+                        >
+                            <div className="flex flex-wrap items-center gap-2">
                                 <LifecycleBadge status={listing.lifecycleStatus} />
                                 {listing.employer !== null && listing.employer.block !== null && <BlockedBadge />}
                             </div>
-                            <p className="text-sm text-foreground-secondary">
-                                {listing.employer !== null ? listing.employer.canonicalName : 'Employer not identified'}
-                                {listing.employer?.country !== null && listing.employer?.country !== undefined && (
-                                    <span className="text-muted-foreground"> ({listing.employer.country})</span>
-                                )}
-                                {listing.employer?.isAgency === true && <span className="text-muted-foreground"> · Recruiting agency</span>}
-                            </p>
                             <p className="text-xs leading-5 text-muted-foreground">
                                 Source attribution:{' '}
                                 <Link href={listing.source.urls.show} className="link">
@@ -63,88 +95,64 @@ export default function ListingShow({ listing, tracking }: ListingDetailPageProp
                                 <span className="font-mono">{listing.externalId}</span>
                                 {listing.source.linkBackRequired && <span> · Link-back required by source policy</span>}
                             </p>
-                            {listing.application !== null && (
-                                <div className="pt-1">
-                                    <AddApplicationButton application={listing.application} tracking={tracking} />
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                            {listing.employer !== null && (
-                                <BlockCompanyControl
-                                    employerId={listing.employer.id}
-                                    employerName={listing.employer.canonicalName}
-                                    block={listing.employer.block}
-                                    appearance="button"
-                                />
-                            )}
-                            {listing.canonicalUrl !== null ? (
-                                <a
-                                    href={listing.canonicalUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className={buttonVariants({ variant: 'outline' })}
-                                >
-                                    Open on {listing.source.showSourceName ? listing.source.name : 'source site'}
-                                    <ExternalLink aria-hidden="true" />
-                                </a>
-                            ) : (
-                                <span className="text-xs text-muted-foreground">Original URL scheme unavailable</span>
-                            )}
-                        </div>
+                        </PageHeader>
                     </div>
-
-                    <FactList columns={4} className="border-t border-border-subtle pt-5">
-                        <FactItem term="First seen">
-                            <LocalTime value={listing.firstSeenAt} />
-                        </FactItem>
-                        <FactItem term="Last seen">
-                            <LocalTime value={listing.lastSeenAt} />
-                        </FactItem>
-                        <FactItem term="Last checked">
-                            <LocalTime value={listing.lastCheckedAt} empty="Never" />
-                        </FactItem>
-                        <FactItem term="Last detail fetch">
-                            <LocalTime value={listing.lastDetailFetchedAt} empty="None" />
-                        </FactItem>
-                        <FactItem term="Published at">
-                            <LocalTime value={listing.publishedAt} empty="Not reported" />
-                        </FactItem>
-                        <FactItem term="Expires at">
-                            <LocalTime value={listing.expiresAt} empty="Not reported" />
-                        </FactItem>
-                        <FactItem term="Missing consecutive runs">{listing.missingRunCount}</FactItem>
-                        <FactItem term="Removed / Reactivated">
-                            {listing.removedAt === null && listing.reactivatedAt === null ? (
-                                '—'
-                            ) : (
-                                <span className="flex flex-col text-xs leading-5">
-                                    {listing.removedAt !== null && (
-                                        <span>
-                                            Removed: <LocalTime value={listing.removedAt} />
-                                        </span>
-                                    )}
-                                    {listing.reactivatedAt !== null && (
-                                        <span>
-                                            Reactivated: <LocalTime value={listing.reactivatedAt} />
-                                        </span>
-                                    )}
-                                </span>
-                            )}
-                        </FactItem>
-                    </FactList>
-                </header>
+                </div>
             </div>
 
-            <div className="flex flex-col gap-8">
+            <FactList columns={4} className="rounded-xl border border-border p-5">
+                <FactItem term="First seen">
+                    <LocalTime value={listing.firstSeenAt} />
+                </FactItem>
+                <FactItem term="Last seen">
+                    <LocalTime value={listing.lastSeenAt} />
+                </FactItem>
+                <FactItem term="Last checked">
+                    <LocalTime value={listing.lastCheckedAt} empty="Never" />
+                </FactItem>
+                <FactItem term="Last detail fetch">
+                    <LocalTime value={listing.lastDetailFetchedAt} empty="None" />
+                </FactItem>
+                <FactItem term="Published at">
+                    <LocalTime value={listing.publishedAt} empty="Not reported" />
+                </FactItem>
+                <FactItem term="Expires at">
+                    <LocalTime value={listing.expiresAt} empty="Not reported" />
+                </FactItem>
+                <FactItem term="Missing consecutive runs">{listing.missingRunCount}</FactItem>
+                <FactItem term="Removed / Reactivated">
+                    {listing.removedAt === null && listing.reactivatedAt === null ? (
+                        '—'
+                    ) : (
+                        <span className="flex flex-col text-xs leading-5">
+                            {listing.removedAt !== null && (
+                                <span>
+                                    Removed: <LocalTime value={listing.removedAt} />
+                                </span>
+                            )}
+                            {listing.reactivatedAt !== null && (
+                                <span>
+                                    Reactivated: <LocalTime value={listing.reactivatedAt} />
+                                </span>
+                            )}
+                        </span>
+                    )}
+                </FactItem>
+            </FactList>
+
+            <SectionedPage
+                sections={[
+                    { id: 'current-snapshot-heading', label: 'Current snapshot' },
+                    { id: 'snapshot-history-heading', label: 'Snapshot history' },
+                    { id: 'observations-heading', label: 'Observations' },
+                    { id: 'status-events-heading', label: 'Lifecycle history' },
+                ]}
+            >
                 <section
                     aria-labelledby="current-snapshot-heading"
-                    className="flex flex-col gap-6 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
+                    className="flex flex-col gap-6"
                 >
-                    <h2 id="current-snapshot-heading" className="text-lg font-semibold tracking-tight text-foreground">
-                        Current snapshot
-                    </h2>
+                    <SectionHeader id="current-snapshot-heading" title="Current snapshot" />
 
                     {current === null ? (
                         <p className="text-sm leading-6 text-muted-foreground">No snapshot has been stored for this listing yet.</p>
@@ -239,7 +247,7 @@ export default function ListingShow({ listing, tracking }: ListingDetailPageProp
                                                     <th scope="row" className="font-medium text-foreground">
                                                         {range.contractLabel ?? 'Unspecified contract'}
                                                     </th>
-                                                    <td>{range.formatted}</td>
+                                                    <td className="num text-[13px] text-foreground">{range.formatted}</td>
                                                     <td>{range.period}</td>
                                                     <td>{range.taxBasis}</td>
                                                     <td>{range.isExplicit ? 'Explicit' : 'Inferred (uncertain)'}</td>
@@ -257,16 +265,16 @@ export default function ListingShow({ listing, tracking }: ListingDetailPageProp
                                 ) : (
                                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                         {Object.entries(current.termsByRelation).map(([relation, terms]) => (
-                                            <div key={relation} className="rounded-lg border border-border-subtle bg-surface-subtle p-4">
+                                            <div key={relation} className={cn('rounded-lg border border-border-subtle p-4', terms.length > 8 && 'sm:col-span-full')}>
                                                 <h4 className="eyebrow">{relationLabels[relation] ?? relation}</h4>
-                                                <ul className="mt-2.5 flex flex-col gap-1.5 text-xs leading-5">
+                                                <ul className={cn('mt-2.5 grid gap-x-10 gap-y-1.5 text-xs leading-5', terms.length > 8 && 'sm:grid-cols-2')}>
                                                     {terms.map((term) => (
                                                         <li key={term.termId} className="flex items-center justify-between gap-2">
                                                             <span>
                                                                 <span className="font-medium text-foreground">{term.displayName}</span>{' '}
                                                                 <span className="text-muted-foreground">({term.requirement})</span>
                                                             </span>
-                                                            <span className="font-mono text-muted-foreground">{term.confidence}%</span>
+                                                            <span className="num text-muted-foreground">{term.confidence}%</span>
                                                         </li>
                                                     ))}
                                                 </ul>
@@ -283,7 +291,7 @@ export default function ListingShow({ listing, tracking }: ListingDetailPageProp
                                         Description not stored (policy excludes description storage or adapter omitted it).
                                     </p>
                                 ) : (
-                                    <p className="max-h-96 max-w-[70ch] overflow-y-auto whitespace-pre-line rounded-lg border border-border-subtle bg-surface-subtle p-4 text-[0.9375rem] leading-7 text-foreground-secondary">
+                                    <p className="max-h-96 max-w-[70ch] overflow-y-auto whitespace-pre-line rounded-lg bg-surface-subtle p-4 text-[0.9375rem] leading-7 text-foreground-secondary">
                                         {current.description}
                                     </p>
                                 )}
@@ -301,9 +309,9 @@ export default function ListingShow({ listing, tracking }: ListingDetailPageProp
                     {listing.snapshots.length === 0 ? (
                         <EmptyState title="No snapshots recorded." />
                     ) : (
-                        <ol className="flex flex-col gap-4">
+                        <ol className="divide-y divide-border rounded-xl border border-border bg-card">
                             {listing.snapshots.map((snapshot) => (
-                                <li key={snapshot.id} className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-xs">
+                                <li key={snapshot.id} className="flex flex-col gap-3 p-5">
                                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="font-semibold text-foreground">
@@ -382,7 +390,7 @@ export default function ListingShow({ listing, tracking }: ListingDetailPageProp
                                         <td>
                                             <ObservationResultBadge result={obs.result} />
                                         </td>
-                                        <td className="tabular-nums">{obs.httpStatus ?? '—'}</td>
+                                        <td className="num text-[13px]">{obs.httpStatus ?? '—'}</td>
                                         <td className="font-mono text-xs">{obs.runId}</td>
                                         <td className="font-mono text-xs">{obs.shortContentHash ?? '—'}</td>
                                     </tr>
@@ -431,7 +439,7 @@ export default function ListingShow({ listing, tracking }: ListingDetailPageProp
                         </DataTable>
                     )}
                 </section>
-            </div>
+            </SectionedPage>
         </>
     );
 }

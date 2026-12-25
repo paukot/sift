@@ -1,6 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { BriefcaseBusiness, ExternalLink, ListFilter, X } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { BriefcaseBusiness, ExternalLink, ListFilter, SlidersHorizontal, X } from 'lucide-react';
+import { type FormEvent, useId, useState } from 'react';
 import BlockedBadge from '@/components/BlockedBadge';
 import DataTable from '@/components/DataTable';
 import EmptyState from '@/components/EmptyState';
@@ -25,7 +25,7 @@ function SalarySummaryList({ listing }: { listing: ListingSummaryRow }) {
     }
 
     return (
-        <ul className="flex flex-col gap-1.5 text-xs leading-5">
+        <ul className="flex min-w-32 flex-col gap-1.5 text-xs leading-5">
             {listing.salaries.map((salary) => (
                 <li key={salary.id} className="flex flex-col">
                     <span className="font-medium text-foreground">
@@ -47,7 +47,7 @@ function ListingTableRow({ listing }: { listing: ListingSummaryRow }) {
             <th scope="row">
                 <div className="flex min-w-48 flex-col gap-1">
                     <div className="flex items-center gap-1.5">
-                        <Link href={listing.urls.show} className="link font-medium">
+                        <Link href={listing.urls.show} className="link-title">
                             {listing.title}
                         </Link>
                         {listing.canonicalUrl !== null && (
@@ -77,7 +77,7 @@ function ListingTableRow({ listing }: { listing: ListingSummaryRow }) {
             </td>
             <td>
                 {listing.urls.source !== null ? (
-                    <Link href={listing.urls.source} className="link text-sm">
+                    <Link href={listing.urls.source} className="link-title font-normal">
                         {listing.sourceName}
                     </Link>
                 ) : (
@@ -101,11 +101,11 @@ function ListingTableRow({ listing }: { listing: ListingSummaryRow }) {
             <td>
                 <SalarySummaryList listing={listing} />
             </td>
-            <td className="text-xs leading-5 whitespace-nowrap text-muted-foreground">
+            <td className="text-xs leading-5 text-muted-foreground">
                 <LocalTime value={listing.publishedAt ?? listing.lastSeenAt} />
                 {listing.publishedAt === null && <div className="mt-0.5">last seen</div>}
             </td>
-            <td className="text-xs leading-5 whitespace-nowrap text-muted-foreground">
+            <td className="text-xs leading-5 text-muted-foreground">
                 <LocalTime value={listing.lastSeenAt} />
                 <div className="mt-0.5">
                     {listing.snapshotCount} {listing.snapshotCount === 1 ? 'snapshot' : 'snapshots'}
@@ -121,6 +121,8 @@ export default function ListingsIndex({ filters, sort, listings, options }: List
     const timezone = auth.user?.timezone ?? 'UTC';
 
     const [formFilters, setFormFilters] = useState(filters);
+    const moreFiltersId = useId();
+    const [showsMore, setShowsMore] = useState(false);
 
     /** Filtering keeps the order chosen in the column headings and the rows per page. */
     const sortQuery = (): Record<string, string> => {
@@ -180,6 +182,7 @@ export default function ListingsIndex({ filters, sort, listings, options }: List
         router.get(nav.listings, sortQuery(), { preserveState: true, preserveScroll: true, replace: true });
     };
 
+    const foldedCount = Object.entries(filters).filter(([key, value]) => key !== 'q' && key !== 'show_blocked' && value !== '').length;
     const hasActiveFilters = Object.values(filters).some((value) => value !== '');
 
     return (
@@ -194,118 +197,137 @@ export default function ListingsIndex({ filters, sort, listings, options }: List
             <form
                 onSubmit={handleSubmit}
                 aria-label="Filter listings"
-                className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"
+                className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:p-5"
             >
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <FormField label="Title or employer" htmlFor="filter-q">
-                        <Input
-                            id="filter-q"
-                            name="q"
-                            type="search"
-                            value={formFilters.q}
-                            onChange={(event) => setFormFilters({ ...formFilters, q: event.target.value })}
-                            placeholder="e.g. PHP or Acme"
-                        />
-                    </FormField>
-
-                    <FormField label="Source" htmlFor="filter-source">
-                        <NativeSelect
-                            id="filter-source"
-                            name="source"
-                            className="w-full"
-                            value={formFilters.source}
-                            onChange={(event) => setFormFilters({ ...formFilters, source: event.target.value })}
+                    <div className="flex items-end gap-2 max-lg:col-span-full">
+                        <div className="min-w-0 flex-1">
+                            <FormField label="Title or employer" htmlFor="filter-q">
+                                <Input
+                                    id="filter-q"
+                                    name="q"
+                                    type="search"
+                                    value={formFilters.q}
+                                    onChange={(event) => setFormFilters({ ...formFilters, q: event.target.value })}
+                                    placeholder="e.g. PHP or Acme"
+                                />
+                            </FormField>
+                        </div>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            aria-expanded={showsMore}
+                            aria-controls={moreFiltersId}
+                            onClick={() => setShowsMore(!showsMore)}
+                            className="lg:hidden"
                         >
-                            <NativeSelectOption value="">All sources</NativeSelectOption>
-                            {options.sources.map((option) => (
-                                <NativeSelectOption key={option.value} value={option.value}>
-                                    {option.label}
-                                </NativeSelectOption>
-                            ))}
-                        </NativeSelect>
-                    </FormField>
+                            <SlidersHorizontal aria-hidden="true" />
+                            Filters
+                            {foldedCount > 0 && <span className="num text-primary">({foldedCount})</span>}
+                        </Button>
+                    </div>
 
-                    <FormField label="Lifecycle status" htmlFor="filter-status">
-                        <NativeSelect
-                            id="filter-status"
-                            name="status"
-                            className="w-full"
-                            value={formFilters.status}
-                            onChange={(event) => setFormFilters({ ...formFilters, status: event.target.value })}
-                        >
-                            <NativeSelectOption value="">All statuses</NativeSelectOption>
-                            {options.statuses.map((option) => (
-                                <NativeSelectOption key={option.value} value={option.value}>
-                                    {option.label}
-                                </NativeSelectOption>
-                            ))}
-                        </NativeSelect>
-                    </FormField>
+                    {/* One grid with the search field from lg up; folded away behind the button below it. */}
+                    <div id={moreFiltersId} className={cn('lg:contents', showsMore ? 'contents' : 'max-lg:hidden')}>
+                        <FormField label="Source" htmlFor="filter-source">
+                            <NativeSelect
+                                id="filter-source"
+                                name="source"
+                                className="w-full"
+                                value={formFilters.source}
+                                onChange={(event) => setFormFilters({ ...formFilters, source: event.target.value })}
+                            >
+                                <NativeSelectOption value="">All sources</NativeSelectOption>
+                                {options.sources.map((option) => (
+                                    <NativeSelectOption key={option.value} value={option.value}>
+                                        {option.label}
+                                    </NativeSelectOption>
+                                ))}
+                            </NativeSelect>
+                        </FormField>
 
-                    <FormField label="Work mode" htmlFor="filter-work-mode">
-                        <NativeSelect
-                            id="filter-work-mode"
-                            name="work_mode"
-                            className="w-full"
-                            value={formFilters.work_mode}
-                            onChange={(event) => setFormFilters({ ...formFilters, work_mode: event.target.value })}
-                        >
-                            <NativeSelectOption value="">Any work mode</NativeSelectOption>
-                            {options.workModes.map((option) => (
-                                <NativeSelectOption key={option.value} value={option.value}>
-                                    {option.label}
-                                </NativeSelectOption>
-                            ))}
-                        </NativeSelect>
-                    </FormField>
+                        <FormField label="Lifecycle status" htmlFor="filter-status">
+                            <NativeSelect
+                                id="filter-status"
+                                name="status"
+                                className="w-full"
+                                value={formFilters.status}
+                                onChange={(event) => setFormFilters({ ...formFilters, status: event.target.value })}
+                            >
+                                <NativeSelectOption value="">All statuses</NativeSelectOption>
+                                {options.statuses.map((option) => (
+                                    <NativeSelectOption key={option.value} value={option.value}>
+                                        {option.label}
+                                    </NativeSelectOption>
+                                ))}
+                            </NativeSelect>
+                        </FormField>
 
-                    <FormField label="Seniority" htmlFor="filter-seniority">
-                        <NativeSelect
-                            id="filter-seniority"
-                            name="seniority"
-                            className="w-full"
-                            value={formFilters.seniority}
-                            onChange={(event) => setFormFilters({ ...formFilters, seniority: event.target.value })}
-                        >
-                            <NativeSelectOption value="">Any seniority</NativeSelectOption>
-                            {options.seniorities.map((option) => (
-                                <NativeSelectOption key={option.value} value={option.value}>
-                                    {option.label}
-                                </NativeSelectOption>
-                            ))}
-                        </NativeSelect>
-                    </FormField>
+                        <FormField label="Work mode" htmlFor="filter-work-mode">
+                            <NativeSelect
+                                id="filter-work-mode"
+                                name="work_mode"
+                                className="w-full"
+                                value={formFilters.work_mode}
+                                onChange={(event) => setFormFilters({ ...formFilters, work_mode: event.target.value })}
+                            >
+                                <NativeSelectOption value="">Any work mode</NativeSelectOption>
+                                {options.workModes.map((option) => (
+                                    <NativeSelectOption key={option.value} value={option.value}>
+                                        {option.label}
+                                    </NativeSelectOption>
+                                ))}
+                            </NativeSelect>
+                        </FormField>
 
-                    <FormField label="Minimum score" htmlFor="filter-min-score">
-                        <Input
-                            id="filter-min-score"
-                            name="min_score"
-                            type="number"
-                            inputMode="numeric"
-                            min={1}
-                            max={100}
-                            value={formFilters.min_score}
-                            onChange={(event) => setFormFilters({ ...formFilters, min_score: event.target.value })}
-                            placeholder="e.g. 70"
-                        />
-                    </FormField>
+                        <FormField label="Seniority" htmlFor="filter-seniority">
+                            <NativeSelect
+                                id="filter-seniority"
+                                name="seniority"
+                                className="w-full"
+                                value={formFilters.seniority}
+                                onChange={(event) => setFormFilters({ ...formFilters, seniority: event.target.value })}
+                            >
+                                <NativeSelectOption value="">Any seniority</NativeSelectOption>
+                                {options.seniorities.map((option) => (
+                                    <NativeSelectOption key={option.value} value={option.value}>
+                                        {option.label}
+                                    </NativeSelectOption>
+                                ))}
+                            </NativeSelect>
+                        </FormField>
 
-                    <FormField label="Salary disclosure" htmlFor="filter-salary">
-                        <NativeSelect
-                            id="filter-salary"
-                            name="has_salary"
-                            className="w-full"
-                            value={formFilters.has_salary}
-                            onChange={(event) => setFormFilters({ ...formFilters, has_salary: event.target.value })}
-                        >
-                            <NativeSelectOption value="">All listings</NativeSelectOption>
-                            {options.salaryPresence.map((option) => (
-                                <NativeSelectOption key={option.value} value={option.value}>
-                                    {option.label}
-                                </NativeSelectOption>
-                            ))}
-                        </NativeSelect>
-                    </FormField>
+                        <FormField label="Minimum score" htmlFor="filter-min-score">
+                            <Input
+                                id="filter-min-score"
+                                name="min_score"
+                                type="number"
+                                inputMode="numeric"
+                                min={1}
+                                max={100}
+                                value={formFilters.min_score}
+                                onChange={(event) => setFormFilters({ ...formFilters, min_score: event.target.value })}
+                                placeholder="e.g. 70"
+                            />
+                        </FormField>
+
+                        <FormField label="Salary disclosure" htmlFor="filter-salary">
+                            <NativeSelect
+                                id="filter-salary"
+                                name="has_salary"
+                                className="w-full"
+                                value={formFilters.has_salary}
+                                onChange={(event) => setFormFilters({ ...formFilters, has_salary: event.target.value })}
+                            >
+                                <NativeSelectOption value="">All listings</NativeSelectOption>
+                                {options.salaryPresence.map((option) => (
+                                    <NativeSelectOption key={option.value} value={option.value}>
+                                        {option.label}
+                                    </NativeSelectOption>
+                                ))}
+                            </NativeSelect>
+                        </FormField>
+                    </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border-subtle pt-4">
@@ -338,7 +360,7 @@ export default function ListingsIndex({ filters, sort, listings, options }: List
             {listings.items.length === 0 ? (
                 <EmptyState title="No listings match the current filters." />
             ) : (
-                <DataTable label="Listings table, scrollable" caption={`Canonical tracked listings. Times are shown in ${timezone}.`}>
+                <DataTable density="compact" label="Listings table, scrollable" caption={`Canonical tracked listings. Times are shown in ${timezone}.`}>
                     <thead>
                         <tr>
                             <SortableHeader column="title" label="Title" sort={sort} />

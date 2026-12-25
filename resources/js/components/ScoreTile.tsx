@@ -44,7 +44,7 @@ export default function ScoreTile({ score, size = 'lg', applied = false, classNa
     const tile = (
         <div
             className={cn(
-                'flex shrink-0 flex-col items-center justify-center rounded-xl ring-1 ring-inset',
+                'flex shrink-0 flex-col items-center justify-center rounded-xl text-center ring-1 ring-inset',
                 large ? 'w-24 px-2.5 py-2.5' : 'w-16 px-1.5 py-2',
                 scoreTone(score),
                 className,

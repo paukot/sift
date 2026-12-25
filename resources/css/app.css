@@ -173,6 +173,11 @@
         font-feature-settings: 'calt', 'rlig';
     }
 
+    /* Anchor targets stop below the sticky top bar. */
+    [id] {
+        scroll-margin-top: calc(var(--topbar-height) + 1.5rem);
+    }
+
     button:not(:disabled),
     [role='button']:not(:disabled) {
         cursor: pointer;
@@ -222,7 +227,7 @@
     }
 
     .data-table thead th {
-        @apply px-4 py-3 text-left text-xs font-semibold tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase;
+        @apply px-4 py-3 text-left align-bottom text-xs font-semibold tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase;
     }
 
     .data-table tbody tr {

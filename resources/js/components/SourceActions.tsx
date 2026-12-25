@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 
 type SourceActionsProps = {
     source: SourceRow;
+    /** Draws "Run now" as the page's main action; in a table of sources it stays quiet. */
+    prominent?: boolean;
 };
 
 /** Whether the given instant is still ahead, turning false by itself when it passes. */
@@ -33,7 +35,7 @@ function useIsAhead(instant: string | null): boolean {
  * is disabled and the reason stays visible next to it, so the page explains itself without a tooltip. The manual run
  * works outside the polling window too, and pauses for a while after each use.
  */
-export default function SourceActions({ source }: SourceActionsProps) {
+export default function SourceActions({ source, prominent = false }: SourceActionsProps) {
     const [confirmingDisable, setConfirmingDisable] = useState(false);
     const [processing, setProcessing] = useState(false);
     const reasonId = useId();
@@ -109,6 +111,7 @@ export default function SourceActions({ source }: SourceActionsProps) {
                 <Button
                     type="button"
                     size="sm"
+                    variant={prominent ? 'default' : 'outline'}
                     onClick={runNow}
                     disabled={processing || !source.run.allowed || coolingDown}
                     aria-label={`Run ${source.name} now`}
