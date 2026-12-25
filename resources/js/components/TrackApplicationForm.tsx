@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { type FormEvent, useId } from 'react';
+import { type FormEvent, useId, useState } from 'react';
 import FieldError from '@/components/FieldError';
 import FormField from '@/components/FormField';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import type { FeedOption, VacancyCandidate } from '@/contracts/pages';
+import { suggestedFollowUp } from '@/lib/followUp';
 
 type TrackFields = {
     cluster_id: string;
@@ -25,6 +26,7 @@ type TrackFields = {
 export default function TrackApplicationForm({
     vacancy,
     today,
+    followUpDays,
     trackUrl,
     stages,
     onBack,
@@ -32,6 +34,7 @@ export default function TrackApplicationForm({
 }: {
     vacancy: VacancyCandidate;
     today: string;
+    followUpDays: number | null;
     trackUrl: string;
     stages: FeedOption[];
     onBack?: () => void;
@@ -43,10 +46,21 @@ export default function TrackApplicationForm({
         applied_on: today,
         applied_listing_id: vacancy.boards.find((board) => board.isLive)?.listingId ?? '',
         status: 'applied',
-        follow_up_on: '',
+        follow_up_on: suggestedFollowUp({ applied_on: today, status: 'applied' }, today, followUpDays),
         next_action: '',
         notes: '',
     });
+
+    const [followUpChosen, setFollowUpChosen] = useState(false);
+
+    const change = (name: keyof TrackFields, value: string) => {
+        setFollowUpChosen((chosen) => chosen || name === 'follow_up_on');
+        form.setData((data) => {
+            const next = { ...data, [name]: value };
+
+            return followUpChosen || name === 'follow_up_on' ? next : { ...next, follow_up_on: suggestedFollowUp(next, today, followUpDays) };
+        });
+    };
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -58,7 +72,7 @@ export default function TrackApplicationForm({
             <Input
                 id={`${ids}-${name}`}
                 value={form.data[name]}
-                onChange={(event) => form.setData(name, event.target.value)}
+                onChange={(event) => change(name, event.target.value)}
                 aria-invalid={form.errors[name] !== undefined}
                 {...props}
             />
@@ -99,7 +113,7 @@ export default function TrackApplicationForm({
                     id={`${ids}-status`}
                     className="w-full"
                     value={form.data.status}
-                    onChange={(event) => form.setData('status', event.target.value)}
+                    onChange={(event) => change('status', event.target.value)}
                 >
                     {stages.map((stage) => (
                         <NativeSelectOption key={stage.value} value={stage.value}>

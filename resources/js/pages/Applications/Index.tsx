@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import type { ApplicationRow, ApplicationsIndexPageProps, FeedOption, VacancyCandidate } from '@/contracts/pages';
+import { suggestedFollowUp } from '@/lib/followUp';
 import { cn } from '@/lib/utils';
 
 const LOOKALIKE_DELAY_MS = 400;
@@ -34,14 +35,14 @@ type EntryFields = {
     notes: string;
 };
 
-const entryFields = (row: ApplicationRow | null, today: string): EntryFields => ({
+const entryFields = (row: ApplicationRow | null, today: string, followUpDays: number | null): EntryFields => ({
     company: row?.company ?? '',
     title: row?.title ?? '',
     url: row?.externalUrl ?? '',
     applied_on: row?.appliedOn ?? today,
     status: row?.stage ?? 'applied',
     channel: row?.channel ?? '',
-    follow_up_on: row?.followUpOn ?? '',
+    follow_up_on: row === null ? suggestedFollowUp({ applied_on: today, status: 'applied' }, today, followUpDays) : (row.followUpOn ?? ''),
     next_action: row?.nextAction ?? '',
     notes: row?.note ?? '',
 });
@@ -53,6 +54,7 @@ const entryFields = (row: ApplicationRow | null, today: string): EntryFields => 
 function EntryForm({
     row,
     today,
+    followUpDays,
     storeUrl,
     stages,
     lookalike,
@@ -60,15 +62,18 @@ function EntryForm({
 }: {
     row: ApplicationRow | null;
     today: string;
+    followUpDays: number | null;
     storeUrl: string;
     stages: FeedOption[];
     lookalike: ApplicationsIndexPageProps['lookalike'];
     onDone: () => void;
 }) {
     const ids = useId();
-    const form = useForm<EntryFields>(entryFields(row, today));
+    const form = useForm<EntryFields>(entryFields(row, today, followUpDays));
     const timer = useRef<number | undefined>(undefined);
     const [checked, setChecked] = useState(false);
+    // An application that is already recorded keeps the follow-up it has.
+    const [followUpChosen, setFollowUpChosen] = useState(row !== null);
     const { company, title } = form.data;
 
     useEffect(() => {
@@ -82,6 +87,15 @@ function EntryForm({
 
         return () => window.clearTimeout(timer.current);
     }, [row, company, title]);
+
+    const change = (name: keyof EntryFields, value: string) => {
+        setFollowUpChosen((chosen) => chosen || name === 'follow_up_on');
+        form.setData((data) => {
+            const next = { ...data, [name]: value };
+
+            return followUpChosen || name === 'follow_up_on' ? next : { ...next, follow_up_on: suggestedFollowUp(next, today, followUpDays) };
+        });
+    };
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -102,7 +116,7 @@ function EntryForm({
             <Input
                 id={`${ids}-${name}`}
                 value={form.data[name]}
-                onChange={(event) => form.setData(name, event.target.value)}
+                onChange={(event) => change(name, event.target.value)}
                 aria-invalid={form.errors[name] !== undefined}
                 {...props}
             />
@@ -134,7 +148,7 @@ function EntryForm({
                     id={`${ids}-status`}
                     className="w-full"
                     value={form.data.status}
-                    onChange={(event) => form.setData('status', event.target.value)}
+                    onChange={(event) => change('status', event.target.value)}
                 >
                     {stages.map((stage) => (
                         <NativeSelectOption key={stage.value} value={stage.value}>
@@ -323,6 +337,7 @@ function SiftTrackingForm({ row, onDone }: { row: ApplicationRow; onDone: () => 
 function ApplicationDialogBody({
     row,
     today,
+    followUpDays,
     urls,
     stages,
     candidates,
@@ -331,6 +346,7 @@ function ApplicationDialogBody({
 }: {
     row: ApplicationRow | null;
     today: string;
+    followUpDays: number | null;
     urls: ApplicationsIndexPageProps['urls'];
     stages: FeedOption[];
     candidates: VacancyCandidate[];
@@ -345,11 +361,21 @@ function ApplicationDialogBody({
     }
 
     if (row !== null || manual) {
-        return <EntryForm row={row} today={today} storeUrl={urls.store} stages={stages} lookalike={lookalike} onDone={onDone} />;
+        return <EntryForm row={row} today={today} followUpDays={followUpDays} storeUrl={urls.store} stages={stages} lookalike={lookalike} onDone={onDone} />;
     }
 
     if (picked !== null) {
-        return <TrackApplicationForm vacancy={picked} today={today} trackUrl={urls.track} stages={stages} onBack={() => setPicked(null)} onDone={onDone} />;
+        return (
+            <TrackApplicationForm
+                vacancy={picked}
+                today={today}
+                followUpDays={followUpDays}
+                trackUrl={urls.track}
+                stages={stages}
+                onBack={() => setPicked(null)}
+                onDone={onDone}
+            />
+        );
     }
 
     return <VacancyPicker candidates={candidates} onPick={setPicked} onManual={() => setManual(true)} />;
@@ -381,7 +407,7 @@ function StageSelect({ row, stages }: { row: ApplicationRow; stages: FeedOption[
     );
 }
 
-export default function ApplicationsIndex({ filters, sort, stages, rows, pagination, lookalike, candidates, today, urls }: ApplicationsIndexPageProps) {
+export default function ApplicationsIndex({ filters, sort, stages, rows, pagination, lookalike, candidates, today, followUpDays, urls }: ApplicationsIndexPageProps) {
     const stageId = useId();
     const kindId = useId();
     const [editing, setEditing] = useState<ApplicationRow | null>(null);
@@ -480,6 +506,7 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, paginat
                             <th scope="col">Kind</th>
                             <SortableHeader column="applied" label="Applied" sort={sort} />
                             <SortableHeader column="stage" label="Stage" sort={sort} />
+                            <SortableHeader column="quiet" label="Quiet for" sort={sort} firstDirection="desc" />
                             <SortableHeader column="follow_up" label="Follow-up" sort={sort} />
                             <th scope="col">Note</th>
                             <th scope="col">
@@ -517,6 +544,17 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, paginat
                                 </td>
                                 <td>
                                     <StageSelect row={row} stages={stages} />
+                                </td>
+                                <td className="whitespace-nowrap text-[13px] text-foreground">
+                                    {row.quietDays === null ? (
+                                        '—'
+                                    ) : row.quietDays === 0 ? (
+                                        'News today'
+                                    ) : (
+                                        <>
+                                            <span className="num">{row.quietDays}</span> {row.quietDays === 1 ? 'day' : 'days'}
+                                        </>
+                                    )}
                                 </td>
                                 <td>
                                     <span className={cn('num text-[13px] whitespace-nowrap', row.followUpOverdue ? 'font-medium text-warning' : 'text-foreground')}>
@@ -574,6 +612,7 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, paginat
                         key={editing === null ? 'new' : `${editing.kind}-${editing.id}`}
                         row={editing}
                         today={today}
+                        followUpDays={followUpDays}
                         urls={urls}
                         stages={stages}
                         candidates={candidates}

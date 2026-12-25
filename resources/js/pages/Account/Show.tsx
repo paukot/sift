@@ -6,14 +6,22 @@ import PageHeader from '@/components/PageHeader';
 import SectionHeader from '@/components/SectionHeader';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import type { AccountPageProps } from '@/contracts/pages';
+
+const FOLLOW_UP_DAYS = [3, 5, 7, 10, 14, 21, 30];
 
 const sectionClasses = 'grid gap-5 lg:grid-cols-[16rem_minmax(0,28rem)] lg:gap-10';
 
 export default function AccountShow({ account, timezones, urls }: AccountPageProps) {
     const { nav } = usePage().props;
     const ids = useId();
-    const details = useForm({ name: account.name, timezone: account.timezone });
+    const details = useForm<{ name: string; timezone: string; follow_up_days: number | null }>({
+        name: account.name,
+        timezone: account.timezone,
+        follow_up_days: account.followUpDays,
+    });
+    const followUpDays = [...new Set([...FOLLOW_UP_DAYS, ...(account.followUpDays === null ? [] : [account.followUpDays])])].sort((a, b) => a - b);
     const password = useForm({ current_password: '', password: '', password_confirmation: '' });
 
     const saveDetails = (event: FormEvent) => {
@@ -85,6 +93,29 @@ export default function AccountShow({ account, timezones, urls }: AccountPagePro
                                     <option key={timezone} value={timezone} />
                                 ))}
                             </datalist>
+                        </FormField>
+                        <FormField
+                            label="Follow up after applying"
+                            htmlFor={`${ids}-follow-up`}
+                            error={details.errors.follow_up_days}
+                        >
+                            <NativeSelect
+                                id={`${ids}-follow-up`}
+                                className="w-full"
+                                aria-describedby={`${ids}-follow-up-hint`}
+                                value={details.data.follow_up_days ?? ''}
+                                onChange={(event) => details.setData('follow_up_days', event.target.value === '' ? null : Number(event.target.value))}
+                            >
+                                <NativeSelectOption value="">Never on its own</NativeSelectOption>
+                                {followUpDays.map((days) => (
+                                    <NativeSelectOption key={days} value={days}>
+                                        {days} days later
+                                    </NativeSelectOption>
+                                ))}
+                            </NativeSelect>
+                            <p id={`${ids}-follow-up-hint`} className="text-xs leading-5 text-muted-foreground">
+                                Marking a job as applied sets this follow-up. A date you chose yourself is kept.
+                            </p>
                         </FormField>
                         <Button type="submit" className="self-start" disabled={details.processing}>
                             <Save aria-hidden="true" />

@@ -35,6 +35,7 @@ export default function AddApplicationButton({ application, tracking }: { applic
                     <TrackApplicationForm
                         vacancy={application}
                         today={tracking.today}
+                        followUpDays={tracking.followUpDays}
                         trackUrl={tracking.trackUrl}
                         stages={tracking.stages}
                         onDone={() => setOpen(false)}

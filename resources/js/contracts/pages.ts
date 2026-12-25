@@ -245,9 +245,23 @@ export type RunPage = {
  */
 export type LoginPageProps = Record<string, never>;
 
+export type MyFollowUp = {
+    id: string;
+    title: string;
+    company: string | null;
+    dueOn: string;
+    isOverdue: boolean;
+    nextAction: string | null;
+    /** The day a postponed follow-up moves to. */
+    laterOn: string;
+    canBeRejected: boolean;
+    url: string;
+    urls: { followUp: string; status: string };
+};
+
 /** The user's own search (App\Modules\Operations\Presentation\Http\MySearchPresenter). Dates are YYYY-MM-DD. */
 export type MySearch = {
-    followUps: { title: string; company: string | null; dueOn: string; isOverdue: boolean; nextAction: string | null; url: string }[];
+    followUps: MyFollowUp[];
     stages: { stage: string; label: string; count: number; url: string }[];
     newMatches: {
         /** False until the feed has been opened once. */
@@ -269,7 +283,7 @@ export type DashboardPageProps = {
 };
 
 export type AccountPageProps = {
-    account: { name: string; email: string; timezone: string };
+    account: { name: string; email: string; timezone: string; /** Null when follow-ups are not set automatically. */ followUpDays: number | null };
     timezones: string[];
     urls: { update: string; password: string };
 };
@@ -837,6 +851,8 @@ export type ApplicationRow = {
     followUpOn: string | null;
     /** The follow-up date has passed while the application is still open. */
     followUpOverdue: boolean;
+    /** Days since the last news; null once the application is closed. */
+    quietDays: number | null;
     nextAction: string | null;
     /** The board applied through, or what the user typed. */
     channel: string | null;
@@ -855,7 +871,7 @@ export type ApplicationRow = {
 };
 
 /** What the form that adds a listing's vacancy to the applications needs. */
-export type ApplicationTracking = { today: string; stages: FeedOption[]; trackUrl: string };
+export type ApplicationTracking = { today: string; stages: FeedOption[]; followUpDays: number | null; trackUrl: string };
 
 /** A fetched vacancy found while adding an application. */
 export type VacancyCandidate = {
@@ -880,6 +896,8 @@ export type ApplicationsIndexPageProps = {
     /** Fetched vacancies matching the search text, whether or not they are in the feed. */
     candidates: VacancyCandidate[];
     today: string;
+    /** Days after applying a follow-up is suggested for; null when that is off. */
+    followUpDays: number | null;
     urls: { index: string; store: string; track: string };
 };
 

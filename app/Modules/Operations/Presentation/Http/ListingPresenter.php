@@ -72,13 +72,14 @@ final class ListingPresenter
     /**
      * What the form that adds a listing's vacancy to the applications needs.
      *
-     * @return array{today: string, stages: list<array{value: string, label: string}>, trackUrl: string}
+     * @return array{today: string, stages: list<array{value: string, label: string}>, followUpDays: int|null, trackUrl: string}
      */
     private function tracking(ApplicationTrackingView $tracking): array
     {
         return [
             'today' => $tracking->today,
             'stages' => array_map($this->option(...), $tracking->stages),
+            'followUpDays' => $tracking->followUpDays,
             'trackUrl' => route('applications.track', absolute: false),
         ];
     }

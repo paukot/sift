@@ -58,6 +58,7 @@ final readonly class CreateNotificationRule
             maxImmediatePerHour: $maxImmediatePerHour,
             maxImmediatePerDay: $maxImmediatePerDay,
             materialChangeCooldownMinutes: $materialChangeCooldownMinutes,
+            deliveryMode: $resolvedMode,
         );
 
         return $this->rules->create(new NewNotificationRule(

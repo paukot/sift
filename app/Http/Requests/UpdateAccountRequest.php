@@ -19,6 +19,7 @@ class UpdateAccountRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'timezone' => ['required', 'string', 'timezone:all'],
+            'follow_up_days' => ['present', 'nullable', 'integer', 'between:1,60'],
         ];
     }
 }

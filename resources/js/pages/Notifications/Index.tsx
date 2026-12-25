@@ -221,6 +221,101 @@ function ChannelCard({
     );
 }
 
+const SEARCH_REMINDER = 'search_reminder';
+
+/**
+ * The daily message about the user's own search. It is one rule behind the scenes; here it is a switch, a channel and
+ * an hour, each saved as soon as it changes. Turning it off keeps the channel and the hour.
+ */
+function DailyReminder({ rule, channels, storeUrl }: { rule: NotificationRuleItem | null; channels: NotificationChannelItem[]; storeUrl: string }) {
+    const ids = useId();
+    const [draft, setDraft] = useState({ channelId: channels[0]?.id ?? '', hour: 8 });
+    const [busy, setBusy] = useState(false);
+    const channelId = rule?.channelId ?? draft.channelId;
+    const hour = rule?.digestHour ?? draft.hour;
+    const enabled = rule?.enabled === true;
+
+    const save = (next: { channelId?: string; hour?: number; enabled?: boolean }) => {
+        const data = {
+            channel_id: next.channelId ?? channelId,
+            role_preset_id: null,
+            event_types: [SEARCH_REMINDER],
+            min_score: 0,
+            delivery_mode: 'daily_digest',
+            digest_hour: next.hour ?? hour,
+            quiet_hours_enabled: false,
+            quiet_hours_start: rule?.quietHoursStart ?? '22:00',
+            quiet_hours_end: rule?.quietHoursEnd ?? '07:00',
+            quiet_hours_timezone: rule?.quietHoursTimezone ?? 'UTC',
+            max_immediate_per_hour: rule?.maxImmediatePerHour ?? 5,
+            max_immediate_per_day: rule?.maxImmediatePerDay ?? 20,
+            material_change_cooldown_minutes: rule?.materialChangeCooldownMinutes ?? 360,
+            enabled: next.enabled ?? enabled,
+        };
+        const options = { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) };
+
+        if (rule !== null) {
+            router.patch(rule.urls.update, data, options);
+        } else if (next.enabled === true) {
+            router.post(storeUrl, data, options);
+        } else {
+            setDraft({ channelId: data.channel_id, hour: data.digest_hour });
+        }
+    };
+
+    return (
+        <section className="flex flex-col gap-5" aria-labelledby="reminder-heading">
+            <SectionHeader
+                id="reminder-heading"
+                title="Daily reminder"
+                description="One Discord message a day about your own search: follow-ups that are due, saved jobs closing within three days, and jobs you applied to that were taken down. On quiet days nothing is sent. Your notes and next actions are never included."
+            />
+            {channels.length === 0 ? (
+                <EmptyState compact icon={Bell} title="Add a Discord channel above to turn this on." />
+            ) : (
+                <div className="flex flex-col gap-5 rounded-xl border border-border p-4 sm:p-5">
+                    <div className="flex items-center gap-3">
+                        <Switch id={`${ids}-enabled`} checked={enabled} disabled={busy} onCheckedChange={(checked) => save({ enabled: checked })} />
+                        <Label htmlFor={`${ids}-enabled`}>Send the daily reminder</Label>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <FormField label="Channel" htmlFor={`${ids}-channel`}>
+                            <NativeSelect
+                                id={`${ids}-channel`}
+                                className="w-full"
+                                value={channelId}
+                                disabled={busy}
+                                onChange={(event) => save({ channelId: event.target.value })}
+                            >
+                                {channels.map((channel) => (
+                                    <NativeSelectOption key={channel.id} value={channel.id}>
+                                        {channel.name}
+                                    </NativeSelectOption>
+                                ))}
+                            </NativeSelect>
+                        </FormField>
+                        <FormField label="Send at (your account's timezone)" htmlFor={`${ids}-hour`}>
+                            <NativeSelect
+                                id={`${ids}-hour`}
+                                className="w-full"
+                                value={hour}
+                                disabled={busy}
+                                onChange={(event) => save({ hour: Number(event.target.value) })}
+                            >
+                                {Array.from({ length: 24 }, (_, value) => (
+                                    <NativeSelectOption key={value} value={value}>
+                                        {`${String(value).padStart(2, '0')}:00`}
+                                    </NativeSelectOption>
+                                ))}
+                            </NativeSelect>
+                        </FormField>
+                    </div>
+                </div>
+            )}
+        </section>
+    );
+}
+
 function RuleRow({ rule, onDelete }: { rule: NotificationRuleItem; onDelete: (rule: NotificationRuleItem) => void }) {
     return (
         <li className="p-4 sm:p-5">
@@ -411,6 +506,8 @@ export default function NotificationsIndex({
     urls,
 }: NotificationsIndexPageProps) {
     const ids = useId();
+    const reminderRule = rules.find((rule) => rule.eventTypes.includes(SEARCH_REMINDER)) ?? null;
+    const alertRules = rules.filter((rule) => rule !== reminderRule);
     const [ruleKind, setRuleKind] = useState<'match' | 'source_health'>('match');
     const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
     const [deleting, setDeleting] = useState(false);
@@ -504,6 +601,7 @@ export default function NotificationsIndex({
             <SectionedPage
                 sections={[
                     { id: 'channels-heading', label: 'Channels' },
+                    { id: 'reminder-heading', label: 'Daily reminder' },
                     { id: 'rules-heading', label: 'Rules' },
                     { id: 'outbox-heading', label: 'Deliveries' },
                 ]}
@@ -636,14 +734,16 @@ export default function NotificationsIndex({
                     </form>
                 </section>
 
+                <DailyReminder rule={reminderRule} channels={channels} storeUrl={urls.storeRule} />
+
                 <section className="flex flex-col gap-5" aria-labelledby="rules-heading">
                     <SectionHeader id="rules-heading" title="Notification rules" />
 
-                    {rules.length === 0 ? (
+                    {alertRules.length === 0 ? (
                         <EmptyState compact icon={Bell} title="No notification rules configured yet." />
                     ) : (
                         <ul className="divide-y divide-border rounded-xl border border-border">
-                            {rules.map((rule) => (
+                            {alertRules.map((rule) => (
                                 <RuleRow key={rule.id} rule={rule} onDelete={(item) => setPendingDelete({ kind: 'rule', item })} />
                             ))}
                         </ul>

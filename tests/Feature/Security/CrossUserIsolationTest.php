@@ -44,7 +44,7 @@ class CrossUserIsolationTest extends TestCase
 
     /** Aimed at one of the admin's records: a member finds nothing there. */
     private const FOREIGN_RECORD_ROUTES = [
-        'applications.update', 'applications.stage', 'applications.destroy',
+        'applications.update', 'applications.stage', 'applications.follow-up', 'applications.destroy',
         'workflow.notes.destroy', 'workflow.tags.destroy',
         'presets.show', 'presets.update', 'presets.destroy', 'presets.enabled.update', 'presets.duplicate', 'presets.export',
         'presets.versions.create', 'presets.versions.store', 'presets.versions.preview', 'presets.versions.activate',
@@ -164,6 +164,7 @@ class CrossUserIsolationTest extends TestCase
         $requests = [
             'applications.update' => ['put', [$this->owned['application']], $application],
             'applications.stage' => ['post', [$this->owned['application']], ['status' => 'offer']],
+            'applications.follow-up' => ['put', [$this->owned['application']], ['follow_up_on' => '2026-12-31']],
             'applications.destroy' => ['delete', [$this->owned['application']], []],
             'workflow.notes.destroy' => ['delete', [$this->owned['cluster'], $this->owned['note']], []],
             'workflow.tags.destroy' => ['delete', [$this->owned['cluster'], $this->owned['tag']], []],

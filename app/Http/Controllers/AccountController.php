@@ -13,7 +13,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The signed-in user's own name, timezone and password.
+ * The signed-in user's own name, timezone, follow-up habit and password.
  */
 class AccountController extends Controller
 {
@@ -23,7 +23,7 @@ class AccountController extends Controller
         $user = $request->user();
 
         return Inertia::render('Account/Show', [
-            'account' => ['name' => $user->name, 'email' => $user->email, 'timezone' => $user->timezone],
+            'account' => ['name' => $user->name, 'email' => $user->email, 'timezone' => $user->timezone, 'followUpDays' => $user->follow_up_days],
             'timezones' => DateTimeZone::listIdentifiers(),
             'urls' => [
                 'update' => route('account.update', absolute: false),
@@ -36,7 +36,10 @@ class AccountController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $user->update(['name' => $request->string('name')->toString()]);
+        $user->update([
+            'name' => $request->string('name')->toString(),
+            'follow_up_days' => $request->filled('follow_up_days') ? $request->integer('follow_up_days') : null,
+        ]);
         $windowMoved = $accounts->changeTimezone($user, $request->string('timezone')->toString());
 
         return back()->with('success', $windowMoved ? 'Account saved. The collection window moved with your timezone.' : 'Account saved.');

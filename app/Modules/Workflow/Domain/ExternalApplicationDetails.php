@@ -100,6 +100,23 @@ final readonly class ExternalApplicationDetails
         return new self($this->company, $this->title, $this->url, $this->appliedOn, self::stage($status), $this->channel, $this->followUpOn, $this->nextAction, $this->notes);
     }
 
+    /**
+     * The same application with another follow-up, or none.
+     *
+     * @throws InvalidWorkflowInput
+     */
+    public function withFollowUp(?string $on, ?string $nextAction): self
+    {
+        $date = self::optional($on, 10, 'The follow-up date');
+
+        return new self(
+            $this->company, $this->title, $this->url, $this->appliedOn, $this->status, $this->channel,
+            $date === null ? null : self::date($date, 'The follow-up date'),
+            self::optional($nextAction, self::MAX_ACTION_LENGTH, 'The next action'),
+            $this->notes,
+        );
+    }
+
     private static function stage(string $status): JobStatus
     {
         $stage = JobStatus::tryFrom($status);

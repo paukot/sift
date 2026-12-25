@@ -52,7 +52,7 @@ interface JobStateRepository
 
     /**
      * Vacancies with a follow-up date up to and including the given day, leaving
-     * out the dismissed and archived ones.
+     * out the ones where it is no longer of use (JobStatus::withoutFollowUp).
      *
      * @return list<JobState> earliest date first
      */
@@ -74,6 +74,12 @@ interface JobStateRepository
      * @return array<string, JobState> by cluster id, only for the vacancies with a stored state
      */
     public function ofClusters(string $userId, array $clusterIds): array;
+
+    /**
+     * @param  list<string>  $clusterIds
+     * @return array<string, DateTimeImmutable> when the status last changed, by cluster id
+     */
+    public function lastChangedAt(string $userId, array $clusterIds): array;
 
     /**
      * @return list<JobStateChange> oldest first

@@ -22,9 +22,10 @@ final readonly class ApplicationPresenter
 
     /**
      * @param  list<VacancyCandidate>  $candidates
+     * @param  int|null  $followUpDays  how long after applying the form proposes a follow-up, or null for none
      * @return array<string, mixed>
      */
-    public function index(ApplicationPage $page, ApplicationQuery $query, ?LookalikeVacancy $lookalike, array $candidates = []): array
+    public function index(ApplicationPage $page, ApplicationQuery $query, ?LookalikeVacancy $lookalike, array $candidates, ?int $followUpDays): array
     {
         return [
             'filters' => ['stage' => $query->stage ?? '', 'kind' => $query->kind ?? ''],
@@ -50,6 +51,7 @@ final readonly class ApplicationPresenter
                 'url' => route('clusters.show', $lookalike->clusterId, absolute: false),
             ],
             'candidates' => array_map(static fn (VacancyCandidate $candidate): array => $candidate->toArray(), $candidates),
+            'followUpDays' => $followUpDays,
             'today' => $this->clock->now()->format('Y-m-d'),
             'urls' => [
                 'index' => route('applications.index', absolute: false),
@@ -83,6 +85,7 @@ final readonly class ApplicationPresenter
             'channel' => $row->channel,
             'note' => $row->note,
             'moves' => $row->moves,
+            'quietDays' => $row->quietDays,
             'urls' => [
                 'show' => $manual ? null : route('clusters.show', $row->id, absolute: false),
                 'stage' => $manual ? route('applications.stage', $row->id, absolute: false) : route('workflow.status', $row->id, absolute: false),

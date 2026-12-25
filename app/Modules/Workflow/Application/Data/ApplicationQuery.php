@@ -10,7 +10,7 @@ final readonly class ApplicationQuery
     public const PER_PAGE = 25;
 
     /**
-     * @param  'applied'|'stage'|'follow_up'  $sort
+     * @param  'applied'|'stage'|'follow_up'|'quiet'  $sort
      * @param  'asc'|'desc'  $direction
      */
     public function __construct(

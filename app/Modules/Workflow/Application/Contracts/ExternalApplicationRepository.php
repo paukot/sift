@@ -18,7 +18,8 @@ interface ExternalApplicationRepository
     public function allOfUser(string $userId): array;
 
     /**
-     * Applications with a follow-up date up to and including the given day.
+     * Applications with a follow-up date up to and including the given day,
+     * leaving out the rejected and withdrawn ones.
      *
      * @return list<ExternalApplication> earliest date first
      */

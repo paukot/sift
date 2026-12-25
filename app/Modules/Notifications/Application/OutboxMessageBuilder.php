@@ -10,6 +10,7 @@ use App\Modules\Notifications\Domain\RenderedDigestItem;
 use App\Modules\Notifications\Domain\RenderedDigestPayload;
 use App\Modules\Notifications\Domain\RenderedDiscordMessage;
 use App\Modules\Notifications\Domain\RenderedMatchPayload;
+use App\Modules\Notifications\Domain\RenderedReminderSection;
 use App\Modules\Notifications\Domain\RenderedSourceHealthPayload;
 use App\Modules\Notifications\Domain\RenderedSourceLink;
 use App\Modules\Notifications\Domain\RenderedTestPayload;
@@ -30,6 +31,7 @@ final readonly class OutboxMessageBuilder
             NotificationEventType::NewMatch, NotificationEventType::MaterialChange => $this->renderMatch($item, $payload),
             NotificationEventType::HourlyBatch, NotificationEventType::DailyDigest => $this->renderDigest($item->idempotencyKey, $payload),
             NotificationEventType::SourceHealth => $this->renderSourceHealth($item->idempotencyKey, $payload),
+            NotificationEventType::SearchReminder => $this->renderReminder($item->idempotencyKey, $payload),
             NotificationEventType::Test => $this->renderTest($item->idempotencyKey, $payload),
         };
 
@@ -113,6 +115,36 @@ final readonly class OutboxMessageBuilder
             cooldownSummary: $this->stringValue($payload, 'cooldown_summary', 'Check Operations panel'),
             appSourceUrl: $this->stringValue($payload, 'app_source_url', 'http://localhost'),
         ));
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function renderReminder(string $idempotencyKey, array $payload): RenderedDiscordMessage
+    {
+        $sections = [];
+
+        foreach (is_array($payload['sections'] ?? null) ? $payload['sections'] : [] as $section) {
+            if (! is_array($section) || ! is_array($section['items'] ?? null)) {
+                continue;
+            }
+
+            $items = array_values(array_map(fn (array $item): array => [
+                'title' => $this->stringValue($item, 'title', 'Untitled role'),
+                'company' => $this->stringValue($item, 'company', 'Employer unknown'),
+                'when' => $this->stringValue($item, 'when'),
+                'url' => $this->stringValue($item, 'url'),
+            ], array_filter($section['items'], is_array(...))));
+
+            $sections[] = new RenderedReminderSection($this->stringValue($section, 'heading'), $items, $this->intValue($section, 'total', count($items)));
+        }
+
+        return $this->renderer->renderReminder(
+            $idempotencyKey,
+            $this->stringValue($payload, 'title', 'Your job search'),
+            $sections,
+            $this->stringValue($payload, 'app_url', 'http://localhost'),
+        );
     }
 
     /**

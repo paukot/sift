@@ -4,6 +4,7 @@ namespace App\Modules\Notifications\Application;
 
 use App\Modules\Matching\Application\Contracts\PresetRepository;
 use App\Modules\Notifications\Application\Contracts\NotificationChannelRepository;
+use App\Modules\Notifications\Domain\DeliveryMode;
 use App\Modules\Notifications\Domain\NotificationEventType;
 use App\Modules\Notifications\Domain\QuietHoursWindow;
 use InvalidArgumentException;
@@ -34,6 +35,7 @@ final readonly class RuleConfigurationValidator
         int $maxImmediatePerHour,
         int $maxImmediatePerDay,
         int $materialChangeCooldownMinutes,
+        DeliveryMode $deliveryMode,
     ): void {
         $channel = $this->channels->findForUser($userId, $channelId);
         if ($channel === null) {
@@ -53,7 +55,16 @@ final readonly class RuleConfigurationValidator
             throw ChannelConfigurationInvalid::because('Source health rules cannot target a role preset.');
         }
 
-        if (! $hasSourceHealth) {
+        $isReminder = in_array(NotificationEventType::SearchReminder, $eventTypes, true);
+        if ($isReminder && (count($eventTypes) > 1 || $rolePresetId !== null)) {
+            throw ChannelConfigurationInvalid::because('The daily reminder is a rule of its own and takes no role preset.');
+        }
+
+        if ($isReminder && $deliveryMode !== DeliveryMode::DailyDigest) {
+            throw ChannelConfigurationInvalid::because('The daily reminder is sent once a day.');
+        }
+
+        if (! $hasSourceHealth && ! $isReminder) {
             if ($rolePresetId === null) {
                 throw ChannelConfigurationInvalid::because('Job notification rules require a role preset.');
             }

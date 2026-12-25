@@ -5,11 +5,13 @@ namespace App\Modules\Workflow\Infrastructure;
 use App\Modules\Workflow\Application\Contracts\BlockedEmployers;
 use App\Modules\Workflow\Application\Contracts\ClusterWorkflowReconciler;
 use App\Modules\Workflow\Application\Contracts\ExternalApplicationRepository;
+use App\Modules\Workflow\Application\Contracts\FollowUpSettings;
 use App\Modules\Workflow\Application\Contracts\JobNoteRepository;
 use App\Modules\Workflow\Application\Contracts\JobStateRepository;
 use App\Modules\Workflow\Application\Contracts\JobStatusReader;
 use App\Modules\Workflow\Application\Contracts\JobTagRepository;
 use App\Modules\Workflow\Application\ReconcileWorkflowOnClusterMerge;
+use App\Modules\Workflow\Infrastructure\Persistence\DatabaseFollowUpSettings;
 use App\Modules\Workflow\Infrastructure\Persistence\EloquentBlockedEmployers;
 use App\Modules\Workflow\Infrastructure\Persistence\EloquentExternalApplicationRepository;
 use App\Modules\Workflow\Infrastructure\Persistence\EloquentJobNoteRepository;
@@ -26,6 +28,7 @@ final class WorkflowServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(BlockedEmployers::class, EloquentBlockedEmployers::class);
+        $this->app->bind(FollowUpSettings::class, DatabaseFollowUpSettings::class);
         $this->app->bind(JobStateRepository::class, EloquentJobStateRepository::class);
         $this->app->bind(JobStatusReader::class, EloquentJobStateRepository::class);
         $this->app->bind(JobNoteRepository::class, EloquentJobNoteRepository::class);

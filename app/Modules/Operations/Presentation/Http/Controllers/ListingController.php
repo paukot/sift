@@ -54,6 +54,6 @@ final class ListingController
             abort(404);
         }
 
-        return Inertia::render('Listings/Show', $this->presenter->show($detail, $tracking()));
+        return Inertia::render('Listings/Show', $this->presenter->show($detail, $tracking((string) $request->user()?->getKey())));
     }
 }

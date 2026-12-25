@@ -6,7 +6,8 @@ namespace App\Modules\Notifications\Domain;
  * Deterministic Discord message renderer (docs/07, section 8).
  *
  * Produces concise, Markdown-safe notifications within Discord length limits
- * without private workflow state or secret credentials.
+ * without private notes or secret credentials. Only the daily reminder, which the
+ * user sets up for that, says where they applied.
  */
 final class DiscordMessageRenderer
 {
@@ -29,6 +30,11 @@ final class DiscordMessageRenderer
     public const MAX_EMBED_FIELD_VALUE_LENGTH = 1000;
 
     public const MAX_EMBED_FOOTER_LENGTH = 200;
+
+    /** Short enough that four linked reminders fit one embed field whole. */
+    public const MAX_REMINDER_TITLE_LENGTH = 70;
+
+    public const MAX_REMINDER_COMPANY_LENGTH = 40;
 
     public function renderMatch(string $idempotencyKey, RenderedMatchPayload $payload): RenderedDiscordMessage
     {
@@ -276,6 +282,56 @@ final class DiscordMessageRenderer
         ];
 
         return $this->assembleBounded($idempotencyKey, $title, $lines, $footer, $payload->appSourceUrl);
+    }
+
+    /**
+     * The daily reminder: one field for each group, each item linked to the app.
+     *
+     * @param  list<RenderedReminderSection>  $sections
+     */
+    public function renderReminder(string $idempotencyKey, string $title, array $sections, string $appUrl): RenderedDiscordMessage
+    {
+        $title = DiscordMarkdown::truncate(DiscordMarkdown::escape($title), self::MAX_TITLE_LENGTH);
+        $lines = [];
+        $fields = [];
+
+        foreach ($sections as $section) {
+            $heading = sprintf('%s (%d)', DiscordMarkdown::escape($section->heading), max(0, $section->total));
+            $lines[] = $heading;
+            $entries = [];
+
+            foreach ($section->items as $item) {
+                $name = DiscordMarkdown::truncate(DiscordMarkdown::escape($item['title']), self::MAX_REMINDER_TITLE_LENGTH);
+                $rest = sprintf(
+                    ' · %s, %s',
+                    DiscordMarkdown::truncate(DiscordMarkdown::escape($item['company']), self::MAX_REMINDER_COMPANY_LENGTH),
+                    DiscordMarkdown::escape($item['when']),
+                );
+                $lines[] = '• '.$name.$rest;
+                $entries[] = '• '.(self::isWebUrl($item['url']) ? sprintf('[%s](%s)', $name, $item['url']) : $name).$rest;
+            }
+
+            if ($section->total > count($section->items)) {
+                $more = sprintf('…and %d more', $section->total - count($section->items));
+                $lines[] = $more;
+                $entries[] = $more;
+            }
+
+            $fields[] = $this->field($heading, implode("\n", $entries), false);
+        }
+
+        $embed = new RenderedDiscordEmbed(
+            title: $title,
+            url: self::isWebUrl($appUrl) ? $appUrl : null,
+            description: '',
+            color: 0x3498DB,
+            authorName: null,
+            fields: $fields,
+            footer: null,
+            timestamp: null,
+        );
+
+        return $this->assembleBounded($idempotencyKey, $title, $lines, ['Open in Sift: '.$appUrl], $appUrl, $embed);
     }
 
     public function renderTest(string $idempotencyKey, RenderedTestPayload $payload): RenderedDiscordMessage

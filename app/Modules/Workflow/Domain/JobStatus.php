@@ -57,6 +57,26 @@ enum JobStatus: string
     }
 
     /**
+     * The stages in which an application is still waiting for an answer.
+     *
+     * @return list<self>
+     */
+    public static function liveStages(): array
+    {
+        return [self::Applied, self::Interviewing, self::Offer];
+    }
+
+    /**
+     * The statuses in which a follow-up is no longer of use.
+     *
+     * @return list<string>
+     */
+    public static function withoutFollowUp(): array
+    {
+        return [...self::hiddenByDefault(), self::Rejected->value, self::Withdrawn->value];
+    }
+
+    /**
      * Whether the user has applied to a vacancy in this status and still follows it.
      */
     public function isApplicationStage(): bool

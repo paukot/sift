@@ -2,6 +2,7 @@
 
 namespace App\Modules\Workflow\Presentation\Http\Controllers;
 
+use App\Modules\Workflow\Application\Contracts\FollowUpSettings;
 use App\Modules\Workflow\Application\DeleteExternalApplication;
 use App\Modules\Workflow\Application\FindFetchedVacancies;
 use App\Modules\Workflow\Application\FindLookalikeVacancy;
@@ -15,6 +16,7 @@ use App\Modules\Workflow\Presentation\Http\ApplicationPresenter;
 use App\Modules\Workflow\Presentation\Http\Requests\ApplicationPageRequest;
 use App\Modules\Workflow\Presentation\Http\Requests\ApplicationStageRequest;
 use App\Modules\Workflow\Presentation\Http\Requests\ExternalApplicationRequest;
+use App\Modules\Workflow\Presentation\Http\Requests\FollowUpRequest;
 use App\Modules\Workflow\Presentation\Http\Requests\TrackedVacancyRequest;
 use App\Modules\Workflow\Presentation\Http\Requests\WorkflowRequest;
 use Closure;
@@ -27,7 +29,7 @@ use Inertia\Response;
  */
 final class ApplicationController
 {
-    public function index(ApplicationPageRequest $request, ListApplications $list, FindLookalikeVacancy $lookalike, FindFetchedVacancies $find, ApplicationPresenter $presenter): Response
+    public function index(ApplicationPageRequest $request, ListApplications $list, FindLookalikeVacancy $lookalike, FindFetchedVacancies $find, FollowUpSettings $followUps, ApplicationPresenter $presenter): Response
     {
         $query = $request->applicationQuery();
 
@@ -36,6 +38,7 @@ final class ApplicationController
             $query,
             $lookalike($request->userId(), $request->company(), $request->title()),
             $find($request->userId(), $request->find()),
+            $followUps->of($request->userId())->days,
         ));
     }
 
@@ -57,6 +60,11 @@ final class ApplicationController
     public function stage(ApplicationStageRequest $request, UpdateExternalApplication $update, string $application): RedirectResponse
     {
         return $this->changing(fn () => $update->stage($request->userId(), $application, $request->status()), 'Stage changed to '.$request->status().'.');
+    }
+
+    public function followUp(FollowUpRequest $request, UpdateExternalApplication $update, string $application): RedirectResponse
+    {
+        return $this->changing(fn () => $update->followUp($request->userId(), $application, $request->followUpOn(), $request->nextAction()), 'Follow-up saved.');
     }
 
     public function destroy(WorkflowRequest $request, DeleteExternalApplication $delete, string $application): RedirectResponse

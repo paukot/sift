@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\DB;
  * Records an application to a fetched vacancy from the applications page: it
  * is marked applied through the board and date given, moved on to a later stage
  * when the user is already further, and given its follow-up and first note. It
- * is one change: when any part is refused, nothing is stored.
+ * is one change: when any part is refused, nothing is stored. The form states
+ * the follow-up, so an empty one means none.
  */
 final readonly class TrackVacancyApplication
 {
@@ -33,7 +34,7 @@ final readonly class TrackVacancyApplication
         }
 
         DB::transaction(function () use ($userId, $input, $stage): void {
-            ($this->transition)($userId, $input->clusterId, JobStatus::Applied->value, null, $input->appliedOn, $input->appliedListingId);
+            ($this->transition)($userId, $input->clusterId, JobStatus::Applied->value, null, $input->appliedOn, $input->appliedListingId, setsFollowUp: false);
 
             if ($stage !== JobStatus::Applied) {
                 ($this->transition)($userId, $input->clusterId, $stage->value);

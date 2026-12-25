@@ -75,6 +75,7 @@ Route::middleware('auth')->group(function (): void {
             Route::prefix('/{application}')->whereUuid('application')->group(function (): void {
                 Route::put('/', [ApplicationController::class, 'update'])->name('update');
                 Route::post('/stage', [ApplicationController::class, 'stage'])->name('stage');
+                Route::put('/follow-up', [ApplicationController::class, 'followUp'])->name('follow-up');
                 Route::delete('/', [ApplicationController::class, 'destroy'])->name('destroy');
             });
         });

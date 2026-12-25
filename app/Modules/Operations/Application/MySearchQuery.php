@@ -29,8 +29,8 @@ final readonly class MySearchQuery
 
         return new MySearch(
             followUps: array_map(static fn (FollowUp $followUp): MyFollowUp => new MyFollowUp(
-                $followUp->kind === ApplicationRow::SIFT ? $followUp->id : null,
-                $followUp->title, $followUp->company, $followUp->dueOn, $followUp->isOverdue, $followUp->nextAction,
+                $followUp->id, $followUp->kind === ApplicationRow::MANUAL,
+                $followUp->title, $followUp->company, $followUp->dueOn, $followUp->isOverdue, $followUp->nextAction, $followUp->canBeRejected,
             ), $progress->followUps),
             inProgress: $progress->inProgress,
             hasVisitedFeed: $matches->hasVisited,

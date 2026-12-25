@@ -32,7 +32,7 @@ final class EloquentJobStateRepository implements JobStateRepository, JobStatusR
             ->where('user_id', $userId)
             ->whereNotNull('follow_up_on')
             ->where('follow_up_on', '<=', $day->format('Y-m-d'))
-            ->whereNotIn('status', JobStatus::hiddenByDefault())
+            ->whereNotIn('status', JobStatus::withoutFollowUp())
             ->orderBy('follow_up_on')
             ->orderBy('cluster_id')
             ->get()
@@ -60,6 +60,22 @@ final class EloquentJobStateRepository implements JobStateRepository, JobStatusR
             ->get()
             ->map(fn (UserJobStateRecord $record): JobState => $this->state($record))
             ->all());
+    }
+
+    public function lastChangedAt(string $userId, array $clusterIds): array
+    {
+        $changes = UserJobStateEventRecord::query()
+            ->where('user_id', $userId)
+            ->whereIn('cluster_id', $clusterIds)
+            ->orderBy('sequence')
+            ->get(['cluster_id', 'occurred_at']);
+        $latest = [];
+
+        foreach ($changes as $change) {
+            $latest[$change->cluster_id] = $change->occurred_at;
+        }
+
+        return $latest;
     }
 
     public function ofClusters(string $userId, array $clusterIds): array

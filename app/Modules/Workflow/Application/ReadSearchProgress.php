@@ -23,8 +23,6 @@ final readonly class ReadSearchProgress
 {
     public const DAYS_AHEAD = 7;
 
-    private const LIVE_STAGES = [JobStatus::Applied, JobStatus::Interviewing, JobStatus::Offer];
-
     public function __construct(
         private JobStateRepository $states,
         private ExternalApplicationRepository $external,
@@ -46,7 +44,7 @@ final readonly class ReadSearchProgress
 
                 return new FollowUp(
                     ApplicationRow::MANUAL, $application->id, $application->details->title, $application->details->company,
-                    $due, $due < $day, $application->details->nextAction,
+                    $due, $due < $day, $application->details->nextAction, true,
                 );
             }, $this->external->followUpsUntil($userId, $until)),
         ];
@@ -56,7 +54,7 @@ final readonly class ReadSearchProgress
         $entries = $this->external->countByStatus($userId);
         $inProgress = [];
 
-        foreach (self::LIVE_STAGES as $stage) {
+        foreach (JobStatus::liveStages() as $stage) {
             $inProgress[$stage->value] = ($vacancies[$stage->value] ?? 0) + ($entries[$stage->value] ?? 0);
         }
 
@@ -82,7 +80,7 @@ final readonly class ReadSearchProgress
 
             return new FollowUp(
                 ApplicationRow::SIFT, $state->clusterId, $vacancy->title ?? '(No title)', $vacancy?->employerName,
-                $due, $due < $today, $state->nextAction,
+                $due, $due < $today, $state->nextAction, $state->status->canMoveTo(JobStatus::Rejected),
             );
         }, $states);
     }

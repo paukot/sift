@@ -26,10 +26,11 @@ use Illuminate\Notifications\Notifiable;
  * @property UserRole|null $role null only on a model saved without one and not reloaded
  * @property string $locale
  * @property string $timezone
+ * @property int|null $follow_up_days null when no follow-up is set on its own
  * @property CarbonImmutable|null $feed_last_visited_at
  * @property CarbonImmutable|null $feed_previous_visited_at
  */
-#[Fillable(['tenant_id', 'name', 'email', 'password', 'locale', 'timezone'])]
+#[Fillable(['tenant_id', 'name', 'email', 'password', 'locale', 'timezone', 'follow_up_days'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -46,6 +47,7 @@ class User extends Authenticatable
         return [
             'password' => 'hashed',
             'role' => UserRole::class,
+            'follow_up_days' => 'integer',
             'feed_last_visited_at' => 'immutable_datetime',
             'feed_previous_visited_at' => 'immutable_datetime',
         ];

@@ -22,7 +22,8 @@ use DateTimeZone;
 use Illuminate\Support\Str;
 
 /**
- * Builds hourly batch and daily digest outbox entries for qualifying clusters (docs/07, sections 6 to 9).
+ * Builds hourly batch and daily digest outbox entries for qualifying clusters (docs/07, sections 6 to 9),
+ * and the daily reminder about the user's own search.
  */
 final readonly class BuildNotificationDigests
 {
@@ -35,6 +36,7 @@ final readonly class BuildNotificationDigests
         private NotificationJobDispatcher $dispatcher,
         private Clock $clock,
         private BlockedEmployers $blocked,
+        private EnqueueSearchReminder $searchReminder,
     ) {}
 
     public function __invoke(?DateTimeImmutable $nowOverride = null): int
@@ -47,7 +49,9 @@ final readonly class BuildNotificationDigests
         }
 
         foreach ($this->rules->activeRulesByDeliveryMode(DeliveryMode::DailyDigest) as $rule) {
-            $enqueued += $this->buildDailyDigest($rule, $now);
+            $enqueued += $rule->acceptsEventType(NotificationEventType::SearchReminder)
+                ? ($this->searchReminder)($rule, $now)
+                : $this->buildDailyDigest($rule, $now);
         }
 
         return $enqueued;

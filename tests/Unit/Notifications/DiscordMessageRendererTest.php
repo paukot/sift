@@ -11,6 +11,7 @@ use App\Modules\Notifications\Domain\OutboxStatus;
 use App\Modules\Notifications\Domain\RenderedDigestItem;
 use App\Modules\Notifications\Domain\RenderedDigestPayload;
 use App\Modules\Notifications\Domain\RenderedMatchPayload;
+use App\Modules\Notifications\Domain\RenderedReminderSection;
 use App\Modules\Notifications\Domain\RenderedSourceHealthPayload;
 use App\Modules\Notifications\Domain\RenderedSourceLink;
 use App\Modules\Notifications\Domain\RenderedTestPayload;
@@ -270,6 +271,28 @@ final class DiscordMessageRendererTest extends TestCase
             appNotificationsUrl: 'https://sift.test/notifications',
         ));
         $this->assertStringContainsString('[Sift Test] Delivery verified for Private Webhook', $test->title);
+    }
+
+    public function test_a_reminder_names_the_first_items_counts_the_rest_and_stays_inside_discord_limits(): void
+    {
+        $item = static fn (int $number): array => [
+            'title' => "**{$number}** @everyone ".str_repeat('Developer ', 40),
+            'company' => str_repeat('Company ', 40),
+            'when' => 'due 12 Dec',
+            'url' => 'https://sift.example.test/clusters/01a2abb9-9243-71fb-94dd-c71272cc2abb',
+        ];
+
+        $message = (new DiscordMessageRenderer)->renderReminder('key', 'Your job search, 12 Dec', [
+            new RenderedReminderSection('Follow up', array_map($item, [1, 2, 3, 4]), 9),
+        ], 'https://sift.example.test');
+
+        $this->assertNotNull($message->embed);
+        $field = $message->embed->fields[0];
+        $this->assertSame('Follow up (9)', $field['name']);
+        $this->assertStringEndsWith('…and 5 more', $field['value']);
+        $this->assertLessThanOrEqual(1024, mb_strlen($field['value']));
+        $this->assertSame(4, substr_count($field['value'], '](https://sift.example.test/clusters/'));
+        $this->assertStringNotContainsString('@everyone', $field['value']);
     }
 
     public function test_outbox_message_builder_ignores_private_notes_and_handles_http_app_url(): void

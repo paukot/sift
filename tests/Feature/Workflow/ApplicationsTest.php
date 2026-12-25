@@ -119,6 +119,7 @@ class ApplicationsTest extends TestCase
 
     public function test_the_list_filters_by_stage_and_kind_and_sorts_with_missing_dates_last(): void
     {
+        $this->admin->update(['follow_up_days' => null]);
         $this->appliedVacancy();
         $this->post(route('applications.store'), $this->entry(['status' => 'interviewing']));
 
@@ -430,6 +431,7 @@ class ApplicationsTest extends TestCase
         $this->assertSame([$clusterId, true, null], [$application['clusterId'], $application['isTrackable'], $application['reason']]);
         $this->assertSame([$this->source->name], array_column($application['boards'], 'sourceName'));
         $this->assertSame(route('applications.track', absolute: false), $shown['tracking']['trackUrl']);
+        $this->assertSame(7, $shown['tracking']['followUpDays']);
         $this->assertSame(['applied', 'interviewing', 'offer', 'rejected', 'withdrawn'], array_column($shown['tracking']['stages'], 'value'));
 
         $this->post(route('applications.track'), $this->tracked($clusterId))->assertSessionHasNoErrors();

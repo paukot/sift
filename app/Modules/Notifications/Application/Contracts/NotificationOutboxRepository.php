@@ -87,6 +87,11 @@ interface NotificationOutboxRepository
     public function countForUser(string $userId): int;
 
     /**
+     * When the rule last queued a message, or null when it never has.
+     */
+    public function lastCreatedAtForRule(string $ruleId): ?DateTimeImmutable;
+
+    /**
      * @return list<string>
      */
     public function dueIds(DateTimeImmutable $now, int $limit = 100): array;

@@ -11,7 +11,8 @@ use DateTimeImmutable;
  * stored values and the taxonomy term IDS, never codes. Listings does not
  * import Taxonomy, so the consumer resolves the ids itself. `isCurrent` says
  * whether the snapshot is still the one its listing points at. `lifecycleStatus`
- * and `lastSeenAt` belong to the listing, `lastMaterialChangeAt` is the latest
+ * and `lastSeenAt` belong to the listing, as does `removedAt`, the last time its
+ * board took it down (it may be listed again since), `lastMaterialChangeAt` is the latest
  * detected material field change (null when none was ever detected).
  * `workModes` is every work mode the listing offers (`workMode` is the most
  * remote of them) and `officeDaysPerWeek` the office days a week the board
@@ -60,5 +61,6 @@ final readonly class SnapshotFacts
         public ?int $officeDaysPerWeek = null,
         public ?string $employerMatchName = null,
         public ?DateTimeImmutable $expiresAt = null,
+        public ?DateTimeImmutable $removedAt = null,
     ) {}
 }

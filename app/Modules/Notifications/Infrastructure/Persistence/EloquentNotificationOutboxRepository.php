@@ -275,6 +275,11 @@ final readonly class EloquentNotificationOutboxRepository implements Notificatio
         );
     }
 
+    public function lastCreatedAtForRule(string $ruleId): ?DateTimeImmutable
+    {
+        return NotificationOutboxModel::query()->where('rule_id', $ruleId)->latest('created_at')->first()?->created_at->toDateTimeImmutable();
+    }
+
     public function countForUser(string $userId): int
     {
         return NotificationOutboxModel::query()->where('user_id', $userId)->count();

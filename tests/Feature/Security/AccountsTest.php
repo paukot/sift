@@ -150,14 +150,19 @@ class AccountsTest extends TestCase
         $this->assertAuthenticatedAs($member);
     }
 
-    public function test_a_user_changes_their_name_and_timezone(): void
+    public function test_a_user_changes_their_name_timezone_and_follow_up_habit(): void
     {
         $member = User::factory()->create();
         $this->actingAs($member);
 
-        $this->put(route('account.update'), ['name' => 'New Name', 'timezone' => 'Europe/Berlin'])->assertSessionHas('success');
+        $this->put(route('account.update'), ['name' => 'New Name', 'timezone' => 'Europe/Berlin', 'follow_up_days' => 10])->assertSessionHas('success');
 
-        $this->assertSame(['New Name', 'Europe/Berlin'], [$member->refresh()->name, $member->timezone]);
+        $this->assertSame(['New Name', 'Europe/Berlin', 10], [$member->refresh()->name, $member->timezone, $member->follow_up_days]);
+
+        $this->put(route('account.update'), ['name' => 'New Name', 'timezone' => 'Europe/Berlin', 'follow_up_days' => null])->assertSessionHas('success');
+        $this->assertNull($member->refresh()->follow_up_days);
+
+        $this->put(route('account.update'), ['name' => 'New Name', 'timezone' => 'Europe/Berlin', 'follow_up_days' => 0])->assertSessionHasErrors('follow_up_days');
     }
 
     public function test_the_command_creates_a_member_and_prints_the_password_once(): void

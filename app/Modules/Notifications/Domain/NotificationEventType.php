@@ -12,5 +12,6 @@ enum NotificationEventType: string
     case HourlyBatch = 'hourly_batch';
     case DailyDigest = 'daily_digest';
     case SourceHealth = 'source_health';
+    case SearchReminder = 'search_reminder';
     case Test = 'test';
 }

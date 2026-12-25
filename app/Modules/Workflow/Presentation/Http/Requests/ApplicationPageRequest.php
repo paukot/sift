@@ -22,7 +22,7 @@ final class ApplicationPageRequest extends WorkflowRequest
         return [
             'stage' => ['nullable', Rule::in(ApplicationRow::STAGES)],
             'kind' => ['nullable', Rule::in([ApplicationRow::SIFT, ApplicationRow::MANUAL])],
-            'sort' => ['nullable', Rule::in(['applied', 'stage', 'follow_up'])],
+            'sort' => ['nullable', Rule::in(['applied', 'stage', 'follow_up', 'quiet'])],
             'dir' => ['nullable', Rule::in(['asc', 'desc'])],
             'company' => ['nullable', 'string', 'max:200'],
             'title' => ['nullable', 'string', 'max:200'],
@@ -39,7 +39,7 @@ final class ApplicationPageRequest extends WorkflowRequest
         return new ApplicationQuery(
             stage: $this->optionalString('stage'),
             kind: $this->optionalString('kind'),
-            sort: $sort === 'stage' || $sort === 'follow_up' ? $sort : 'applied',
+            sort: in_array($sort, ['stage', 'follow_up', 'quiet'], true) ? $sort : 'applied',
             direction: $this->optionalString('dir') === 'asc' ? 'asc' : 'desc',
             page: $this->integer('page', 1),
             perPage: PageSize::resolve($this->validated(PageSize::PARAMETER), ApplicationQuery::PER_PAGE),

@@ -29,7 +29,7 @@ use stdClass;
  */
 final class EloquentSnapshotFactsReader implements SnapshotFactsReader
 {
-    private const LISTING_COLUMNS = ['id', 'source_id', 'current_snapshot_id', 'lifecycle_status', 'published_at', 'first_seen_at', 'last_seen_at'];
+    private const LISTING_COLUMNS = ['id', 'source_id', 'current_snapshot_id', 'lifecycle_status', 'published_at', 'first_seen_at', 'last_seen_at', 'removed_at'];
 
     private const SNAPSHOT_COLUMNS = [
         'id', 'source_listing_id', 'employer_id', 'content_hash', 'hash_version', 'dictionary_version', 'title', 'normalized_title',
@@ -244,6 +244,7 @@ final class EloquentSnapshotFactsReader implements SnapshotFactsReader
                 officeDaysPerWeek: $snapshot->office_days_per_week === null ? null : (int) $snapshot->office_days_per_week,
                 employerMatchName: $employer instanceof stdClass ? (string) $employer->match_name : null,
                 expiresAt: $this->moment($snapshot->expires_at),
+                removedAt: $this->moment($listing->removed_at),
             );
         }
 

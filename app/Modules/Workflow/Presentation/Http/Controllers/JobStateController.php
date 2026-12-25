@@ -21,17 +21,18 @@ final class JobStateController
     public function transition(TransitionJobStateRequest $request, TransitionJobState $transition, string $cluster): RedirectResponse
     {
         try {
-            $undoable = $transition($request->userId(), $cluster, $request->status(), $request->reason(), $request->appliedOn(), $request->appliedListingId());
+            $outcome = $transition($request->userId(), $cluster, $request->status(), $request->reason(), $request->appliedOn(), $request->appliedListingId());
         } catch (WorkflowItemNotFound) {
             abort(404);
         } catch (WorkflowRejected $rejected) {
             return back()->with('error', $rejected->getMessage());
         }
 
-        $response = back()->with('success', 'Status changed to '.$request->status().'.');
+        $followUp = $outcome->followUpSetOn === null ? '' : ' Follow-up set for '.$outcome->followUpSetOn->format('j M Y').'.';
+        $response = back()->with('success', 'Status changed to '.$request->status().'.'.$followUp);
 
         // An application is recorded through a dialog; every other move is one click or key away, so it can be taken back.
-        return $undoable ? $response->with('undo', [$cluster]) : $response;
+        return $outcome->isUndoable ? $response->with('undo', [$cluster]) : $response;
     }
 
     public function restore(WorkflowRequest $request, RestoreJobState $restore, string $cluster): RedirectResponse

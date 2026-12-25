@@ -1,11 +1,56 @@
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { TriangleAlert } from 'lucide-react';
+import { useState } from 'react';
 import { SectionLink } from '@/components/SectionHeader';
 import StatCard, { StatGrid } from '@/components/StatCard';
-import type { MySearch } from '@/contracts/pages';
+import { Button } from '@/components/ui/button';
+import type { MyFollowUp, MySearch } from '@/contracts/pages';
 import { cn } from '@/lib/utils';
 
 const panelClasses = 'flex min-w-0 flex-col gap-3 p-5';
+
+/** Settles a follow-up on the spot: it is done, it can wait, or the answer was no. */
+function FollowUpActions({ followUp }: { followUp: MyFollowUp }) {
+    const [busy, setBusy] = useState(false);
+    const options = { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) };
+
+    return (
+        <div className="mt-2.5 flex flex-wrap gap-2">
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                aria-label={`Done with the follow-up for ${followUp.title}`}
+                onClick={() => router.put(followUp.urls.followUp, { follow_up_on: null, next_action: null }, options)}
+            >
+                Done
+            </Button>
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                aria-label={`+7 days: follow up on ${followUp.title} on ${followUp.laterOn}`}
+                onClick={() => router.put(followUp.urls.followUp, { follow_up_on: followUp.laterOn, next_action: followUp.nextAction }, options)}
+            >
+                +7 days
+            </Button>
+            {followUp.canBeRejected && (
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    aria-label={`Rejected: ${followUp.title}`}
+                    onClick={() => router.post(followUp.urls.status, { status: 'rejected' }, options)}
+                >
+                    Rejected
+                </Button>
+            )}
+        </div>
+    );
+}
 
 /**
  * What needs the user first (follow-ups and new matches), then the applications under way: the user's own part of the
@@ -24,7 +69,7 @@ export default function MySearchSection({ search }: { search: MySearch }) {
                     ) : (
                         <ul className="flex flex-col divide-y divide-border-subtle">
                             {followUps.map((followUp) => (
-                                <li key={`${followUp.url}-${followUp.title}-${followUp.dueOn}`} className="py-3 text-sm leading-6 first:pt-1 last:pb-1">
+                                <li key={followUp.id} className="py-3 text-sm leading-6 first:pt-1 last:pb-1">
                                     <Link href={followUp.url} className="link-title">
                                         {followUp.title}
                                     </Link>
@@ -39,6 +84,7 @@ export default function MySearchSection({ search }: { search: MySearch }) {
                                         </span>
                                         {followUp.nextAction !== null && <span>· {followUp.nextAction}</span>}
                                     </div>
+                                    <FollowUpActions followUp={followUp} />
                                 </li>
                             ))}
                         </ul>

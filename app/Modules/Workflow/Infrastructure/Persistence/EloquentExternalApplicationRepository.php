@@ -37,6 +37,7 @@ final class EloquentExternalApplicationRepository implements ExternalApplication
             ->where('user_id', $userId)
             ->whereNotNull('follow_up_on')
             ->where('follow_up_on', '<=', $day->format('Y-m-d'))
+            ->whereNotIn('status', JobStatus::withoutFollowUp())
             ->orderBy('follow_up_on')
             ->orderBy('id')
             ->get()

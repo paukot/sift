@@ -3,9 +3,13 @@
 namespace App\Modules\Workflow\Application;
 
 use App\Modules\Deduplication\Application\Contracts\ClusterRepository;
+use App\Modules\Workflow\Application\Contracts\FollowUpSettings;
 use App\Modules\Workflow\Application\Contracts\JobStateRepository;
+use App\Modules\Workflow\Application\Data\MoveOutcome;
+use App\Modules\Workflow\Domain\AutomaticFollowUp;
 use App\Modules\Workflow\Domain\ChangeOrigin;
 use App\Modules\Workflow\Domain\InvalidJobTransition;
+use App\Modules\Workflow\Domain\JobState;
 use App\Modules\Workflow\Domain\JobStatus;
 use App\Shared\Clock\Clock;
 use DateTimeImmutable;
@@ -20,7 +24,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Moving to Applied may carry the date the application was sent (not in the
  * future) and the source listing it was sent through, which must be a current
- * member of the cluster.
+ * member of the cluster. It also sets the follow-up the user asked for on their
+ * account, unless the vacancy already has one.
  */
 final readonly class TransitionJobState
 {
@@ -28,18 +33,19 @@ final readonly class TransitionJobState
         private ClusterRepository $clusters,
         private JobStateRepository $states,
         private JobStateWriter $write,
+        private FollowUpSettings $followUps,
         private Clock $clock,
     ) {}
 
     /**
      * @param  string|null  $appliedOn  a Y-m-d date, only with a move to Applied
      * @param  string|null  $appliedListingId  only with a move to Applied
-     * @return bool whether the move can be taken back with UndoLastMoves
+     * @param  bool  $setsFollowUp  false when the caller sets the follow-up itself
      *
      * @throws WorkflowItemNotFound
      * @throws WorkflowRejected
      */
-    public function __invoke(string $userId, string $clusterId, string $status, ?string $reason = null, ?string $appliedOn = null, ?string $appliedListingId = null): bool
+    public function __invoke(string $userId, string $clusterId, string $status, ?string $reason = null, ?string $appliedOn = null, ?string $appliedListingId = null, bool $setsFollowUp = true): MoveOutcome
     {
         $target = JobStatus::tryFrom($status) ?? throw new WorkflowRejected("{$status} is not a status.");
         $reason = JobStateWriter::reason($reason);
@@ -52,7 +58,7 @@ final readonly class TransitionJobState
         $appliedAt = $this->appliedAt($target, $appliedOn, $now->toDateTimeImmutable());
         $listingId = $this->appliedListing($target, $clusterId, $appliedListingId);
 
-        DB::transaction(function () use ($userId, $clusterId, $target, $reason, $appliedAt, $listingId, $now): void {
+        return DB::transaction(function () use ($userId, $clusterId, $target, $reason, $appliedAt, $listingId, $setsFollowUp, $now): MoveOutcome {
             $before = $this->states->lock($userId, $clusterId) ?? $this->states->create($userId, $clusterId, $now->toDateTimeImmutable());
 
             try {
@@ -61,10 +67,24 @@ final readonly class TransitionJobState
                 throw new WorkflowRejected($invalid->getMessage(), previous: $invalid);
             }
 
-            ($this->write)($before, $after, ChangeOrigin::Manual, $reason);
-        });
+            $followUpOn = $setsFollowUp && $target === JobStatus::Applied && $after->followUpOn === null ? $this->followUpOn($after) : null;
 
-        return $target->isUndoable();
+            if ($followUpOn !== null) {
+                $after = $after->withFollowUp($followUpOn, $after->nextAction, $after->updatedAt);
+            }
+
+            ($this->write)($before, $after, ChangeOrigin::Manual, $reason);
+
+            return new MoveOutcome($target->isUndoable(), $followUpOn);
+        });
+    }
+
+    private function followUpOn(JobState $applied): ?DateTimeImmutable
+    {
+        $setting = $this->followUps->of($applied->userId);
+        $today = $this->clock->now()->toDateTimeImmutable()->setTimezone($setting->timezone);
+
+        return $setting->days === null ? null : AutomaticFollowUp::on($applied->appliedAt ?? $today, $today, $setting->days);
     }
 
     private function appliedAt(JobStatus $target, ?string $appliedOn, DateTimeImmutable $now): ?DateTimeImmutable

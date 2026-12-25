@@ -14,6 +14,8 @@ use App\Modules\Workflow\Application\Data\ApplicationRow;
 use App\Modules\Workflow\Domain\ExternalApplication;
 use App\Modules\Workflow\Domain\JobState;
 use App\Modules\Workflow\Domain\JobStatus;
+use App\Shared\Clock\Clock;
+use DateTimeImmutable;
 
 /**
  * Everything the user has applied to, in one list: the vacancies of Sift whose
@@ -29,6 +31,7 @@ final readonly class ListApplications
         private ClusterRepository $clusters,
         private SnapshotFactsReader $snapshots,
         private SourceCatalog $sources,
+        private Clock $clock,
     ) {}
 
     public function __invoke(string $userId, ApplicationQuery $query = new ApplicationQuery): ApplicationPage
@@ -55,6 +58,7 @@ final readonly class ListApplications
         $value = static fn (ApplicationRow $row): string|int|null => match ($query->sort) {
             'stage' => (int) array_search($row->stage, ApplicationRow::STAGES, true),
             'follow_up' => $row->followUpOn,
+            'quiet' => $row->quietDays,
             default => $row->appliedOn,
         };
         $left = $value($a);
@@ -87,13 +91,14 @@ final readonly class ListApplications
         $applied = array_filter(array_map(static fn (JobState $state): ?string => $state->appliedListingId, $states));
         $facts = $this->snapshots->currentForListings(array_values(array_unique([...array_values($representatives), ...$applied])));
         $notes = $this->notes->latestByCluster($userId, $clusterIds);
+        $changes = $this->states->lastChangedAt($userId, $clusterIds);
         $boards = [];
 
         foreach ($this->sources->all() as $source) {
             $boards[$source->code] = ($source->policy->terms->showSourceName ?? true) ? $source->name : 'Original listing';
         }
 
-        return array_map(function (JobState $state) use ($representatives, $facts, $notes, $boards): ApplicationRow {
+        return array_map(function (JobState $state) use ($representatives, $facts, $notes, $changes, $boards): ApplicationRow {
             $vacancy = $facts[$representatives[$state->clusterId] ?? ''] ?? null;
             $through = $state->appliedListingId === null ? null : ($facts[$state->appliedListingId] ?? null);
 
@@ -110,6 +115,7 @@ final readonly class ListApplications
                 channel: $through === null ? null : ($boards[$through->sourceCode] ?? $through->sourceCode),
                 note: $notes[$state->clusterId] ?? null,
                 moves: $this->stages(array_filter(JobStatus::applicationStages(), $state->status->canMoveTo(...))),
+                quietDays: $this->quietDays($state->status, $state->appliedAt, $changes[$state->clusterId] ?? $state->updatedAt),
             );
         }, $states);
     }
@@ -131,7 +137,23 @@ final readonly class ListApplications
             channel: $details->channel,
             note: $details->notes,
             moves: $this->stages(array_filter(JobStatus::applicationStages(), static fn (JobStatus $stage): bool => $stage !== $details->status)),
+            quietDays: $this->quietDays($details->status, $details->appliedOn, $application->updatedAt),
         );
+    }
+
+    /**
+     * Days without news: since it was sent while it waits for a first answer,
+     * otherwise since it was last moved.
+     */
+    private function quietDays(JobStatus $stage, ?DateTimeImmutable $appliedAt, DateTimeImmutable $changedAt): ?int
+    {
+        if (! in_array($stage, JobStatus::liveStages(), true)) {
+            return null;
+        }
+
+        $since = $stage === JobStatus::Applied && $appliedAt !== null ? $appliedAt : $changedAt;
+
+        return (int) $this->clock->now()->startOfDay()->diffInDays($since->format('Y-m-d'), true);
     }
 
     /**

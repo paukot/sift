@@ -8,14 +8,17 @@ namespace App\Modules\Operations\Application\Data;
 final readonly class MyFollowUp
 {
     /**
-     * @param  string|null  $clusterId  null for a hand-entered application
+     * @param  bool  $isManual  whether it is a hand-entered application, so the id is that of the entry and not of a vacancy
+     * @param  bool  $canBeRejected  whether the user has applied, so the answer can be a rejection
      */
     public function __construct(
-        public ?string $clusterId,
+        public string $id,
+        public bool $isManual,
         public string $title,
         public ?string $company,
         public string $dueOn,
         public bool $isOverdue,
         public ?string $nextAction,
+        public bool $canBeRejected,
     ) {}
 }

@@ -19,5 +19,6 @@ final readonly class FollowUp
         public string $dueOn,
         public bool $isOverdue,
         public ?string $nextAction,
+        public bool $canBeRejected,
     ) {}
 }
