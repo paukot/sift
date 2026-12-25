@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import StatCard from '@/components/StatCard';
+import StatCard, { StatGrid } from '@/components/StatCard';
 import type { MySearch } from '@/contracts/pages';
 
 const panelClasses = 'flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-xs';
@@ -12,11 +12,11 @@ export default function MySearchSection({ search }: { search: MySearch }) {
 
     return (
         <div className="flex flex-col gap-4">
-            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <StatGrid className="grid-cols-1 sm:grid-cols-3">
                 {stages.map((stage) => (
                     <StatCard key={stage.stage} label={stage.label} value={stage.count} href={stage.url} tone={stage.count > 0 ? 'info' : 'muted'} />
                 ))}
-            </dl>
+            </StatGrid>
 
             <div className="grid gap-4 lg:grid-cols-2">
                 <div className={panelClasses}>

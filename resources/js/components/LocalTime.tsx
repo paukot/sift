@@ -25,7 +25,7 @@ export default function LocalTime({ value, empty = 'Never' }: LocalTimeProps) {
     return (
         <Tooltip>
             <TooltipTrigger asChild>
-                <time dateTime={value} className="cursor-default decoration-muted-foreground/40 decoration-dotted underline-offset-4 hover:underline">
+                <time dateTime={value} className="num cursor-default text-[0.9375em] decoration-muted-foreground/40 decoration-dotted underline-offset-4 hover:underline">
                     {formatInTimezone(value, timezone)}
                     <span className="sr-only"> (UTC {value})</span>
                 </time>

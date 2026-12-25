@@ -21,7 +21,7 @@ type PaginationProps = {
 };
 
 const iconButton = buttonVariants({ variant: 'outline', size: 'icon-sm' });
-const pageButton = (current: boolean) => cn(buttonVariants({ variant: current ? 'default' : 'outline', size: 'sm' }), 'min-w-8 px-2 tabular-nums');
+const pageButton = (current: boolean) => cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'num min-w-8 px-2 font-medium', current && 'border-primary bg-surface-subtle');
 
 /**
  * The paging of every list: a range ("Showing 26–50 of 312") or a count, the page links, and the rows-per-page choice.
@@ -62,18 +62,18 @@ export default function Pagination({
 
     return (
         <nav aria-label={label} className={cn('flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pt-1', className)}>
-            <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
+            <p className="text-sm text-muted-foreground" aria-live="polite">
                 {numbered ? (
                     <>
                         Showing{' '}
-                        <span className="font-medium text-foreground">
+                        <span className="num font-medium text-foreground">
                             {from}–{to}
                         </span>{' '}
-                        of <span className="font-medium text-foreground">{total}</span>
+                        of <span className="num font-medium text-foreground">{total}</span>
                     </>
                 ) : (
                     <>
-                        <span className="font-medium text-foreground">{count}</span> {count === 1 ? noun.replace(/s$/, '') : noun} on this page
+                        <span className="num font-medium text-foreground">{count}</span> {count === 1 ? noun.replace(/s$/, '') : noun} on this page
                     </>
                 )}
             </p>

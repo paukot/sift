@@ -8,7 +8,7 @@ export default function TechChip({ children, className }: { children: ReactNode;
     return (
         <span
             className={cn(
-                'inline-flex items-center rounded-md border border-border-subtle bg-muted/60 px-2 py-0.5 text-xs font-medium text-foreground-secondary',
+                'inline-flex items-center rounded-sm bg-surface-subtle px-2 py-0.5 font-mono text-[13px] leading-[18px] text-foreground',
                 className,
             )}
         >

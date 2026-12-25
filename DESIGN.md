@@ -529,7 +529,7 @@ Sift is a dense, signed-in application rather than a marketing site, so it depar
 - **Mono face.** Geist Mono stands in for SF Mono. It sets every number that is counted or compared (scores, totals, dates, durations, identifiers), through the `num` utility.
 - **Type sizes.** The page h1 is 30px, 36px from the `sm` breakpoint, at weight 400. A section h2 is 20px at 600. Body copy is 14px. Eyebrows are 12px at 600 with 0.18em tracking; table headers use the same style with 0.08em, so columns stay narrow.
 - **Controls.** Buttons are 36px tall with 14px labels (44px for the `lg` size), not 44px throughout.
-- **Popovers and dialogs** sit on `canvas-soft` with a hairline and the Level 3 shadow, so they separate from the canvas behind them.
+- **Popovers, menus and dialogs** sit on `canvas` with a hairline and the Level 3 shadow, so the inputs inside them keep their `canvas-soft` fill. The highlighted menu item is filled with `border-subtle`.
 - **Checkbox and switch edges** use `mute` instead of `hairline`: the edge is the only thing that shows an unchecked control.
 - **Charts** draw series in the order green, ink, mute, amber, red. A chart always has a table of the same figures next to it.
 - **One green button per view.** Other actions are outline or ghost.

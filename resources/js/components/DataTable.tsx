@@ -33,8 +33,8 @@ export default function DataTable({
             className={cn(
                 'relative overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 embedded
-                    ? 'rounded-lg border border-border-subtle bg-surface-subtle/50'
-                    : 'rounded-xl border border-border bg-card shadow-xs',
+                    ? 'rounded-lg border border-border-subtle'
+                    : 'rounded-xl border border-border bg-card',
                 className,
             )}
         >

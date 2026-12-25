@@ -1,4 +1,4 @@
-import StatCard, { type StatTone } from '@/components/StatCard';
+import StatCard, { StatGrid, type StatTone } from '@/components/StatCard';
 import { healthIcon, healthLabel, healthTone } from '@/components/StatusBadges';
 import type { HealthCounts, SourceHealthState } from '@/contracts/pages';
 import { healthMeanings } from '@/lib/labels';
@@ -27,7 +27,7 @@ const statTone = (state: SourceHealthState): StatTone => {
  */
 export default function HealthSummary({ counts }: HealthSummaryProps) {
     return (
-        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        <StatGrid className="grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
             {order.map(({ state, key }) => (
                 <StatCard
                     key={state}
@@ -39,6 +39,6 @@ export default function HealthSummary({ counts }: HealthSummaryProps) {
                     hint={healthMeanings[state].meaning}
                 />
             ))}
-        </dl>
+        </StatGrid>
     );
 }

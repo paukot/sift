@@ -125,17 +125,17 @@ export default function TagInput({
         <div className="relative">
             <div
                 className={cn(
-                    'flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border border-input bg-input-bg px-2.5 py-1.5 shadow-xs transition-colors hover:border-ring/60 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
+                    'flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border border-input bg-input-bg px-2.5 py-1.5 transition-colors hover:border-ring/60 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
                     invalid && 'border-destructive focus-within:border-destructive focus-within:ring-destructive/25',
                 )}
             >
                 {values.map((value) => (
-                    <span key={value} className="inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/14 py-0.5 pr-1 pl-2 text-xs font-medium text-primary">
+                    <span key={value} className="inline-flex items-center gap-1 rounded-full border border-border bg-background py-0.5 pr-1 pl-2.5 text-xs font-medium text-foreground">
                         {labelOf(value)}
                         <button
                             type="button"
                             onClick={() => onChange(values.filter((other) => other !== value))}
-                            className="rounded-sm p-0.5 transition-colors hover:bg-primary/25"
+                            className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                             aria-label={`Remove ${labelOf(value)}`}
                         >
                             <X className="size-3" aria-hidden="true" />
@@ -168,7 +168,7 @@ export default function TagInput({
                         type="button"
                         onMouseDown={(event) => event.preventDefault()}
                         onClick={commit}
-                        className="rounded-md bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary transition-colors hover:bg-primary/25"
+                        className="rounded-md px-2 py-0.5 text-xs font-semibold text-ring transition-colors hover:bg-accent"
                     >
                         Add
                     </button>

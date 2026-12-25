@@ -491,7 +491,7 @@ export default function NotificationsIndex({
                 <Alert role="status" variant="info">
                     <FlaskConical aria-hidden="true" />
                     <AlertTitle className="font-normal">
-                        <span className="font-semibold text-info">Local fake Discord transport active</span> (test mode is on in
+                        <span className="font-semibold text-foreground">Local fake Discord transport active</span> (test mode is on in
                         Settings). Messages are validated, rendered, and recorded in memory without calling Discord.
                     </AlertTitle>
                 </Alert>

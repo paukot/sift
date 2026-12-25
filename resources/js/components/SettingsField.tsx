@@ -276,11 +276,11 @@ export function WindowSummaryBanner({
             className={cn(
                 'flex flex-wrap items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs leading-5',
                 anyTime
-                    ? 'border-info/30 bg-info/10 text-foreground'
+                    ? 'border-border bg-surface-subtle text-foreground'
                     : 'border-border-subtle bg-surface-subtle/70 text-foreground-secondary',
             )}
         >
-            <Clock className={cn('size-4 shrink-0', anyTime ? 'text-info' : 'text-primary')} aria-hidden="true" />
+            <Clock className={cn('size-4 shrink-0', anyTime ? 'text-muted-foreground' : 'text-primary')} aria-hidden="true" />
             {anyTime ? (
                 <span>
                     <strong className="font-medium text-foreground">Active 24/7</strong> — boards are polled whenever a run is due.

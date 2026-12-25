@@ -3,7 +3,7 @@ import { TriangleAlert } from 'lucide-react';
 import DataTable from '@/components/DataTable';
 import LocalTime from '@/components/LocalTime';
 import ReasonLine from '@/components/ReasonLine';
-import StatCard from '@/components/StatCard';
+import StatCard, { StatGrid } from '@/components/StatCard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import type { PresetPreviewResult, PreviewSampleItem } from '@/contracts/pages';
 
@@ -14,7 +14,7 @@ function Sample({ sample }: { sample: PreviewSampleItem }) {
         <li className="rounded-xl border border-border bg-card shadow-xs">
             <details>
                 <summary className="flex w-full cursor-pointer flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 text-sm">
-                    <span className="inline-block min-w-10 font-semibold tabular-nums text-primary">
+                    <span className="inline-block min-w-10 num font-medium text-primary">
                         <span className="sr-only">Score </span>
                         {sample.score}
                     </span>
@@ -97,22 +97,22 @@ export default function PresetPreviewPanel({ result }: PresetPreviewPanelProps) 
                 </div>
             )}
 
-            <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                <StatCard label="Listings evaluated" value={result.evaluatedCount} tone="muted" />
+            <StatGrid className="grid-cols-2">
+                <StatCard label="Evaluated" value={result.evaluatedCount} srSuffix="listings" />
                 <StatCard
                     label="Selected"
                     value={result.eligibleCount}
                     tone="success"
                     hint={`${share}% · score at least ${result.eligibilityThreshold}`}
                 />
-                <StatCard label="Excluded" value={result.excludedCount} tone="muted" />
+                <StatCard label="Excluded" value={result.excludedCount} />
                 <StatCard
                     label="Would alert"
                     value={result.alertEligibleCount}
                     tone="info"
                     hint={`${result.alertsLastSevenDays} first seen in the last 7 days · score at least ${result.notificationThreshold}`}
                 />
-            </dl>
+            </StatGrid>
 
             {result.exclusions.length > 0 && (
                 <section aria-label="Why listings were excluded" className="flex flex-col gap-2">
@@ -130,7 +130,7 @@ export default function PresetPreviewPanel({ result }: PresetPreviewPanelProps) 
                             {result.exclusions.map((exclusion) => (
                                 <tr key={exclusion.code}>
                                     <td>{exclusion.label}</td>
-                                    <td className="text-right font-semibold tabular-nums text-foreground">{exclusion.count}</td>
+                                    <td className="text-right num font-medium text-foreground">{exclusion.count}</td>
                                 </tr>
                             ))}
                         </tbody>

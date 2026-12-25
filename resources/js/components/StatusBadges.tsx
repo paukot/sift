@@ -34,14 +34,14 @@ import { cn } from '@/lib/utils';
 
 export type BadgeTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'primary';
 
-/** Tinted fills that read on the dark card colour; the text clears 4.5:1 against the tint. */
+/** A hairline pill on the canvas: the icon, the text and the ring carry the tone. Info is neutral with brighter text. */
 export const badgeToneClasses: Record<BadgeTone, string> = {
-    success: 'bg-success/12 text-success ring-success/25',
-    warning: 'bg-warning/12 text-warning ring-warning/25',
-    danger: 'bg-destructive/12 text-destructive ring-destructive/25',
-    info: 'bg-info/12 text-info ring-info/25',
-    neutral: 'bg-muted text-muted-foreground ring-border',
-    primary: 'bg-primary/12 text-primary ring-primary/25',
+    success: 'bg-background text-success ring-success/35',
+    warning: 'bg-background text-warning ring-warning/35',
+    danger: 'bg-background text-destructive ring-destructive/45',
+    info: 'bg-background text-foreground ring-border',
+    neutral: 'bg-background text-muted-foreground ring-border',
+    primary: 'bg-background text-primary ring-primary/35',
 };
 
 type BadgeSpec = {
@@ -108,7 +108,7 @@ type StatusPillProps = {
 };
 
 /**
- * A rounded, tinted label. The state is always spelled out next to its icon, so colour is never the only signal.
+ * A pill with a hairline edge. The state is always spelled out next to its icon, so colour is never the only signal.
  */
 export function StatusPill({ tone, icon: Icon, spin = false, className, children }: StatusPillProps) {
     return (
@@ -195,7 +195,7 @@ export function PolicyBadge({ status, version }: { status: string; version: numb
 
     return (
         <ExplainedPill tone={tone} icon={ShieldCheck} explanation={`${explain(policyStatusMeaning(status))} ${policyVersionText(version)}`}>
-            {status} <span className="font-normal opacity-80">v{version}</span>
+            {status} <span className="num font-normal">v{version}</span>
         </ExplainedPill>
     );
 }

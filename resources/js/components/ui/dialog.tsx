@@ -78,7 +78,7 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-6 -mb-6 flex flex-col-reverse gap-2 rounded-b-xl border-t border-border-subtle bg-surface-subtle/60 px-6 py-4 sm:flex-row sm:justify-end",
+        "-mx-6 -mb-6 flex flex-col-reverse gap-2 rounded-b-xl border-t border-border-subtle px-6 py-4 sm:flex-row sm:justify-end",
         className
       )}
       {...props}
@@ -93,7 +93,7 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("font-heading text-lg font-semibold leading-snug text-foreground", className)}
+      className={cn("font-heading text-xl font-semibold leading-snug text-foreground", className)}
       {...props}
     />
   )

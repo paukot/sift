@@ -11,21 +11,21 @@ type ScoreTileProps = {
     className?: string;
 };
 
-/** The tile's tint: strong matches stand out, weak ones recede. The number is always shown. */
+/** The tile's tone: strong matches are green, middling ones ink, weak ones recede. The number is always shown. */
 function scoreTone(score: number | null): string {
     if (score === null) {
-        return 'bg-surface-subtle text-muted-foreground ring-border-subtle';
+        return 'text-muted-foreground ring-border-subtle';
     }
 
     if (score >= 80) {
-        return 'bg-success/12 text-success ring-success/30';
+        return 'text-success ring-success/25';
     }
 
     if (score >= 50) {
-        return 'bg-primary/12 text-primary ring-primary/30';
+        return 'text-foreground ring-border';
     }
 
-    return 'bg-muted text-foreground-secondary ring-border';
+    return 'text-muted-foreground ring-border-subtle';
 }
 
 /** The badge that tells a vacancy has been applied to, wherever its score is shown. */
@@ -51,8 +51,8 @@ export default function ScoreTile({ score, size = 'lg', applied = false, classNa
             )}
             title={score === null ? 'No preset of yours matches this listing' : `Match score ${score} of 100`}
         >
-            <span className={cn('leading-tight font-semibold tabular-nums', large ? 'text-3xl' : 'text-xl')}>{score ?? '—'}</span>
-            <span className="text-xs font-medium">{score === null ? 'no match' : 'score'}</span>
+            <span className={cn('num leading-tight font-medium', large ? 'text-3xl' : 'text-xl')}>{score ?? '—'}</span>
+            <span className="text-xs text-muted-foreground">{score === null ? 'no match' : 'score'}</span>
         </div>
     );
 

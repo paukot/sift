@@ -9,9 +9,9 @@ import { cn } from '@/lib/utils';
  */
 export default function SourcesLegend({ className }: { className?: string }) {
     return (
-        <Collapsible className={cn('rounded-xl border border-border bg-card shadow-xs', className)}>
-            <CollapsibleTrigger className="group flex w-full items-center gap-2.5 rounded-xl px-5 py-3.5 text-left text-sm font-medium text-foreground outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring">
-                <CircleHelp className="size-4 text-primary" aria-hidden="true" />
+        <Collapsible className={cn('rounded-xl border border-border bg-card', className)}>
+            <CollapsibleTrigger className="group flex w-full items-center gap-2.5 rounded-xl px-5 py-3.5 text-left text-sm font-medium text-foreground outline-none hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-ring">
+                <CircleHelp className="size-4 text-muted-foreground" aria-hidden="true" />
                 What these labels mean
                 <ChevronDown
                     className="ml-auto size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none"

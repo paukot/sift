@@ -27,7 +27,7 @@ export default function ReasonLine({ reason }: { reason: PreviewReason }) {
                     {reason.evidence.map((entry) => `${entry.key}: ${entry.value}`).join(' · ')}
                 </span>
             )}
-            <span className="font-mono text-xs text-muted-foreground">{reason.code}</span>
+            <span className="num text-xs text-muted-foreground">{reason.code}</span>
         </li>
     );
 }

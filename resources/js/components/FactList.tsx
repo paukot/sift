@@ -42,7 +42,7 @@ export function FactItem({
         return (
             <div className={cn('flex flex-wrap items-baseline gap-x-2 gap-y-1', className)}>
                 <dt className="text-xs font-medium text-muted-foreground">{term}:</dt>
-                <dd className={cn('text-sm leading-6 text-foreground', mono && 'font-mono text-xs break-all')}>{children}</dd>
+                <dd className={cn('text-sm leading-6 text-foreground', mono && 'num text-[13px] break-all')}>{children}</dd>
             </div>
         );
     }
@@ -50,7 +50,7 @@ export function FactItem({
     return (
         <div className={cn('flex flex-col gap-1', className)}>
             <dt className="text-xs font-medium text-muted-foreground">{term}</dt>
-            <dd className={cn('text-sm leading-6 text-foreground', mono && 'font-mono text-xs break-all')}>{children}</dd>
+            <dd className={cn('text-sm leading-6 text-foreground', mono && 'num text-[13px] break-all')}>{children}</dd>
         </div>
     );
 }

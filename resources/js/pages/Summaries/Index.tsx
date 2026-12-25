@@ -3,7 +3,7 @@ import { CircleCheck, CircleX, Coins, Cpu, LoaderCircle, Power, Send, Sparkles, 
 import { useState } from 'react';
 import PageHeader from '@/components/PageHeader';
 import SectionHeader from '@/components/SectionHeader';
-import StatCard from '@/components/StatCard';
+import StatCard, { StatGrid } from '@/components/StatCard';
 import { StatusPill } from '@/components/StatusBadges';
 import { Alert, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -89,18 +89,18 @@ export default function SummariesIndex({ enabled, provider, usage, sources, jobs
 
             <section aria-labelledby="ai-usage" className="flex flex-col gap-4">
                 <SectionHeader id="ai-usage" title="Used today (UTC)" />
-                <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <StatCard label="Requests" value={usage.requests} icon={Send} tone="info" hint={`Limit ${usage.requestsLimit}`} />
-                    <StatCard label="Input tokens" value={usage.inputTokens} icon={Cpu} tone="muted" hint={`Limit ${usage.inputTokensLimit}`} />
-                    <StatCard label="Output tokens" value={usage.outputTokens} icon={Sparkles} tone="default" />
+                <StatGrid className="grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+                    <StatCard label="Requests" value={usage.requests} icon={Send} hint={`Limit ${usage.requestsLimit}`} />
+                    <StatCard label="Input tokens" value={usage.inputTokens} icon={Cpu} hint={`Limit ${usage.inputTokensLimit}`} />
+                    <StatCard label="Output tokens" value={usage.outputTokens} icon={Sparkles} />
                     <StatCard
                         label="Estimated cost"
                         value={usage.priced ? `$${usage.costUsd}` : '—'}
                         icon={Coins}
-                        tone={usage.priced ? 'warning' : 'muted'}
+                        tone={usage.priced ? 'default' : 'muted'}
                         hint={usage.priced ? `Limit $${usage.costLimitUsd}` : 'No token prices configured'}
                     />
-                </dl>
+                </StatGrid>
             </section>
 
             {jobs.length > 0 && (
@@ -110,7 +110,7 @@ export default function SummariesIndex({ enabled, provider, usage, sources, jobs
                         {jobs.map((job) => (
                             <li key={job.state} className="flex items-center justify-between px-5 py-3 text-sm">
                                 <span className="capitalize text-foreground-secondary">{job.state}</span>
-                                <span className="font-semibold tabular-nums text-foreground">{job.count}</span>
+                                <span className="num font-medium text-foreground">{job.count}</span>
                             </li>
                         ))}
                     </ul>

@@ -5,7 +5,7 @@ import HealthSummary from '@/components/HealthSummary';
 import MySearchSection from '@/components/MySearchSection';
 import PageHeader from '@/components/PageHeader';
 import SectionHeader from '@/components/SectionHeader';
-import StatCard from '@/components/StatCard';
+import StatCard, { StatGrid } from '@/components/StatCard';
 import { Button } from '@/components/ui/button';
 import type { DashboardPageProps } from '@/contracts/pages';
 
@@ -90,7 +90,7 @@ export default function Dashboard({ mySearch, counts, listingCounts, openQuarant
                                     </>
                                 }
                             />
-                            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                            <StatGrid className="grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
                                 <StatCard label="Total listings" value={listingCounts.total} icon={BriefcaseBusiness} />
                                 <StatCard label="Active" value={listingCounts.active} icon={CircleCheck} tone="success" />
                                 <StatCard label="Stale" value={listingCounts.stale} icon={TriangleAlert} tone="warning" />
@@ -107,7 +107,7 @@ export default function Dashboard({ mySearch, counts, listingCounts, openQuarant
                                         </span>
                                     }
                                 />
-                            </dl>
+                            </StatGrid>
                         </section>
                     </>
                 )}

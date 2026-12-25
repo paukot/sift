@@ -563,7 +563,7 @@ function BoardsPanel({
                                 {summary.interval !== null ? ` · ${summary.interval}m` : ''}
                             </span>
                             {summary.ownWindow && (
-                                <span className="rounded-md bg-info/12 px-1.5 py-0.5 text-[10px] font-medium text-info">
+                                <span className="rounded-md border border-border px-1.5 py-0.5 text-[11px] font-medium text-foreground-secondary">
                                     Own window
                                 </span>
                             )}
@@ -960,7 +960,7 @@ export default function SettingsIndex({ groups, discordTestUrl, presetsUrl, time
                 icon: Clock,
                 group: 'workspace',
                 badge: anyTime ? (
-                    <span className="rounded-md bg-info/15 px-1.5 py-0.5 text-[10px] font-medium text-info">24/7</span>
+                    <span className="rounded-md border border-border px-1.5 py-0.5 text-[11px] font-medium text-foreground-secondary">24/7</span>
                 ) : undefined,
             });
         }

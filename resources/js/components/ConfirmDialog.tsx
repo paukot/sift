@@ -63,17 +63,11 @@ export default function ConfirmDialog({
                 }}
             >
                 <AlertDialogHeader>
-                    <span
-                        className={cn(
-                            'mb-1 flex size-10 items-center justify-center rounded-full ring-1 ring-inset',
-                            confirmTone === 'danger'
-                                ? 'bg-destructive/12 text-destructive ring-destructive/25'
-                                : 'bg-primary/12 text-primary ring-primary/25',
-                        )}
+                    <TriangleAlert
+                        className={cn('mb-1 size-6', confirmTone === 'danger' ? 'text-destructive' : 'text-muted-foreground')}
+                        strokeWidth={1.5}
                         aria-hidden="true"
-                    >
-                        <TriangleAlert className="size-5" />
-                    </span>
+                    />
                     <AlertDialogTitle>{title}</AlertDialogTitle>
                     <AlertDialogDescription>{description}</AlertDialogDescription>
                 </AlertDialogHeader>

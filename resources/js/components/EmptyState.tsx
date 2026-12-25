@@ -18,20 +18,13 @@ export default function EmptyState({ title, children, icon: Icon = Inbox, action
     return (
         <div
             className={cn(
-                'flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-surface-subtle/60 px-6 text-center',
+                'flex flex-col items-center justify-center gap-3 rounded-xl border border-border bg-surface-subtle px-6 text-center',
                 compact ? 'py-6' : 'py-12',
                 className,
             )}
         >
-            <span
-                className={cn(
-                    'flex items-center justify-center rounded-full border border-border-subtle bg-muted text-muted-foreground',
-                    compact ? 'size-9' : 'size-11',
-                )}
-            >
-                <Icon className={compact ? 'size-4' : 'size-5'} aria-hidden="true" />
-            </span>
-            {title !== undefined && <p className="text-sm font-semibold text-foreground">{title}</p>}
+            <Icon className={cn('text-muted-foreground', compact ? 'size-5' : 'size-6')} strokeWidth={1.5} aria-hidden="true" />
+            {title !== undefined && <p className="text-base font-semibold text-foreground">{title}</p>}
             {children !== undefined && <div className="max-w-md text-sm leading-6 text-muted-foreground">{children}</div>}
             {action}
         </div>
