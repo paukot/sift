@@ -52,12 +52,12 @@ function UserMenu() {
                     <DropdownMenuTrigger asChild>
                         <SidebarMenuButton size="lg" className="data-open:bg-sidebar-accent">
                             <Avatar className="size-8 rounded-lg">
-                                <AvatarFallback className="rounded-lg bg-primary/15 text-xs font-semibold text-primary">
+                                <AvatarFallback className="num rounded-lg border border-sidebar-border bg-sidebar text-xs font-medium text-foreground">
                                     {initials(user.name)}
                                 </AvatarFallback>
                             </Avatar>
                             <span className="grid flex-1 text-left leading-tight">
-                                <span className="truncate font-medium">{user.name}</span>
+                                <span className="truncate font-medium text-foreground">{user.name}</span>
                                 <span className="truncate text-xs text-muted-foreground">{user.timezone}</span>
                             </span>
                             <ChevronsUpDown className="ml-auto" aria-hidden="true" />
@@ -120,7 +120,7 @@ export default function AppSidebar() {
 
     return (
         <Sidebar collapsible="icon">
-            <SidebarHeader>
+            <SidebarHeader className="h-14 justify-center border-b border-sidebar-border py-0">
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild tooltip={appName}>
@@ -129,7 +129,7 @@ export default function AppSidebar() {
                                     <Funnel className="size-4!" aria-hidden="true" />
                                 </span>
                                 <span className="grid flex-1 text-left leading-tight">
-                                    <span className="truncate font-semibold tracking-tight">{appName}</span>
+                                    <span className="truncate font-semibold text-foreground">{appName}</span>
                                     <span className="truncate text-xs text-muted-foreground">Job market radar</span>
                                 </span>
                             </Link>
@@ -154,7 +154,6 @@ export default function AppSidebar() {
                                                     asChild
                                                     isActive={current}
                                                     tooltip={item.title}
-                                                    className="data-active:[&>svg]:text-primary"
                                                 >
                                                     <Link
                                                         href={item.href}
@@ -175,7 +174,7 @@ export default function AppSidebar() {
                 </nav>
             </SidebarContent>
 
-            <SidebarFooter>
+            <SidebarFooter className="border-t border-sidebar-border">
                 <UserMenu />
             </SidebarFooter>
             <SidebarRail />

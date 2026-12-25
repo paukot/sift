@@ -3,7 +3,7 @@ import { Funnel, LoaderCircle, LogIn } from 'lucide-react';
 import type { FormEvent } from 'react';
 import FormField from '@/components/FormField';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -25,33 +25,23 @@ export default function Login(_props: LoginPageProps) {
     return (
         <>
             <Head title="Log in" />
-            <main className="relative flex min-h-svh items-center justify-center overflow-hidden px-4 py-12">
-                <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-[-20%] left-1/2 size-[42rem] -translate-x-1/2 rounded-full bg-primary/12 blur-3xl"
-                />
-                <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgb(255_255_255/0.05)_1px,transparent_0)] bg-size-[24px_24px] mask-[radial-gradient(ellipse_at_center,black_30%,transparent_75%)]"
-                />
+            <main className="flex min-h-svh items-center justify-center px-4 py-12">
+                <div className="flex w-full max-w-sm flex-col gap-8">
+                    <div className="flex flex-col gap-3">
+                        <span className="mb-3 flex size-10 items-center justify-center rounded-lg border border-border text-primary">
+                            <Funnel className="size-5" aria-hidden="true" />
+                        </span>
+                        <p className="eyebrow">Job market radar</p>
+                        <h1 className="text-3xl font-normal tracking-[-0.025em] text-foreground">Log in to {appName}</h1>
+                    </div>
 
-                <div className="relative flex w-full max-w-sm flex-col items-center gap-6">
-                    <span className="flex size-12 items-center justify-center rounded-xl border border-border text-primary">
-                        <Funnel className="size-6" aria-hidden="true" />
-                    </span>
-
-                    <Card className="w-full bg-card/90 backdrop-blur-xl">
-                        <CardHeader className="text-center">
-                            <CardTitle>
-                                <h1 className="text-xl font-semibold tracking-tight text-foreground">Log in to {appName}</h1>
-                            </CardTitle>
-                            <CardDescription>Your job market radar.</CardDescription>
-                        </CardHeader>
+                    <Card className="bg-surface-subtle">
                         <CardContent>
                             <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
                                 <FormField label="Email" htmlFor="email" error={errors.email} required>
                                     <Input
                                         id="email"
+                                        className="h-11 bg-background"
                                         name="email"
                                         type="email"
                                         autoComplete="username"
@@ -66,6 +56,7 @@ export default function Login(_props: LoginPageProps) {
                                 <FormField label="Password" htmlFor="password" error={errors.password} required>
                                     <Input
                                         id="password"
+                                        className="h-11 bg-background"
                                         name="password"
                                         type="password"
                                         autoComplete="current-password"
