@@ -1,5 +1,6 @@
 import { useForm } from '@inertiajs/react';
 import { type FormEvent, useId, useState } from 'react';
+import CvSelect, { useDefaultCv } from '@/components/CvSelect';
 import FieldError from '@/components/FieldError';
 import FormField from '@/components/FormField';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,7 @@ type TrackFields = {
     follow_up_on: string;
     next_action: string;
     notes: string;
+    cv_id: string;
 };
 
 /**
@@ -49,6 +51,7 @@ export default function TrackApplicationForm({
         follow_up_on: suggestedFollowUp({ applied_on: today, status: 'applied' }, today, followUpDays),
         next_action: '',
         notes: '',
+        cv_id: useDefaultCv(),
     });
 
     const [followUpChosen, setFollowUpChosen] = useState(false);
@@ -108,6 +111,7 @@ export default function TrackApplicationForm({
                     ))}
                 </NativeSelect>
             </FormField>
+            <CvSelect value={form.data.cv_id} onChange={(value) => form.setData('cv_id', value)} error={form.errors.cv_id} />
             <FormField label="Stage" htmlFor={`${ids}-status`} error={form.errors.status}>
                 <NativeSelect
                     id={`${ids}-status`}

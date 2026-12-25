@@ -2,11 +2,15 @@
 
 namespace App\Http\Middleware;
 
+use App\Modules\Workflow\Application\ReadApplicationKit;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
 {
+    /** The pages that record an application or show the saved answers. */
+    private const KIT_ROUTES = ['feed.*', 'clusters.*', 'applications.*', 'listings.*'];
+
     /**
      * The root template that's loaded on the first page visit.
      *
@@ -49,6 +53,7 @@ class HandleInertiaRequests extends Middleware
                 'sources' => route('operations.sources.index', absolute: false),
                 'feed' => route('feed.index', absolute: false),
                 'applications' => route('applications.index', absolute: false),
+                'applicationKit' => route('applications.kit.index', absolute: false),
                 'analytics' => route('analytics.index', absolute: false),
                 'duplicates' => route('duplicates.index', absolute: false),
                 'listings' => route('listings.index', absolute: false),
@@ -72,6 +77,10 @@ class HandleInertiaRequests extends Middleware
                     'isAdmin' => $user->isAdmin(),
                 ],
             ],
+            // The user's own CVs and answers, for the pages with an application form or copy buttons.
+            'kit' => fn (): ?array => $user !== null && $request->routeIs(...self::KIT_ROUTES)
+                ? app(ReadApplicationKit::class)((string) $user->getKey())->toArray()
+                : null,
             'flash' => [
                 'success' => fn (): mixed => $request->session()->get('success'),
                 'error' => fn (): mixed => $request->session()->get('error'),

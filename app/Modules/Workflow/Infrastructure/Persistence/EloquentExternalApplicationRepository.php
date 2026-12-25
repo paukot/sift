@@ -84,7 +84,7 @@ final class EloquentExternalApplicationRepository implements ExternalApplication
     }
 
     /**
-     * @return array<string, string|null>
+     * @return array<string, string|bool|null>
      */
     private function columns(ExternalApplication $application): array
     {
@@ -100,7 +100,25 @@ final class EloquentExternalApplicationRepository implements ExternalApplication
             'follow_up_on' => $details->followUpOn?->format('Y-m-d'),
             'next_action' => $details->nextAction,
             'notes' => $details->notes,
+            'cv_id' => $details->cvId,
+            ...$this->interview($details->status),
         ];
+    }
+
+    /**
+     * Whether the application got as far as an interview, which has to outlive
+     * a later rejection. Back at Applied it starts over; a stage that says
+     * nothing about it leaves it alone.
+     *
+     * @return array{had_interview?: bool}
+     */
+    private function interview(JobStatus $status): array
+    {
+        return match ($status) {
+            JobStatus::Interviewing, JobStatus::Offer => ['had_interview' => true],
+            JobStatus::Applied => ['had_interview' => false],
+            default => [],
+        };
     }
 
     private function application(ExternalApplicationRecord $record): ExternalApplication
@@ -118,6 +136,7 @@ final class EloquentExternalApplicationRepository implements ExternalApplication
                 followUpOn: $record->follow_up_on,
                 nextAction: $record->next_action,
                 notes: $record->notes,
+                cvId: $record->cv_id,
             ),
             createdAt: $record->created_at,
             updatedAt: $record->updated_at,

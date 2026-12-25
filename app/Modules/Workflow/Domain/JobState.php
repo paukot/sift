@@ -29,6 +29,7 @@ final readonly class JobState
         public ?string $nextAction,
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
+        public ?string $cvId = null,
     ) {}
 
     /**
@@ -51,10 +52,11 @@ final readonly class JobState
     /**
      * @param  DateTimeImmutable|null  $appliedAt  when the application was sent, for a move to Applied; the move's own time when omitted
      * @param  string|null  $appliedListingId  the source listing the user applied through, for a move to Applied
+     * @param  string|null  $cvId  the CV it was sent with, for a move to Applied; the one already named stays when omitted
      *
      * @throws InvalidJobTransition
      */
-    public function transitionedTo(JobStatus $target, DateTimeImmutable $at, ?DateTimeImmutable $appliedAt = null, ?string $appliedListingId = null): self
+    public function transitionedTo(JobStatus $target, DateTimeImmutable $at, ?DateTimeImmutable $appliedAt = null, ?string $appliedListingId = null, ?string $cvId = null): self
     {
         if (! $this->status->canMoveTo($target)) {
             throw InvalidJobTransition::between($this->status, $target);
@@ -76,6 +78,7 @@ final readonly class JobState
             nextAction: $this->nextAction,
             createdAt: $this->createdAt,
             updatedAt: $at,
+            cvId: $isApplication ? ($cvId ?? $this->cvId) : $this->cvId,
         );
     }
 
@@ -108,6 +111,7 @@ final readonly class JobState
             nextAction: $this->nextAction,
             createdAt: $this->createdAt,
             updatedAt: $at,
+            cvId: $this->cvId,
         );
     }
 
@@ -136,6 +140,7 @@ final readonly class JobState
             nextAction: $this->nextAction,
             createdAt: $this->createdAt,
             updatedAt: $at,
+            cvId: $this->cvId,
         );
     }
 
@@ -158,6 +163,30 @@ final readonly class JobState
             nextAction: $nextAction,
             createdAt: $this->createdAt,
             updatedAt: $at,
+            cvId: $this->cvId,
+        );
+    }
+
+    /**
+     * Names the CV the application was sent with, or none.
+     */
+    public function withCv(?string $cvId, DateTimeImmutable $at): self
+    {
+        return new self(
+            id: $this->id,
+            userId: $this->userId,
+            clusterId: $this->clusterId,
+            status: $this->status,
+            appliedListingId: $this->appliedListingId,
+            savedAt: $this->savedAt,
+            appliedAt: $this->appliedAt,
+            dismissedAt: $this->dismissedAt,
+            archivedAt: $this->archivedAt,
+            followUpOn: $this->followUpOn,
+            nextAction: $this->nextAction,
+            createdAt: $this->createdAt,
+            updatedAt: $at,
+            cvId: $cvId,
         );
     }
 }

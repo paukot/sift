@@ -38,11 +38,14 @@ use App\Modules\Settings\Presentation\Http\Controllers\SettingsController;
 use App\Modules\Summaries\Presentation\Http\Controllers\AiSettingsController;
 use App\Modules\Summaries\Presentation\Http\Controllers\ListingSummaryController;
 use App\Modules\Workflow\Presentation\Http\Controllers\ApplicationController;
+use App\Modules\Workflow\Presentation\Http\Controllers\ApplicationKitController;
 use App\Modules\Workflow\Presentation\Http\Controllers\BlockedCompanyController;
 use App\Modules\Workflow\Presentation\Http\Controllers\BulkJobController;
+use App\Modules\Workflow\Presentation\Http\Controllers\CvController;
 use App\Modules\Workflow\Presentation\Http\Controllers\JobNoteController;
 use App\Modules\Workflow\Presentation\Http\Controllers\JobStateController;
 use App\Modules\Workflow\Presentation\Http\Controllers\JobTagController;
+use App\Modules\Workflow\Presentation\Http\Controllers\SavedAnswerController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function (): void {
@@ -72,6 +75,17 @@ Route::middleware('auth')->group(function (): void {
             Route::get('/', [ApplicationController::class, 'index'])->name('index');
             Route::post('/', [ApplicationController::class, 'store'])->name('store');
             Route::post('/vacancies', [ApplicationController::class, 'track'])->name('track');
+            Route::prefix('kit')->name('kit.')->group(function (): void {
+                Route::get('/', ApplicationKitController::class)->name('index');
+                Route::post('/cvs', [CvController::class, 'store'])->name('cvs.store');
+                Route::put('/cvs/{cv}', [CvController::class, 'update'])->whereUuid('cv')->name('cvs.update');
+                Route::delete('/cvs/{cv}', [CvController::class, 'destroy'])->whereUuid('cv')->name('cvs.destroy');
+                Route::post('/cvs/{cv}/offer', [CvController::class, 'offer'])->whereUuid('cv')->name('cvs.offer');
+                Route::get('/cvs/{cv}/file', [CvController::class, 'file'])->whereUuid('cv')->name('cvs.file');
+                Route::post('/answers', [SavedAnswerController::class, 'store'])->name('answers.store');
+                Route::put('/answers/{answer}', [SavedAnswerController::class, 'update'])->whereUuid('answer')->name('answers.update');
+                Route::delete('/answers/{answer}', [SavedAnswerController::class, 'destroy'])->whereUuid('answer')->name('answers.destroy');
+            });
             Route::prefix('/{application}')->whereUuid('application')->group(function (): void {
                 Route::put('/', [ApplicationController::class, 'update'])->name('update');
                 Route::post('/stage', [ApplicationController::class, 'stage'])->name('stage');
@@ -84,6 +98,7 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/status', [JobStateController::class, 'transition'])->name('status');
             Route::post('/restore', [JobStateController::class, 'restore'])->name('restore');
             Route::put('/follow-up', [JobStateController::class, 'followUp'])->name('follow-up');
+            Route::put('/cv', [JobStateController::class, 'cv'])->name('cv');
             Route::post('/notes', [JobNoteController::class, 'store'])->name('notes.store');
             Route::delete('/notes/{note}', [JobNoteController::class, 'destroy'])->name('notes.destroy');
             Route::post('/tags', [JobTagController::class, 'store'])->name('tags.store');

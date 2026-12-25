@@ -51,6 +51,12 @@ Schedule::command('analytics:build')
     ->withoutOverlapping(15)
     ->onOneServer();
 
+// Before retention, while the text of the ads is still stored.
+Schedule::command('workflow:keep-ads')
+    ->dailyAt('02:15')
+    ->withoutOverlapping(30)
+    ->onOneServer();
+
 // Retention (docs/09, section 6): after the raw prune, before the working day.
 Schedule::command('retention:purge')
     ->dailyAt('02:30')

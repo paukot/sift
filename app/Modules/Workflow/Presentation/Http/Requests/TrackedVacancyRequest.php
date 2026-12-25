@@ -24,6 +24,7 @@ final class TrackedVacancyRequest extends WorkflowRequest
             'follow_up_on' => ['nullable', 'date_format:Y-m-d'],
             'next_action' => ['nullable', 'string', 'max:200'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'cv_id' => ['nullable', 'uuid'],
         ];
     }
 
@@ -32,7 +33,7 @@ final class TrackedVacancyRequest extends WorkflowRequest
      */
     public function attributes(): array
     {
-        return ['cluster_id' => 'vacancy', 'applied_on' => 'application date', 'applied_listing_id' => 'board', 'status' => 'stage', 'follow_up_on' => 'follow-up date'];
+        return ['cluster_id' => 'vacancy', 'applied_on' => 'application date', 'applied_listing_id' => 'board', 'status' => 'stage', 'follow_up_on' => 'follow-up date', 'cv_id' => 'CV'];
     }
 
     public function vacancy(): TrackedVacancyInput
@@ -45,6 +46,7 @@ final class TrackedVacancyRequest extends WorkflowRequest
             followUpOn: $this->optionalString('follow_up_on'),
             nextAction: $this->optionalString('next_action'),
             notes: $this->optionalString('notes'),
+            cvId: $this->cvId(),
         );
     }
 }

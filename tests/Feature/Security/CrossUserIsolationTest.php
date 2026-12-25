@@ -9,6 +9,7 @@ use App\Modules\Matching\Application\ActivatePresetVersion;
 use App\Modules\Matching\Application\CreatePreset;
 use App\Modules\Notifications\Infrastructure\Models\NotificationChannelModel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Route as RegisteredRoute;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +46,8 @@ class CrossUserIsolationTest extends TestCase
     /** Aimed at one of the admin's records: a member finds nothing there. */
     private const FOREIGN_RECORD_ROUTES = [
         'applications.update', 'applications.stage', 'applications.follow-up', 'applications.destroy',
+        'applications.kit.cvs.update', 'applications.kit.cvs.destroy', 'applications.kit.cvs.offer', 'applications.kit.cvs.file',
+        'applications.kit.answers.update', 'applications.kit.answers.destroy',
         'workflow.notes.destroy', 'workflow.tags.destroy',
         'presets.show', 'presets.update', 'presets.destroy', 'presets.enabled.update', 'presets.duplicate', 'presets.export',
         'presets.versions.create', 'presets.versions.store', 'presets.versions.preview', 'presets.versions.activate',
@@ -56,14 +59,15 @@ class CrossUserIsolationTest extends TestCase
 
     /** Pages and exports: they show a member only their own rows. */
     private const OWN_DATA_PAGES = [
-        'dashboard', 'feed.index', 'feed.export', 'clusters.show', 'applications.index', 'analytics.index', 'analytics.export',
+        'dashboard', 'feed.index', 'feed.export', 'clusters.show', 'applications.index', 'applications.kit.index', 'analytics.index', 'analytics.export',
         'presets.index', 'presets.create', 'presets.terms', 'notifications.index', 'summaries.index',
         'settings.blocked-companies.index', 'account.show',
     ];
 
     /** Writes that can only ever create or change the member's own rows. */
     private const OWN_DATA_WRITES = [
-        'applications.store', 'applications.track', 'workflow.status', 'workflow.restore', 'workflow.follow-up', 'workflow.notes.store',
+        'applications.store', 'applications.track', 'workflow.status', 'workflow.restore', 'workflow.follow-up', 'workflow.cv', 'workflow.notes.store',
+        'applications.kit.cvs.store', 'applications.kit.answers.store',
         'workflow.tags.store', 'workflow.bulk', 'workflow.undo', 'presets.store', 'presets.preview', 'notifications.channels.store',
         'notifications.rules.store', 'settings.blocked-companies.store', 'settings.timezone', 'account.update',
         'account.password', 'summaries.settings.update', 'summaries.generate',
@@ -72,7 +76,7 @@ class CrossUserIsolationTest extends TestCase
     /** Words that only the admin's private data contains. */
     private const SECRETS = [
         'AdminSecretPreset', 'AdminSecretNote', 'admin-secret-tag', 'AdminSecretNextAction', 'AdminSecretCorp',
-        'AdminSecretChannel', 'AdminSecretReason', 'AdminSecretBlocked',
+        'AdminSecretChannel', 'AdminSecretReason', 'AdminSecretBlocked', 'AdminSecretCv', 'AdminSecretAnswer', 'AdminSecretAd',
     ];
 
     private const UNKNOWN_ID = '01a00000-0000-7000-8000-000000000000';
@@ -166,6 +170,12 @@ class CrossUserIsolationTest extends TestCase
             'applications.stage' => ['post', [$this->owned['application']], ['status' => 'offer']],
             'applications.follow-up' => ['put', [$this->owned['application']], ['follow_up_on' => '2026-12-31']],
             'applications.destroy' => ['delete', [$this->owned['application']], []],
+            'applications.kit.cvs.update' => ['put', [$this->owned['cv']], ['name' => 'Hijacked']],
+            'applications.kit.cvs.destroy' => ['delete', [$this->owned['cv']], []],
+            'applications.kit.cvs.offer' => ['post', [$this->owned['cv']], []],
+            'applications.kit.cvs.file' => ['get', [$this->owned['cv']], []],
+            'applications.kit.answers.update' => ['put', [$this->owned['answer']], ['label' => 'Hijacked', 'body' => 'Hijacked']],
+            'applications.kit.answers.destroy' => ['delete', [$this->owned['answer']], []],
             'workflow.notes.destroy' => ['delete', [$this->owned['cluster'], $this->owned['note']], []],
             'workflow.tags.destroy' => ['delete', [$this->owned['cluster'], $this->owned['tag']], []],
             'presets.show' => ['get', [$preset], []],
@@ -211,6 +221,17 @@ class CrossUserIsolationTest extends TestCase
 
         $this->assertSame(0, DB::table('notification_rules')->where('user_id', $this->member->id)->count());
         $this->assertSame(0, DB::table('notification_channels')->where('user_id', $this->member->id)->whereNotNull('fallback_channel_id')->count());
+    }
+
+    public function test_a_member_cannot_send_the_admins_cv(): void
+    {
+        $this->post(route('workflow.status', $this->owned['cluster']), ['status' => 'applied', 'cv_id' => $this->owned['cv']])->assertSessionHas('error');
+        $this->post(route('applications.store'), [
+            'company' => 'Mine', 'title' => 'Engineer', 'applied_on' => '2026-12-01', 'status' => 'applied', 'cv_id' => $this->owned['cv'],
+        ])->assertSessionHas('error');
+
+        $this->assertSame(0, DB::table('user_job_states')->where('user_id', $this->member->id)->count());
+        $this->assertSame(0, DB::table('user_external_applications')->where('user_id', $this->member->id)->count());
     }
 
     public function test_a_member_cannot_ask_for_source_health_alerts(): void
@@ -265,6 +286,7 @@ class CrossUserIsolationTest extends TestCase
         $this->post(route('workflow.restore', $cluster));
         $this->put(route('workflow.follow-up', $cluster), ['follow_up_on' => '2026-12-30', 'next_action' => 'Mine']);
         $this->post(route('workflow.notes.store', $cluster), ['body' => 'Mine']);
+        $this->put(route('workflow.cv', $cluster), ['cv_id' => $this->owned['cv']]);
         $this->post(route('workflow.tags.store', $cluster), ['name' => 'mine']);
         $this->post(route('workflow.bulk'), ['cluster_ids' => [$cluster], 'action' => 'dismiss']);
         $this->post(route('settings.blocked-companies.store'), ['name' => 'Acme Sp. z o.o.']);
@@ -283,6 +305,7 @@ class CrossUserIsolationTest extends TestCase
             'feed.export' => route('feed.export'),
             'clusters.show' => route('clusters.show', $this->owned['cluster']),
             'applications.index' => route('applications.index'),
+            'applications.kit.index' => route('applications.kit.index'),
             'analytics.index' => route('analytics.index', ['section' => 'funnel']),
             'analytics.export' => route('analytics.export', ['section' => 'funnel', 'chart' => 'funnel_presets']),
             'presets.index' => route('presets.index', ['archived' => 1]),
@@ -326,7 +349,7 @@ class CrossUserIsolationTest extends TestCase
     {
         $tables = [
             'user_job_states' => 'user_id', 'user_job_notes' => 'user_id', 'tags' => 'user_id',
-            'user_external_applications' => 'user_id', 'role_presets' => 'owner_user_id', 'employer_blocks' => 'user_id',
+            'user_external_applications' => 'user_id', 'user_cvs' => 'user_id', 'user_saved_answers' => 'user_id', 'role_presets' => 'owner_user_id', 'employer_blocks' => 'user_id',
             'notification_channels' => 'user_id', 'notification_rules' => 'user_id', 'notification_outbox' => 'user_id',
         ];
         $rows = [];
@@ -385,7 +408,14 @@ class CrossUserIsolationTest extends TestCase
         $this->record($this->newRun(), ['externalId' => 'offer-1']);
         $cluster = JobClusterRecord::query()->firstOrFail()->id;
 
-        $this->post(route('workflow.status', $cluster), ['status' => 'applied']);
+        $this->post(route('applications.kit.cvs.store'), [
+            'name' => 'AdminSecretCv', 'file' => UploadedFile::fake()->createWithContent('cv.pdf', "%PDF-1.4\nAdminSecretCv"),
+        ]);
+        $this->post(route('applications.kit.answers.store'), ['label' => 'Notice period', 'body' => 'AdminSecretAnswer']);
+        $cv = (string) DB::table('user_cvs')->value('id');
+        $this->post(route('workflow.status', $cluster), ['status' => 'applied', 'cv_id' => $cv]);
+        // The listing itself is shared, so only the admin's copy of it carries the word.
+        DB::table('user_kept_ads')->where('user_id', $this->admin->id)->update(['description' => 'AdminSecretAd']);
         $this->post(route('workflow.notes.store', $cluster), ['body' => 'AdminSecretNote']);
         $this->post(route('workflow.tags.store', $cluster), ['name' => 'admin-secret-tag']);
         $this->put(route('workflow.follow-up', $cluster), ['follow_up_on' => '2026-12-12', 'next_action' => 'AdminSecretNextAction']);
@@ -406,6 +436,8 @@ class CrossUserIsolationTest extends TestCase
             'version' => $version->id,
             'cluster' => $cluster,
             'note' => (string) DB::table('user_job_notes')->where('user_id', $this->admin->id)->value('id'),
+            'cv' => $cv,
+            'answer' => (string) DB::table('user_saved_answers')->value('id'),
             'tag' => (string) DB::table('tags')->where('user_id', $this->admin->id)->value('id'),
             'application' => (string) DB::table('user_external_applications')->value('id'),
             'channel' => $channel,

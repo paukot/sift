@@ -29,6 +29,14 @@ class WorkflowRequest extends FormRequest
         return (string) $this->user()?->getKey();
     }
 
+    /**
+     * The CV an application was sent with, for the requests that carry one.
+     */
+    public function cvId(): ?string
+    {
+        return $this->optionalString('cv_id');
+    }
+
     protected function optionalString(string $key): ?string
     {
         return $this->filled($key) ? $this->string($key)->toString() : null;

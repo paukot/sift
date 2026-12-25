@@ -7,6 +7,7 @@ use App\Modules\Workflow\Application\Contracts\ClusterWorkflowReconciler;
 use App\Modules\Workflow\Application\Contracts\JobNoteRepository;
 use App\Modules\Workflow\Application\Contracts\JobStateRepository;
 use App\Modules\Workflow\Application\Contracts\JobTagRepository;
+use App\Modules\Workflow\Application\Contracts\KeptAdRepository;
 use App\Modules\Workflow\Domain\ChangeOrigin;
 use App\Modules\Workflow\Domain\JobState;
 use App\Modules\Workflow\Domain\JobStateChange;
@@ -26,6 +27,8 @@ use Illuminate\Support\Str;
  *   recorded on the survivor and absorbed's own events stay untouched on the
  *   absorbed cluster (visible through merge lineage).
  * - Earliest follow-up date wins.
+ * - The CV sent and the kept copy of the ad come along unless the survivor has
+ *   its own.
  */
 final readonly class ReconcileWorkflowOnClusterMerge implements ClusterWorkflowReconciler
 {
@@ -33,6 +36,7 @@ final readonly class ReconcileWorkflowOnClusterMerge implements ClusterWorkflowR
         private JobStateRepository $states,
         private JobNoteRepository $notes,
         private JobTagRepository $tags,
+        private KeptAdRepository $keptAds,
         private FeedWorkflowStatusWriter $feed,
     ) {}
 
@@ -75,6 +79,7 @@ final readonly class ReconcileWorkflowOnClusterMerge implements ClusterWorkflowR
         foreach ($userIds as $userId) {
             $this->notes->moveCluster($userId, $absorbedClusterId, $survivorClusterId);
             $this->tags->moveCluster($userId, $absorbedClusterId, $survivorClusterId);
+            $this->keptAds->moveCluster($userId, $absorbedClusterId, $survivorClusterId);
             $this->reconcileUserState($userId, $survivorClusterId, $absorbedClusterId, $at);
         }
     }
@@ -107,6 +112,7 @@ final readonly class ReconcileWorkflowOnClusterMerge implements ClusterWorkflowR
                 nextAction: $absorbed->nextAction,
                 createdAt: $absorbed->createdAt,
                 updatedAt: $at,
+                cvId: $absorbed->cvId,
             );
 
             $this->states->insertState($moved);
@@ -146,6 +152,7 @@ final readonly class ReconcileWorkflowOnClusterMerge implements ClusterWorkflowR
             nextAction: $nextAction,
             createdAt: min($survivor->createdAt, $absorbed->createdAt),
             updatedAt: $at,
+            cvId: $survivor->cvId ?? $absorbed->cvId,
         );
 
         $this->states->save($merged);

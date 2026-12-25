@@ -32,6 +32,7 @@ final readonly class ExternalApplicationDetails
         public ?DateTimeImmutable $followUpOn,
         public ?string $nextAction,
         public ?string $notes,
+        public ?string $cvId = null,
     ) {}
 
     /**
@@ -50,6 +51,7 @@ final readonly class ExternalApplicationDetails
         ?string $nextAction,
         ?string $notes,
         DateTimeImmutable $today,
+        ?string $cvId = null,
     ): self {
         $applied = self::date($appliedOn, 'The application date');
 
@@ -69,6 +71,7 @@ final readonly class ExternalApplicationDetails
             followUpOn: $followUp === null ? null : self::date($followUp, 'The follow-up date'),
             nextAction: self::optional($nextAction, self::MAX_ACTION_LENGTH, 'The next action'),
             notes: self::optional($notes, self::MAX_NOTES_LENGTH, 'The notes'),
+            cvId: $cvId,
         );
     }
 
@@ -85,8 +88,9 @@ final readonly class ExternalApplicationDetails
         ?DateTimeImmutable $followUpOn,
         ?string $nextAction,
         ?string $notes,
+        ?string $cvId = null,
     ): self {
-        return new self($company, $title, $url, $appliedOn, $status, $channel, $followUpOn, $nextAction, $notes);
+        return new self($company, $title, $url, $appliedOn, $status, $channel, $followUpOn, $nextAction, $notes, $cvId);
     }
 
     /**
@@ -97,7 +101,7 @@ final readonly class ExternalApplicationDetails
      */
     public function atStage(string $status): self
     {
-        return new self($this->company, $this->title, $this->url, $this->appliedOn, self::stage($status), $this->channel, $this->followUpOn, $this->nextAction, $this->notes);
+        return new self($this->company, $this->title, $this->url, $this->appliedOn, self::stage($status), $this->channel, $this->followUpOn, $this->nextAction, $this->notes, $this->cvId);
     }
 
     /**
@@ -114,6 +118,7 @@ final readonly class ExternalApplicationDetails
             $date === null ? null : self::date($date, 'The follow-up date'),
             self::optional($nextAction, self::MAX_ACTION_LENGTH, 'The next action'),
             $this->notes,
+            $this->cvId,
         );
     }
 

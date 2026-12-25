@@ -14,6 +14,7 @@ final class TransitionJobStateRequest extends WorkflowRequest
             'reason' => ['nullable', 'string', 'max:500'],
             'applied_on' => ['nullable', 'date_format:Y-m-d'],
             'applied_listing_id' => ['nullable', 'uuid'],
+            'cv_id' => ['nullable', 'uuid'],
         ];
     }
 

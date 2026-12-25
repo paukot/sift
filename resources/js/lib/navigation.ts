@@ -6,6 +6,7 @@ import {
     ChartColumn,
     CircleUser,
     Copy,
+    FileText,
     LayoutDashboard,
     type LucideIcon,
     Rss,
@@ -54,7 +55,14 @@ function allGroups(nav: SharedNav): NavGroup[] {
             items: [
                 { title: 'Dashboard', href: nav.dashboard, icon: LayoutDashboard, matches: (path) => path === nav.dashboard },
                 { title: 'Feed', href: nav.feed, icon: Rss, matches: (path) => feed(path) || clusters(path) },
-                { title: 'Applications', href: nav.applications, icon: Send, matches: startsWith(nav.applications) },
+                {
+                    title: 'Applications',
+                    href: nav.applications,
+                    icon: Send,
+                    // The kit has an entry of its own although it lives under applications.
+                    matches: (path) => startsWith(nav.applications)(path) && !startsWith(nav.applicationKit)(path),
+                },
+                { title: 'CVs and answers', href: nav.applicationKit, icon: FileText, matches: startsWith(nav.applicationKit) },
                 { title: 'Analytics', href: nav.analytics, icon: ChartColumn, matches: startsWith(nav.analytics) },
             ],
         },

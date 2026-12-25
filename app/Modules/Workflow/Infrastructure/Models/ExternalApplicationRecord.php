@@ -24,10 +24,12 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $follow_up_on
  * @property string|null $next_action
  * @property string|null $notes
+ * @property string|null $cv_id
+ * @property bool $had_interview
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
-#[Fillable(['user_id', 'company', 'title', 'url', 'applied_on', 'status', 'channel', 'follow_up_on', 'next_action', 'notes'])]
+#[Fillable(['user_id', 'company', 'title', 'url', 'applied_on', 'status', 'channel', 'follow_up_on', 'next_action', 'notes', 'cv_id', 'had_interview'])]
 #[UseFactory(ExternalApplicationRecordFactory::class)]
 class ExternalApplicationRecord extends Model
 {
@@ -45,6 +47,7 @@ class ExternalApplicationRecord extends Model
     {
         return [
             'applied_on' => 'immutable_date',
+            'had_interview' => 'boolean',
             'follow_up_on' => 'immutable_date',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',

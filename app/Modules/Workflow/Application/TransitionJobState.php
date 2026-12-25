@@ -25,7 +25,8 @@ use Illuminate\Support\Facades\DB;
  * Moving to Applied may carry the date the application was sent (not in the
  * future) and the source listing it was sent through, which must be a current
  * member of the cluster. It also sets the follow-up the user asked for on their
- * account, unless the vacancy already has one.
+ * account, unless the vacancy already has one, remembers the CV it was sent
+ * with, and keeps the user a copy of the ad.
  */
 final readonly class TransitionJobState
 {
@@ -34,6 +35,8 @@ final readonly class TransitionJobState
         private JobStateRepository $states,
         private JobStateWriter $write,
         private FollowUpSettings $followUps,
+        private ChooseSentCv $chooseCv,
+        private KeepAd $keepAd,
         private Clock $clock,
     ) {}
 
@@ -41,11 +44,12 @@ final readonly class TransitionJobState
      * @param  string|null  $appliedOn  a Y-m-d date, only with a move to Applied
      * @param  string|null  $appliedListingId  only with a move to Applied
      * @param  bool  $setsFollowUp  false when the caller sets the follow-up itself
+     * @param  string|null  $cvId  one of the user's CVs, only with a move to Applied
      *
      * @throws WorkflowItemNotFound
      * @throws WorkflowRejected
      */
-    public function __invoke(string $userId, string $clusterId, string $status, ?string $reason = null, ?string $appliedOn = null, ?string $appliedListingId = null, bool $setsFollowUp = true): MoveOutcome
+    public function __invoke(string $userId, string $clusterId, string $status, ?string $reason = null, ?string $appliedOn = null, ?string $appliedListingId = null, bool $setsFollowUp = true, ?string $cvId = null): MoveOutcome
     {
         $target = JobStatus::tryFrom($status) ?? throw new WorkflowRejected("{$status} is not a status.");
         $reason = JobStateWriter::reason($reason);
@@ -58,11 +62,15 @@ final readonly class TransitionJobState
         $appliedAt = $this->appliedAt($target, $appliedOn, $now->toDateTimeImmutable());
         $listingId = $this->appliedListing($target, $clusterId, $appliedListingId);
 
-        return DB::transaction(function () use ($userId, $clusterId, $target, $reason, $appliedAt, $listingId, $setsFollowUp, $now): MoveOutcome {
+        if ($cvId !== null && $target !== JobStatus::Applied) {
+            throw new WorkflowRejected('A CV only goes with a move to applied.');
+        }
+
+        return DB::transaction(function () use ($userId, $clusterId, $target, $reason, $appliedAt, $listingId, $setsFollowUp, $cvId, $now): MoveOutcome {
             $before = $this->states->lock($userId, $clusterId) ?? $this->states->create($userId, $clusterId, $now->toDateTimeImmutable());
 
             try {
-                $after = $before->transitionedTo($target, $now->toDateTimeImmutable(), $appliedAt, $listingId);
+                $after = $before->transitionedTo($target, $now->toDateTimeImmutable(), $appliedAt, $listingId, ($this->chooseCv)($userId, $cvId, $before->cvId));
             } catch (InvalidJobTransition $invalid) {
                 throw new WorkflowRejected($invalid->getMessage(), previous: $invalid);
             }
@@ -74,6 +82,10 @@ final readonly class TransitionJobState
             }
 
             ($this->write)($before, $after, ChangeOrigin::Manual, $reason);
+
+            if ($target === JobStatus::Applied) {
+                ($this->keepAd)($userId, $clusterId, $listingId);
+            }
 
             return new MoveOutcome($target->isUndoable(), $followUpOn);
         });

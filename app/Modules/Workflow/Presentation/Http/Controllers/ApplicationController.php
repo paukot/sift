@@ -7,6 +7,7 @@ use App\Modules\Workflow\Application\DeleteExternalApplication;
 use App\Modules\Workflow\Application\FindFetchedVacancies;
 use App\Modules\Workflow\Application\FindLookalikeVacancy;
 use App\Modules\Workflow\Application\ListApplications;
+use App\Modules\Workflow\Application\ReadApplicationKit;
 use App\Modules\Workflow\Application\RecordExternalApplication;
 use App\Modules\Workflow\Application\TrackVacancyApplication;
 use App\Modules\Workflow\Application\UpdateExternalApplication;
@@ -29,7 +30,7 @@ use Inertia\Response;
  */
 final class ApplicationController
 {
-    public function index(ApplicationPageRequest $request, ListApplications $list, FindLookalikeVacancy $lookalike, FindFetchedVacancies $find, FollowUpSettings $followUps, ApplicationPresenter $presenter): Response
+    public function index(ApplicationPageRequest $request, ListApplications $list, FindLookalikeVacancy $lookalike, FindFetchedVacancies $find, FollowUpSettings $followUps, ReadApplicationKit $kit, ApplicationPresenter $presenter): Response
     {
         $query = $request->applicationQuery();
 
@@ -39,6 +40,7 @@ final class ApplicationController
             $lookalike($request->userId(), $request->company(), $request->title()),
             $find($request->userId(), $request->find()),
             $followUps->of($request->userId())->days,
+            $kit->results($request->userId()),
         ));
     }
 

@@ -5,6 +5,7 @@ namespace App\Modules\Workflow\Application;
 use App\Modules\Deduplication\Application\Contracts\ClusterRepository;
 use App\Modules\Listings\Application\Contracts\SnapshotFactsReader;
 use App\Modules\Sources\Application\Contracts\SourceCatalog;
+use App\Modules\Workflow\Application\Contracts\CvRepository;
 use App\Modules\Workflow\Application\Contracts\ExternalApplicationRepository;
 use App\Modules\Workflow\Application\Contracts\JobNoteRepository;
 use App\Modules\Workflow\Application\Contracts\JobStateRepository;
@@ -28,6 +29,7 @@ final readonly class ListApplications
         private JobStateRepository $states,
         private JobNoteRepository $notes,
         private ExternalApplicationRepository $external,
+        private CvRepository $cvs,
         private ClusterRepository $clusters,
         private SnapshotFactsReader $snapshots,
         private SourceCatalog $sources,
@@ -36,7 +38,11 @@ final readonly class ListApplications
 
     public function __invoke(string $userId, ApplicationQuery $query = new ApplicationQuery): ApplicationPage
     {
-        $rows = [...$this->siftRows($userId), ...array_map($this->manualRow(...), $this->external->allOfUser($userId))];
+        $cvNames = array_column($this->cvs->allOfUser($userId), 'name', 'id');
+        $rows = [
+            ...$this->siftRows($userId, $cvNames),
+            ...array_map(fn (ExternalApplication $application): ApplicationRow => $this->manualRow($application, $cvNames), $this->external->allOfUser($userId)),
+        ];
         $rows = array_values(array_filter($rows, static fn (ApplicationRow $row): bool => ($query->stage === null || $row->stage === $query->stage)
             && ($query->kind === null || $row->kind === $query->kind)));
 
@@ -76,9 +82,10 @@ final readonly class ListApplications
     }
 
     /**
+     * @param  array<string, string>  $cvNames  by CV id
      * @return list<ApplicationRow>
      */
-    private function siftRows(string $userId): array
+    private function siftRows(string $userId, array $cvNames): array
     {
         $states = $this->states->inStatuses($userId, JobStatus::applicationStages());
 
@@ -98,7 +105,7 @@ final readonly class ListApplications
             $boards[$source->code] = ($source->policy->terms->showSourceName ?? true) ? $source->name : 'Original listing';
         }
 
-        return array_map(function (JobState $state) use ($representatives, $facts, $notes, $changes, $boards): ApplicationRow {
+        return array_map(function (JobState $state) use ($representatives, $facts, $notes, $changes, $boards, $cvNames): ApplicationRow {
             $vacancy = $facts[$representatives[$state->clusterId] ?? ''] ?? null;
             $through = $state->appliedListingId === null ? null : ($facts[$state->appliedListingId] ?? null);
 
@@ -116,11 +123,16 @@ final readonly class ListApplications
                 note: $notes[$state->clusterId] ?? null,
                 moves: $this->stages(array_filter(JobStatus::applicationStages(), $state->status->canMoveTo(...))),
                 quietDays: $this->quietDays($state->status, $state->appliedAt, $changes[$state->clusterId] ?? $state->updatedAt),
+                cvId: $state->cvId,
+                cvName: $cvNames[$state->cvId ?? ''] ?? null,
             );
         }, $states);
     }
 
-    private function manualRow(ExternalApplication $application): ApplicationRow
+    /**
+     * @param  array<string, string>  $cvNames  by CV id
+     */
+    private function manualRow(ExternalApplication $application, array $cvNames): ApplicationRow
     {
         $details = $application->details;
 
@@ -138,6 +150,8 @@ final readonly class ListApplications
             note: $details->notes,
             moves: $this->stages(array_filter(JobStatus::applicationStages(), static fn (JobStatus $stage): bool => $stage !== $details->status)),
             quietDays: $this->quietDays($details->status, $details->appliedOn, $application->updatedAt),
+            cvId: $details->cvId,
+            cvName: $cvNames[$details->cvId ?? ''] ?? null,
         );
     }
 

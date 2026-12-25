@@ -232,7 +232,7 @@ class SourceHealthPagesTest extends TestCase
                     'dashboard' => '/',
                     'sources' => '/operations/sources',
                     'feed' => '/feed',
-                    'applications' => '/applications',
+                    'applications' => '/applications', 'applicationKit' => '/applications/kit',
                     'analytics' => '/analytics',
                     'duplicates' => '/duplicates',
                     'listings' => '/listings',

@@ -4,14 +4,20 @@ namespace App\Modules\Workflow\Infrastructure;
 
 use App\Modules\Workflow\Application\Contracts\BlockedEmployers;
 use App\Modules\Workflow\Application\Contracts\ClusterWorkflowReconciler;
+use App\Modules\Workflow\Application\Contracts\CvRepository;
 use App\Modules\Workflow\Application\Contracts\ExternalApplicationRepository;
 use App\Modules\Workflow\Application\Contracts\FollowUpSettings;
 use App\Modules\Workflow\Application\Contracts\JobNoteRepository;
 use App\Modules\Workflow\Application\Contracts\JobStateRepository;
 use App\Modules\Workflow\Application\Contracts\JobStatusReader;
 use App\Modules\Workflow\Application\Contracts\JobTagRepository;
+use App\Modules\Workflow\Application\Contracts\KeptAdRepository;
+use App\Modules\Workflow\Application\Contracts\SavedAnswerRepository;
 use App\Modules\Workflow\Application\ReconcileWorkflowOnClusterMerge;
+use App\Modules\Workflow\Infrastructure\Persistence\DatabaseCvRepository;
 use App\Modules\Workflow\Infrastructure\Persistence\DatabaseFollowUpSettings;
+use App\Modules\Workflow\Infrastructure\Persistence\DatabaseKeptAdRepository;
+use App\Modules\Workflow\Infrastructure\Persistence\DatabaseSavedAnswerRepository;
 use App\Modules\Workflow\Infrastructure\Persistence\EloquentBlockedEmployers;
 use App\Modules\Workflow\Infrastructure\Persistence\EloquentExternalApplicationRepository;
 use App\Modules\Workflow\Infrastructure\Persistence\EloquentJobNoteRepository;
@@ -35,5 +41,8 @@ final class WorkflowServiceProvider extends ServiceProvider
         $this->app->bind(JobTagRepository::class, EloquentJobTagRepository::class);
         $this->app->bind(ClusterWorkflowReconciler::class, ReconcileWorkflowOnClusterMerge::class);
         $this->app->bind(ExternalApplicationRepository::class, EloquentExternalApplicationRepository::class);
+        $this->app->bind(KeptAdRepository::class, DatabaseKeptAdRepository::class);
+        $this->app->bind(SavedAnswerRepository::class, DatabaseSavedAnswerRepository::class);
+        $this->app->bind(CvRepository::class, DatabaseCvRepository::class);
     }
 }

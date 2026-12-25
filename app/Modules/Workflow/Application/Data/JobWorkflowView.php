@@ -31,6 +31,8 @@ final readonly class JobWorkflowView
         public array $notes,
         public array $tags,
         public array $knownTags,
+        public ?Cv $cv = null,
+        public ?KeptAd $keptAd = null,
     ) {}
 
     public function status(): JobStatus
@@ -51,6 +53,8 @@ final readonly class JobWorkflowView
      *     appliedListingId: string|null,
      *     followUpOn: string|null,
      *     nextAction: string|null,
+     *     cv: array{id: string, name: string}|null,
+     *     keptAd: array<string, mixed>|null,
      *     moves: list<array{status: string, label: string}>,
      *     restoreTo: array{status: string, label: string}|null,
      *     events: list<array{id: string, from: string, fromLabel: string, to: string, toLabel: string, origin: string, reason: string|null, occurredAt: string}>,
@@ -75,6 +79,8 @@ final readonly class JobWorkflowView
             'appliedListingId' => $this->state?->appliedListingId,
             'followUpOn' => $this->state?->followUpOn?->format('Y-m-d'),
             'nextAction' => $this->state?->nextAction,
+            'cv' => $this->cv === null ? null : ['id' => $this->cv->id, 'name' => $this->cv->name],
+            'keptAd' => $this->keptAd?->toArray(),
             'moves' => array_map(static fn (JobStatus $target): array => ['status' => $target->value, 'label' => $target->label()], $status->allowedTargets()),
             'restoreTo' => $this->restoreTo === null ? null : ['status' => $this->restoreTo->value, 'label' => $this->restoreTo->label()],
             'events' => array_map(static fn (JobStateChange $change): array => [

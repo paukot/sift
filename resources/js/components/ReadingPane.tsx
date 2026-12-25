@@ -5,6 +5,7 @@ import AppliedMarker from '@/components/AppliedMarker';
 import BlockCompanyControl from '@/components/BlockCompanyControl';
 import EmptyState from '@/components/EmptyState';
 import FeedQuickActions from '@/components/FeedQuickActions';
+import SavedAnswers from '@/components/SavedAnswers';
 import { WorkflowStatusBadge } from '@/components/StatusBadges';
 import { AboutCompany, VacancyDescription, VacancyFacts, VacancySkills } from '@/components/VacancyDetails';
 import { Button } from '@/components/ui/button';
@@ -107,6 +108,7 @@ export default function ReadingPane({
                         {reading.company !== null && reading.cluster.employerName !== null && (
                             <AboutCompany name={reading.cluster.employerName} company={reading.company} level={3} />
                         )}
+                        <SavedAnswers level={3} />
                     </div>
                 </>
             )}

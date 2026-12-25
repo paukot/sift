@@ -1,12 +1,14 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ExternalLink, Pencil, Plus, Search, SearchX, Send, Trash2, TriangleAlert } from 'lucide-react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { ExternalLink, FileText, Pencil, Plus, Search, SearchX, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import CvSelect, { SentCv, useDefaultCv } from '@/components/CvSelect';
 import DataTable from '@/components/DataTable';
 import EmptyState from '@/components/EmptyState';
 import FormField from '@/components/FormField';
 import PageHeader from '@/components/PageHeader';
 import Pagination from '@/components/Pagination';
+import SectionHeader from '@/components/SectionHeader';
 import SortableHeader from '@/components/SortableHeader';
 import { StatusPill } from '@/components/StatusBadges';
 import TrackApplicationForm from '@/components/TrackApplicationForm';
@@ -16,7 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
-import type { ApplicationRow, ApplicationsIndexPageProps, FeedOption, VacancyCandidate } from '@/contracts/pages';
+import type { ApplicationRow, ApplicationsIndexPageProps, CvResult, FeedOption, VacancyCandidate } from '@/contracts/pages';
 import { suggestedFollowUp } from '@/lib/followUp';
 import { cn } from '@/lib/utils';
 
@@ -33,9 +35,10 @@ type EntryFields = {
     follow_up_on: string;
     next_action: string;
     notes: string;
+    cv_id: string;
 };
 
-const entryFields = (row: ApplicationRow | null, today: string, followUpDays: number | null): EntryFields => ({
+const entryFields = (row: ApplicationRow | null, today: string, followUpDays: number | null, defaultCv: string): EntryFields => ({
     company: row?.company ?? '',
     title: row?.title ?? '',
     url: row?.externalUrl ?? '',
@@ -45,6 +48,7 @@ const entryFields = (row: ApplicationRow | null, today: string, followUpDays: nu
     follow_up_on: row === null ? suggestedFollowUp({ applied_on: today, status: 'applied' }, today, followUpDays) : (row.followUpOn ?? ''),
     next_action: row?.nextAction ?? '',
     notes: row?.note ?? '',
+    cv_id: row === null ? defaultCv : (row.cv?.id ?? ''),
 });
 
 /**
@@ -69,7 +73,7 @@ function EntryForm({
     onDone: () => void;
 }) {
     const ids = useId();
-    const form = useForm<EntryFields>(entryFields(row, today, followUpDays));
+    const form = useForm<EntryFields>(entryFields(row, today, followUpDays, useDefaultCv()));
     const timer = useRef<number | undefined>(undefined);
     const [checked, setChecked] = useState(false);
     // An application that is already recorded keeps the follow-up it has.
@@ -157,6 +161,7 @@ function EntryForm({
                     ))}
                 </NativeSelect>
             </FormField>
+            <CvSelect value={form.data.cv_id} current={row?.cv} onChange={(value) => form.setData('cv_id', value)} error={form.errors.cv_id} />
             {text('channel', 'Channel (optional)', { maxLength: 60, placeholder: 'LinkedIn, referral…' })}
             {text('follow_up_on', 'Follow up on (optional)', { type: 'date' })}
             {text('next_action', 'Next action (optional)', { maxLength: 200 })}
@@ -306,6 +311,7 @@ function SiftTrackingForm({ row, onDone }: { row: ApplicationRow; onDone: () => 
                     Save follow-up
                 </Button>
             </form>
+            {row.urls.cv !== null && <SentCv cv={row.cv} url={row.urls.cv} />}
             <form onSubmit={addNote} aria-label="Add a note" className="flex flex-col gap-4 border-t border-border-subtle pt-5">
                 <FormField label="Add a note" htmlFor={`${ids}-note`} error={note.errors.body}>
                     <Textarea
@@ -407,7 +413,60 @@ function StageSelect({ row, stages }: { row: ApplicationRow; stages: FeedOption[
     );
 }
 
-export default function ApplicationsIndex({ filters, sort, stages, rows, pagination, lookalike, candidates, today, followUpDays, urls }: ApplicationsIndexPageProps) {
+const MIN_SENT_FOR_SHARE = 10;
+
+function Share({ count, sent }: { count: number; sent: number }) {
+    return (
+        <td className="num text-right">
+            {count}
+            {sent >= MIN_SENT_FOR_SHARE && <span className="text-muted-foreground"> ({Math.round((count / sent) * 100)}%)</span>}
+        </td>
+    );
+}
+
+/** What came back per CV version. A share of a handful of applications says nothing, so it appears only from ten. */
+function CvResults({ results }: { results: CvResult[] }) {
+    return (
+        <section aria-labelledby="cv-results-heading" className="flex flex-col gap-4">
+            <SectionHeader
+                id="cv-results-heading"
+                title="Replies by CV"
+                description={`A reply is any answer, a rejection included. Percentages appear from ${MIN_SENT_FOR_SHARE} applications.`}
+            />
+            <DataTable label="Replies by CV table, scrollable" className="max-w-2xl">
+                <thead>
+                    <tr>
+                        <th scope="col">CV</th>
+                        <th scope="col" className="text-right">
+                            Sent
+                        </th>
+                        <th scope="col" className="text-right">
+                            Replies
+                        </th>
+                        <th scope="col" className="text-right">
+                            Interviews
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {results.map((result) => (
+                        <tr key={result.id}>
+                            <th scope="row" className="font-medium text-foreground">
+                                {result.name}
+                            </th>
+                            <td className="num text-right">{result.sent}</td>
+                            <Share count={result.replies} sent={result.sent} />
+                            <Share count={result.interviews} sent={result.sent} />
+                        </tr>
+                    ))}
+                </tbody>
+            </DataTable>
+        </section>
+    );
+}
+
+export default function ApplicationsIndex({ filters, sort, stages, rows, pagination, lookalike, candidates, today, followUpDays, cvResults, urls }: ApplicationsIndexPageProps) {
+    const { nav } = usePage().props;
     const stageId = useId();
     const kindId = useId();
     const [editing, setEditing] = useState<ApplicationRow | null>(null);
@@ -462,7 +521,15 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, paginat
                 title="Applications"
                 icon={Send}
                 description="Everything you applied to: vacancies Sift fetched and the ones you enter yourself."
-                actions={addButton}
+                actions={
+                    <>
+                        <Link href={nav.applicationKit} className={buttonVariants({ variant: 'outline' })}>
+                            <FileText aria-hidden="true" />
+                            CVs and answers
+                        </Link>
+                        {addButton}
+                    </>
+                }
             />
 
             <div className="flex flex-wrap items-end gap-4">
@@ -541,6 +608,7 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, paginat
                                 <td className="whitespace-nowrap">
                                     <span className="num text-[13px] text-foreground">{row.appliedOn ?? '—'}</span>
                                     {row.channel !== null && <div className="text-xs leading-5 text-muted-foreground">via {row.channel}</div>}
+                                    {row.cv !== null && <div className="max-w-40 truncate text-xs leading-5 text-muted-foreground">with {row.cv.name}</div>}
                                 </td>
                                 <td>
                                     <StageSelect row={row} stages={stages} />
@@ -596,10 +664,12 @@ export default function ApplicationsIndex({ filters, sort, stages, rows, paginat
 
             <Pagination label="Applications pages" pagination={pagination} noun="applications" preserveScroll />
 
+            {cvResults.length > 0 && <CvResults results={cvResults} />}
+
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
                     <DialogHeader>
-                        <DialogTitle>{editing === null ? 'Add application' : editing.kind === 'sift' ? 'Follow-up and notes' : 'Edit application'}</DialogTitle>
+                        <DialogTitle>{editing === null ? 'Add application' : editing.kind === 'sift' ? 'Follow-up, CV and notes' : 'Edit application'}</DialogTitle>
                         <DialogDescription>
                             {editing === null
                                 ? 'Pick a vacancy Sift fetched, or enter one it does not list.'

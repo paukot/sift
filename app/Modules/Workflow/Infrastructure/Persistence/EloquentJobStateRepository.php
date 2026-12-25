@@ -126,6 +126,7 @@ final class EloquentJobStateRepository implements JobStateRepository, JobStatusR
                 'archived_at' => $this->time($state->archivedAt),
                 'follow_up_on' => $state->followUpOn?->format('Y-m-d'),
                 'next_action' => $state->nextAction,
+                'cv_id' => $state->cvId,
                 'updated_at' => $this->time($state->updatedAt),
             ]);
     }
@@ -290,6 +291,7 @@ final class EloquentJobStateRepository implements JobStateRepository, JobStatusR
             'archived_at' => $this->time($state->archivedAt),
             'follow_up_on' => $state->followUpOn?->format('Y-m-d'),
             'next_action' => $state->nextAction,
+            'cv_id' => $state->cvId,
             'created_at' => $this->time($state->createdAt),
             'updated_at' => $this->time($state->updatedAt),
         ]);
@@ -355,6 +357,7 @@ final class EloquentJobStateRepository implements JobStateRepository, JobStatusR
             nextAction: $record->next_action,
             createdAt: $record->created_at,
             updatedAt: $record->updated_at,
+            cvId: $record->cv_id,
         );
     }
 

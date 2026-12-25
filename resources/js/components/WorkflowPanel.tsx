@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { type FormEvent, useId, useState } from 'react';
 import ApplicationFields from '@/components/ApplicationFields';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import { SentCv, useDefaultCv } from '@/components/CvSelect';
 import FormField from '@/components/FormField';
 import LocalTime from '@/components/LocalTime';
 import { WorkflowStatusBadge } from '@/components/StatusBadges';
@@ -23,11 +24,12 @@ const originLabels: Record<WorkflowEvent['origin'], string> = {
 function StatusForm({ workflow, urls, sources }: { workflow: ClusterWorkflow; urls: WorkflowUrls; sources: ApplicationSource[] }) {
     const statusId = useId();
     const reasonId = useId();
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const { data, setData, post, processing, errors, reset, transform } = useForm({
         status: '',
         reason: '',
         applied_on: '',
         applied_listing_id: '',
+        cv_id: useDefaultCv(),
     });
 
     if (workflow.moves.length === 0) {
@@ -36,6 +38,8 @@ function StatusForm({ workflow, urls, sources }: { workflow: ClusterWorkflow; ur
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
+        // The CV is proposed before a status is chosen, and only an application has one.
+        transform((fields) => ({ ...fields, cv_id: fields.status === 'applied' ? fields.cv_id : '' }));
         post(urls.status, { preserveScroll: true, onSuccess: () => reset() });
     };
 
@@ -70,10 +74,12 @@ function StatusForm({ workflow, urls, sources }: { workflow: ClusterWorkflow; ur
                 <ApplicationFields
                     appliedOn={data.applied_on}
                     listingId={data.applied_listing_id}
+                    cvId={data.cv_id}
                     sources={sources}
                     errors={errors}
                     onAppliedOnChange={(value) => setData('applied_on', value)}
                     onListingChange={(value) => setData('applied_listing_id', value)}
+                    onCvChange={(value) => setData('cv_id', value)}
                 />
             )}
             <div className="@lg:col-span-2">
@@ -362,6 +368,8 @@ export default function WorkflowPanel({ workflow, urls, sources }: { workflow: C
             )}
 
             <StatusForm key={workflow.status} workflow={workflow} urls={urls} sources={sources} />
+
+            {workflow.isApplied && <SentCv cv={workflow.cv} url={urls.cv} />}
 
             <div className="flex flex-col gap-3 border-t border-border-subtle pt-5">
                 <h3 className="text-base font-semibold text-foreground">Follow-up</h3>

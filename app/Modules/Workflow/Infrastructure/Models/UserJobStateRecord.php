@@ -24,10 +24,11 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $archived_at
  * @property CarbonImmutable|null $follow_up_on
  * @property string|null $next_action
+ * @property string|null $cv_id
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
-#[Fillable(['user_id', 'cluster_id', 'status', 'applied_listing_id', 'saved_at', 'applied_at', 'dismissed_at', 'archived_at', 'follow_up_on', 'next_action'])]
+#[Fillable(['user_id', 'cluster_id', 'status', 'applied_listing_id', 'saved_at', 'applied_at', 'dismissed_at', 'archived_at', 'follow_up_on', 'next_action', 'cv_id'])]
 #[UseFactory(UserJobStateRecordFactory::class)]
 class UserJobStateRecord extends Model
 {

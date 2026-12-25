@@ -30,6 +30,8 @@ export type SharedNav = {
     sources: string;
     feed: string;
     applications: string;
+    /** The user's CV versions and saved answers. */
+    applicationKit: string;
     analytics: string;
     duplicates: string;
     listings: string;
@@ -48,12 +50,25 @@ export type SharedNav = {
     account: string;
 };
 
+export type NamedCv = { id: string; name: string };
+
+export type SavedAnswer = { id: string; label: string; body: string };
+
+/** The CVs offered for new applications, the last one used, and the answers to copy (ApplicationKit::toArray). */
+export type SharedKit = {
+    cvs: NamedCv[];
+    defaultCvId: string | null;
+    answers: SavedAnswer[];
+};
+
 export type SharedProps = {
     appName: string;
     nav: SharedNav;
     auth: {
         user: AuthUser | null;
     };
+    /** What the signed-in user applies with; null for a visitor and on pages that do not use it. */
+    kit: SharedKit | null;
     flash: FlashMessages;
 };
 
@@ -857,6 +872,8 @@ export type ApplicationRow = {
     /** The board applied through, or what the user typed. */
     channel: string | null;
     note: string | null;
+    /** The CV it was sent with. */
+    cv: NamedCv | null;
     /** The other stages this application can be moved to. */
     moves: string[];
     urls: {
@@ -866,8 +883,19 @@ export type ApplicationRow = {
         destroy: string | null;
         /** Where a vacancy of Sift saves its follow-up and takes notes. */
         followUp: string | null;
+        cv: string | null;
         notes: string | null;
     };
+};
+
+/** How the applications sent with one CV went. */
+export type CvResult = {
+    id: string;
+    name: string;
+    sent: number;
+    /** Any answer from the company, a rejection included. */
+    replies: number;
+    interviews: number;
 };
 
 /** What the form that adds a listing's vacancy to the applications needs. */
@@ -898,7 +926,34 @@ export type ApplicationsIndexPageProps = {
     today: string;
     /** Days after applying a follow-up is suggested for; null when that is off. */
     followUpDays: number | null;
+    /** Only the CVs that were sent, the most sent first. */
+    cvResults: CvResult[];
     urls: { index: string; store: string; track: string };
+};
+
+/**
+ * CV versions and saved answers (App\Modules\Workflow\Presentation\Http\Controllers\ApplicationKitController).
+ */
+export type KitCv = {
+    id: string;
+    name: string;
+    note: string | null;
+    fileName: string | null;
+    fileSize: number | null;
+    lastUsedAt: string | null;
+    /** Kept on the applications it was sent with, no longer offered for new ones. */
+    isRetired: boolean;
+    /** How many applications name it. */
+    sent: number;
+    urls: { update: string; destroy: string; offer: string; file: string | null };
+};
+
+export type KitAnswer = SavedAnswer & { urls: { update: string; destroy: string } };
+
+export type ApplicationKitPageProps = {
+    cvs: KitCv[];
+    answers: KitAnswer[];
+    urls: { storeCv: string; storeAnswer: string; applications: string };
 };
 
 /**
@@ -1045,6 +1100,20 @@ export type CompanyActivity = {
     applications: CompanyApplication[];
 };
 
+/** The user's own copy of an ad they applied to. */
+export type KeptAd = {
+    sourceName: string;
+    externalUrl: string | null;
+    title: string;
+    company: string | null;
+    workMode: string | null;
+    locations: string[];
+    salaries: ClusterSalary[];
+    skills: { name: string; requirement: string }[];
+    description: string | null;
+    keptAt: string;
+};
+
 export type ClusterShowPageProps = {
     cluster: {
         id: string;
@@ -1073,11 +1142,13 @@ export type ClusterShowPageProps = {
     members: ClusterMember[];
     explanations: PresetExplanationItem[];
     workflow: ClusterWorkflow;
+    /** Null until the user applies. */
+    keptAd: KeptAd | null;
     urls: { show: string; feed: string; split: string } & WorkflowUrls;
 };
 
 /** A vacancy in the feed's reading pane. */
-export type ReadingVacancy = Omit<ClusterShowPageProps, 'explanations'>;
+export type ReadingVacancy = Omit<ClusterShowPageProps, 'explanations' | 'keptAd'>;
 
 /**
  * The private workflow of one vacancy (App\Modules\Workflow\Application\Data\JobWorkflowView::toArray).
@@ -1124,6 +1195,8 @@ export type ClusterWorkflow = {
     /** A Y-m-d date, not an instant. */
     followUpOn: string | null;
     nextAction: string | null;
+    /** The CV the application was sent with. */
+    cv: NamedCv | null;
     /** The statuses the rules allow from here; empty for a dismissed or archived vacancy. */
     moves: WorkflowMove[];
     /** What a restore would return the vacancy to; null unless it is dismissed or archived. */
@@ -1141,6 +1214,7 @@ export type WorkflowUrls = {
     status: string;
     restore: string;
     followUp: string;
+    cv: string;
     /** Collection URL: notes are added by POST and removed with DELETE on `${notes}/${id}`. */
     notes: string;
     /** Collection URL: tags are added by POST and removed with DELETE on `${tags}/${id}`. */

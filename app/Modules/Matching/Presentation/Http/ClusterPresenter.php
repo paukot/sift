@@ -68,7 +68,8 @@ final class ClusterPresenter
                 'ai' => $this->ai($member->listingId, $detail->summaries[$member->listingId] ?? null),
             ], $detail->members),
             'explanations' => array_map($this->explanation(...), $detail->explanations),
-            'workflow' => $detail->workflow,
+            'workflow' => array_diff_key($detail->workflow, ['keptAd' => true]),
+            'keptAd' => isset($detail->workflow['keptAd']) ? $this->keptAd($detail->workflow['keptAd']) : null,
             'urls' => [
                 'show' => $this->showUrl($detail->id, $feedQuery),
                 'feed' => route('feed.index', $feedQuery, absolute: false),
@@ -76,6 +77,7 @@ final class ClusterPresenter
                 'status' => route('workflow.status', $detail->id, absolute: false),
                 'restore' => route('workflow.restore', $detail->id, absolute: false),
                 'followUp' => route('workflow.follow-up', $detail->id, absolute: false),
+                'cv' => route('workflow.cv', $detail->id, absolute: false),
                 'notes' => route('workflow.notes.store', $detail->id, absolute: false),
                 'tags' => route('workflow.tags.store', $detail->id, absolute: false),
             ],
@@ -84,14 +86,36 @@ final class ClusterPresenter
 
     /**
      * The same vacancy for the feed's reading pane, without the rule by rule
-     * explanation, which only the vacancy's own page shows.
+     * explanation and the kept ad, which only the vacancy's own page shows.
      *
      * @param  array<int|string, mixed>  $feedQuery
      * @return array<string, mixed>
      */
     public function reading(ClusterDetail $detail, array $feedQuery): array
     {
-        return array_diff_key($this->show($detail, $feedQuery), ['explanations' => true]);
+        return array_diff_key($this->show($detail, $feedQuery), ['explanations' => true, 'keptAd' => true]);
+    }
+
+    /**
+     * The user's own copy of the ad they applied to.
+     *
+     * @param  array<string, mixed>  $ad  as the workflow keeps it
+     * @return array<string, mixed>
+     */
+    private function keptAd(array $ad): array
+    {
+        return [
+            'sourceName' => $ad['sourceName'],
+            'externalUrl' => DisplayText::safeUrl($ad['url']),
+            'title' => $ad['title'],
+            'company' => $ad['company'],
+            'workMode' => $ad['workMode'],
+            'locations' => DisplayText::locations($ad['locations']),
+            'salaries' => array_map(fn (array $salary): array => $this->salary(new SalaryContextView(...$salary)), $ad['salaries']),
+            'skills' => $ad['skills'],
+            'description' => $ad['description'],
+            'keptAt' => $ad['keptAt'],
+        ];
     }
 
     /**

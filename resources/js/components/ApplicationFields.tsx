@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import CvSelect from '@/components/CvSelect';
 import FormField from '@/components/FormField';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
@@ -7,24 +8,28 @@ import type { ApplicationSource } from '@/contracts/pages';
 type ApplicationFieldsProps = {
     appliedOn: string;
     listingId: string;
+    cvId: string;
     sources: ApplicationSource[];
-    errors: { applied_on?: string; applied_listing_id?: string };
+    errors: { applied_on?: string; applied_listing_id?: string; cv_id?: string };
     onAppliedOnChange: (value: string) => void;
     onListingChange: (value: string) => void;
+    onCvChange: (value: string) => void;
     /** The latest date that can be picked, as YYYY-MM-DD. */
     max?: string;
 };
 
 /**
- * When and through which board the user applied. Shared by the cluster page and the feed so both record the same thing.
+ * When, through which board and with which CV the user applied. Shared by the cluster page and the feed so both record the same thing.
  */
 export default function ApplicationFields({
     appliedOn,
     listingId,
+    cvId,
     sources,
     errors,
     onAppliedOnChange,
     onListingChange,
+    onCvChange,
     max,
 }: ApplicationFieldsProps) {
     const dateId = useId();
@@ -59,6 +64,7 @@ export default function ApplicationFields({
                     ))}
                 </NativeSelect>
             </FormField>
+            <CvSelect value={cvId} onChange={onCvChange} error={errors.cv_id} />
         </>
     );
 }

@@ -15,5 +15,6 @@ final readonly class TrackedVacancyInput
         public ?string $followUpOn,
         public ?string $nextAction,
         public ?string $notes,
+        public ?string $cvId = null,
     ) {}
 }

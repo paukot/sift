@@ -2,13 +2,14 @@ import { useForm } from '@inertiajs/react';
 import { LoaderCircle } from 'lucide-react';
 import type { FormEvent } from 'react';
 import ApplicationFields from '@/components/ApplicationFields';
+import { useDefaultCv } from '@/components/CvSelect';
 import FieldError from '@/components/FieldError';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { FeedRow } from '@/contracts/pages';
 
 /**
- * Records when and through which board the user applied to a feed row. Mount it to open it; `onClose` runs after it is
+ * Records when, through which board and with which CV the user applied to a feed row. Mount it to open it; `onClose` runs after it is
  * cancelled or saved, and `onApplied` only after it is saved.
  */
 export default function AppliedDialog({
@@ -26,6 +27,7 @@ export default function AppliedDialog({
         status: 'applied',
         applied_on: today,
         applied_listing_id: item.boards.some((board) => board.listingId === item.representativeListingId) ? item.representativeListingId : '',
+        cv_id: useDefaultCv(),
     });
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -51,11 +53,13 @@ export default function AppliedDialog({
                     <ApplicationFields
                         appliedOn={data.applied_on}
                         listingId={data.applied_listing_id}
+                        cvId={data.cv_id}
                         sources={item.boards}
                         errors={errors}
                         max={today}
                         onAppliedOnChange={(value) => setData('applied_on', value)}
                         onListingChange={(value) => setData('applied_listing_id', value)}
+                        onCvChange={(value) => setData('cv_id', value)}
                     />
                     <FieldError message={errors.status} />
                     <DialogFooter>

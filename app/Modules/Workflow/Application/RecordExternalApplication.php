@@ -17,6 +17,7 @@ final readonly class RecordExternalApplication
 {
     public function __construct(
         private ExternalApplicationRepository $applications,
+        private ChooseSentCv $chooseCv,
         private Clock $clock,
     ) {}
 
@@ -32,11 +33,13 @@ final readonly class RecordExternalApplication
         try {
             $details = ExternalApplicationDetails::from(
                 $input->company, $input->title, $input->url, $input->appliedOn, $input->status,
-                $input->channel, $input->followUpOn, $input->nextAction, $input->notes, $now,
+                $input->channel, $input->followUpOn, $input->nextAction, $input->notes, $now, $input->cvId,
             );
         } catch (InvalidWorkflowInput $invalid) {
             throw new WorkflowRejected($invalid->getMessage(), previous: $invalid);
         }
+
+        ($this->chooseCv)($userId, $details->cvId);
 
         $id = (string) Str::uuid7();
         $this->applications->add(new ExternalApplication($id, $userId, $details, $now, $now));

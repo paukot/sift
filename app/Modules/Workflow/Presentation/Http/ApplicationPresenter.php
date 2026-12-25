@@ -5,6 +5,7 @@ namespace App\Modules\Workflow\Presentation\Http;
 use App\Modules\Workflow\Application\Data\ApplicationPage;
 use App\Modules\Workflow\Application\Data\ApplicationQuery;
 use App\Modules\Workflow\Application\Data\ApplicationRow;
+use App\Modules\Workflow\Application\Data\CvResult;
 use App\Modules\Workflow\Application\Data\LookalikeVacancy;
 use App\Modules\Workflow\Application\Data\VacancyCandidate;
 use App\Shared\Clock\Clock;
@@ -23,9 +24,10 @@ final readonly class ApplicationPresenter
     /**
      * @param  list<VacancyCandidate>  $candidates
      * @param  int|null  $followUpDays  how long after applying the form proposes a follow-up, or null for none
+     * @param  list<CvResult>  $cvResults
      * @return array<string, mixed>
      */
-    public function index(ApplicationPage $page, ApplicationQuery $query, ?LookalikeVacancy $lookalike, array $candidates, ?int $followUpDays): array
+    public function index(ApplicationPage $page, ApplicationQuery $query, ?LookalikeVacancy $lookalike, array $candidates, ?int $followUpDays, array $cvResults): array
     {
         return [
             'filters' => ['stage' => $query->stage ?? '', 'kind' => $query->kind ?? ''],
@@ -52,6 +54,13 @@ final readonly class ApplicationPresenter
             ],
             'candidates' => array_map(static fn (VacancyCandidate $candidate): array => $candidate->toArray(), $candidates),
             'followUpDays' => $followUpDays,
+            'cvResults' => array_map(static fn (CvResult $result): array => [
+                'id' => $result->cvId,
+                'name' => $result->name,
+                'sent' => $result->sent,
+                'replies' => $result->replies,
+                'interviews' => $result->interviews,
+            ], $cvResults),
             'today' => $this->clock->now()->format('Y-m-d'),
             'urls' => [
                 'index' => route('applications.index', absolute: false),
@@ -86,12 +95,14 @@ final readonly class ApplicationPresenter
             'note' => $row->note,
             'moves' => $row->moves,
             'quietDays' => $row->quietDays,
+            'cv' => $row->cvId === null ? null : ['id' => $row->cvId, 'name' => $row->cvName],
             'urls' => [
                 'show' => $manual ? null : route('clusters.show', $row->id, absolute: false),
                 'stage' => $manual ? route('applications.stage', $row->id, absolute: false) : route('workflow.status', $row->id, absolute: false),
                 'update' => $manual ? route('applications.update', $row->id, absolute: false) : null,
                 'destroy' => $manual ? route('applications.destroy', $row->id, absolute: false) : null,
                 'followUp' => $manual ? null : route('workflow.follow-up', $row->id, absolute: false),
+                'cv' => $manual ? null : route('workflow.cv', $row->id, absolute: false),
                 'notes' => $manual ? null : route('workflow.notes.store', $row->id, absolute: false),
             ],
         ];

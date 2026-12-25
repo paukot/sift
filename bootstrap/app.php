@@ -31,6 +31,7 @@ use App\Modules\Sources\Presentation\Console\PublishSourcePolicyCommand;
 use App\Modules\Summaries\Presentation\Console\DispatchSummariesCommand;
 use App\Modules\Taxonomy\Presentation\Console\SyncTaxonomyCommand;
 use App\Modules\Workflow\Presentation\Console\ExportWorkflowCommand;
+use App\Modules\Workflow\Presentation\Console\KeepAdsCommand;
 use App\Shared\Observability\AssignCorrelationId;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -61,6 +62,7 @@ return Application::configure(basePath: dirname(__DIR__))
         RebuildFeedCommand::class,
         RecalculatePresetsCommand::class,
         ExportWorkflowCommand::class,
+        KeepAdsCommand::class,
         DispatchDueNotificationsCommand::class,
         BuildNotificationDigestsCommand::class,
         DispatchSummariesCommand::class,

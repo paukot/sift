@@ -23,9 +23,11 @@ import DataTable from '@/components/DataTable';
 import EmptyState from '@/components/EmptyState';
 import { FactItem, FactList } from '@/components/FactList';
 import FormField from '@/components/FormField';
+import KeptAdSection from '@/components/KeptAdSection';
 import LocalTime from '@/components/LocalTime';
 import PageHeader from '@/components/PageHeader';
 import ReasonLine from '@/components/ReasonLine';
+import SavedAnswers from '@/components/SavedAnswers';
 import SectionHeader from '@/components/SectionHeader';
 import { type BadgeTone, LifecycleBadge, StatusPill } from '@/components/StatusBadges';
 import TechChip from '@/components/TechChip';
@@ -407,7 +409,7 @@ function SplitMemberDialog({
     );
 }
 
-export default function ClusterShow({ cluster, skillFit, company, feed, members, explanations, workflow, urls }: ClusterShowPageProps) {
+export default function ClusterShow({ cluster, skillFit, company, feed, members, explanations, workflow, keptAd, urls }: ClusterShowPageProps) {
     const [splitTarget, setSplitTarget] = useState<ClusterMember | null>(null);
 
     return (
@@ -479,12 +481,13 @@ export default function ClusterShow({ cluster, skillFit, company, feed, members,
 
             {/* The workflow comes first in reading order and stands beside the listings once there is room. */}
             <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
-                <div className="side-rail xl:col-start-2 xl:row-start-1">
+                <div className="side-rail flex flex-col gap-6 xl:col-start-2 xl:row-start-1">
                     <WorkflowPanel
                         workflow={workflow}
                         urls={urls}
                         sources={members.map((member) => ({ listingId: member.listingId, sourceName: member.sourceName, isLive: member.isLive }))}
                     />
+                    <SavedAnswers level={2} className="rounded-xl border border-border bg-card p-5" />
                 </div>
 
                 <div className="section-stack min-w-0 xl:col-start-1 xl:row-start-1">
@@ -496,6 +499,10 @@ export default function ClusterShow({ cluster, skillFit, company, feed, members,
                             <AboutCompany name={cluster.employerName} company={company} level={2} />
                         )}
                     </section>
+
+                    {keptAd !== null && (
+                        <KeptAdSection ad={keptAd} startsOpen={members.every((member) => member.description === null || member.description === '')} />
+                    )}
 
                     <section aria-labelledby="members-heading" className="flex flex-col gap-4">
                         <SectionHeader id="members-heading" title="Where it is listed" />

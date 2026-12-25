@@ -34,7 +34,7 @@ final readonly class TrackVacancyApplication
         }
 
         DB::transaction(function () use ($userId, $input, $stage): void {
-            ($this->transition)($userId, $input->clusterId, JobStatus::Applied->value, null, $input->appliedOn, $input->appliedListingId, setsFollowUp: false);
+            ($this->transition)($userId, $input->clusterId, JobStatus::Applied->value, null, $input->appliedOn, $input->appliedListingId, setsFollowUp: false, cvId: $input->cvId);
 
             if ($stage !== JobStatus::Applied) {
                 ($this->transition)($userId, $input->clusterId, $stage->value);

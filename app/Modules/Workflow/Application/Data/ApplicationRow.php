@@ -28,6 +28,7 @@ final readonly class ApplicationRow
      * @param  string|null  $note  the latest note of a Sift vacancy, the notes of a manual entry
      * @param  list<string>  $moves  the other stages this application can be moved to
      * @param  int|null  $quietDays  days since the last news of an application still under way
+     * @param  string|null  $cvId  the CV it was sent with
      */
     public function __construct(
         public string $kind,
@@ -43,5 +44,7 @@ final readonly class ApplicationRow
         public ?string $note,
         public array $moves,
         public ?int $quietDays = null,
+        public ?string $cvId = null,
+        public ?string $cvName = null,
     ) {}
 }
