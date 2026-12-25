@@ -105,16 +105,16 @@ function SideCard({ label, side, other, isSurvivor }: { label: string; side: Dup
 
             <div className="mt-auto flex flex-wrap gap-4 border-t border-border-subtle pt-3 text-sm">
                 {side.externalUrl !== null && (
-                    <a href={side.externalUrl} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1">
+                    <a href={side.externalUrl} target="_blank" rel="noopener noreferrer" className="link inline-flex min-h-6 items-center gap-1">
                         <span>Original listing</span>
                         <ExternalLink className="size-3.5" aria-hidden="true" />
                     </a>
                 )}
-                <Link href={side.urls.listing} className="link">
+                <Link href={side.urls.listing} className="link inline-flex min-h-6 items-center">
                     Snapshot history
                 </Link>
                 {side.urls.cluster !== null && (
-                    <Link href={side.urls.cluster} className="link">
+                    <Link href={side.urls.cluster} className="link inline-flex min-h-6 items-center">
                         Open vacancy
                     </Link>
                 )}

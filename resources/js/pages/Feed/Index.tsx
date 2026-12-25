@@ -111,7 +111,7 @@ function FeedCard({ item, today, selected, onToggle, onActed }: FeedCardProps) {
                         </h2>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
                             {item.urls.employer !== null && item.employerName !== null ? (
-                                <Link href={item.urls.employer} className="link-title font-normal text-foreground-secondary">
+                                <Link href={item.urls.employer} className="link-title inline-flex min-h-6 items-center font-normal text-foreground-secondary">
                                     {item.employerName}
                                     <span className="sr-only">: show only this employer</span>
                                 </Link>
@@ -534,6 +534,7 @@ export default function FeedIndex({ filters, options, items, today, pagination, 
                     <div
                         role="group"
                         aria-label="Bulk actions"
+                        data-sticky-bar="top"
                         className={cn(
                             'top-(--topbar-height) z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-xl border-b border-border bg-background px-4 py-2.5 sm:sticky sm:px-5',
                             // On a phone the bar takes two lines, so it only stays in view while it has something to act on.

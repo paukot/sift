@@ -38,7 +38,7 @@ export default function SortableHeader({ column, label, sort, firstDirection = '
                 type="button"
                 onClick={apply}
                 className={cn(
-                    'inline-flex cursor-pointer items-center gap-1 rounded-sm [letter-spacing:inherit] [text-transform:inherit] transition-colors hover:text-foreground',
+                    'inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-sm [letter-spacing:inherit] [text-transform:inherit] transition-colors hover:text-foreground',
                     active && 'text-foreground',
                 )}
             >

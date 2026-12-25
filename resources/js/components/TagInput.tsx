@@ -135,7 +135,7 @@ export default function TagInput({
                         <button
                             type="button"
                             onClick={() => onChange(values.filter((other) => other !== value))}
-                            className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                            className="relative rounded-full p-0.5 text-muted-foreground after:absolute after:-inset-1 transition-colors hover:bg-accent hover:text-foreground"
                             aria-label={`Remove ${labelOf(value)}`}
                         >
                             <X className="size-3" aria-hidden="true" />

@@ -73,7 +73,7 @@ function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMembe
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-sm">
                     {member.externalUrl !== null ? (
-                        <a href={member.externalUrl} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1">
+                        <a href={member.externalUrl} target="_blank" rel="noopener noreferrer" className="link inline-flex min-h-6 items-center gap-1">
                             <span>Open the original listing</span>
                             <ExternalLink className="size-3.5" aria-hidden="true" />
                             <span className="sr-only"> on {member.sourceName} (opens in a new tab)</span>
@@ -82,7 +82,7 @@ function MemberCard({ member, canSplit, onRequestSplit }: { member: ClusterMembe
                         <span className="text-muted-foreground">{member.isLive ? 'No link available' : 'No longer listed by this source'}</span>
                     )}
                     {isAdmin && (
-                        <Link href={member.urls.listing} className="link">
+                        <Link href={member.urls.listing} className="link inline-flex min-h-6 items-center">
                             Snapshot history
                             <span className="sr-only"> of the listing on {member.sourceName}</span>
                         </Link>
@@ -195,10 +195,10 @@ function EvaluationBlock({ evaluation, preset }: { evaluation: ExplanationEvalua
     return (
         <div className="flex flex-col gap-4 border-t border-border-subtle pt-4">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <h5 className="text-sm font-semibold text-foreground">
+                <h4 className="text-sm font-semibold text-foreground">
                     {evaluation.sourceName}
                     {evaluation.isRepresentative && <span className="font-normal text-muted-foreground"> (shown in the feed)</span>}
-                </h5>
+                </h4>
                 <span className="text-sm text-foreground-secondary">
                     Score <span className="num font-medium text-foreground">{evaluation.score}</span>
                     {preset.eligibilityThreshold !== null && (

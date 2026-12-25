@@ -235,7 +235,7 @@ export default function PresetEditor({ mode, preset, baseVersion, configuration,
                         </details>
                     </div>
 
-                    <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background px-5 py-3 shadow-xl">
+                    <div data-sticky-bar="bottom" className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background px-5 py-3 shadow-xl">
                         <p role="status" className="text-sm text-foreground-secondary">
                             {summary}
                         </p>

@@ -166,16 +166,22 @@
         @apply font-sans;
         color-scheme: dark;
         scrollbar-color: var(--border) transparent;
+
+        /* Anchor targets and focused controls stop clear of the sticky bars. */
+        scroll-padding-top: calc(var(--topbar-height) + 1.5rem);
+    }
+
+    html:has([data-sticky-bar='top']) {
+        scroll-padding-top: calc(var(--topbar-height) + 5rem);
+    }
+
+    html:has([data-sticky-bar='bottom']) {
+        scroll-padding-bottom: 6rem;
     }
 
     body {
         @apply bg-background text-foreground antialiased;
         font-feature-settings: 'calt', 'rlig';
-    }
-
-    /* Anchor targets stop below the sticky top bar. */
-    [id] {
-        scroll-margin-top: calc(var(--topbar-height) + 1.5rem);
     }
 
     button:not(:disabled),
@@ -258,7 +264,7 @@
 
     /* A disclosure that folds extra detail away, with a chevron that turns when it opens. */
     details > summary {
-        @apply flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm select-none;
+        @apply flex min-h-6 w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm select-none;
     }
 
     details > summary::-webkit-details-marker {

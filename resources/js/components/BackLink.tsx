@@ -9,7 +9,7 @@ export default function BackLink({ href, children, className }: { href: string; 
     return (
         <Link
             href={href}
-            className={`inline-flex w-fit items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground transition-colors hover:text-foreground ${className ?? ''}`}
+            className={`inline-flex min-h-6 w-fit items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground transition-colors hover:text-foreground ${className ?? ''}`}
         >
             <ArrowLeft className="size-4" aria-hidden="true" />
             {children}

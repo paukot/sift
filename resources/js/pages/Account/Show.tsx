@@ -8,7 +8,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { AccountPageProps } from '@/contracts/pages';
 
-const sectionClasses = 'grid gap-5 md:grid-cols-[16rem_minmax(0,28rem)] md:gap-10';
+const sectionClasses = 'grid gap-5 lg:grid-cols-[16rem_minmax(0,28rem)] lg:gap-10';
 
 export default function AccountShow({ account, timezones, urls }: AccountPageProps) {
     const { nav } = usePage().props;
