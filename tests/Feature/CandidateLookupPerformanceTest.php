@@ -70,7 +70,7 @@ final class CandidateLookupPerformanceTest extends TestCase
                    md5('dedup-listing-' || g)::uuid,
                    md5('dedup-snap-' || g)::uuid,
                    CASE WHEN g % 2 = 0 THEN ?::uuid ELSE ?::uuid END,
-                   'blocking-1',
+                   'blocking-2',
                    'emp_title',
                    md5('pair-' || ((g + 1) / 2)) || md5('pad-' || ((g + 1) / 2)),
                    '{$at}'::timestamptz
@@ -83,7 +83,7 @@ final class CandidateLookupPerformanceTest extends TestCase
                    md5('dedup-listing-' || g)::uuid,
                    md5('dedup-snap-' || g)::uuid,
                    CASE WHEN g % 2 = 0 THEN ?::uuid ELSE ?::uuid END,
-                   'blocking-1',
+                   'blocking-2',
                    'emp_role_loc',
                    md5('giant-agency') || md5('pad'),
                    '{$at}'::timestamptz

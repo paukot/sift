@@ -12,7 +12,8 @@ use DateTimeImmutable;
 interface BlockedEmployers
 {
     /**
-     * The stored employers the user has blocked, matched by normalized name.
+     * The stored employers the user has blocked, matched by name without
+     * legal form, so a block covers every spelling of the company.
      * A block whose company has never been seen has no entry.
      *
      * @return array<string, string> block id keyed by employer id
@@ -25,7 +26,7 @@ interface BlockedEmployers
     public function ofUser(string $userId): array;
 
     /**
-     * Blocking a name that is already blocked keeps one block. A new reason
+     * Blocking a company that is already blocked keeps one block. A new reason
      * replaces the old one; an empty reason keeps it.
      */
     public function block(
@@ -33,12 +34,15 @@ interface BlockedEmployers
         string $userId,
         ?string $employerId,
         string $normalizedName,
+        string $matchName,
         string $displayName,
         ?string $reason,
         DateTimeImmutable $at,
     ): BlockedEmployer;
 
     /**
+     * Removes every block of that company, whatever legal form it was blocked under.
+     *
      * @return string|null the company that is no longer blocked, or null when the user has no such block
      */
     public function unblock(string $userId, string $blockId): ?string;

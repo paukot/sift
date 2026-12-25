@@ -66,6 +66,20 @@ final class WorkflowMergeReconciliationTest extends TestCase
         $this->assertSame(1, UserJobStateEventRecord::query()->where('cluster_id', $clusterB)->count());
     }
 
+    public function test_an_application_on_the_absorbed_vacancy_outranks_a_survivor_not_applied_to(): void
+    {
+        $user = User::factory()->create();
+        [$clusterA, $clusterB] = $this->createTwoClusters();
+        app(TransitionJobState::class)($user->id, $clusterB, JobStatus::Applied->value, null);
+        app(TransitionJobState::class)($user->id, $clusterA, JobStatus::Seen->value, null);
+
+        app(MergeClusters::class)($clusterA, $clusterB, MergeOrigin::Automatic, 'Same vacancy', null, 95);
+
+        $state = app(ViewJobWorkflow::class)($user->id, $clusterA)->state;
+        $this->assertSame(JobStatus::Applied, $state?->status);
+        $this->assertNotNull($state->appliedAt);
+    }
+
     public function test_both_have_state_unions_notes_tags_earliest_follow_up_and_preserves_dismissed_rule(): void
     {
         $user = User::factory()->create();

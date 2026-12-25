@@ -20,9 +20,28 @@ interface FeedReader
     public function after(string $userId, FeedCriteria $criteria, ?FeedCursor $cursor, int $limit): array;
 
     /**
-     * How many items of the user's feed match the criteria.
+     * How many items of the user's feed match the criteria. Grouped criteria
+     * count a family of postings once.
      */
     public function count(string $userId, FeedCriteria $criteria): int;
+
+    /**
+     * Every posting of the given families that matches the criteria, in feed
+     * order.
+     *
+     * @param  list<string>  $familyKeys
+     * @return array<string, list<FeedItem>> by family key
+     */
+    public function postings(string $userId, FeedCriteria $criteria, array $familyKeys): array;
+
+    /**
+     * Every vacancy of the user's feed in the given families, whatever its
+     * state.
+     *
+     * @param  list<string>  $familyKeys
+     * @return array<string, string> family key by cluster id
+     */
+    public function familyKeysByCluster(string $userId, array $familyKeys): array;
 
     /**
      * How many open clusters of the user's feed each preset currently

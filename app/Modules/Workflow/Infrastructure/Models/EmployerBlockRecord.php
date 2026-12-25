@@ -18,12 +18,13 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $user_id
  * @property string|null $employer_id
  * @property string $normalized_name
+ * @property string $match_name the normalized name without its legal form
  * @property string $display_name
  * @property string|null $reason
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
-#[Fillable(['tenant_id', 'user_id', 'employer_id', 'normalized_name', 'display_name', 'reason'])]
+#[Fillable(['tenant_id', 'user_id', 'employer_id', 'normalized_name', 'match_name', 'display_name', 'reason'])]
 #[UseFactory(EmployerBlockRecordFactory::class)]
 class EmployerBlockRecord extends Model
 {

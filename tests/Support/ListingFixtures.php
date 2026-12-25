@@ -32,7 +32,7 @@ final class ListingFixtures
             'externalId' => 'offer-1',
             'canonicalUrl' => 'https://jobs.example.test/offers/offer-1',
             'title' => 'Senior PHP Developer',
-            'normalizedTitle' => 'senior php developer',
+            'normalizedTitle' => mb_strtolower((string) ($overrides['title'] ?? 'Senior PHP Developer')),
             'versions' => self::versions(),
             'employerName' => 'Acme Sp. z o.o.',
             'roleCode' => 'backend',

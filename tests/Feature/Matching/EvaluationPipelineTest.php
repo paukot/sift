@@ -405,7 +405,7 @@ class EvaluationPipelineTest extends TestCase
             /** @param list<array{list<string>, ?string}> $calls */
             public function __construct(public array &$calls) {}
 
-            public function evaluateSnapshots(array $snapshotIds, ?string $presetVersionId, DateTimeImmutable $evaluatedAt): void
+            public function evaluateSnapshots(array $snapshotIds, ?string $presetVersionId, DateTimeImmutable $evaluatedAt, bool $notify = true): void
             {
                 $this->calls[] = [$snapshotIds, $presetVersionId];
             }

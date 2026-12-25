@@ -61,7 +61,7 @@ class WorkflowPagesTest extends TestCase
 
     private function listing(string $externalId): string
     {
-        $this->record($this->newRun(), ['externalId' => $externalId, 'canonicalUrl' => 'https://jobs.example.test/'.$externalId]);
+        $this->record($this->newRun(), ['externalId' => $externalId, 'title' => 'Senior PHP Developer '.$externalId, 'canonicalUrl' => 'https://jobs.example.test/'.$externalId]);
 
         return SourceListing::query()->where('external_id', $externalId)->firstOrFail()->id;
     }

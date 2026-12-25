@@ -34,6 +34,12 @@ final class EvaluateSnapshotsJob implements CorrelatedJob, ShouldQueueAfterCommi
     use Dispatchable, InteractsWithQueue, Queueable;
 
     /**
+     * Whether a resulting match may alert the user. Declared with a default, so
+     * a job queued before this property existed still runs.
+     */
+    public bool $notify = true;
+
+    /**
      * @param  list<string>  $snapshotIds
      */
     public function __construct(
@@ -41,7 +47,9 @@ final class EvaluateSnapshotsJob implements CorrelatedJob, ShouldQueueAfterCommi
         public readonly ?string $presetVersionId,
         public readonly string $evaluatedAt,
         public readonly string $correlationId,
+        bool $notify = true,
     ) {
+        $this->notify = $notify;
         $this->onQueue(QueueName::Match->value);
     }
 
@@ -68,6 +76,6 @@ final class EvaluateSnapshotsJob implements CorrelatedJob, ShouldQueueAfterCommi
 
     public function handle(EvaluateSnapshots $evaluate): void
     {
-        $evaluate($this->snapshotIds, $this->presetVersionId, new DateTimeImmutable($this->evaluatedAt));
+        $evaluate($this->snapshotIds, $this->presetVersionId, new DateTimeImmutable($this->evaluatedAt), $this->notify);
     }
 }

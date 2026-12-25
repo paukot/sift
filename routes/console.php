@@ -39,6 +39,12 @@ Schedule::command('notifications:digest')
     ->withoutOverlapping(15)
     ->onOneServer();
 
+// Scores and expiry follow the calendar even when no listing changes.
+Schedule::command('feed:age')
+    ->hourlyAt(40)
+    ->withoutOverlapping(30)
+    ->onOneServer();
+
 // After the source runs of the hour: today so far, yesterday, and any day not built yet.
 Schedule::command('analytics:build')
     ->hourlyAt(20)

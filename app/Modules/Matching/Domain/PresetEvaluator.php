@@ -22,6 +22,11 @@ use DateTimeImmutable;
  */
 final class PresetEvaluator
 {
+    /**
+     * The ages in whole days that end the freshness bands.
+     */
+    public const FRESHNESS_LIMIT_DAYS = [2, 7, 14, 30];
+
     /** Credit for an unknown value under the ALLOW policy: neutral, equal to a known value that only meets its floor. */
     private const UNKNOWN_ALLOWED = 700;
 
@@ -756,10 +761,10 @@ final class PresetEvaluator
         $days = $this->ageInDays($input->publishedAt ?? $input->firstSeenAt, $evaluatedAt);
 
         $permille = match (true) {
-            $days <= 2 => 1000,
-            $days <= 7 => 750,
-            $days <= 14 => 500,
-            $days <= 30 => 250,
+            $days <= self::FRESHNESS_LIMIT_DAYS[0] => 1000,
+            $days <= self::FRESHNESS_LIMIT_DAYS[1] => 750,
+            $days <= self::FRESHNESS_LIMIT_DAYS[2] => 500,
+            $days <= self::FRESHNESS_LIMIT_DAYS[3] => 250,
             default => 0,
         };
 

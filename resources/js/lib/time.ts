@@ -41,3 +41,27 @@ export function secondsBetween(startIso: string | null, endIso: string | null): 
 
     return Number.isFinite(seconds) && seconds >= 0 ? Math.round(seconds) : null;
 }
+
+const dayFormatters = new Map<string, Intl.DateTimeFormat>();
+
+/** The calendar day of an instant in the given timezone, as YYYY-MM-DD. */
+export function dayInTimezone(moment: Date, timezone: string): string {
+    let formatter = dayFormatters.get(timezone);
+
+    if (formatter === undefined) {
+        try {
+            formatter = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: timezone });
+        } catch {
+            formatter = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'UTC' });
+        }
+
+        dayFormatters.set(timezone, formatter);
+    }
+
+    return formatter.format(moment);
+}
+
+/** Whole calendar days from one YYYY-MM-DD day to another; negative when the second is earlier. */
+export function daysBetween(fromDay: string, toDay: string): number {
+    return Math.round((Date.parse(`${toDay}T00:00:00Z`) - Date.parse(`${fromDay}T00:00:00Z`)) / 86_400_000);
+}

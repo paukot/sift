@@ -168,6 +168,27 @@ class BlockedCompaniesTest extends TestCase
         $this->assertSame([self::ACME], array_column($props['companies'], 'name'));
     }
 
+    public function test_a_block_covers_every_legal_form_of_the_company_and_unblocking_lifts_all_of_them(): void
+    {
+        $this->listing('acme-1', self::ACME_JOB, self::ACME);
+        $this->listing('acme-2', self::GLOBEX_JOB, 'ACME');
+        $this->listing('acme-3', self::ANONYMOUS_JOB, 'Acme Polska');
+
+        $this->post(route('settings.blocked-companies.store'), ['name' => 'acme']);
+        $this->post(route('settings.blocked-companies.store'), ['employer_id' => $this->employer(self::ACME)->id]);
+
+        $this->assertEveryViewShows([self::ANONYMOUS_JOB]);
+        $block = EmployerBlockRecord::query()->sole();
+
+        // Two rows for one company can exist from before legal forms were ignored.
+        EmployerBlockRecord::factory()->create(['user_id' => $this->admin->id, 'normalized_name' => 'acme gmbh']);
+
+        $this->delete(route('settings.blocked-companies.destroy', $block->id))->assertSessionHas('success');
+
+        $this->assertSame(0, EmployerBlockRecord::query()->count());
+        $this->assertEveryViewShows([self::ACME_JOB, self::GLOBEX_JOB, self::ANONYMOUS_JOB]);
+    }
+
     public function test_the_block_form_suggests_stored_companies(): void
     {
         $this->listAllThree();

@@ -33,7 +33,7 @@ final class EloquentSnapshotFactsReader implements SnapshotFactsReader
 
     private const SNAPSHOT_COLUMNS = [
         'id', 'source_listing_id', 'employer_id', 'content_hash', 'hash_version', 'dictionary_version', 'title', 'normalized_title',
-        'description_hash', 'role_term_id', 'seniority_term_id', 'work_mode', 'work_modes', 'office_frequency', 'office_days_per_week', 'locations', 'languages', 'published_at',
+        'description_hash', 'role_term_id', 'seniority_term_id', 'work_mode', 'work_modes', 'office_frequency', 'office_days_per_week', 'locations', 'languages', 'published_at', 'expires_at',
     ];
 
     public function find(string $snapshotId): ?SnapshotFacts
@@ -203,7 +203,7 @@ final class EloquentSnapshotFactsReader implements SnapshotFactsReader
             ->groupBy('snapshot_id');
         $employers = $employerIds === []
             ? new Collection
-            : DB::table('employers')->select(['id', 'canonical_name', 'normalized_name', 'domain', 'is_agency'])->whereIn('id', array_keys($employerIds))->get()->keyBy('id');
+            : DB::table('employers')->select(['id', 'canonical_name', 'normalized_name', 'match_name', 'domain', 'is_agency'])->whereIn('id', array_keys($employerIds))->get()->keyBy('id');
         $material = $this->lastMaterialChanges($listingIds);
         $facts = [];
 
@@ -242,6 +242,8 @@ final class EloquentSnapshotFactsReader implements SnapshotFactsReader
                 employerDomain: $employer instanceof stdClass && $employer->domain !== null ? (string) $employer->domain : null,
                 workModes: $this->workModes($snapshot->work_modes ?? null),
                 officeDaysPerWeek: $snapshot->office_days_per_week === null ? null : (int) $snapshot->office_days_per_week,
+                employerMatchName: $employer instanceof stdClass ? (string) $employer->match_name : null,
+                expiresAt: $this->moment($snapshot->expires_at),
             );
         }
 

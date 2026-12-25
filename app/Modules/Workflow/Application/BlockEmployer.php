@@ -4,6 +4,7 @@ namespace App\Modules\Workflow\Application;
 
 use App\Modules\Listings\Application\Contracts\EmployerRepository;
 use App\Modules\Listings\Application\EmployerNameNormalizer;
+use App\Modules\Listings\Domain\EmployerLegalForm;
 use App\Modules\Workflow\Application\Contracts\BlockedEmployers;
 use App\Modules\Workflow\Application\Data\BlockedEmployer;
 use App\Shared\Clock\Clock;
@@ -19,6 +20,7 @@ final readonly class BlockEmployer
         private BlockedEmployers $blocked,
         private EmployerRepository $employers,
         private EmployerNameNormalizer $normalizer,
+        private EmployerLegalForm $legalForm,
         private Clock $clock,
     ) {}
 
@@ -48,6 +50,7 @@ final readonly class BlockEmployer
             userId: $userId,
             employerId: $employer?->id,
             normalizedName: $normalizedName,
+            matchName: $this->legalForm->matchName($normalizedName),
             displayName: $employer->name ?? trim((string) $name),
             reason: $reason,
             at: $this->clock->now()->toDateTimeImmutable(),

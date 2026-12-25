@@ -18,13 +18,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $id
  * @property string $canonical_name
  * @property string $normalized_name
+ * @property string $match_name the normalized name without its legal form, not unique
  * @property string|null $domain
  * @property string|null $country
  * @property bool|null $is_agency
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
-#[Fillable(['canonical_name', 'normalized_name', 'domain', 'country', 'is_agency'])]
+#[Fillable(['canonical_name', 'normalized_name', 'match_name', 'domain', 'country', 'is_agency'])]
 #[UseFactory(EmployerFactory::class)]
 class Employer extends Model
 {

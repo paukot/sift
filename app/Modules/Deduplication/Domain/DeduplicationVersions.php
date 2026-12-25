@@ -12,10 +12,10 @@ final class DeduplicationVersions
     public const EXACT = 'exact-1';
 
     /** Cross-source blocking keys (docs/06, section 8). */
-    public const BLOCKING = 'blocking-1';
+    public const BLOCKING = 'blocking-2';
 
     /** Cross-source pair similarity scoring (docs/06, section 8). */
-    public const SIMILARITY = 'similarity-2';
+    public const SIMILARITY = 'similarity-3';
 
     /** Manual cluster split/merge decision. */
     public const MANUAL = 'manual-1';

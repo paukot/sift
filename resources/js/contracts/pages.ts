@@ -715,6 +715,18 @@ export type ApplicationSource = {
 
 export type FeedQuickMove = 'saved' | 'shortlisted' | 'applied' | 'dismissed';
 
+/** One more posting of a job the feed shows as a single row. */
+export type FeedPosting = {
+    clusterId: string;
+    cities: string[];
+    workMode: WorkMode | null;
+    publishedAt: string | null;
+    firstSeenAt: string;
+    workflowStatus: string;
+    score: number;
+    url: string;
+};
+
 export type FeedRow = {
     clusterId: string;
     title: string;
@@ -741,6 +753,13 @@ export type FeedRow = {
     /** First seen, or materially changed, since the visit before this one. */
     isNew: boolean;
     isChanged: boolean;
+    /** When the last listing of the vacancy expires, or null when no board says. */
+    openUntil: string | null;
+    isExpired: boolean;
+    /** The other matching postings of the same job by the same company, best first. */
+    postings: FeedPosting[];
+    /** The day (YYYY-MM-DD) the user applied to another posting of the same job. */
+    appliedToSibling: string | null;
     /** The quick moves allowed from the current status. */
     moves: FeedQuickMove[];
     boards: ApplicationSource[];
@@ -764,6 +783,7 @@ export type FeedFilters = {
     salary: string;
     q: string;
     closed: boolean;
+    expired: boolean;
     showBlocked: boolean;
     technology: string[];
     city: string[];

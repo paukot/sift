@@ -17,7 +17,7 @@ final class EloquentBlockedEmployers implements BlockedEmployers
         $blockIds = [];
 
         foreach (DB::table('employer_blocks')
-            ->join('employers', 'employers.normalized_name', '=', 'employer_blocks.normalized_name')
+            ->join('employers', 'employers.match_name', '=', 'employer_blocks.match_name')
             ->where('employer_blocks.user_id', $userId)
             ->get(['employers.id as employer_id', 'employer_blocks.id as block_id']) as $row) {
             $blockIds[(string) $row->employer_id] = (string) $row->block_id;
@@ -42,10 +42,17 @@ final class EloquentBlockedEmployers implements BlockedEmployers
         string $userId,
         ?string $employerId,
         string $normalizedName,
+        string $matchName,
         string $displayName,
         ?string $reason,
         DateTimeImmutable $at,
     ): BlockedEmployer {
+        $existing = EmployerBlockRecord::query()->where('user_id', $userId)->where('match_name', $matchName)->oldest()->first();
+
+        if ($existing !== null) {
+            return $this->withReason($existing, $reason);
+        }
+
         $time = $at->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.uP');
 
         DB::table('employer_blocks')->insertOrIgnore([
@@ -54,19 +61,17 @@ final class EloquentBlockedEmployers implements BlockedEmployers
             'user_id' => $userId,
             'employer_id' => $employerId,
             'normalized_name' => $normalizedName,
+            'match_name' => $matchName,
             'display_name' => $displayName,
             'reason' => $reason,
             'created_at' => $time,
             'updated_at' => $time,
         ]);
 
-        $record = EmployerBlockRecord::query()->where('user_id', $userId)->where('normalized_name', $normalizedName)->firstOrFail();
-
-        if ($reason !== null && $record->reason !== $reason) {
-            $record->update(['reason' => $reason]);
-        }
-
-        return $this->data($record);
+        return $this->withReason(
+            EmployerBlockRecord::query()->where('user_id', $userId)->where('normalized_name', $normalizedName)->firstOrFail(),
+            $reason,
+        );
     }
 
     public function unblock(string $userId, string $blockId): ?string
@@ -77,9 +82,18 @@ final class EloquentBlockedEmployers implements BlockedEmployers
             return null;
         }
 
-        $record->delete();
+        EmployerBlockRecord::query()->where('user_id', $userId)->where('match_name', $record->match_name)->delete();
 
         return $record->display_name;
+    }
+
+    private function withReason(EmployerBlockRecord $record, ?string $reason): BlockedEmployer
+    {
+        if ($reason !== null && $record->reason !== $reason) {
+            $record->update(['reason' => $reason]);
+        }
+
+        return $this->data($record);
     }
 
     private function data(EmployerBlockRecord $record): BlockedEmployer

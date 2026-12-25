@@ -63,6 +63,7 @@ final readonly class BuildSimilarityInput
             descriptionHash: $facts->descriptionHash,
             salaries: $salaries,
             publishedTimestamp: $facts->publishedAt?->getTimestamp(),
+            employerMatchName: $facts->employerMatchName,
         );
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Modules\Matching\Application\Contracts;
 
 use App\Modules\Matching\Application\Data\NewFeedItem;
+use DateTimeImmutable;
 
 /**
  * Writes the cluster_feed_items projection.
@@ -32,4 +33,12 @@ interface FeedProjectionRepository
      * @return list<string>
      */
     public function clusterIdsOfPreset(string $presetId): array;
+
+    /**
+     * Ids of the open clusters whose row says they had expired by the given
+     * moment, in id order.
+     *
+     * @return list<string>
+     */
+    public function clusterIdsExpiredBy(DateTimeImmutable $moment): array;
 }

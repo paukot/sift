@@ -8,5 +8,6 @@ final readonly class EmployerRef
         public string $id,
         public string $name,
         public string $normalizedName,
+        public string $matchName,
     ) {}
 }

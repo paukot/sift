@@ -6,7 +6,8 @@ use DateTimeImmutable;
 
 /**
  * The feed filters. Every filter is optional and they combine with AND. By
- * default a closed cluster (every source listing removed) is left out.
+ * default a closed cluster (every source listing removed) and one whose listings
+ * have all expired are left out.
  */
 final readonly class FeedCriteria
 {
@@ -23,6 +24,8 @@ final readonly class FeedCriteria
      * @param  bool  $onlyNew  first seen after $since
      * @param  bool  $onlyChanged  materially changed after $since
      * @param  DateTimeImmutable|null  $since  the visit before this one; nothing is new or changed without it
+     * @param  bool  $includeExpired  keep the vacancies whose listings have expired
+     * @param  bool  $grouped  one row, the best that matches, for the postings one company runs under one title
      * @param  FeedSort  $sort  best match first, or the most recently published first
      */
     public function __construct(
@@ -46,6 +49,8 @@ final readonly class FeedCriteria
         public bool $onlyChanged = false,
         public ?DateTimeImmutable $since = null,
         public FeedSort $sort = FeedSort::Score,
+        public bool $includeExpired = false,
+        public bool $grouped = false,
     ) {}
 
     /**
@@ -74,6 +79,14 @@ final readonly class FeedCriteria
     public function since(?DateTimeImmutable $moment): self
     {
         return $this->with(['since' => $moment]);
+    }
+
+    /**
+     * The same filters, with repeated postings of one job shown as one row.
+     */
+    public function grouped(): self
+    {
+        return $this->with(['grouped' => true]);
     }
 
     /**

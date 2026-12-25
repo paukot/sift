@@ -10,7 +10,7 @@ final readonly class QueueEvaluationScheduler implements EvaluationScheduler
 {
     public function __construct(private LogContext $context) {}
 
-    public function evaluateSnapshots(array $snapshotIds, ?string $presetVersionId, DateTimeImmutable $evaluatedAt): void
+    public function evaluateSnapshots(array $snapshotIds, ?string $presetVersionId, DateTimeImmutable $evaluatedAt, bool $notify = true): void
     {
         if ($snapshotIds === []) {
             return;
@@ -21,6 +21,7 @@ final readonly class QueueEvaluationScheduler implements EvaluationScheduler
             $presetVersionId,
             $evaluatedAt->format(DATE_ATOM),
             $this->context->ensureCorrelationId()->value,
+            $notify,
         );
     }
 

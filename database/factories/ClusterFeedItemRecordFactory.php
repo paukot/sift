@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Deduplication\Infrastructure\Models\JobClusterRecord;
 use App\Modules\Listings\Infrastructure\Models\ListingSnapshot;
 use App\Modules\Matching\Domain\MatchingVersions;
+use App\Modules\Matching\Domain\PostingFamily;
 use App\Modules\Matching\Infrastructure\Models\ClusterFeedItemRecord;
 use App\Modules\Matching\Infrastructure\Models\MatchEvaluationRecord;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -59,6 +60,8 @@ class ClusterFeedItemRecordFactory extends Factory
             'salary_currency' => 'PLN',
             'salary_period' => 'month',
             'technologies' => ['php', 'laravel'],
+            'family_key' => static fn (array $attributes): string => PostingFamily::key((string) $attributes['cluster_id'], null, null, null),
+            'open_until' => null,
             'projection_version' => MatchingVersions::FEED_PROJECTION,
             'projected_at' => '2026-12-15 12:00:00+00',
         ];

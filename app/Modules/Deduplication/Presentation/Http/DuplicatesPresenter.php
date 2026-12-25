@@ -175,6 +175,7 @@ final class DuplicatesPresenter
         return match ($signal['code']) {
             'employer_identity' => match ($detail['matchKind'] ?? null) {
                 'same_employer_id', 'same_normalized_name' => 'Same normalized employer',
+                'same_match_name' => 'Same employer, different legal form',
                 'alias_match' => 'Matched via employer alias',
                 'different_employers' => 'Different employers (blocks automatic merge)',
                 default => $signal['status'],

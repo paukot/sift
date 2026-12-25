@@ -25,7 +25,7 @@ use Closure;
  *
  * Dismissed and archived vacancies are out of the way: they are left out unless
  * the filter names a status, which is how the user gets to them and restores
- * them. Vacancies of blocked companies are left out unless the filter asks
+ * them. The postings one company runs under one title share a row. Vacancies of blocked companies are left out unless the filter asks
  * for them.
  */
 final readonly class BrowseFeed
@@ -44,6 +44,7 @@ final readonly class BrowseFeed
         private TaxonomyTermLookup $terms,
         private BlockedEmployers $blocked,
         private DescribeFeedActions $actions,
+        private DescribePostingFamilies $families,
     ) {}
 
     /**
@@ -57,12 +58,19 @@ final readonly class BrowseFeed
             $criteria = $criteria->excludingEmployers(array_keys($blockIds));
         }
 
+        if ($criteria->workflowStatuses === []) {
+            $criteria = $criteria->withoutWorkflowStatuses(JobStatus::hiddenByDefault());
+        }
+
+        $criteria = $criteria->grouped();
+
         try {
-            $page = ($this->feed)($userId, $criteria->workflowStatuses === [] ? $criteria->withoutWorkflowStatuses(JobStatus::hiddenByDefault()) : $criteria, $cursor, $limit);
+            $page = ($this->feed)($userId, $criteria, $cursor, $limit);
         } catch (InvalidFeedCursor $invalid) {
             throw new FeedCursorRejected($invalid->getMessage(), previous: $invalid);
         }
 
+        $families = ($this->families)($userId, $criteria, $page->items);
         $sources = $this->sources->all();
         $contractNames = [];
 
@@ -82,6 +90,8 @@ final readonly class BrowseFeed
             cities: $this->choices($userId, 'cities', self::CITY_CHOICES, $criteria->cities, static fn (string $code): string => ucwords(str_replace('-', ' ', $code))),
             contractTypes: $this->choices($userId, 'contract_types', self::CONTRACT_CHOICES, $criteria->contractTypes, static fn (string $code): string => $contractNames[$code] ?? $code),
             employerName: $criteria->employerId === null ? null : $this->reader->employerName($userId, $criteria->employerId),
+            postings: $families['postings'],
+            appliedToSibling: $families['appliedToSibling'],
         );
     }
 

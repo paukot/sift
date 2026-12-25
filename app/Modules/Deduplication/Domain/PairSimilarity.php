@@ -3,7 +3,7 @@
 namespace App\Modules\Deduplication\Domain;
 
 /**
- * Pure, versioned cross-source pair similarity scorer (`similarity-2`, docs/06 section 8).
+ * Pure, versioned cross-source pair similarity scorer (`similarity-3`, docs/06 section 8).
  * Uses integer arithmetic only, reads no database, clock or random source, and
  * treats missing evidence as unknown (0 points), never agreement.
  *
@@ -11,6 +11,8 @@ namespace App\Modules\Deduplication\Domain;
  * description fingerprint and therefore cap a pair at 80 points: a strong
  * identity match merges automatically regardless of score, and the review bar
  * shrinks with the points the missing fingerprint takes out of reach.
+ * `similarity-3` treats employers that differ only by legal form as one
+ * employer, with the same weight as one employer record.
  */
 final readonly class PairSimilarity
 {
@@ -87,7 +89,7 @@ final readonly class PairSimilarity
     }
 
     /**
-     * One employer record, one identical title, and nothing that contradicts
+     * One employer (the same record, or names that differ only by legal form), one identical title, and nothing that contradicts
      * them. Unknown location or salary evidence does not contradict.
      */
     private function isStrongIdentity(
@@ -102,7 +104,7 @@ final readonly class PairSimilarity
             && $right->seniorityTermId !== null
             && $left->seniorityTermId !== $right->seniorityTermId;
 
-        return ($employer->detail['matchKind'] ?? null) === 'same_employer_id'
+        return in_array($employer->detail['matchKind'] ?? null, ['same_employer_id', 'same_match_name'], true)
             && ($title->detail['matchKind'] ?? null) === 'exact_normalized_title'
             && ! in_array($location->status, ['mismatch', 'conflict'], true)
             && $salary->status !== 'mismatch'
@@ -143,6 +145,20 @@ final readonly class PairSimilarity
                     unknown: false,
                     status: 'matched',
                     detail: ['matchKind' => 'same_normalized_name'],
+                ),
+                EmployerCompatibility::Exact,
+            ];
+        }
+
+        if ($left->employerMatchName !== null && $left->employerMatchName !== '' && $left->employerMatchName === $right->employerMatchName) {
+            return [
+                new SimilaritySignal(
+                    code: SimilaritySignalCode::EmployerIdentity,
+                    score: $max,
+                    maxScore: $max,
+                    unknown: false,
+                    status: 'matched',
+                    detail: ['matchKind' => 'same_match_name'],
                 ),
                 EmployerCompatibility::Exact,
             ];

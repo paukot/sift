@@ -47,6 +47,10 @@ export function buildFeedQuery(filters: FeedFilters): Record<string, string | st
         query.closed = '1';
     }
 
+    if (filters.expired) {
+        query.expired = '1';
+    }
+
     if (filters.showBlocked) {
         query.show_blocked = '1';
     }
@@ -515,14 +519,16 @@ export function ScoreFilterPopover({ value, onChange }: { value: string; onChang
 
 export function VisibilityFilterPopover({
     closed,
+    expired,
     showBlocked,
     onChange,
 }: {
     closed: boolean;
+    expired: boolean;
     showBlocked: boolean;
-    onChange: (patch: { closed?: boolean; showBlocked?: boolean }) => void;
+    onChange: (patch: { closed?: boolean; expired?: boolean; showBlocked?: boolean }) => void;
 }) {
-    const count = (closed ? 1 : 0) + (showBlocked ? 1 : 0);
+    const count = (closed ? 1 : 0) + (expired ? 1 : 0) + (showBlocked ? 1 : 0);
 
     return (
         <Popover>
@@ -549,6 +555,17 @@ export function VisibilityFilterPopover({
                             id="feed-opt-closed"
                             checked={closed}
                             onCheckedChange={(checked) => onChange({ closed: checked })}
+                        />
+                    </div>
+                    <div className="flex items-start justify-between gap-3 border-t border-border-subtle pt-3">
+                        <Label htmlFor="feed-opt-expired" className="flex cursor-pointer flex-col items-start gap-0.5 font-normal">
+                            <span className="text-xs font-medium text-foreground">Include expired vacancies</span>
+                            <span className="text-xs leading-4 text-muted-foreground">Show vacancies past the closing date their boards state.</span>
+                        </Label>
+                        <Switch
+                            id="feed-opt-expired"
+                            checked={expired}
+                            onCheckedChange={(checked) => onChange({ expired: checked })}
                         />
                     </div>
                     <div className="flex items-start justify-between gap-3 border-t border-border-subtle pt-3">
@@ -716,6 +733,15 @@ export function ActiveFilterChips({
             label: 'Display',
             value: 'Include closed',
             onRemove: () => onUpdate({ closed: false }),
+        });
+    }
+
+    if (filters.expired) {
+        chips.push({
+            key: 'expired',
+            label: 'Display',
+            value: 'Include expired',
+            onRemove: () => onUpdate({ expired: false }),
         });
     }
 

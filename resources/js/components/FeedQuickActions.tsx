@@ -98,11 +98,14 @@ function AppliedDialog({
 export default function FeedQuickActions({
     item,
     today,
+    bulkUrl,
     onDone,
     trailing,
 }: {
     item: FeedRow;
     today: string;
+    /** Dismissing a job that is posted several times dismisses every posting the row stands for. */
+    bulkUrl: string;
     onDone: () => void;
     trailing?: ReactNode;
 }) {
@@ -117,9 +120,11 @@ export default function FeedQuickActions({
             return;
         }
 
+        const wholeJob = status === 'dismissed' && item.postings.length > 0;
+
         router.post(
-            item.urls.status,
-            { status },
+            wholeJob ? bulkUrl : item.urls.status,
+            wholeJob ? { action: 'dismiss', clusters: [item.clusterId, ...item.postings.map((posting) => posting.clusterId)] } : { status },
             {
                 preserveScroll: true,
                 onStart: () => setBusy(true),
@@ -144,9 +149,15 @@ export default function FeedQuickActions({
                             className="text-foreground-secondary"
                             disabled={busy}
                             onClick={() => move(action.status)}
-                            aria-label={action.name(item.title)}
+                            aria-label={
+                                action.status === 'dismissed' && item.postings.length > 0
+                                    ? `Dismiss all ${item.postings.length + 1} postings of ${item.title}`
+                                    : action.name(item.title)
+                            }
                         >
-                            {action.label}
+                            {action.status === 'dismissed' && item.postings.length > 0
+                                ? `Dismiss all ${item.postings.length + 1}`
+                                : action.label}
                         </Button>
                     ))}
                 {item.board !== null && (

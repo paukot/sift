@@ -35,7 +35,9 @@ import {
     VisibilityFilterPopover,
 } from '@/components/FeedFilterControls';
 import FeedQuickActions from '@/components/FeedQuickActions';
+import ExpiryNote from '@/components/ExpiryNote';
 import LocalTime from '@/components/LocalTime';
+import OtherPostings from '@/components/OtherPostings';
 import PageHeader from '@/components/PageHeader';
 import Pagination from '@/components/Pagination';
 import ScoreTile from '@/components/ScoreTile';
@@ -59,6 +61,7 @@ function hasActiveFilters(filters: FeedFilters): boolean {
         filters.salary !== '' ||
         filters.q !== '' ||
         filters.closed ||
+        filters.expired ||
         filters.showBlocked ||
         filters.technology.length > 0 ||
         filters.city.length > 0 ||
@@ -74,9 +77,12 @@ const toggleClasses =
 
 const cardId = (clusterId: string) => `vacancy-${clusterId}`;
 
-type FeedCardProps = { item: FeedRow; today: string; selected: boolean; onToggle: () => void; onActed: () => void };
+/** The most vacancies one bulk action accepts, as the server enforces it. */
+const MAX_BULK_VACANCIES = 200;
 
-function FeedCard({ item, today, selected, onToggle, onActed }: FeedCardProps) {
+type FeedCardProps = { item: FeedRow; today: string; bulkUrl: string; selected: boolean; onToggle: () => void; onActed: () => void };
+
+function FeedCard({ item, today, bulkUrl, selected, onToggle, onActed }: FeedCardProps) {
     return (
         <li
             id={cardId(item.clusterId)}
@@ -134,6 +140,7 @@ function FeedCard({ item, today, selected, onToggle, onActed }: FeedCardProps) {
                                     No longer listed
                                 </StatusPill>
                             )}
+                            <ExpiryNote openUntil={item.openUntil} isExpired={item.isExpired} />
                             {/* The tile already carries the "Applied" badge. */}
                             {item.workflowStatus !== 'new' && !(item.isApplied && item.workflowStatus === 'applied') && (
                                 <WorkflowStatusBadge status={item.workflowStatus} />
@@ -181,10 +188,14 @@ function FeedCard({ item, today, selected, onToggle, onActed }: FeedCardProps) {
                 </p>
 
                 {item.applied !== null && <AppliedMarker on={item.applied.on} via={item.applied.via} />}
+                {item.appliedToSibling !== null && <AppliedMarker on={item.appliedToSibling} via={null} sibling />}
+
+                <OtherPostings title={item.title} postings={item.postings} />
 
                 <FeedQuickActions
                     item={item}
                     today={today}
+                    bulkUrl={bulkUrl}
                     onDone={onActed}
                     trailing={
                         item.employerId !== null ? (
@@ -267,9 +278,15 @@ export default function FeedIndex({ filters, options, items, today, pagination, 
     };
 
     const act = (action: 'seen' | 'dismiss') => {
+        // Dismissing a job dismisses all its postings, or the next one would take the row's place.
+        const siblings =
+            action === 'dismiss'
+                ? items.filter((item) => chosen.includes(item.clusterId)).flatMap((item) => item.postings.map((posting) => posting.clusterId))
+                : [];
+
         router.post(
             urls.bulk,
-            { action, clusters: chosen },
+            { action, clusters: [...chosen, ...siblings].slice(0, MAX_BULK_VACANCIES) },
             {
                 preserveScroll: true,
                 onStart: () => setBusy(true),
@@ -287,7 +304,7 @@ export default function FeedIndex({ filters, options, items, today, pagination, 
                 icon={Rss}
                 description={
                     <>
-                        One entry per vacancy, even when several sources list it. {filters.sort === 'newest' ? 'Newest first' : 'Best match first'}; open an entry to see where it
+                        One entry per job, even when several boards list it or the company posts it several times. {filters.sort === 'newest' ? 'Newest first' : 'Best match first'}; open an entry to see where it
                         is listed and why it matched.
                         {filters.status.length === 0 &&
                             ' Dismissed and archived vacancies are hidden; select them under Status to view or restore.'}
@@ -375,6 +392,7 @@ export default function FeedIndex({ filters, options, items, today, pagination, 
                         />
                         <VisibilityFilterPopover
                             closed={filters.closed}
+                            expired={filters.expired}
                             showBlocked={filters.showBlocked}
                             onChange={(patch) => updateFilter(patch)}
                         />
@@ -577,6 +595,7 @@ export default function FeedIndex({ filters, options, items, today, pagination, 
                                 key={item.clusterId}
                                 item={item}
                                 today={today}
+                                bulkUrl={urls.bulk}
                                 selected={chosen.includes(item.clusterId)}
                                 onToggle={() => toggle(item.clusterId)}
                                 onActed={() => setActed({ clusterId: item.clusterId, position })}

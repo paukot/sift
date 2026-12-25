@@ -40,6 +40,7 @@ final class FeedIndexRequest extends FormRequest
             'salary' => ['nullable', Rule::in(['1', '0'])],
             'q' => ['nullable', 'string', 'max:100'],
             'closed' => ['nullable', Rule::in(['1'])],
+            'expired' => ['nullable', Rule::in(['1'])],
             'show_blocked' => ['nullable', Rule::in(['1'])],
             'technology' => ['nullable', 'array', 'max:20'],
             'technology.*' => ['string', 'regex:/^[a-z0-9][a-z0-9._+#-]{0,63}$/'],
@@ -77,6 +78,7 @@ final class FeedIndexRequest extends FormRequest
             employerId: $this->filled('employer') ? $this->string('employer')->toString() : null,
             onlyNew: $this->string('new')->toString() === '1',
             onlyChanged: $this->string('changed')->toString() === '1',
+            includeExpired: $this->string('expired')->toString() === '1',
             sort: $this->enum('sort', FeedSort::class) ?? FeedSort::Score,
         );
     }

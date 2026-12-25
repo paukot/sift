@@ -64,6 +64,8 @@ class FeedQueryPerformanceTest extends TestCase
                 $multi = ($offset + $i) % 5 === 0;
                 $firstSource = $sources[mt_rand(0, 3)];
                 $secondSource = $sources[(array_search($firstSource, $sources, true) + 1) % 4];
+                $title = 'Developer '.mt_rand(1, 500);
+                $employer = 'Company '.mt_rand(1, 300);
                 $items[] = [
                     'id' => (string) Str::uuid7(),
                     'user_id' => $this->user->id,
@@ -82,8 +84,9 @@ class FeedQueryPerformanceTest extends TestCase
                     'workflow_status' => mt_rand(0, 4) === 0 ? 'seen' : 'new',
                     'source_count' => $multi ? 2 : 1,
                     'source_codes' => json_encode($multi ? [$firstSource, $secondSource] : [$firstSource]),
-                    'title' => 'Developer '.mt_rand(1, 500),
-                    'employer_name' => 'Company '.mt_rand(1, 300),
+                    'title' => $title,
+                    'employer_name' => $employer,
+                    'family_key' => hash('sha256', $employer.'|'.$title),
                     'role_code' => 'backend',
                     'seniority_code' => $levels[mt_rand(0, 2)],
                     'work_mode' => $modes[mt_rand(0, 2)],
@@ -127,7 +130,7 @@ class FeedQueryPerformanceTest extends TestCase
 
             for ($page = 0; $page < 8; $page++) {
                 $start = hrtime(true);
-                $result = $query($this->user->id, $filters, $cursor, 25);
+                $result = $query($this->user->id, $filters->grouped(), $cursor, 25);
                 $timings[] = (hrtime(true) - $start) / 1_000_000;
                 $cursor = $result->nextCursor;
 

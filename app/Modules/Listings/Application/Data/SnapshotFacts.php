@@ -58,5 +58,7 @@ final readonly class SnapshotFacts
         public ?string $employerDomain = null,
         public array $workModes = [],
         public ?int $officeDaysPerWeek = null,
+        public ?string $employerMatchName = null,
+        public ?DateTimeImmutable $expiresAt = null,
     ) {}
 }

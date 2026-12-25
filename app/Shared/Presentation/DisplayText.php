@@ -68,6 +68,14 @@ final class DisplayText
     }
 
     /**
+     * A stored city code as a name ("zielona-gora" becomes "Zielona Gora").
+     */
+    public static function city(string $code): string
+    {
+        return ucwords(str_replace('-', ' ', $code));
+    }
+
+    /**
      * @param  list<array<string, mixed>>  $locations
      * @return list<string>
      */

@@ -340,7 +340,9 @@ final readonly class EloquentNotificationOutboxRepository implements Notificatio
     {
         return NotificationOutboxModel::query()
             ->where('user_id', $userId)
-            ->where('cluster_id', $clusterId)
+            ->where(static fn (Builder $vacancy): Builder => $vacancy
+                ->where('cluster_id', $clusterId)
+                ->orWhereIn('cluster_id', DB::table('job_clusters')->select('id')->where('merged_into_cluster_id', $clusterId)))
             ->where('preset_version_id', $presetVersionId)
             ->where('event_type', NotificationEventType::NewMatch->value)
             ->whereNotIn('status', [

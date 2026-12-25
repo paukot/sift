@@ -43,7 +43,7 @@ final class MatchingVersions
     public const RELEVANCE = 'relevance-1';
 
     /** The shape and content rules of the cluster_feed_items projection. */
-    public const FEED_PROJECTION = 'feed-4';
+    public const FEED_PROJECTION = 'feed-5';
 
     /**
      * The exchange-rate and conversion model used when comparing money. No

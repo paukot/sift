@@ -51,10 +51,12 @@ final readonly class NewFeedItem
         public array $technologies,
         public string $projectionVersion,
         public DateTimeImmutable $projectedAt,
+        public string $familyKey,
         public ?string $employerId = null,
         public array $cities = [],
         public array $contractTypes = [],
         public array $seniorityCodes = [],
         public array $workModes = [],
+        public ?DateTimeImmutable $openUntil = null,
     ) {}
 }

@@ -16,8 +16,9 @@ interface EvaluationScheduler
      * against every active preset version when none is given.
      *
      * @param  list<string>  $snapshotIds
+     * @param  bool  $notify  whether a resulting match may alert the user
      */
-    public function evaluateSnapshots(array $snapshotIds, ?string $presetVersionId, DateTimeImmutable $evaluatedAt): void;
+    public function evaluateSnapshots(array $snapshotIds, ?string $presetVersionId, DateTimeImmutable $evaluatedAt, bool $notify = true): void;
 
     /**
      * Evaluates every current snapshot of a non-removed listing against one

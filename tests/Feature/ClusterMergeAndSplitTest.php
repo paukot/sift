@@ -17,6 +17,7 @@ use App\Modules\Deduplication\Domain\CandidateDecision;
 use App\Modules\Deduplication\Domain\ClusterChanged;
 use App\Modules\Deduplication\Domain\ClusterStatus;
 use App\Modules\Deduplication\Domain\DecisionType;
+use App\Modules\Deduplication\Domain\DeduplicationVersions;
 use App\Modules\Deduplication\Domain\ListingClustered;
 use App\Modules\Deduplication\Domain\ListingPair;
 use App\Modules\Deduplication\Domain\MergeOrigin;
@@ -209,7 +210,7 @@ final class ClusterMergeAndSplitTest extends TestCase
         $this->assertNotNull($clusterId);
         $this->assertSame($clusterId, $directory->clusterIdOfListing($b->id));
         $membership = JobClusterMemberRecord::query()->whereNull('removed_at')->where('decision_type', DecisionType::Automatic)->sole();
-        $this->assertSame('similarity-2', $membership->rule_version);
+        $this->assertSame(DeduplicationVersions::SIMILARITY, $membership->rule_version);
         $this->assertSame('strong_identity', $membership->evidence['matchKind'] ?? null);
 
         app(SplitListing::class)($b->id, $user->id, 'Two teams, two openings.');

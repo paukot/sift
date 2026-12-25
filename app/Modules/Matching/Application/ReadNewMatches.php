@@ -34,7 +34,7 @@ final readonly class ReadNewMatches
             return new NewMatches($visit->lastVisitedAt !== null, 0, []);
         }
 
-        $criteria = (new FeedCriteria(onlyNew: true))
+        $criteria = (new FeedCriteria(onlyNew: true, grouped: true))
             ->since($since)
             ->withoutWorkflowStatuses(JobStatus::hiddenByDefault())
             ->excludingEmployers(array_keys($this->blocked->blockIdsByEmployerId($userId)));

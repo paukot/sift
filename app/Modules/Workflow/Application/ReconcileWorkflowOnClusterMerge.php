@@ -21,7 +21,8 @@ use Illuminate\Support\Str;
  *   rejects the merge atomically.
  * - Notes and unique tags move to the survivor.
  * - Survivor keeps its status when present; otherwise adopts the absorbed
- *   status. Whenever absorbed had state, an immutable `merge` timeline event is
+ *   status. One exception: an application on the absorbed vacancy wins over a
+ *   survivor the user has not applied to, so "applied" is never lost. Whenever absorbed had state, an immutable `merge` timeline event is
  *   recorded on the survivor and absorbed's own events stay untouched on the
  *   absorbed cluster (visible through merge lineage).
  * - Earliest follow-up date wins.
@@ -127,11 +128,15 @@ final readonly class ReconcileWorkflowOnClusterMerge implements ClusterWorkflowR
 
         [$followUpOn, $nextAction] = $this->earliestFollowUp($survivor, $absorbed);
 
+        $status = $absorbed->status->isApplicationStage() && ! $survivor->status->isApplicationStage()
+            ? $absorbed->status
+            : $survivor->status;
+
         $merged = new JobState(
             id: $survivor->id,
             userId: $survivor->userId,
             clusterId: $survivor->clusterId,
-            status: $survivor->status,
+            status: $status,
             appliedListingId: $survivor->appliedListingId ?? $absorbed->appliedListingId,
             savedAt: $this->earliestTime($survivor->savedAt, $absorbed->savedAt),
             appliedAt: $this->earliestTime($survivor->appliedAt, $absorbed->appliedAt),
@@ -150,17 +155,17 @@ final readonly class ReconcileWorkflowOnClusterMerge implements ClusterWorkflowR
             userId: $userId,
             clusterId: $survivorClusterId,
             from: $absorbed->status,
-            to: $survivor->status,
+            to: $status,
             origin: ChangeOrigin::Merge,
             reason: sprintf(
                 'Merged from vacancy %s (was %s; kept %s).',
                 $absorbedClusterId,
                 $absorbed->status->value,
-                $survivor->status->value,
+                $status->value,
             ),
             occurredAt: $at,
         ));
-        $this->feed->setStatus($userId, $survivorClusterId, $survivor->status->value);
+        $this->feed->setStatus($userId, $survivorClusterId, $status->value);
     }
 
     /**

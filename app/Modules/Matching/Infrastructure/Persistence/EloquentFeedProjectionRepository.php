@@ -21,6 +21,7 @@ final class EloquentFeedProjectionRepository implements FeedProjectionRepository
         'cluster_status', 'source_count', 'source_codes', 'title', 'employer_name', 'role_code',
         'seniority_code', 'work_mode', 'has_salary', 'salary_max_minor', 'salary_currency', 'salary_period',
         'technologies', 'projection_version', 'projected_at', 'employer_id', 'cities', 'contract_types', 'seniority_codes', 'work_modes',
+        'family_key', 'open_until',
     ];
 
     public function upsert(array $items): void
@@ -61,6 +62,18 @@ final class EloquentFeedProjectionRepository implements FeedProjectionRepository
         return array_values(array_map(static fn (object $row): string => (string) ((array) $row)['cluster_id'], $rows));
     }
 
+    public function clusterIdsExpiredBy(DateTimeImmutable $moment): array
+    {
+        return array_values(DB::table('cluster_feed_items')
+            ->where('cluster_status', 'active')
+            ->where('open_until', '<=', $this->time($moment))
+            ->distinct()
+            ->orderBy('cluster_id')
+            ->pluck('cluster_id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all());
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -99,6 +112,8 @@ final class EloquentFeedProjectionRepository implements FeedProjectionRepository
             'contract_types' => json_encode($item->contractTypes, JSON_THROW_ON_ERROR),
             'seniority_codes' => json_encode($item->seniorityCodes, JSON_THROW_ON_ERROR),
             'work_modes' => json_encode($item->workModes, JSON_THROW_ON_ERROR),
+            'family_key' => $item->familyKey,
+            'open_until' => $this->time($item->openUntil),
             'projection_version' => $item->projectionVersion,
             'projected_at' => $this->time($item->projectedAt),
         ];

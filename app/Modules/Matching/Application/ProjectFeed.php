@@ -16,6 +16,8 @@ use App\Modules\Matching\Domain\EvaluationInput;
 use App\Modules\Matching\Domain\InputSalary;
 use App\Modules\Matching\Domain\MatchingVersions;
 use App\Modules\Matching\Domain\MatchReasonSummarizer;
+use App\Modules\Matching\Domain\OpenUntil;
+use App\Modules\Matching\Domain\PostingFamily;
 use App\Modules\Matching\Domain\PresetMatch;
 use App\Modules\Notifications\Application\Contracts\MatchNotificationEnqueuer;
 use App\Modules\Notifications\Application\Data\MatchNotificationTrigger;
@@ -62,9 +64,10 @@ final readonly class ProjectFeed
     /**
      * Rebuilds the cluster's rows for every user.
      *
+     * @param  bool  $notify  whether a match may alert the user; false when nothing new was learned about the vacancy
      * @return int the number of rows written
      */
-    public function forCluster(string $clusterId): int
+    public function forCluster(string $clusterId, bool $notify = true): int
     {
         $cluster = $this->clusters->find($clusterId);
 
@@ -93,10 +96,10 @@ final readonly class ProjectFeed
 
         $items = $this->items($cluster, $representative, $facts, $bestByUser);
 
-        DB::transaction(function () use ($items, $bestByUser, $memberIds, $facts, $cluster): void {
+        DB::transaction(function () use ($items, $bestByUser, $memberIds, $facts, $cluster, $notify): void {
             $this->feed->upsert($items);
 
-            if ($this->matchNotifications === null) {
+            if (! $notify || $this->matchNotifications === null) {
                 return;
             }
 
@@ -145,7 +148,7 @@ final readonly class ProjectFeed
     }
 
     /**
-     * Rebuilds every cluster.
+     * Rebuilds every cluster, without alerts: a rebuild repeats what is stored.
      *
      * @return int the number of rows written
      */
@@ -155,7 +158,7 @@ final readonly class ProjectFeed
 
         foreach ($this->clusters->clusterIdChunks(self::CHUNK_SIZE) as $chunk) {
             foreach ($chunk as $clusterId) {
-                $written += $this->forCluster($clusterId);
+                $written += $this->forCluster($clusterId, notify: false);
             }
         }
 
@@ -217,6 +220,12 @@ final readonly class ProjectFeed
         $technologies = array_values(array_unique(array_map(static fn ($term): string => $term->code, $input->terms)));
         sort($technologies);
 
+        $familyKey = PostingFamily::key($cluster->id, $representative->employerMatchName, $representative->normalizedTitle, $representative->employerIsAgency);
+        $openUntil = OpenUntil::of(array_values(array_map(
+            static fn (SnapshotFacts $snapshot): array => ['expiresAt' => $snapshot->expiresAt, 'lastSeenAt' => $snapshot->lastSeenAt],
+            $live,
+        )));
+
         $projectedAt = $this->whole($this->clock->now()->toDateTimeImmutable());
         $workflowStatuses = $this->statuses->statusesOfCluster($cluster->id);
         $items = [];
@@ -257,6 +266,8 @@ final readonly class ProjectFeed
                 employerId: $representative->employerId,
                 seniorityCodes: $input->allSeniorityCodes(),
                 workModes: $input->allWorkModes(),
+                familyKey: $familyKey,
+                openUntil: $openUntil === null ? null : $this->whole($openUntil),
             );
         }
 

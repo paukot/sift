@@ -103,6 +103,40 @@ final class PairSimilarityTest extends TestCase
         $this->assertSame(0, $fpSignal->score);
     }
 
+    public function test_employers_that_differ_only_by_legal_form_are_a_strong_identity(): void
+    {
+        $rublon = $this->listing(
+            listingId: 'a',
+            employerId: 'emp-1',
+            employerName: 'rublon',
+            title: 'Starszy Programista PHP Laravel',
+            cities: ['Zielona Góra'],
+            employerMatchName: 'rublon',
+        );
+        $rublonLtd = $this->listing(
+            listingId: 'b',
+            employerId: 'emp-2',
+            employerName: 'rublon sp z o.o',
+            title: 'Starszy Programista PHP Laravel',
+            employerMatchName: 'rublon',
+        );
+        $otherCity = $this->listing(
+            listingId: 'c',
+            employerId: 'emp-2',
+            employerName: 'rublon sp z o.o',
+            title: 'Starszy Programista PHP Laravel',
+            cities: ['Gdańsk'],
+            employerMatchName: 'rublon',
+        );
+
+        $result = (new PairSimilarity)->score($rublon, $rublonLtd);
+
+        $this->assertSame(CandidateDecision::Automatic, $result->decision);
+        $this->assertSame('strong_identity', $result->matchKind);
+        $this->assertSame('same_match_name', $this->signal($result->signals, SimilaritySignalCode::EmployerIdentity)->detail['matchKind']);
+        $this->assertNotSame(CandidateDecision::Automatic, (new PairSimilarity)->score($rublon, $otherCity)->decision);
+    }
+
     public function test_agency_listings_are_capped_at_review_even_at_100_points(): void
     {
         $scorer = new PairSimilarity;
@@ -476,6 +510,7 @@ final class PairSimilarityTest extends TestCase
         ?string $descriptionHash = null,
         array $salaries = [],
         ?int $publishedTimestamp = null,
+        ?string $employerMatchName = null,
     ): SimilarityListingInput {
         return new SimilarityListingInput(
             listingId: $listingId,
@@ -495,6 +530,7 @@ final class PairSimilarityTest extends TestCase
             descriptionHash: $descriptionHash,
             salaries: $salaries,
             publishedTimestamp: $publishedTimestamp,
+            employerMatchName: $employerMatchName,
         );
     }
 

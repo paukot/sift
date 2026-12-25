@@ -4,6 +4,7 @@ namespace App\Modules\Listings\Infrastructure\Persistence;
 
 use App\Modules\Listings\Application\Contracts\EmployerRepository;
 use App\Modules\Listings\Application\Data\EmployerRef;
+use App\Modules\Listings\Domain\EmployerLegalForm;
 use App\Modules\Listings\Infrastructure\Models\Employer;
 use App\Modules\Listings\Infrastructure\Models\EmployerAlias;
 use App\Shared\Clock\Clock;
@@ -11,7 +12,7 @@ use Illuminate\Support\Str;
 
 final readonly class EloquentEmployerRepository implements EmployerRepository
 {
-    public function __construct(private Clock $clock) {}
+    public function __construct(private Clock $clock, private EmployerLegalForm $legalForm) {}
 
     public function resolve(string $sourceId, string $displayName, string $normalizedName): string
     {
@@ -27,6 +28,7 @@ final readonly class EloquentEmployerRepository implements EmployerRepository
             'id' => (string) Str::uuid7(),
             'canonical_name' => $displayName,
             'normalized_name' => $normalizedName,
+            'match_name' => $this->legalForm->matchName($normalizedName),
             'created_at' => $now,
             'updated_at' => $now,
         ]);
@@ -109,7 +111,7 @@ final readonly class EloquentEmployerRepository implements EmployerRepository
 
     private function ref(?Employer $employer): ?EmployerRef
     {
-        return $employer === null ? null : new EmployerRef($employer->id, $employer->canonical_name, $employer->normalized_name);
+        return $employer === null ? null : new EmployerRef($employer->id, $employer->canonical_name, $employer->normalized_name, $employer->match_name);
     }
 
     private function aliasEmployerId(string $sourceId, string $normalizedName): ?string

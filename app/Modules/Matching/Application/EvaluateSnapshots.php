@@ -52,8 +52,9 @@ final readonly class EvaluateSnapshots
 
     /**
      * @param  list<string>  $snapshotIds
+     * @param  bool  $notify  false when only time has passed, which is no reason to alert anyone
      */
-    public function __invoke(array $snapshotIds, ?string $presetVersionId, DateTimeImmutable $evaluatedAt): EvaluationOutcome
+    public function __invoke(array $snapshotIds, ?string $presetVersionId, DateTimeImmutable $evaluatedAt, bool $notify = true): EvaluationOutcome
     {
         $versions = $this->versionsToRun($presetVersionId);
 
@@ -64,7 +65,7 @@ final readonly class EvaluateSnapshots
         $outcome = new EvaluationOutcome(0, 0, 0);
 
         foreach ($snapshotIds as $snapshotId) {
-            $outcome = $outcome->plus($this->evaluateOne($snapshotId, $versions, $evaluatedAt));
+            $outcome = $outcome->plus($this->evaluateOne($snapshotId, $versions, $evaluatedAt, $notify));
         }
 
         return $outcome;
@@ -90,7 +91,7 @@ final readonly class EvaluateSnapshots
     /**
      * @param  list<PresetVersion>  $versions
      */
-    private function evaluateOne(string $snapshotId, array $versions, DateTimeImmutable $evaluatedAt): EvaluationOutcome
+    private function evaluateOne(string $snapshotId, array $versions, DateTimeImmutable $evaluatedAt, bool $notify): EvaluationOutcome
     {
         $facts = $this->snapshots->find($snapshotId);
 
@@ -130,7 +131,7 @@ final readonly class EvaluateSnapshots
             $result = $this->evaluator->evaluate($version->configuration, $input, $evaluatedAt);
             $preset = $presetCache[$version->presetId] ??= $this->presets->find($version->presetId);
 
-            $written = DB::transaction(function () use ($facts, $clusterId, $version, $evaluatedAt, $result, $inputHash, $preset): bool {
+            $written = DB::transaction(function () use ($facts, $clusterId, $version, $evaluatedAt, $result, $inputHash, $preset, $notify): bool {
                 $inserted = $this->evaluations->insertIfAbsent(new NewEvaluation(
                     id: (string) Str::uuid7(),
                     sourceListingId: $facts->listingId,
@@ -144,7 +145,7 @@ final readonly class EvaluateSnapshots
                     createdAt: $this->clock->now()->toDateTimeImmutable(),
                 ));
 
-                if ($inserted && $result->eligible && $clusterId !== null && $preset !== null && $this->matchNotifications !== null) {
+                if ($notify && $inserted && $result->eligible && $clusterId !== null && $preset !== null && $this->matchNotifications !== null) {
                     $this->matchNotifications->enqueueForMatch(new MatchNotificationTrigger(
                         userId: $preset->ownerUserId,
                         clusterId: $clusterId,
@@ -165,7 +166,7 @@ final readonly class EvaluateSnapshots
         }
 
         if ($created > 0 && $clusterId !== null) {
-            $this->project->forCluster($clusterId);
+            $this->project->forCluster($clusterId, $notify);
         }
 
         return new EvaluationOutcome($created, $duplicates, 0);

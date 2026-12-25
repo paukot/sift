@@ -18,6 +18,8 @@ final readonly class FeedView
      * @param  list<FilterOption>  $technologies
      * @param  list<FilterOption>  $cities
      * @param  list<FilterOption>  $contractTypes
+     * @param  array<string, list<FeedItem>>  $postings  the matching postings of each family with more than one, by family key
+     * @param  array<string, string>  $appliedToSibling  the day (Y-m-d) the user applied to another posting of the same job, by cluster id
      * @param  string|null  $employerName  of the employer the filter names
      */
     public function __construct(
@@ -32,5 +34,7 @@ final readonly class FeedView
         public array $cities = [],
         public array $contractTypes = [],
         public ?string $employerName = null,
+        public array $postings = [],
+        public array $appliedToSibling = [],
     ) {}
 }

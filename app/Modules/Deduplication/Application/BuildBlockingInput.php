@@ -53,7 +53,7 @@ final readonly class BuildBlockingInput
         }
 
         return new BlockingListingInput(
-            employerName: $facts->employerNormalizedName ?? $facts->employerName,
+            employerName: $facts->employerMatchName ?? $facts->employerNormalizedName ?? $facts->employerName,
             employerDomain: $facts->employerDomain,
             title: $facts->normalizedTitle ?? $facts->title,
             roleTermId: $facts->roleTermId,

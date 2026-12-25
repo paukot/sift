@@ -58,6 +58,7 @@ final readonly class FeedPresenter
                 'salary' => $criteria->hasSalary === null ? '' : ($criteria->hasSalary ? '1' : '0'),
                 'q' => $criteria->text ?? '',
                 'closed' => $criteria->includeClosed,
+                'expired' => $criteria->includeExpired,
                 'showBlocked' => $criteria->showBlocked,
                 'technology' => $criteria->technologies,
                 'city' => $criteria->cities,
@@ -93,7 +94,8 @@ final readonly class FeedPresenter
             'items' => array_map(
                 fn (FeedItem $item): array => $this->item($item, $sourceNames, $seniorityNames, $view->blockIdsByEmployerId, $query, $position)
                     + $this->quickActions($item, $view->actions[$item->clusterId] ?? null)
-                    + $this->sinceLastVisit($item, $seenUntil),
+                    + $this->sinceLastVisit($item, $seenUntil)
+                    + $this->family($item, $view, $position),
                 $view->page->items,
             ),
             // The server's date, which is also what an application date is checked against.
@@ -160,8 +162,10 @@ final readonly class FeedPresenter
             'publishedAt' => $this->time($item->publishedAt),
             'firstSeenAt' => $this->time($item->firstSeenAt),
             'materialChangeAt' => $this->time($item->materialChangeAt),
+            'openUntil' => $item->clusterActive ? $this->time($item->openUntil) : null,
+            'isExpired' => $item->clusterActive && $item->openUntil !== null && $item->openUntil <= $this->clock->now(),
             'urls' => [
-                'show' => route('clusters.show', ['cluster' => $item->clusterId, ...($position === [] ? [] : ['feed' => http_build_query($position)])], absolute: false),
+                'show' => $this->showUrl($item, $position),
                 'status' => route('workflow.status', $item->clusterId, absolute: false),
                 // The same filters, narrowed to this employer.
                 'employer' => $item->employerId === null ? null : route('feed.index', [...$query, 'employer' => $item->employerId], absolute: false),
@@ -188,6 +192,43 @@ final readonly class FeedPresenter
                 ? null
                 : ['url' => $actions->url, 'name' => $actions->boardName],
         ];
+    }
+
+    /**
+     * The other postings the row stands for, and whether the user has already
+     * applied to one of the same job.
+     *
+     * @param  array<string, mixed>  $position
+     * @return array{postings: list<array<string, mixed>>, appliedToSibling: string|null}
+     */
+    private function family(FeedItem $item, FeedView $view, array $position): array
+    {
+        $others = array_values(array_filter(
+            $view->postings[$item->familyKey] ?? [],
+            static fn (FeedItem $posting): bool => $posting->clusterId !== $item->clusterId,
+        ));
+
+        return [
+            'postings' => array_map(fn (FeedItem $posting): array => [
+                'clusterId' => $posting->clusterId,
+                'cities' => array_map(DisplayText::city(...), $posting->cities),
+                'workMode' => $posting->workMode,
+                'publishedAt' => $this->time($posting->publishedAt),
+                'firstSeenAt' => $this->time($posting->firstSeenAt),
+                'workflowStatus' => $posting->workflowStatus,
+                'score' => $posting->score,
+                'url' => $this->showUrl($posting, $position),
+            ], $others),
+            'appliedToSibling' => $view->appliedToSibling[$item->clusterId] ?? null,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $position
+     */
+    private function showUrl(FeedItem $item, array $position): string
+    {
+        return route('clusters.show', ['cluster' => $item->clusterId, ...($position === [] ? [] : ['feed' => http_build_query($position)])], absolute: false);
     }
 
     /**

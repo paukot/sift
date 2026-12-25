@@ -22,10 +22,11 @@ final readonly class FollowListingCluster
     public function handle(ListingClustered $event): void
     {
         $this->evaluations->assignCluster($event->listingId, $event->clusterId);
-        $this->project->forCluster($event->clusterId);
+        // A listing that moved between clusters (a merge or a split) was announced where it came from.
+        $this->project->forCluster($event->clusterId, notify: $event->previousClusterId === null);
 
         if ($event->previousClusterId !== null && $event->previousClusterId !== $event->clusterId) {
-            $this->project->forCluster($event->previousClusterId);
+            $this->project->forCluster($event->previousClusterId, notify: false);
         }
     }
 }

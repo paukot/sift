@@ -11,6 +11,7 @@ use App\Modules\Listings\Application\Data\ObservedSalary;
 use App\Modules\Listings\Application\Data\ObservedTechnology;
 use App\Modules\Listings\Application\EmployerNameNormalizer;
 use App\Modules\Listings\Application\RecordListingObservation;
+use App\Modules\Listings\Domain\EmployerLegalForm;
 use App\Modules\Listings\Domain\ListingWorkMode;
 use App\Modules\Listings\Domain\ObservationKind;
 use App\Modules\Listings\Domain\SalaryPeriod;
@@ -64,7 +65,7 @@ final class CrossSourceFixtures
                 $normalizedCanonical = $employerNormalizer->normalize($canonical);
                 $employer = Employer::query()->firstOrCreate(
                     ['normalized_name' => $normalizedCanonical],
-                    ['canonical_name' => $canonical, 'is_agency' => false],
+                    ['canonical_name' => $canonical, 'match_name' => (new EmployerLegalForm)->matchName($normalizedCanonical), 'is_agency' => false],
                 );
                 $aliasName = $entry['employerName'];
                 EmployerAlias::query()->firstOrCreate(

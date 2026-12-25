@@ -3,7 +3,8 @@
 namespace App\Modules\Deduplication\Domain;
 
 /**
- * Pure, deterministic blocking key generator (`blocking-1`, docs/06 section 8).
+ * Pure, deterministic blocking key generator (`blocking-2`, docs/06 section 8).
+ * `blocking-2` receives the employer name without its legal form.
  * Produces short stable hashes prefixed by kind so candidate lookup avoids
  * all-pairs comparison. Missing employer never produces an employer-based key.
  */

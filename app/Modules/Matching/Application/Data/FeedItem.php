@@ -15,6 +15,8 @@ final readonly class FeedItem
      * @param  list<string>  $technologies
      * @param  list<string>  $seniorityCodes  every level the vacancy is open to (seniorityCode is the lowest)
      * @param  list<string>  $workModes  every work mode offered (workMode is the most remote)
+     * @param  list<string>  $cities
+     * @param  int  $postings  how many matching postings this row stands for, itself included; more than one only in a grouped feed
      */
     public function __construct(
         public string $clusterId,
@@ -44,6 +46,10 @@ final readonly class FeedItem
         public ?string $employerId = null,
         public array $seniorityCodes = [],
         public array $workModes = [],
+        public array $cities = [],
+        public ?DateTimeImmutable $openUntil = null,
+        public string $familyKey = '',
+        public int $postings = 1,
     ) {}
 
     public function cursor(): FeedCursor

@@ -27,5 +27,6 @@ final readonly class SimilarityListingInput
         public ?string $descriptionHash,
         public array $salaries,
         public ?int $publishedTimestamp,
+        public ?string $employerMatchName = null,
     ) {}
 }

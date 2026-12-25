@@ -8,17 +8,29 @@ use App\Modules\Matching\Application\Data\FeedItem;
 use App\Modules\Matching\Application\Data\FeedSort;
 use App\Modules\Matching\Domain\FeedCursor;
 use App\Modules\Matching\Infrastructure\Models\ClusterFeedItemRecord;
+use App\Shared\Clock\Clock;
 use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
-final class EloquentFeedReader implements FeedReader
+final readonly class EloquentFeedReader implements FeedReader
 {
+    private const FAMILY_ORDER = [
+        'score' => 'score DESC, published_at DESC NULLS LAST, first_seen_at DESC, cluster_id',
+        'newest' => 'published_at DESC NULLS LAST, first_seen_at DESC, cluster_id',
+    ];
+
+    public function __construct(private Clock $clock) {}
+
     public function after(string $userId, FeedCriteria $criteria, ?FeedCursor $cursor, int $limit): array
     {
         $query = ClusterFeedItemRecord::query()->where('user_id', $userId);
 
         $this->filter($query, $criteria);
+
+        if ($criteria->grouped) {
+            $query = $this->bestOfEachFamily($query, $criteria->sort);
+        }
 
         if ($cursor !== null) {
             if ($criteria->sort === FeedSort::Newest) {
@@ -48,7 +60,45 @@ final class EloquentFeedReader implements FeedReader
 
         $this->filter($query, $criteria);
 
-        return $query->count();
+        return $criteria->grouped ? $query->distinct()->count('family_key') : $query->count();
+    }
+
+    public function postings(string $userId, FeedCriteria $criteria, array $familyKeys): array
+    {
+        if ($familyKeys === []) {
+            return [];
+        }
+
+        $query = ClusterFeedItemRecord::query()->where('user_id', $userId)->whereIn('family_key', $familyKeys);
+
+        $this->filter($query, $criteria);
+
+        $postings = [];
+
+        foreach ($query->orderByRaw(self::FAMILY_ORDER[$criteria->sort->value])->get() as $record) {
+            $postings[$record->family_key][] = $this->item($record);
+        }
+
+        return $postings;
+    }
+
+    public function familyKeysByCluster(string $userId, array $familyKeys): array
+    {
+        if ($familyKeys === []) {
+            return [];
+        }
+
+        $keys = [];
+
+        foreach (ClusterFeedItemRecord::query()
+            ->where('user_id', $userId)
+            ->whereIn('family_key', $familyKeys)
+            ->orderBy('cluster_id')
+            ->get(['cluster_id', 'family_key']) as $record) {
+            $keys[$record->cluster_id] = $record->family_key;
+        }
+
+        return $keys;
     }
 
     public function find(string $userId, string $clusterId): ?FeedItem
@@ -117,6 +167,7 @@ final class EloquentFeedReader implements FeedReader
         foreach (ClusterFeedItemRecord::query()
             ->where('user_id', $userId)
             ->where('cluster_status', 'active')
+            ->where($this->stillOpen(...))
             ->groupBy('preset_id')
             ->selectRaw('preset_id, count(*) as matches')
             ->get() as $row) {
@@ -127,12 +178,50 @@ final class EloquentFeedReader implements FeedReader
     }
 
     /**
+     * The filtered rows cut down to the best of each family, which also carries
+     * the family's size. The best is chosen after the filters, so a filter never
+     * hides a posting behind a better one it leaves out.
+     *
+     * @param  Builder<ClusterFeedItemRecord>  $filtered
+     * @return Builder<ClusterFeedItemRecord>
+     */
+    private function bestOfEachFamily(Builder $filtered, FeedSort $sort): Builder
+    {
+        $filtered
+            ->select('*')
+            ->selectRaw(
+                "row_number() OVER (PARTITION BY family_key ORDER BY (cluster_status = 'active' AND (open_until IS NULL OR open_until > ?)) DESC, ".self::FAMILY_ORDER[$sort->value].') AS family_rank',
+                [$this->now()],
+            )
+            ->selectRaw('count(*) OVER (PARTITION BY family_key) AS family_size');
+
+        return ClusterFeedItemRecord::query()->fromSub($filtered, 'cluster_feed_items')->where('family_rank', 1);
+    }
+
+    /**
+     * @param  Builder<ClusterFeedItemRecord>  $query
+     */
+    private function stillOpen(Builder $query): void
+    {
+        $query->whereNull('open_until')->orWhere('open_until', '>', $this->now());
+    }
+
+    private function now(): string
+    {
+        return $this->clock->now()->format('Y-m-d H:i:sP');
+    }
+
+    /**
      * @param  Builder<ClusterFeedItemRecord>  $query
      */
     private function filter(Builder $query, FeedCriteria $criteria): void
     {
         if (! $criteria->includeClosed) {
             $query->where('cluster_status', 'active');
+        }
+
+        if (! $criteria->includeExpired) {
+            $query->where($this->stillOpen(...));
         }
 
         if ($criteria->excludedEmployerIds !== []) {
@@ -333,6 +422,10 @@ final class EloquentFeedReader implements FeedReader
             employerId: $record->employer_id,
             seniorityCodes: $record->seniority_codes ?? [],
             workModes: $record->work_modes ?? [],
+            cities: $record->cities ?? [],
+            openUntil: $record->open_until?->toDateTimeImmutable(),
+            familyKey: $record->family_key,
+            postings: (int) ($record->getAttribute('family_size') ?? 1),
         );
     }
 }
